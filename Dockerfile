@@ -28,7 +28,7 @@ RUN VITE_COMMIT_HASH=${COMMIT_HASH} npm run build
 # Normalised here instead. `COPY --from` is keyed on what the files contain, so
 # two releases hand that layer the same bytes. This stage runs on the build
 # machine and costs a second.
-FROM --platform=$BUILDPLATFORM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170 AS deps-manifest
+FROM --platform=$BUILDPLATFORM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS deps-manifest
 
 WORKDIR /manifest
 
@@ -38,7 +38,7 @@ RUN python neutralize_project_version.py .
 
 
 # Stage 3: Python runtime
-FROM python:3.14-slim@sha256:a2b82f3c48559aa0a8446d9af49826b6e2b2016f4cd2afabfe6013ec53729170
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 
 WORKDIR /app
 
