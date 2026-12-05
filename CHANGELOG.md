@@ -1,14 +1,30 @@
 ## [Unreleased]
 
+---
+
+## [5.0.0-rc.7] - 2026-12-06
+
+Seventh release candidate of Meshloom 5.0. It adds an optional daily reboot of the radio. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new.
+
+### Added
+
+- **Daily radio reboot.** **Settings → Radio → Advanced → Daily reboot** reboots the radio once a day at the time you pick (04:00 by default, local time of the machine that runs Meshloom). It is off by default. It can help a radio, often on Wi-Fi, that stops answering after a few days. Meshloom reconnects on its own and sends no "radio offline" notification for it. Turning it on or changing the time never reboots the radio at once. It cannot bring back a radio that has already dropped off the network ([Daily reboot](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.7/docs/user/en/deep/radio.md#daily-reboot)).
+
 ### Changed
 
-- **Community docs: the archive.** Leaving Community now says that Community keeps an archive of what it received from your radio (packets, status messages, positions), never public, for one year. Leaving stops the collection at that moment, and what was received before stays until a year after it was received. To have it deleted, write to privacy@meshloom.app ([Leaving](https://meshloom.app/en/docs/deep/community/#leaving)).
+- **Community docs: the archive.** Leaving Community now says that Community keeps an archive of what it received from your radio (packets, status messages, positions), never public, for one year. Leaving stops the collection at that moment, and what was received before stays until a year after it was received. To have it deleted, write to privacy@meshloom.app ([Leaving](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.7/docs/user/en/deep/community.md#leaving)).
 
 ### Français
 
+Septième version candidate de Meshloom 5.0. Elle ajoute un redémarrage quotidien optionnel de la radio. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés.
+
+#### Ajouts
+
+- **Redémarrage quotidien de la radio.** **Réglages → Radio → Avancé → Redémarrage quotidien** redémarre la radio une fois par jour à l'heure choisie (04:00 par défaut, heure locale de la machine qui fait tourner Meshloom). Il est désactivé par défaut. Il peut aider une radio, souvent en Wi-Fi, qui ne répond plus après quelques jours. Meshloom se reconnecte tout seul et n'envoie pas de notification « radio hors ligne » pour lui. L'activer ou changer l'heure ne redémarre jamais la radio sur-le-champ. Il ne peut pas ramener une radio déjà sortie du réseau ([Redémarrage quotidien](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.7/docs/user/fr/deep/radio.md#redémarrage-quotidien)).
+
 #### Changements
 
-- **Doc de Community : l'archive.** Quitter Community indique maintenant que Community garde une archive de ce qu'il a reçu de votre radio (paquets, messages d'état, positions), jamais publique, pendant un an. Le départ arrête la collecte à ce moment-là, et ce qui a été reçu avant reste jusqu'à un an après sa réception. Pour la faire supprimer, écrivez à privacy@meshloom.app ([Quitter Community](https://meshloom.app/docs/deep/community/#quitter-community)).
+- **Doc de Community : l'archive.** Quitter Community indique maintenant que Community garde une archive de ce qu'il a reçu de votre radio (paquets, messages d'état, positions), jamais publique, pendant un an. Le départ arrête la collecte à ce moment-là, et ce qui a été reçu avant reste jusqu'à un an après sa réception. Pour la faire supprimer, écrivez à privacy@meshloom.app ([Quitter Community](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.7/docs/user/fr/deep/community.md#quitter-community)).
 
 ---
 
