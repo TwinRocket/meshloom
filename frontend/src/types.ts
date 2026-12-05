@@ -130,8 +130,9 @@ export interface RadioIdentityInfo {
   last_activity: number | null;
 }
 
-/** Why Meshloom rebooted the radio: the one-time clock fix, or applying Wi-Fi settings. */
-export type RadioRebootReason = 'clock_sync' | 'wifi_config';
+/** Why Meshloom rebooted the radio: the one-time clock fix, applying Wi-Fi settings, or the
+ * scheduled daily reboot. */
+export type RadioRebootReason = 'clock_sync' | 'wifi_config' | 'scheduled';
 
 /** `POST /radio/reconnect`. `code: 'radio_rebooting'` (status `pending`): the radio is
  * restarting after a reboot Meshloom sent (`params.reason`), and the backend reconnects
@@ -1755,6 +1756,9 @@ export interface AppSettings {
   push_private_endpoints_review?: boolean;
   /** Seconds the radio may stay unreachable before radio_offline is sent (0 = at once). */
   radio_offline_grace_s?: number;
+  /** Daily radio reboot (Settings → Radio → Advanced): off by default, host local HH:MM. */
+  radio_scheduled_reboot_enabled?: boolean;
+  radio_scheduled_reboot_time?: string;
   /** Consent to the link and file sharing service. Off by default; never restored from a backup. */
   share_enabled?: boolean;
   /** Store egress consent (MSHL-194): off by default, never restored from a backup. */
@@ -1811,6 +1815,8 @@ export interface AppSettingsUpdate {
   push_private_endpoints_grandfathered?: boolean;
   push_private_endpoints_review?: boolean;
   radio_offline_grace_s?: number;
+  radio_scheduled_reboot_enabled?: boolean;
+  radio_scheduled_reboot_time?: string;
   share_enabled?: boolean;
   /** Store egress consent (MSHL-194): off by default, never restored from a backup. */
   store_online?: boolean;

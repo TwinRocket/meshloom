@@ -105,6 +105,8 @@ defaults and overrides, `ui_preferences`, `notification_destinations`,
 password, outside `AppSettings`; `radio_outage_started_at`: Unix time of the radio outage
 that was notified, NULL when none, written by `notifications/radio_watch.py`, outside
 `AppSettings`; `radio_offline_grace_s`: the delay before `radio_offline`;
+`radio_scheduled_reboot_enabled` / `radio_scheduled_reboot_time`: the optional daily radio
+reboot, host local `HH:MM` (migration 147);
 `notification_language`: `auto`, `fr` or `en`, the language of e-mail and Apprise
 notifications (migration 111, `app/notifications/AGENTS.md`);
 `notification_rules`: the JSON rules of the notification channels (migration 113, written by

@@ -123,6 +123,14 @@ If the list is empty, the radio reports no setting. Very old firmware reports no
 
 The **Workarounds** group of the same tab holds the fixes mentioned on this page and **Fix a radio clock stuck in the future**, the only one on by default (see [Troubleshooting](/en/docs/deep/troubleshooting/#the-radio-clock-is-stuck-in-the-future)).
 
+## Daily reboot
+
+**Daily reboot**, in the **Advanced** tab of **Settings → Radio**, reboots the radio once a day at the time you pick (04:00 by default). It is off by default. It can help a radio, often one on Wi-Fi, that stops answering after a few days of uptime.
+
+The time is the local time of the machine that runs Meshloom, daylight saving time included. Meshloom sends the reboot only while it is connected to the radio, then reconnects on its own: no "radio offline" notification is sent for it if the radio is back within about a minute and a half. A time missed because the radio was away, busy or Meshloom was stopped is skipped until the next day, and so is a time that has just passed when you turn the option on or change the time.
+
+A daily reboot prevents; it does not cure. A radio that has already dropped off the network cannot receive it: power it off and on. On Wi-Fi, reserve the radio's address in your router (DHCP reservation) so that it keeps the same address after a reboot, and avoid a reboot time right after the router's own nightly maintenance.
+
 ## Radio sensors
 
 Below the firmware settings, **Radio sensors** shows what the radio itself reports: its battery voltage, the MCU temperature when the board has a sensor, and the GPS position when the GPS is on. The storage used on the radio is shown too, as used / total KB with a percentage, when the radio reports it. The values are read when you open the tab; **Refresh** reads them again.

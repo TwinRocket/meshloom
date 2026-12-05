@@ -121,6 +121,7 @@ from app.services.hashtag_catalogue import (
 from app.services.oss_updates import start_oss_update_polling, stop_oss_update_polling
 from app.services.radio_lifecycle import expected_reboot_reason, reboot_purpose
 from app.services.radio_runtime import radio_runtime as radio_manager
+from app.services.radio_scheduled_reboot import start_scheduled_reboot, stop_scheduled_reboot
 from app.services.radio_stats import start_radio_stats_sampling, stop_radio_stats_sampling
 from app.services.stale_contacts import start_stale_contact_purge, stop_stale_contact_purge
 from app.version_info import get_app_build_info
@@ -333,6 +334,7 @@ async def lifespan(app: FastAPI):
     await start_oss_update_polling()
     start_hashtag_catalogue_polling()
     start_stale_contact_purge()
+    start_scheduled_reboot()
     # The Store refresh loop runs unless store_online is off (MSHL-194), and plugin
     # archives are downloaded only then (MSHL-366: the installer's gate is the switch).
     from app.plugins.installer import set_download_gate
@@ -479,6 +481,7 @@ async def _shutdown(startup_radio_task, fanout_manager, radio_proxy_manager) -> 
         ("periodic advert", stop_periodic_advert),
         ("periodic sync", stop_periodic_sync),
         ("telemetry collect", stop_telemetry_collect),
+        ("scheduled radio reboot", stop_scheduled_reboot),
         ("housekeeping loop", stop_stale_contact_purge),
     ]
     for label, step in steps:

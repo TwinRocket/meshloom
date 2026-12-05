@@ -70,7 +70,8 @@ class DebugRuntimeInfo(BaseModel):
     path_hash_mode_supported: bool
     channel_slot_reuse_enabled: bool
     channel_send_cache_capacity: int
-    # Why the radio is rebooting on Meshloom's request ("clock_sync", "wifi_config"), if it is.
+    # Why the radio is rebooting on Meshloom's request ("clock_sync", "wifi_config",
+    # "scheduled"), if it is.
     expected_reboot_reason: str | None = None
 
 

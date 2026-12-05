@@ -132,6 +132,8 @@ V1_SETTING_COLUMNS: tuple[str, ...] = (
     "push_allow_private_endpoints",
     "push_private_endpoints_grandfathered",
     "radio_offline_grace_s",
+    "radio_scheduled_reboot_enabled",
+    "radio_scheduled_reboot_time",
     "share_shorten_mode",
     "share_preview_policy",
     "notification_language",
