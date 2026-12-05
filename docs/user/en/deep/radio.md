@@ -127,7 +127,7 @@ The **Workarounds** group of the same tab holds the fixes mentioned on this page
 
 **Daily reboot**, in the **Advanced** tab of **Settings → Radio**, reboots the radio once a day at the time you pick (04:00 by default). It is off by default. It can help a radio, often one on Wi-Fi, that stops answering after a few days of uptime.
 
-The time is the local time of the machine that runs Meshloom, daylight saving time included. Meshloom sends the reboot only while it is connected to the radio, then reconnects on its own: no "radio offline" notification is sent for it. A time missed because the radio was away, busy or Meshloom was stopped is skipped until the next day.
+The time is the local time of the machine that runs Meshloom, daylight saving time included. Meshloom sends the reboot only while it is connected to the radio, then reconnects on its own: no "radio offline" notification is sent for it if the radio is back within about a minute and a half. A time missed because the radio was away, busy or Meshloom was stopped is skipped until the next day, and so is a time that has just passed when you turn the option on or change the time.
 
 A daily reboot prevents; it does not cure. A radio that has already dropped off the network cannot receive it: power it off and on. On Wi-Fi, reserve the radio's address in your router (DHCP reservation) so that it keeps the same address after a reboot, and avoid a reboot time right after the router's own nightly maintenance.
 

@@ -1062,7 +1062,7 @@ RADIO_REBOOTING_MESSAGES: dict[str, str] = {
         "The radio is rebooting to apply its Wi-Fi settings; Meshloom reconnects automatically."
     ),
     "scheduled": (
-        "The radio is rebooting for its scheduled daily reboot; Meshloom reconnects automatically."
+        "The radio is rebooting for its daily schedule; Meshloom reconnects automatically."
     ),
 }
 

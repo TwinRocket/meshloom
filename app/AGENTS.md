@@ -1100,7 +1100,8 @@ run as root).
   `services/radio_scheduled_reboot.py`, off by default: `radio_scheduled_reboot_enabled`
   and `radio_scheduled_reboot_time`, host local `HH:MM` through
   `update_window.local_wall_clock`; a 30 s loop, due for 10 min after the minute, once
-  per local day, sent under `radio_operation` only while connected, set up, wanted and
+  per local day, only for a slot that starts after the loop armed on that time (no reboot on
+  enabling, changing the time or restarting inside the window), sent under `radio_operation` only while connected, set up, wanted and
   no other planned reboot runs). The user-initiated `POST /radio/reboot` records none. While it runs,
   health says `radio_state: "rebooting"` with `reboot_reason` (the frontend picks
   its copy from it), reconnect failures are not broadcast, `POST /radio/reconnect`

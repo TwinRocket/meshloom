@@ -127,7 +127,7 @@ Le groupe **Contournements** du même onglet rassemble les correctifs cités sur
 
 **Redémarrage quotidien**, dans l’onglet **Avancé** de **Réglages → Radio**, redémarre la radio une fois par jour à l’heure choisie (04:00 par défaut). Il est désactivé par défaut. Il peut aider une radio, souvent en Wi-Fi, qui ne répond plus après quelques jours de fonctionnement.
 
-L’heure est l’heure locale de la machine qui fait tourner Meshloom, changement d’heure compris. Meshloom n’envoie le redémarrage que s’il est connecté à la radio, puis se reconnecte tout seul : aucune notification « radio hors ligne » n’est envoyée pour lui. Une heure manquée parce que la radio était absente, occupée ou que Meshloom était arrêté est sautée jusqu’au lendemain.
+L’heure est l’heure locale de la machine qui fait tourner Meshloom, changement d’heure compris. Meshloom n’envoie le redémarrage que s’il est connecté à la radio, puis se reconnecte tout seul : aucune notification « radio hors ligne » n’est envoyée pour lui si la radio revient en moins d’une minute et demie environ. Une heure manquée parce que la radio était absente, occupée ou que Meshloom était arrêté est sautée jusqu’au lendemain, de même qu’une heure qui vient de passer quand vous activez l’option ou changez l’heure.
 
 Le redémarrage quotidien prévient, il ne guérit pas. Une radio déjà sortie du réseau ne peut pas le recevoir : éteignez-la puis rallumez-la. En Wi-Fi, réservez l’adresse de la radio dans votre routeur (réservation DHCP) pour qu’elle garde la même adresse après un redémarrage, et évitez une heure juste après la maintenance nocturne du routeur.
 

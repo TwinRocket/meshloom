@@ -31,7 +31,7 @@ EXPECTED_REBOOT_REASONS: tuple[ExpectedRebootReason, ...] = (
 _REBOOT_PURPOSE: dict[str, str] = {
     "clock_sync": "to reset its clock",
     "wifi_config": "to apply its Wi-Fi settings",
-    "scheduled": "for its scheduled daily reboot",
+    "scheduled": "for its daily schedule",
 }
 
 

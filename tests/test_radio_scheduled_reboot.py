@@ -48,6 +48,7 @@ def manager(monkeypatch):
     fake = FakeManager()
     monkeypatch.setattr(sched, "_manager", lambda: fake)
     monkeypatch.setattr(sched, "_last_reboot_day", None)
+    monkeypatch.setattr(sched, "_armed", None)
     return fake
 
 
@@ -65,6 +66,11 @@ class TestDueDay:
         now = datetime(2026, 12, 6, 4, 1)
         assert sched.due_day(now, "04:00", date(2026, 12, 6)) is None
         assert sched.due_day(now, "04:00", date(2026, 12, 5)) == date(2026, 12, 6)
+
+    def test_a_slot_that_started_before_arming_is_not_due(self):
+        now = datetime(2026, 12, 6, 4, 5)
+        assert sched.due_day(now, "04:00", None, datetime(2026, 12, 6, 4, 3)) is None
+        assert sched.due_day(now, "04:00", None, datetime(2026, 12, 6, 4, 0)) == date(2026, 12, 6)
 
     def test_midnight(self):
         assert sched.due_day(datetime(2026, 12, 6, 0, 5), "00:00", None) == date(2026, 12, 6)
@@ -184,3 +190,34 @@ async def test_settings_round_trip_and_validation(test_db, client):
     body = response.json()
     assert body["radio_scheduled_reboot_enabled"] is True
     assert body["radio_scheduled_reboot_time"] == "03:30"
+
+
+@pytest.mark.asyncio
+async def test_turning_it_on_inside_the_window_waits_for_the_next_day(test_db, manager):
+    await AppSettingsRepository.update(radio_scheduled_reboot_enabled=True)
+    assert await sched.check_once(datetime(2026, 12, 6, 4, 7)) is False
+    assert await sched.check_once(datetime(2026, 12, 6, 4, 8)) is False
+    assert await sched.check_once(datetime(2026, 12, 7, 4, 0, 10)) is True
+
+
+@pytest.mark.asyncio
+async def test_changing_the_time_to_one_just_passed_does_not_reboot(test_db, manager):
+    await AppSettingsRepository.update(
+        radio_scheduled_reboot_enabled=True, radio_scheduled_reboot_time="04:00"
+    )
+    assert await sched.check_once(datetime(2026, 12, 6, 14, 5)) is False
+    await AppSettingsRepository.update(radio_scheduled_reboot_time="14:00")
+    assert await sched.check_once(datetime(2026, 12, 6, 14, 6)) is False
+    assert manager.mc.commands.reboots == 0
+
+
+@pytest.mark.asyncio
+async def test_a_restart_inside_the_window_sends_no_second_reboot(test_db, manager, monkeypatch):
+    await AppSettingsRepository.update(radio_scheduled_reboot_enabled=True)
+    assert await sched.check_once(datetime(2026, 12, 6, 4, 0)) is True
+    # Meshloom restarts: the in-memory state is gone.
+    monkeypatch.setattr(sched, "_last_reboot_day", None)
+    monkeypatch.setattr(sched, "_armed", None)
+    manager.expected_reboot = None
+    assert await sched.check_once(datetime(2026, 12, 6, 4, 3)) is False
+    assert manager.mc.commands.reboots == 1

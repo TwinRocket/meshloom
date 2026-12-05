@@ -14,10 +14,15 @@ again once the radio is back.
 It is sent only while the radio is connected with setup complete, connection
 wanted and no other planned reboot running. The loop wakes every
 ``CHECK_INTERVAL_SECONDS``; the reboot is due from the configured minute for
-``DUE_WINDOW`` and at most once per local calendar day (kept in memory). A time
-missed because the radio was away, busy or Meshloom was down is skipped, never
-caught up later in the day. A radio that has dropped off the network cannot be
-reached: this does not bring back a radio that is already unreachable.
+``DUE_WINDOW`` and at most once per local calendar day (kept in memory). Only a
+slot that starts after the loop armed counts: it arms when it first sees the
+option on with a given time, so turning the option on, changing the time or
+restarting Meshloom inside a window never reboots at once, and a restart right
+after the reboot never sends a second one. A time missed because the radio was
+away, busy or Meshloom was down is skipped, never caught up later in the day.
+The window is cut at midnight for a time just before it. A radio that has
+dropped off the network cannot be reached: this does not bring back a radio
+that is already unreachable.
 """
 
 from __future__ import annotations
@@ -39,18 +44,25 @@ RADIO_LOCK_TIMEOUT_SECONDS = 30
 
 _task: asyncio.Task | None = None
 _last_reboot_day: date | None = None
+# (time, instant) the loop armed at: a slot that started before it is not due.
+_armed: tuple[str, datetime] | None = None
 
 
-def due_day(now: datetime, hhmm: str, last_day: date | None) -> date | None:
+def due_day(
+    now: datetime, hhmm: str, last_day: date | None, armed_at: datetime | None = None
+) -> date | None:
     """The local calendar day whose reboot is due at ``now``, or None.
 
     ``now`` may be naive (host wall clock) or aware. Due from ``hhmm`` that day for
-    ``DUE_WINDOW``, unless that day already had its reboot (``last_day``).
+    ``DUE_WINDOW``, unless that day already had its reboot (``last_day``) or the
+    slot started before ``armed_at``.
     """
     local = now.astimezone()
     hour, minute = parse_hhmm(hhmm)
     target = local_wall_clock(local, hour, minute)
     if not target <= local < target + DUE_WINDOW:
+        return None
+    if armed_at is not None and target < armed_at.astimezone():
         return None
     if last_day == local.date():
         return None
@@ -89,7 +101,7 @@ async def reboot_now(hhmm: str) -> bool:
                 if (reason := _skip_reason(manager)) is not None:
                     logger.info("Scheduled radio reboot at %s skipped: %s", hhmm, reason)
                     return False
-                logger.info("Rebooting the radio for its scheduled daily reboot (%s)", hhmm)
+                logger.info("Rebooting the radio for its daily schedule (%s)", hhmm)
                 await mc.commands.reboot()
                 manager.note_expected_reboot("scheduled")
     except TimeoutError:
@@ -103,14 +115,18 @@ async def reboot_now(hhmm: str) -> bool:
 
 async def check_once(now: datetime | None = None) -> bool:
     """One pass of the loop: reboot if it is due. True when a reboot was sent."""
-    global _last_reboot_day
+    global _last_reboot_day, _armed
     from app.repository import AppSettingsRepository
 
     settings = await AppSettingsRepository.get()
     if not settings.radio_scheduled_reboot_enabled:
+        _armed = None
         return False
     hhmm = settings.radio_scheduled_reboot_time
-    day = due_day(now or datetime.now(), hhmm, _last_reboot_day)
+    now = now or datetime.now()
+    if _armed is None or _armed[0] != hhmm:
+        _armed = (hhmm, now.astimezone())
+    day = due_day(now, hhmm, _last_reboot_day, _armed[1])
     if day is None:
         return False
     sent = await reboot_now(hhmm)
