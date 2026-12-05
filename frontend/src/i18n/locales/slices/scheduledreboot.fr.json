@@ -1,0 +1,17 @@
+{
+  "settings": {
+    "radio": {
+      "rebootingScheduled": "Redémarrage quotidien de {{info}}",
+      "rebootingReconnectRequestedScheduled": "La radio fait son redémarrage quotidien. Meshloom se reconnecte automatiquement.",
+      "scheduledReboot": {
+        "title": "Redémarrage quotidien",
+        "label": "Redémarrer la radio chaque jour",
+        "help": "Peut aider une radio qui perd le Wi-Fi au bout de quelques jours. L'heure est celle du serveur Meshloom.",
+        "time": "Heure"
+      }
+    }
+  },
+  "toast": {
+    "radioRebootingScheduled": "Redémarrage quotidien de la radio"
+  }
+}

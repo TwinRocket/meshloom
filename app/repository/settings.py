@@ -322,6 +322,7 @@ class AppSettingsRepository:
                    push_allow_private_endpoints, push_private_endpoints_grandfathered,
                    push_private_endpoints_review,
                    radio_offline_grace_s,
+                   radio_scheduled_reboot_enabled, radio_scheduled_reboot_time,
                    share_enabled, share_shorten_mode, share_preview_policy,
                    share_terms_version, share_terms_accepted_at,
                    store_online, notification_language
@@ -501,6 +502,13 @@ class AppSettingsRepository:
             _grace = 60
         _grace = min(max(_grace, 0), 3600)
 
+        try:
+            radio_scheduled_reboot_time = _parse_auto_update_hhmm(
+                row["radio_scheduled_reboot_time"], default="04:00"
+            )
+        except (KeyError, TypeError, IndexError):
+            radio_scheduled_reboot_time = "04:00"
+
         def _flag(column: str, default: bool = False) -> bool:
             try:
                 value = row[column]
@@ -551,6 +559,8 @@ class AppSettingsRepository:
             push_private_endpoints_grandfathered=_flag("push_private_endpoints_grandfathered"),
             push_private_endpoints_review=_flag("push_private_endpoints_review"),
             radio_offline_grace_s=_grace,
+            radio_scheduled_reboot_enabled=_flag("radio_scheduled_reboot_enabled"),
+            radio_scheduled_reboot_time=radio_scheduled_reboot_time,
             share_enabled=_flag("share_enabled"),
             store_online=_flag("store_online"),
             share_terms_version=_count("share_terms_version"),
@@ -607,6 +617,8 @@ class AppSettingsRepository:
         push_private_endpoints_grandfathered: bool | None = None,
         push_private_endpoints_review: bool | None = None,
         radio_offline_grace_s: int | None = None,
+        radio_scheduled_reboot_enabled: bool | None = None,
+        radio_scheduled_reboot_time: str | None = None,
         share_enabled: bool | None = None,
         store_online: bool | None = None,
         share_terms_accepted: bool | None = None,
@@ -758,6 +770,7 @@ class AppSettingsRepository:
             ("push_private_endpoints_review", push_private_endpoints_review),
             ("share_enabled", share_enabled),
             ("store_online", store_online),
+            ("radio_scheduled_reboot_enabled", radio_scheduled_reboot_enabled),
         ):
             if flag is not None:
                 updates.append(f"{column} = ?")
@@ -775,6 +788,10 @@ class AppSettingsRepository:
         if radio_offline_grace_s is not None:
             updates.append("radio_offline_grace_s = ?")
             params.append(min(max(int(radio_offline_grace_s), 0), 3600))
+
+        if radio_scheduled_reboot_time is not None:
+            updates.append("radio_scheduled_reboot_time = ?")
+            params.append(format_hhmm(*parse_hhmm(radio_scheduled_reboot_time)))
 
         for column, choice, allowed in (
             ("share_shorten_mode", share_shorten_mode, SHARE_SHORTEN_MODES),
@@ -844,6 +861,8 @@ class AppSettingsRepository:
         push_private_endpoints_grandfathered: bool | None = None,
         push_private_endpoints_review: bool | None = None,
         radio_offline_grace_s: int | None = None,
+        radio_scheduled_reboot_enabled: bool | None = None,
+        radio_scheduled_reboot_time: str | None = None,
         share_enabled: bool | None = None,
         store_online: bool | None = None,
         share_terms_accepted: bool | None = None,
@@ -899,6 +918,8 @@ class AppSettingsRepository:
                 push_private_endpoints_grandfathered=push_private_endpoints_grandfathered,
                 push_private_endpoints_review=push_private_endpoints_review,
                 radio_offline_grace_s=radio_offline_grace_s,
+                radio_scheduled_reboot_enabled=radio_scheduled_reboot_enabled,
+                radio_scheduled_reboot_time=radio_scheduled_reboot_time,
                 share_enabled=share_enabled,
                 store_online=store_online,
                 share_terms_accepted=share_terms_accepted,

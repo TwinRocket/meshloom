@@ -51,6 +51,7 @@ import { RadioBlePairing } from './RadioBlePairing';
 import { RadioFactoryReset } from './RadioFactoryReset';
 import { RadioFirmwareSettings } from './RadioFirmwareSettings';
 import { RadioWifiSettings } from './RadioWifiSettings';
+import { RadioScheduledRebootSettings } from './RadioScheduledRebootSettings';
 import { RadioSelfTelemetrySettings } from './RadioSelfTelemetrySettings';
 import { LazyBoundary } from '../LazyBoundary';
 
@@ -1468,7 +1469,9 @@ export function SettingsRadioSection({
           ? t(
               health?.reboot_reason === 'wifi_config'
                 ? 'settings.radio.rebootingWifiConfig'
-                : 'settings.radio.rebootingClockFix',
+                : health?.reboot_reason === 'scheduled'
+                  ? 'settings.radio.rebootingScheduled'
+                  : 'settings.radio.rebootingClockFix',
               {
                 info: health?.connection_info || t('settings.radio.radioNoun'),
               }
@@ -1540,7 +1543,9 @@ export function SettingsRadioSection({
             t(
               result.params?.reason === 'wifi_config'
                 ? 'settings.radio.rebootingReconnectRequestedWifiConfig'
-                : 'settings.radio.rebootingReconnectRequested'
+                : result.params?.reason === 'scheduled'
+                  ? 'settings.radio.rebootingReconnectRequestedScheduled'
+                  : 'settings.radio.rebootingReconnectRequested'
             )
           );
         } else {
@@ -1667,6 +1672,11 @@ export function SettingsRadioSection({
               </>
             ) : null}
             <RadioWorkaroundsPanel
+              appSettings={appSettings}
+              onSaveAppSettings={onSaveAppSettings}
+            />
+            <Separator />
+            <RadioScheduledRebootSettings
               appSettings={appSettings}
               onSaveAppSettings={onSaveAppSettings}
             />

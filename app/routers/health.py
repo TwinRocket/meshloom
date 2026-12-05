@@ -134,7 +134,7 @@ class HealthResponse(BaseModel):
     radio_initializing: bool = False
     radio_state: RadioHealthState = "disconnected"
     # Why Meshloom rebooted the radio, while radio_state is "rebooting".
-    reboot_reason: Literal["clock_sync", "wifi_config"] | None = None
+    reboot_reason: Literal["clock_sync", "wifi_config", "scheduled"] | None = None
     connection_info: str | None
     transport_configured: bool = False
     identity: RadioIdentityInfo | None = None

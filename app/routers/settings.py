@@ -56,6 +56,7 @@ from app.services.backup_crypto import (
 )
 from app.services.share import ShareError, share_is_effective, share_terms_current
 from app.services.share import community_on as share_community_on
+from app.services.update_window import format_hhmm, parse_hhmm
 from app.telemetry_interval import (
     DEFAULT_TELEMETRY_INTERVAL_HOURS,
     TELEMETRY_INTERVAL_OPTIONS_HOURS,
@@ -177,6 +178,17 @@ class AppSettingsUpdate(BaseModel):
             "Seconds the radio may stay unreachable before radio_offline is sent (0 = at once)"
         ),
     )
+    radio_scheduled_reboot_enabled: bool | None = Field(
+        default=None,
+        description=(
+            "Reboot the radio once a day at radio_scheduled_reboot_time (host local "
+            "time). Only while the radio is connected"
+        ),
+    )
+    radio_scheduled_reboot_time: str | None = Field(
+        default=None,
+        description="Host local HH:MM of the scheduled daily radio reboot",
+    )
     share_enabled: bool | None = Field(
         default=None,
         description=(
@@ -261,6 +273,11 @@ class AppSettingsUpdate(BaseModel):
     @classmethod
     def _normalize_allowed_origins(cls, value: list[str] | None) -> list[str] | None:
         return None if value is None else normalize_origins(value)
+
+    @field_validator("radio_scheduled_reboot_time")
+    @classmethod
+    def _normalize_reboot_time(cls, value: str | None) -> str | None:
+        return None if value is None else format_hhmm(*parse_hhmm(value))
 
 
 class BlockKeyRequest(BaseModel):
@@ -585,6 +602,11 @@ async def update_settings(
     if update.radio_offline_grace_s is not None:
         logger.info("Updating radio_offline_grace_s to %s", update.radio_offline_grace_s)
         kwargs["radio_offline_grace_s"] = update.radio_offline_grace_s
+    for field in ("radio_scheduled_reboot_enabled", "radio_scheduled_reboot_time"):
+        value = getattr(update, field)
+        if value is not None:
+            logger.info("Updating %s to %s", field, value)
+            kwargs[field] = value
     if update.share_enabled is not None:
         logger.info("Updating share_enabled to %s", update.share_enabled)
         kwargs["share_enabled"] = update.share_enabled

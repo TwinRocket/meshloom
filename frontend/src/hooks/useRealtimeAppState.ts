@@ -215,13 +215,15 @@ export function useRealtimeAppState({
             if (nextRadioState === 'paused') {
               toast.success(i18n.t('toast.radioPaused'));
             } else if (nextRadioState === 'rebooting') {
-              // Meshloom rebooted the radio itself (clock fix, Wi-Fi change): not a
+              // Meshloom rebooted the radio itself (clock fix, Wi-Fi change, daily reboot): not a
               // failure. Same id as the identity modal's toast, so the two never stack.
               toast.info(
                 i18n.t(
                   data.reboot_reason === 'wifi_config'
                     ? 'toast.radioRebootingWifiConfig'
-                    : 'toast.radioRebooting'
+                    : data.reboot_reason === 'scheduled'
+                      ? 'toast.radioRebootingScheduled'
+                      : 'toast.radioRebooting'
                 ),
                 {
                   id: RADIO_REBOOTING_TOAST_ID,

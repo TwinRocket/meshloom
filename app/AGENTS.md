@@ -848,6 +848,8 @@ run as root).
   columns later migrations drop) and are equal only once the migrations have run
   (`tests/test_migrations/test_migration_101.py` compares the results).
   Model, repository and rules: `docs/dev/auth.md`.
+- Migration 147 adds `app_settings.radio_scheduled_reboot_enabled` (0) and
+  `radio_scheduled_reboot_time` (`'04:00'`), both in `V1_SETTING_COLUMNS`.
 - Migration 146 drops `auth_settings.setup_code_hash`: there is no installation code any more
   (`app/auth/first_run.py`).
 - Migration 145 (MSHL-459) adds `channel_slot_clears_pending` (keys of deleted channels
@@ -1092,9 +1094,14 @@ run as root).
 - Whoever triggered that reboot (setup, the periodic sync, `PATCH /radio/config`),
   `RadioManager.note_expected_reboot(reason)` records it for
   `EXPECTED_REBOOT_GRACE_SECONDS` (90 s). Reasons (`ExpectedRebootReason`,
-  `services/radio_lifecycle.py`): `clock_sync` (the clock fix) and `wifi_config`
+  `services/radio_lifecycle.py`): `clock_sync` (the clock fix), `wifi_config`
   (a reboot that applies Wi-Fi settings, sent only by the Wi-Fi routes, see
-  "Wi-Fi"). The user-initiated `POST /radio/reboot` records none. While it runs,
+  "Wi-Fi") and `scheduled` (the optional daily reboot of
+  `services/radio_scheduled_reboot.py`, off by default: `radio_scheduled_reboot_enabled`
+  and `radio_scheduled_reboot_time`, host local `HH:MM` through
+  `update_window.local_wall_clock`; a 30 s loop, due for 10 min after the minute, once
+  per local day, sent under `radio_operation` only while connected, set up, wanted and
+  no other planned reboot runs). The user-initiated `POST /radio/reboot` records none. While it runs,
   health says `radio_state: "rebooting"` with `reboot_reason` (the frontend picks
   its copy from it), reconnect failures are not broadcast, `POST /radio/reconnect`
   (and `POST /radio/reboot` while disconnected) answers 200 `pending` with

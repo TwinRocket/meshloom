@@ -87,6 +87,11 @@ def _local_wall_clock(day: datetime, hour: int, minute: int) -> datetime:
     return max(first, second)  # spring gap: the first instant after the gap
 
 
+def local_wall_clock(day: datetime, hour: int, minute: int) -> datetime:
+    """Public form of ``_local_wall_clock`` (the scheduled radio reboot uses it)."""
+    return _local_wall_clock(day, hour, minute)
+
+
 def _clock_minutes(hour: int, minute: int) -> int:
     return hour * 60 + minute
 

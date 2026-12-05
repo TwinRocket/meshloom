@@ -123,6 +123,14 @@ Si la liste est vide, la radio ne signale aucun réglage. Un firmware très anci
 
 Le groupe **Contournements** du même onglet rassemble les correctifs cités sur cette page et **Corriger une horloge radio bloquée dans le futur**, le seul activé par défaut (voir [Dépannage](/docs/deep/troubleshooting/#lhorloge-de-la-radio-est-bloquée-dans-le-futur)).
 
+## Redémarrage quotidien
+
+**Redémarrage quotidien**, dans l’onglet **Avancé** de **Réglages → Radio**, redémarre la radio une fois par jour à l’heure choisie (04:00 par défaut). Il est désactivé par défaut. Il peut aider une radio, souvent en Wi-Fi, qui ne répond plus après quelques jours de fonctionnement.
+
+L’heure est l’heure locale de la machine qui fait tourner Meshloom, changement d’heure compris. Meshloom n’envoie le redémarrage que s’il est connecté à la radio, puis se reconnecte tout seul : aucune notification « radio hors ligne » n’est envoyée pour lui. Une heure manquée parce que la radio était absente, occupée ou que Meshloom était arrêté est sautée jusqu’au lendemain.
+
+Le redémarrage quotidien prévient, il ne guérit pas. Une radio déjà sortie du réseau ne peut pas le recevoir : éteignez-la puis rallumez-la. En Wi-Fi, réservez l’adresse de la radio dans votre routeur (réservation DHCP) pour qu’elle garde la même adresse après un redémarrage, et évitez une heure juste après la maintenance nocturne du routeur.
+
 ## Capteurs de la radio
 
 Sous les réglages du firmware, **Capteurs de la radio** montre ce que la radio signale d’elle-même : la tension de sa batterie, la température du microcontrôleur si la carte a un capteur, et la position GPS quand le GPS est activé. Le stockage utilisé sur la radio s’affiche aussi, en Ko utilisés / total avec un pourcentage, quand la radio le signale. Les valeurs sont lues à l’ouverture de l’onglet ; **Actualiser** les relit.

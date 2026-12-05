@@ -1755,6 +1755,18 @@ class AppSettings(BaseModel):
             "connect and loaded on demand"
         ),
     )
+    radio_scheduled_reboot_enabled: bool = Field(
+        default=False,
+        description=(
+            "Reboot the radio once a day at radio_scheduled_reboot_time (host local "
+            "time), as a planned reboot: reconnect errors stay quiet and setup runs "
+            "again. Only while the radio is connected; a missed time is skipped"
+        ),
+    )
+    radio_scheduled_reboot_time: str = Field(
+        default="04:00",
+        description="Host local HH:MM of the scheduled daily radio reboot",
+    )
     push_allow_private_endpoints: bool = Field(
         default=False,
         description=(
