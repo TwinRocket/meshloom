@@ -993,9 +993,15 @@ def test_units_pass_systemd_analyze_verify(tmp_path: Path) -> None:
     result = subprocess.run(
         ["systemd-analyze", "verify", *paths], capture_output=True, text=True, check=False
     )
+    # Warnings about the host's own units (a newer systemd on the CI image flags
+    # options of stock units it loads as dependencies) are not ours.
+    host_units = ("/usr/lib/systemd/", "/lib/systemd/", "/etc/systemd/", "/run/systemd/")
     problems = [
         line
         for line in (result.stdout + result.stderr).splitlines()
-        if line.strip() and "docker.service" not in line and "network-online" not in line
+        if line.strip()
+        and "docker.service" not in line
+        and "network-online" not in line
+        and not line.startswith(host_units)
     ]
     assert problems == [], problems
