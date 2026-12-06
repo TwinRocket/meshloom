@@ -510,10 +510,11 @@ export function NeighborsPane({
               recenterToken={recenterToken}
               className={cn(
                 'overflow-hidden rounded border border-border',
-                // The dashboard column has no definite height, so flex-1 alone
-                // resolved to zero and the map rendered 0px tall. Give it a real
-                // height until it is expanded, where the parent does have one.
-                expanded ? 'min-h-0 flex-1' : 'h-72 sm:h-96'
+                // Fill the pane: on a wide dashboard the grid stretches this column
+                // to the height of the left one, and a fixed height left the rest of
+                // the pane empty. In the single column the height is not definite and
+                // flex-1 alone resolved to zero, so the min-height keeps a real map.
+                expanded ? 'min-h-0 flex-1' : 'min-h-72 flex-1 sm:min-h-96'
               )}
             />
           </LazyBoundary>
