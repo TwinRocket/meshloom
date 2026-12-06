@@ -1,8 +1,18 @@
 ## [Unreleased]
 
+---
+
+## [5.0.0-rc.8] - 2026-12-06
+
+Eighth release candidate of Meshloom 5.0. It fixes the Neighbors map of the repeater view. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new.
+
 ### Fixed
 
 - **Repeater view: the Neighbors map fills its pane.** On a wide screen the map took only the top of the Neighbors pane and left the rest empty. It now fills the pane, and keeps its usual height on a narrow screen.
+
+### Français
+
+Huitième version candidate de Meshloom 5.0. Elle corrige la carte des voisins de la vue répéteur. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés.
 
 #### Corrections
 
