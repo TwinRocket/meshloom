@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Repeater view: the Neighbors map fills its pane.** On a wide screen the map took only the top of the Neighbors pane and left the rest empty. It now fills the pane, and keeps its usual height on a narrow screen.
+
+#### Corrections
+
+- **Vue répéteur : la carte des voisins remplit son panneau.** Sur un écran large, la carte n'occupait que le haut du panneau Voisins et laissait le reste vide. Elle remplit maintenant le panneau, et garde sa hauteur habituelle sur un écran étroit.
+
 ---
 
 ## [5.0.0-rc.7] - 2026-12-06
