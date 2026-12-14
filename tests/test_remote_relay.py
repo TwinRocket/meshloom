@@ -6,7 +6,8 @@ handshake (JWT, protocol header, HELLO with the plugins and the gate), relayed H
 (GET, POST, chunked bodies and credits, batching, 204, CANCEL) and WebSocket
 sessions, the scope a relayed request gets (visitor IP, https, ``via = relay``, the
 forwarding and relay headers dropped), the pass check, protocol errors, and the
-close-code policy (4001, 4003, 4004, 4005, 4009, 4010, 1013). ``TestRealApp`` sends
+close-code policy (4001, 4003, 4004, 4005, 4009, 4010, 1013, 1008) and the CONTROL
+budget (32 per message, 120 a minute across reconnects). ``TestRealApp`` sends
 through the real app: no trusted network or login-free LAN whatever the frame's
 ``client_ip``, a ``__Host-`` session cookie at login, ``GET /api/auth/session`` with
 ``via = relay``, ``X-Forwarded-Host`` ignored, login delays and audit rows keyed by the
@@ -591,6 +592,12 @@ class TestCloseCodes:
         await env.fake.connection()
         assert len(env.fake.attempts) == 3
 
+    async def test_1008_control_flood_backs_off_and_reconnects(self, env):
+        await self._run(env, [(1008, "control_flood")])
+        await env.fake.connection()
+        await _until(lambda: remote.link_status() == remote_relay.CONNECTED)
+        assert len(env.fake.attempts) == 2
+
     async def test_4003_registers_again_then_gives_up(self, env, monkeypatch):
         Dns(monkeypatch, {remote.RELAY_HOST: [PUBLIC_IP]})
         recorder = Recorder(
@@ -626,6 +633,100 @@ class TestCloseCodes:
         await self._run(env, [(4003, "instance_unknown")])
         await env.fake.connection()
         await _until(lambda: remote.link_status() == remote_relay.CONNECTED)
+
+
+class _RecordingWs:
+    def __init__(self) -> None:
+        self.sent: list[bytes] = []
+
+    async def send(self, data: bytes) -> None:
+        self.sent.append(data)
+
+
+def _controls(message: bytes) -> int:
+    return sum(f.type == rf.CONTROL for f in rf.decode_message(message).frames)
+
+
+class TestControlBudget:
+    """CONTROL from the instance stays under the relay's caps (1008 ``control_flood``)."""
+
+    async def test_one_message_never_carries_more_than_32_control_frames(self):
+        ws = _RecordingWs()
+        link = remote_relay.RelayLink(ws, EchoApp())
+        sent = await asyncio.gather(*(link.send_control({"op": "gate", "n": i}) for i in range(70)))
+        assert all(sent)
+        await asyncio.sleep(remote_relay.BATCH_WINDOW_S * 3)
+        assert [_controls(m) for m in ws.sent] == [32, 32, 6]
+        frames = [f.json()["n"] for m in ws.sent for f in rf.decode_message(m).frames]
+        assert frames == list(range(70))
+
+    async def test_other_frames_still_share_the_batch(self):
+        ws = _RecordingWs()
+        link = remote_relay.RelayLink(ws, EchoApp())
+        for i in range(32):
+            await link.send_control({"op": "gate", "n": i})
+        await link.emit(rf.encode_frame(rf.CREDIT, 1, 0, rf.credit_payload(1)))
+        await link.send_control({"op": "gate", "n": 32})
+        await asyncio.sleep(remote_relay.BATCH_WINDOW_S * 3)
+        assert [_controls(m) for m in ws.sent] == [32, 1]
+        assert len(rf.decode_message(ws.sent[0]).frames) == 33
+
+    async def test_past_120_a_minute_the_next_frame_waits_for_a_slot(self, caplog):
+        now = [1000.0]
+        waits: list[float] = []
+
+        async def sleep(delay: float) -> None:
+            waits.append(delay)
+            now[0] += delay
+
+        budget = remote_relay.reset_control_budget_for_tests(
+            remote_relay.ControlBudget(clock=lambda: now[0], sleep=sleep)
+        )
+        ws = _RecordingWs()
+        link = remote_relay.RelayLink(ws, EchoApp())
+        for i in range(120):
+            assert await link.send_control({"op": "gate", "n": i})
+            now[0] += 0.1
+        assert waits == []
+        assert await link.send_control({"op": "gate", "n": 120})
+        assert waits and now[0] >= 1000.0 + remote_relay.CONTROL_WINDOW_S
+        assert "sending more slowly" in caplog.text
+        # Never more than 120 in any window, the waiting one included.
+        stamps = list(budget.sent)
+        assert all(
+            sum(1 for t in stamps if s <= t < s + remote_relay.CONTROL_WINDOW_S) <= 120
+            for s in stamps
+        )
+
+    async def test_a_waiting_frame_gives_up_when_the_link_closes(self):
+        now = [0.0]
+        link = remote_relay.RelayLink(_RecordingWs(), EchoApp())
+
+        async def sleep(delay: float) -> None:
+            link.closed = True
+
+        budget = remote_relay.reset_control_budget_for_tests(
+            remote_relay.ControlBudget(clock=lambda: now[0], sleep=sleep)
+        )
+        budget.sent.extend([0.0] * remote_relay.CONTROL_PER_MINUTE_MAX)
+        assert await link.send_control({"op": "gate"}) is False
+
+    async def test_too_many_waiting_drops_with_a_warning(self, caplog):
+        budget = remote_relay.reset_control_budget_for_tests()
+        budget.sent.extend([budget.clock()] * remote_relay.CONTROL_PER_MINUTE_MAX)
+        budget.waiting = remote_relay.CONTROL_WAITERS_MAX
+        link = remote_relay.RelayLink(_RecordingWs(), EchoApp())
+        assert await link.send_control({"op": "access_deny"}) is False
+        assert "CONTROL access_deny dropped" in caplog.text
+
+    async def test_the_budget_outlives_a_reconnect(self):
+        budget = remote_relay.reset_control_budget_for_tests()
+        first = remote_relay.RelayLink(_RecordingWs(), EchoApp())
+        await first.send_control({"op": "gate"})
+        first.closed = True
+        second = remote_relay.RelayLink(_RecordingWs(), EchoApp())
+        await second.send_control({"op": "gate"})
+        assert len(budget.sent) == 2
 
 
 class TestRealApp:

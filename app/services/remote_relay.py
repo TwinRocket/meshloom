@@ -34,13 +34,20 @@
   bodies and messages cut at ``max_chunk``. Outbound frames are batched over a 50 ms
   window into one message (at most 1 MiB); a final ``RESP_HEAD``, ``WS_ACCEPT``,
   ``CANCEL`` and ``WS_CLOSE`` flush at once.
+- **CONTROL budget.** The relay closes ``1008 control_flood`` above 32 CONTROL frames in
+  one message or 120 within a minute, a reconnect included. A batch flushes before its
+  33rd CONTROL frame, and ``send_control`` waits for a free slot in a sliding window of
+  120 frames per 61 s (the extra second covers the batch window and jitter) shared by
+  every connection. A wait keeps the frame (a ``gate`` revocation or an access answer
+  must not be lost) and slows a sender stuck in a loop; past 120 senders already waiting,
+  the frame is dropped with a warning and ``send_control`` answers False.
 - **Close codes.** 4001 mints a new token and reconnects (backoff if it repeats);
   4003 registers again and reconnects once, then ``not_registered``; 4004
   ``quota_exceeded`` when that is the close reason, else ``paused`` (retry after 15 to
   20 min either way); 4005 reconnects once, then ``replaced``, the count starting again
   after a connection that lasted 15 min; 4009 ``banned`` and 4010 ``update_required``
   stop; 1013 and unknown 4xxx
-  ``relay_paused`` (5 to 15 min); anything else is an exponential backoff from 1 s to
+  ``relay_paused`` (5 to 15 min); anything else (``1008 control_flood`` included) is an exponential backoff from 1 s to
   5 min with full jitter, reset after 60 s connected. A stopped state stays until
   Remote changes (enable, disable, register, rotate, restore) or Community is turned on
   or off, which restarts the loop.
@@ -57,7 +64,7 @@ import logging
 import random
 import re
 import time
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -97,6 +104,12 @@ RELAY_PAUSED_RETRY_S = (5 * 60.0, 15 * 60.0)
 RATE_LIMITED_MAX_S = 15 * 60.0
 
 WANTED_LIMITS = {"max_streams": 64, "max_chunk": 262144, "initial_credit": 1048576}
+
+# CONTROL from the instance (contract ``control_per_message_max``, ``control_per_minute_max``).
+CONTROL_PER_MESSAGE_MAX = 32
+CONTROL_PER_MINUTE_MAX = 120
+CONTROL_WINDOW_S = 61.0
+CONTROL_WAITERS_MAX = CONTROL_PER_MINUTE_MAX
 
 # link_status values (GET /api/remote), for the settings UI (MSHL-82).
 CONNECTING = "connecting"
@@ -838,6 +851,66 @@ class LinkClosed(Exception):
     """The relay connection is gone; the stream ends."""
 
 
+class ControlBudget:
+    """The CONTROL frames sent over the last ``CONTROL_WINDOW_S``, across reconnects (the
+    relay carries its count over them). ``acquire`` takes a slot, waiting for one when the
+    window is full; it gives up when the link closes or too many senders already wait."""
+
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Any] = asyncio.sleep,
+    ) -> None:
+        self.clock = clock
+        self.sleep = sleep
+        self.sent: deque[float] = deque()
+        self.waiting = 0
+        self.throttled = False
+
+    def _prune(self, now: float) -> None:
+        while self.sent and now - self.sent[0] >= CONTROL_WINDOW_S:
+            self.sent.popleft()
+
+    async def acquire(self, closed: Callable[[], bool], op: Any) -> bool:
+        now = self.clock()
+        self._prune(now)
+        if len(self.sent) < CONTROL_PER_MINUTE_MAX and not self.waiting:
+            self.sent.append(now)
+            self.throttled = False
+            return True
+        if self.waiting >= CONTROL_WAITERS_MAX:
+            logger.warning("Remote relay: CONTROL %s dropped, too many waiting to be sent", op)
+            return False
+        if not self.throttled:
+            self.throttled = True
+            logger.warning(
+                "Remote relay: over %d CONTROL frames a minute, sending more slowly",
+                CONTROL_PER_MINUTE_MAX,
+            )
+        self.waiting += 1
+        try:
+            while True:
+                if closed():
+                    return False
+                now = self.clock()
+                self._prune(now)
+                if len(self.sent) < CONTROL_PER_MINUTE_MAX:
+                    self.sent.append(now)
+                    return True
+                await self.sleep(max(self.sent[0] + CONTROL_WINDOW_S - now, 0.01))
+        finally:
+            self.waiting -= 1
+
+
+_control_budget = ControlBudget()
+
+
+def reset_control_budget_for_tests(budget: ControlBudget | None = None) -> ControlBudget:
+    global _control_budget
+    _control_budget = budget or ControlBudget()
+    return _control_budget
+
+
 class RelayLink:
     """One relay connection: HELLO, the stream table, batching, CONTROL ops."""
 
@@ -854,6 +927,7 @@ class RelayLink:
         self.closed = False
         self._out: list[bytes] = []
         self._out_size = 0
+        self._out_controls = 0
         self._out_lock = asyncio.Lock()
         self._timer: asyncio.TimerHandle | None = None
 
@@ -868,15 +942,21 @@ class RelayLink:
 
     # ---- outbound
 
-    async def emit(self, frame: bytes, *, urgent: bool = False) -> None:
-        """Queue one frame for the next batch; ``urgent`` flushes at once."""
+    async def emit(self, frame: bytes, *, urgent: bool = False, control: bool = False) -> None:
+        """Queue one frame for the next batch; ``urgent`` flushes at once. A ``control``
+        frame never makes a batch carry more than ``CONTROL_PER_MESSAGE_MAX`` of them."""
         if self.closed:
             raise LinkClosed
         async with self._out_lock:
-            if self._out and self._out_size + len(frame) > rf.MAX_MESSAGE_BYTES:
+            if self._out and (
+                self._out_size + len(frame) > rf.MAX_MESSAGE_BYTES
+                or (control and self._out_controls >= CONTROL_PER_MESSAGE_MAX)
+            ):
                 await self._flush_locked()
             self._out.append(frame)
             self._out_size += len(frame)
+            if control:
+                self._out_controls += 1
             if urgent:
                 await self._flush_locked()
             elif self._timer is None:
@@ -898,7 +978,7 @@ class RelayLink:
         if not self._out:
             return
         data = b"".join(self._out)
-        self._out, self._out_size = [], 0
+        self._out, self._out_size, self._out_controls = [], 0, 0
         try:
             await self.ws.send(data)
         except Exception as exc:
@@ -906,9 +986,14 @@ class RelayLink:
             raise LinkClosed from exc
 
     async def send_control(self, frame: dict[str, Any]) -> bool:
-        """The CONTROL sender handed to ``remote.set_relay_link``."""
+        """The CONTROL sender handed to ``remote.set_relay_link``, within the relay's
+        CONTROL budget (``ControlBudget``)."""
+        if self.closed:
+            return False
+        if not await _control_budget.acquire(lambda: self.closed, frame.get("op")):
+            return False
         try:
-            await self.emit(rf.encode_json(rf.CONTROL, 0, frame))
+            await self.emit(rf.encode_json(rf.CONTROL, 0, frame), control=True)
         except LinkClosed:
             return False
         return True
