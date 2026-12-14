@@ -96,7 +96,7 @@ them aligned, so check both when you edit one).
 - **Passwords** are hashed with argon2id through PyNaCl (`nacl.pwhash.argon2id`,
   libsodium) at the INTERACTIVE level, `OPSLIMIT_INTERACTIVE` /
   `MEMLIMIT_INTERACTIVE` (2 passes, 64 MiB), set in one constant,
-  `passwords.PARAMS` (lead decision on review: the targets include 512 MB
+  `passwords.PARAMS` (decided during review: the targets include 512 MB
   Raspberry Pi boards, and the login path's semaphore of 2 caps the peak at
   about 128 MiB; MODERATE would be 256 MiB per call, 512 MiB at peak, reachable
   without authentication). The stored value is libsodium's encoded string,
@@ -824,7 +824,7 @@ The frontend mirrors the role table in `frontend/src/auth/capabilities.ts` and h
 ## API and device tokens
 
 One token per device or script (a phone app, a Home Assistant sensor, the
-kiosk screen), revocable alone, attached to a local account . Code: `app/auth/providers/token.py` (rules in its header),
+kiosk screen), revocable alone, attached to a local account. Code: `app/auth/providers/token.py` (rules in its header),
 `app/routers/auth_tokens.py` (routes above), `ApiTokenRepository`
 (`app/repository/auth.py`), table `api_tokens` (migration 108,
 `docs/dev/database.md`).
@@ -916,7 +916,7 @@ before it ("Login delays").
 
 ## Login delays
 
-`app/auth/ratelimit.py` . `POST /api/auth/login`
+`app/auth/ratelimit.py`. `POST /api/auth/login`
 calls `login_limiter.check(ip, username)` before any password work, then
 `record_failure()` or `record_success()`. A refused attempt answers 429
 `auth_rate_limited` with `params.retry_after` and `Retry-After` (whole
@@ -1708,8 +1708,7 @@ header, strict `Host`) with loopback allowed, and any error answers false.
 
 ### Kiosk device token
 
-The launcher never signs in through a trusted-network rule (lead decision
-2026-10-17: no `127.0.0.1 → kiosk` seed). Code: `app/services/kiosk.py` (rules
+The launcher never signs in through a trusted-network rule (no `127.0.0.1 → kiosk` seed). Code: `app/services/kiosk.py` (rules
 in its header), `app/routers/auth_kiosk.py`, `pkg/rpi/meshloom-kiosk`,
 `pkg/nfpm/postinstall.sh` (`provision_kiosk_token_dir`).
 

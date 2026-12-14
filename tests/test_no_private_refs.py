@@ -26,14 +26,16 @@ FORBIDDEN = re.compile(
         (
             "MSHL" + r"-[0-9]",  # tracker keys
             r"\bTR" + r"-[0-9]+\b",  # tracker keys of the previous tracker
-            "mini" + "node",
-            "pma" + "cri",
+            # names, in any case
+            "(?i:mini" + "node)",
+            "(?i:pma" + "cri)",
             r"192\.168" + r"\.42\.",
-            "meshloom" + "-next",
-            "meshloom-(?:" + "|".join(_PRIVATE_REPOS) + ")",
-            "mesh" + "enger",
+            "(?i:meshloom" + "-next)",
+            "(?i:meshloom-(?:" + "|".join(_PRIVATE_REPOS) + "))",
+            "(?i:mesh" + "enger)",
             # task and decision ids of the private planning documents
-            "[Cc]ad" + "rage",
+            # the design document cited by section or id; the plain French word stays usable
+            r"(?i:cad" + r"rage)(?: §| [A-Z]?[0-9])",
             r"\bQ-[A-Z]+" + r"[0-9]+\b",
             r"\b(?:Store|Access|Feed|Links|Notifications|Remote) " + r"T[0-9]+[a-z]?\b",
         )

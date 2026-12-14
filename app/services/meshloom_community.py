@@ -1601,7 +1601,7 @@ def classify_auth_rejection(
 ) -> tuple[str, int | None]:
     """Map a Community 401 body to ``(reason, skew_seconds)``.
 
-    Contract (community docs/contracts/errors.md): ``{"detail": str, "code": str,
+    Contract (the Community API contract, errors.md): ``{"detail": str, "code": str,
     "server_time": int}``; only ``code`` is stable. ``reason`` is ``clock_skew``
     when the local clock is off (``code == "clock_skew"``, or ``server_time`` is
     more than 60 s away from ours), else the server ``code`` (``unknown`` when an

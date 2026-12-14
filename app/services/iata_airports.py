@@ -27,10 +27,10 @@ from typing import NamedTuple
 logger = logging.getLogger(__name__)
 
 AIRPORTS_FILE = Path(__file__).resolve().parent.parent / "data" / "iata_airports.json"
-# Community's PLACEHOLDER_IATAS (api/iata.py). AAA is also a real airport of the snapshot.
+# Community's placeholder codes. AAA is also a real airport of the snapshot.
 PLACEHOLDER_IATAS = frozenset({"XXX", "LOC", "AAA"})
 METRO_AREA = "metro_area"
-# Community's NOT_SUGGESTED_KINDS (api/iata_suggest.py).
+# The kinds Community never suggests.
 NOT_SUGGESTED_KINDS = frozenset({"heliport", "seaplane_base", METRO_AREA})
 _EARTH_RADIUS_KM = 6371.0
 

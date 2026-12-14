@@ -22,7 +22,7 @@ passes this instance signs (``app/services/remote_passes.py``).
   the Community attestation of the Remote key (``app/services/community_attestation.py``,
   audience ``remote``), on every registration: enable, rotation and the relay client's
   re-registration after a close ``4003``. Without one it is still sent (the relay's grace
-  for keys registered before 2026-11-10); a relay that asks for one gets the Community
+  for keys registered before the relay required one); a relay that asks for one gets the Community
   reason as the error (``remote_radio_not_heard``, ``remote_community_opted_out``,
   ``remote_community_banned``, ``remote_attestation_unavailable``). A refused one is
   renewed once and the registration retried once (then, for an instance already

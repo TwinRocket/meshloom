@@ -897,7 +897,7 @@ A refusal that still happens must not end on an error screen:
 
 ### UI copy
 
-Owner rule : the interface says what a beginner needs and
+Owner rule: the interface says what a beginner needs and
 nothing more. Facts for the curious go to the user docs (`docs/user/{en,fr}/`,
 technical and operational) or to the terms and privacy policy (legal). Apply it to
 every new or edited string:

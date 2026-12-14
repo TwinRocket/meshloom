@@ -523,7 +523,7 @@ async def test_a_restored_sqlite_snapshot_fires_the_hook_once(test_db, tmp_path,
             assert await cursor.fetchone() is None
 
 
-# -- versions, transactions, sensitivity (lead review) -------------------------
+# -- versions, transactions, sensitivity -------------------------------------
 
 
 async def _rows(database) -> list[str]:

@@ -87,7 +87,7 @@ def _notification_reveals_direct_message(data: Any) -> bool:
 
     ``message.dm``, any event whose ``conversation_type`` is ``PRIV``, a
     ``message.mention`` outside a Public or ``#`` channel (a private-key
-    channel, Access decision 2026-10-17), any other ``message.*`` that is not
+    channel), any other ``message.*`` that is not
     ``CHAN`` and any event with a ``conversation_key`` that is not a ``CHAN``
     one. Channel events are not filtered by mute state.
     """
