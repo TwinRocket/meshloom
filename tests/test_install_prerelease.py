@@ -434,6 +434,7 @@ def test_the_summary_tells_to_copy_the_data_first_in_both_languages() -> None:
         "prerelease_armhf",
         "prerelease_no_package",
         "prerelease_image_failed",
+        "major_below",
     ):
         assert f"en:{key})" in text
         assert f"fr:{key})" in text
@@ -487,6 +488,12 @@ def test_version_gt(a: str, b: str, greater: bool) -> None:
         ("", "4.18.2", "4.18.2", ""),
         ("", "4.18.1", "4.18.2", ""),
         ("", "4.18.2", "4.18.1", ""),
+        ("", "5.0.0", "4.18.3", "major_below"),
+        ("", "5.0.1", "4.18.3", "major_below"),
+        ("", "6.0.0", "5.2.0", "major_below"),
+        ("", "5.0.1", "5.0.0", ""),
+        ("", "5.0.0", "5.0.0", ""),
+        ("", "4.18.3", "5.0.0", ""),
         ("", "", "4.18.2", ""),
         ("5.0.0-rc.1", "5.0.0-rc.2", "5.0.0-rc.1", "prerelease_older"),
         ("5.0.0-rc.1", "5.0.0", "5.0.0-rc.1", "prerelease_older"),

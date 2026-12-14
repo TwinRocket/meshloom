@@ -127,6 +127,8 @@ t() {
         fr:prerelease_above) echo "Cette machine fait tourner la pré-version $1, plus récente que la $2. Rien n'a été modifié. Pour revenir en arrière : $3" ;;
         en:prerelease_older) echo "This machine runs $1, newer than the pre-release $2. Nothing was changed." ;;
         fr:prerelease_older) echo "Cette machine fait tourner la $1, plus récente que la pré-version $2. Rien n'a été modifié." ;;
+        en:major_below) echo "This machine runs $1, and $2 cannot start on its database. Nothing was changed. See how to go back: https://meshloom.app/en/docs/deep/install-paths/#going-back-to-an-older-version" ;;
+        fr:major_below) echo "Cette machine fait tourner la $1, et la $2 ne peut pas démarrer sur sa base. Rien n'a été modifié. Pour revenir en arrière : https://meshloom.app/docs/deep/install-paths/#revenir-à-une-version-plus-ancienne" ;;
         en:prerelease_armhf) echo "Pre-releases have no 32-bit package, so nothing was changed here. Docker can run them: $1" ;;
         fr:prerelease_armhf) echo "Les pré-versions n'ont pas de paquet 32 bits : rien n'a été modifié ici. Docker peut les faire tourner : $1" ;;
         en:prerelease_no_package) echo "Pre-releases come as apt or dnf packages, or with Docker, so nothing was changed here: $1" ;;
@@ -2794,8 +2796,8 @@ prerelease_docs_url() {
     printf '%s/docs/%s' "$NEXT_URL" "$ML_LANG"
 }
 
-# An older version must not start on a database an rc migrated: stop before writing anything.
-# A stable above stable (a moved `latest`) is left alone, as it always was.
+# An older version must not start on a database an rc or a newer major migrated: stop before
+# writing anything. A stable above stable of the same major (a moved `latest`) is left alone.
 refuse_going_below_a_prerelease() {
     # Only versions can be compared: an `edge` image or a source install's tag is left alone.
     [[ "$INSTALLED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || return 0
@@ -2811,6 +2813,11 @@ refuse_going_below_a_prerelease() {
             exit 1
             ;;
     esac
+    # 5.0 migrates the database for good: a 4.18 (a `latest` moved back) would start on it.
+    if [ "${INSTALLED_VERSION%%.*}" -gt "${TARGET_VERSION%%.*}" ]; then
+        ui_err "$(t major_below "$INSTALLED_VERSION" "$TARGET_VERSION")"
+        exit 1
+    fi
 }
 
 # Can this machine run a pre-release? Nothing is written yet.

@@ -16,13 +16,13 @@ rotation steps are in `pkg/keys/README.md`.
 
 ## Branches
 
-- `main` is the 4.18.x line: hotfixes, CI, docs. Releases are cut from it
-  (below) and it publishes the `:edge` image.
+- `main` is the stable line (4.18.x until the 5.0.0 cut, then 5.0.x): hotfixes,
+  CI, docs. Releases are cut from it (below) and it publishes the `:edge` image.
 - `preversion-5` is the 5.0.0 integration branch: 5.0.0 PRs branch off it and
   target it, under the same rules as `main` (PR, the three required checks,
-  merge commit only). It publishes the `:next` image. At the 5.0.0 cut it
-  merges into `main` and is deleted. No stable release is ever cut from it, only
-  release candidates (below).
+  merge commit only). It publishes the `:next` image. At the 5.0.0 cut it is
+  squash-merged into `main` and deleted ("Cutting 5.0.0"). No stable release is ever
+  cut from it, only release candidates (below).
 - `forward-merge.yml` keeps `preversion-5` up to date: every push to `main`
   that `preversion-5` does not already contain (compare API) reaches it through
   a PR `main → preversion-5`. The job opens it with `GITHUB_TOKEN`, or reuses
@@ -202,18 +202,29 @@ takes everything from the line starting `## [X.Y.Z-rc.N]` up to the next `## [`.
   resolve a relative path, and the site is not rebuilt for an rc.
 - `publish.sh` leaves an existing section as it is, date included: fix the date before
   running it. The section may already be committed.
-- `## [Unreleased]` stays on top for what lands next. `rc.2` gets its own section, and the
-  final `X.Y.Z` gets a rewritten one, without the pre-release parts.
-- 5.0.0-rc.1's section replaced the development log of the cycle. That log, per feature,
-  is `CHANGELOG.md` at commit `3003b5511ef5450762fa3369ddc00637f922b066`: not revised, so
-  some entries were superseded later. Check any of it against the code.
+- `## [Unreleased]` stays on top for what lands next. Each rc gets its own section while
+  the cycle runs. For the final, the rc sections are removed from `CHANGELOG.md` and
+  replaced by one rewritten `X.Y.Z` section, without the pre-release parts (done for
+  5.0.0). The rc notes stay in git history, in the `CHANGELOG.md` of the rc commits. The
+  5.0.0 rc releases and tags are deleted after the final ("Cutting 5.0.0", step 8); the
+  commits then stay reachable through the pull request refs.
+- `create_github_release.sh` runs only on the commit an existing tag points at, where
+  `CHANGELOG.md` still has that rc's section. Once the 5.0.0 rc tags are deleted
+  (step 8), an old rc cannot be re-published.
+- The 5.0 cycle's development log, per feature, is no longer in the file: 5.0.0-rc.1's
+  section replaced it, and that section was removed in turn. Read it in `CHANGELOG.md` at
+  commit `3003b5511ef5450762fa3369ddc00637f922b066`, the rc sections in the rc commits. Not
+  revised, so some entries were superseded later. Check any of it against the code.
 - The links of `docs/user/*/prerelease.md` and `docs/user/*/upgrade-4-18.md` are site
   paths (`/en/docs/...`, `/docs/...` in French), like the other pages, and resolve once the
   site carries the 5.0 documentation. A tester who reads them on GitHub before the final gets
   a 404. In a changelog section, user pages are absolute `https://meshloom.app/en/docs/...`
   links and other files are absolute links to the tag.
-- The `[5.0.0]` section is written ahead of the tag and dated `Unreleased`: set the date
-  before running `publish.sh`, which leaves an existing section as it is.
+- The `[5.0.0]` section is written ahead of the tag and dated `Unreleased`. `publish.sh`
+  never dates an existing section: an `Unreleased` header ships as-is in the tag and the
+  GitHub release. Date it before running `publish.sh`, and commit it or leave it as the
+  one local change `publish.sh` accepts:
+  `sed -i 's/^## \[5.0.0\] - Unreleased$/## [5.0.0] - YYYY-MM-DD/' CHANGELOG.md`.
 
 ### How a tester gets an rc
 
@@ -234,7 +245,9 @@ nothing when that suite serves a stable version.
   rc by running `/next` again. `compose-update` accepts an rc pin, refuses to go from it
   to an older release, and `apply-update` only ever upgrades.
 - Every installer from this version on refuses, before writing anything, to go below an
-  installed rc. The 4.18 installers do not: under Docker they pin 4.18 over the migrated
+  installed rc, or to a lower major than the one installed (a 4.18 target on a 5.0, the
+  message `major_below`). A stable target below the installed stable of the same major is
+  left alone. The 4.18 installers do not refuse: under Docker they pin 4.18 over the migrated
   database. `docs/user/{en,fr}/prerelease.md` says not to run them there.
 - After the final, an apt or dnf machine stays on `testing`, which serves that final until
   a later rc is published: the updater then announces the stable release and installs that
@@ -296,7 +309,8 @@ rpm/testing/$basearch/                testing
   To check that stable did not move, compare the hash of
   `dists/stable/main/binary-*/Packages`.
 
-**While `preversion-5` is not merged**, `main` carries the old
+**While `preversion-5` is not merged** (drop this paragraph in the cleanup PR of
+"Cutting 5.0.0"), `main` carries the old
 `publish-linux-repo.yml`, which knows nothing about `testing`. Any run from `main`
 (a 4.18.x release, its armhf job, the fallback `gh workflow run publish-linux-repo.yml
 -f version=4.18.2`) deploys a site without that suite. Stable users see nothing,
@@ -310,6 +324,95 @@ measured on 4.18.2 and a 5.0 candidate it is 556 MiB without an rc, 716 MiB with
 Above 950 MiB of packages, which leaves 50 MiB for the metadata and the keys, the
 rc is left out before anything is built, under the rule above.
 `build_linux_repo.sh` warns above 900 MiB in any case.
+
+## Cutting 5.0.0 (one time)
+
+In this order, by an admin. Each step names what it protects against.
+
+The cut is a **squash merge**, the one exception to merge commits: `main` gets one
+commit for the whole 5.0 cycle, and `main` and `preversion-5` share no history after it.
+The cycle's commits stay reachable through the `5.0.0-rc.N` tags until those are deleted
+(step 8), then through the pull request refs (`refs/pull/<n>/head`).
+
+1. **Disable the forward-merge:** `gh workflow disable forward-merge.yml`. Otherwise the
+   squash commit pushed to `main`, which `preversion-5` does not contain, opens a
+   `main → preversion-5` PR, auto-merges it into `preversion-5` and redeploys `:next`.
+2. **Hold every open Dependabot PR on `main`** until 5.0.0 is published: each merge would
+   start a forward-merge, and they need a rebase onto 5.0 code afterwards anyway.
+3. **Prepare the edge stacks.** The squash push to `main` rebuilds `:edge` and POSTs the
+   `EDGE_DEPLOY_WEBHOOKS` stacks onto 5.0 code. Their database migrates for good: copy
+   each edge database first, and create its administrator account right after the
+   redeploy (first-run setup, or `meshloom-admin create-admin <user>`).
+4. **Squash-merge `preversion-5` into `main`** through a PR (the three required checks,
+   as usual):
+   - The `main` ruleset allows only the merge method. An admin first adds
+     squash to its allowed merge methods, for this one PR.
+   - Squash commit title and body: clean and short, a summary of 5.0.0. No ticket keys,
+     and not the default list of the cycle's commit titles.
+   - Right after the merge, set the ruleset back to merge only.
+   - Check by content, not by ancestry (`main` does not contain `preversion-5`'s
+     commits): `git fetch && git diff --stat origin/preversion-5 origin/main` prints
+     nothing.
+5. **Delete `preversion-5`** (admin: its ruleset allows only the admin bypass):
+   `git push origin --delete preversion-5`. `forward-merge.yml` now finds no branch
+   (a notice) even if it runs.
+6. **Publish:** date the `[5.0.0]` header, which `publish.sh` never does (an `Unreleased`
+   header would ship as-is in the tag and the release):
+   `sed -i 's/^## \[5.0.0\] - Unreleased$/## [5.0.0] - YYYY-MM-DD/' CHANGELOG.md`, with
+   the day's date, and check it with `grep -n '^## \[5.0.0\]' CHANGELOG.md`. Then run
+   `scripts/build/publish.sh 5.0.0` on `main` equal to `origin/main` ("Chain" above).
+   This moves `releases/latest`, the stable apt/dnf suite, `:latest` and `:5.0`, the
+   add-on (`meshloom/config.yaml`) and the site.
+7. **armhf:** `release.yml` dispatches `nfpm-armhf.yml`, whose recipe comes from the
+   default branch. On the final it runs on 5.0 code for the first time. If it fails,
+   fix it on `main` and re-run it by hand: `gh workflow run nfpm-armhf.yml -f
+   version=5.0.0`. It re-runs the repository publication and the manifest itself.
+8. **After publishing:**
+   - **Refresh latest release** on the Community side ("Chain", step 1).
+   - Move `MESHLOOM_REPO_GPG_PRIVATE_KEY` into the `release-signing` environment, then
+     delete the repository secret ("Who can read the key", step 4).
+   - Merge the website changes that waited for the release.
+   - **Delete the rc releases and tags**, once nothing points at an rc any more: the
+     `testing` suite serves 5.0.0 (`apt/dists/testing/main/binary-amd64/Packages` names
+     `5.0.0-1`, and `rpm/testing/` holds 5.0.0) and `get.meshloom.app/next` answers that
+     no pre-release is open. Then, by an admin (the release-tags ruleset allows deletion
+     only through the admin bypass), for N from 1 to 8:
+     `gh release delete 5.0.0-rc.N --cleanup-tag --yes`. If `testing` still served an rc,
+     re-run the publication for the final: `gh workflow run publish-linux-repo.yml
+     -f version=5.0.0`. The `ghcr.io/twinrocket/meshloom:5.0.0-rc.N` images stay until
+     removed separately, and the commits stay reachable through the pull request refs.
+9. **Cleanup PR** (a normal PR into `main`, after the release): remove the
+   `preversion-5` plumbing. The `preversion-5` ruleset and the `NEXT_DEPLOY_WEBHOOKS` secret
+   (Settings), the `:next` deployment (owner),
+   `forward-merge.yml`, the branch names hard-coded in `docker.yml` (triggers, `:next`
+   tags, deploy), `all-quality.yml` and `codeql.yml` (triggers), `publish.sh` (the
+   branch check, `RELEASE_BRANCH` against `preversion-5`) and `release_common.sh`
+   (`release_check_branch`: rcs from `main` only), the comment about `main` in
+   `publish-linux-repo.yml`, and the sentences of this file marked for it ("Branches",
+   the "While `preversion-5` is not merged" paragraph, "Who can read the key"), plus
+   the root `AGENTS.md` lines on `preversion-5` and `:next`.
+
+## A bad 5.0.x
+
+Always fix forward: cut 5.0.1 (or the next patch) from `main`, as any release.
+
+- Never move GitHub `latest`, the stable apt/dnf suite or GHCR `:latest`/`:5.0` to
+  anything below 5.0.0, not even with the rollback of "The repository's suites"
+  (`-f version=4.18.3`). `get.meshloom.app` serves the `install.sh` of `latest`: a 4.18
+  `latest` hands every new run the 4.18 installer, which does not know 5.0 and starts
+  4.18 on a database 5.0 migrated (4.18 opens it without a word). The installers from
+  5.0.0 on refuse to go below an installed 5.0 (`refuse_going_below_a_prerelease`), the
+  4.18 ones do not. A 4.18 stable suite would also strand package users on a version
+  apt and dnf never go back to.
+- Moving `latest` back to an earlier 5.0.x is possible but no help: nothing installs
+  below what a machine runs (`compose-update` and `apply-update` only upgrade).
+- While the fix is cut, Community can stop instances from applying the bad release on
+  their own: the hold Community publishes (`auto_update_hold`), a constant set in its
+  code, holds auto-apply when `current < below <= latest`. Set `below` to the bad
+  version, then back once the fix is out: with `below` under `latest`, the hold keeps
+  applying to every instance below it. The current hold (`below` 5.0.0) carries a reason
+  about accounts, shown to users: rewrite it when you move `below` to a bad 5.0.x. A manual apply stays
+  allowed, and the helpers resolve their target themselves (`app/AGENTS.md`, Updates).
 
 ## Who can read the key
 
@@ -360,4 +463,5 @@ An environment secret takes over from a repository secret of the same name, so a
 value there stops the release even with a good repository secret.
 
 Until then, `main` also runs its own `nfpm-armhf.yml`, which still builds the frontend
-next to the key.
+next to the key (drop this sentence, and step 3's caveat, in the cleanup PR of
+"Cutting 5.0.0").

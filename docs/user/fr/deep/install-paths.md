@@ -194,7 +194,7 @@ Lancé à la main sans `--host`, Meshloom ne répond que sur la machine elle-mê
 
 ### La copie faite avant une mise à niveau
 
-Quand une mise à niveau doit changer la structure de votre base, Meshloom en fait d’abord une copie, dans le même dossier, sous un nom qui dit quelle structure elle contient et quelle version l’a faite : par exemple `meshcore.db.schema95.before-5.0.0.db` depuis la 4.18.3, ou `meshcore.db.schema95.before-5.0.0-rc.1.db` sur une version candidate (schéma 87 pour les 4.18.0 à 4.18.2, schéma 95 pour la 4.18.3, la version stable actuelle). Quand un fichier `secrets.key` existe, il est copié aussi, sous le nom `meshcore.db.schema144.before-5.1.0.secrets.key`. Une nouvelle installation, ou un démarrage sans rien à mettre à niveau, ne fait pas de copie.
+Quand une mise à niveau doit changer la structure de votre base, Meshloom en fait d’abord une copie, dans le même dossier, sous un nom qui dit quelle structure elle contient et quelle version l’a faite : par exemple `meshcore.db.schema95.before-5.0.0.db` depuis la 4.18.3, ou `meshcore.db.schema95.before-5.0.0-rc.1.db` sur une version candidate (schéma 87 pour les 4.18.0 à 4.18.2, schéma 95 pour la 4.18.3, la dernière 4.18). Quand un fichier `secrets.key` existe, il est copié aussi, sous le nom `meshcore.db.schema144.before-5.1.0.secrets.key`. Une nouvelle installation, ou un démarrage sans rien à mettre à niveau, ne fait pas de copie.
 
 - **Taille.** La copie est aussi grande que la base, et prend jusqu’à quelques minutes sur un Raspberry Pi avec une grosse base (le journal montre sa progression). Meshloom demande de la place libre dans ce dossier : la taille de la base plus un quart, 64 Mo au minimum.
 - **Si la copie échoue.** Meshloom ne met pas à niveau et ne démarre pas, et le journal dit pourquoi et combien de place il lui faut. Votre base reste telle quelle. Libérez de la place et redémarrez. Une mise à niveau ne s’annule pas : Meshloom préfère un démarrage qui attend à une mise à niveau sans retour.
@@ -205,7 +205,7 @@ Quand une mise à niveau doit changer la structure de votre base, Meshloom en fa
 
 Meshloom 5.0 et les suivantes refusent de démarrer sur une base faite par une version plus récente, et n’y touchent pas. **La 4.18 ne le fait pas** : elle ouvre une base migrée par la 5.0 et tourne dessus sans rien dire, donc la copie doit être remise en place avant de démarrer la 4.18. Pour revenir en arrière, remettez la copie. Tout ce qui a été reçu ou modifié depuis la mise à niveau est perdu.
 
-Revenez à la **4.18.3**, la dernière 4.18. Avant de démarrer la 4.18, désactivez les mises à jour automatiques dans ses **Réglages → Mises à jour**, et bloquez le paquet pour que rien ne vous remette en 5.0 : `sudo apt-mark hold meshloom` (avec `dnf`, `sudo dnf versionlock add meshloom`, qui demande l’extension versionlock). Avec Docker, l’image épinglée ci-dessous suffit.
+Revenez à la **4.18.3**, la dernière 4.18. Avant de démarrer la 4.18, désactivez les mises à jour automatiques dans ses **Réglages → Mises à jour**, et bloquez le paquet pour que rien ne vous remette en 5.0 : `sudo apt-mark hold meshloom` (avec `dnf`, `sudo dnf versionlock add meshloom`, qui demande l’extension versionlock). Avec Docker, l’image épinglée ci-dessous suffit. Ne lancez pas ensuite la commande d’installation habituelle : elle installe la 5.0 et migre à nouveau votre base. Avec le paquet bloqué, elle peut aussi échouer sur ce paquet.
 
 1. Arrêtez Meshloom.
 2. Dans le dossier de données, mettez la copie à la place de la base et supprimez les fichiers qui accompagnent l’ancienne (si les fichiers ne sont pas à vous, ouvrez d’abord un shell root avec `sudo -s` : avec le paquet Linux, `/var/lib/meshloom` est fermé aux autres comptes, donc un `sudo cp` depuis votre shell ne peut pas développer le `*`) :
@@ -231,6 +231,6 @@ sudo sed -i 's# testing main# stable main#' /etc/apt/sources.list.d/meshloom.lis
 sudo sed -i 's#/rpm/testing/#/rpm/#' /etc/yum.repos.d/meshloom.repo                 # dnf
 ```
 
-Une fois la 5.0.0 sortie, la commande d’installation habituelle le fait aussi, et installe la 5.0. D’ici là, `get.meshloom.app` sert l’installeur de la 4.18, qui, lancé depuis un compte `sudo`, réécrit `/etc/meshloom/meshloom.env` et perd les lignes que vous y avez ajoutées. Avec Docker, l’épinglage ci-dessus suffit.
+N’utilisez pas la commande d’installation habituelle pour cela : elle remet aussi la source sur stable, mais installe la 5.0. Gardez le paquet bloqué. Avec Docker, l’épinglage ci-dessus suffit.
 
 Vos bots reviennent tels qu’ils étaient en 4.18, et le fichier `secrets.key` resté dans le dossier n’est simplement pas utilisé. À la prochaine mise à niveau, Meshloom refait une copie et reconvertit les bots.
