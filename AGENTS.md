@@ -246,8 +246,8 @@ MESHLOOM_RADIO_BENCH_URL=http://host:8010 MESHLOOM_RADIO_BENCH_PROXY=host:5011 \
 2. Branch off up-to-date `origin/main`, one branch per lot (`fix/…`, `docs/…`, `feat/…`).
    **5.0.0 work** branches off `origin/preversion-5` and its PR targets
    `preversion-5`, the integration branch; `main` stays the 4.18.x line
-   (hotfixes, CI, docs). At the 5.0.0 cut, `preversion-5` merges into `main` and
-   is deleted. Branches and images: `docs/dev/releasing.md`, "Branches".
+   (hotfixes, CI, docs). At the 5.0.0 cut, `preversion-5` is squash-merged into
+   `main` and deleted. Branches and images: `docs/dev/releasing.md`, "Branches".
 3. Small, atomic commits that each pass the tests: history is kept, bisect relies on it.
 4. Get `./scripts/quality/all_quality.sh` green locally.
 5. Open a PR that links the issue (`Closes #N`, when there is one) and states
