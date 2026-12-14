@@ -292,7 +292,17 @@ instance grants back what the app consumed once half the window is used, and ans
 an overrun, a zero or an overflowing `CREDIT` with `CANCEL credit_exceeded` (the link
 stays up). Outbound frames are queued for 50 ms and sent as one message (flushed
 earlier before passing 1 MiB, and at once for a final `RESP_HEAD`, a `WS_ACCEPT`, a
-`CANCEL` or a `WS_CLOSE`). Even streams, unknown streams (the last 256 closed ones
+`CANCEL` or a `WS_CLOSE`). CONTROL from the instance stays under the relay's caps
+(`1008 control_flood` above 32 in one message or 120 within a minute, a reconnect
+included): a batch flushes before its 33rd CONTROL frame, and `send_control` waits for a
+slot in a sliding window of 120 frames per 61 s shared by every connection
+(`ControlBudget`), handed out strictly in arrival order. Waiting keeps the frame (a
+revocation `gate`, an access answer) and slows a sender stuck in a loop; past 120 senders
+already waiting, the frame is dropped with a warning and `send_control` answers False, as
+does a sender whose link closes while it waits. The relay applies gates last-wins, so a
+`gate` is rebuilt from `gate_state()` once its slot is granted, and frames leave in grant
+order: a gate that waited never overwrites a newer one. A slot is stamped when granted:
+a send stalled over a second, then a burst, could still cross the relay's minute. Even streams, unknown streams (the last 256 closed ones
 silently), unknown frame types and text messages are ignored and counted
 (`RelayLink.counters`); steps 1 to 3 of the contract's decoding, and an over-limit
 frame on stream 0 or an even stream, close with `1002` and the reason; an over-limit
@@ -314,6 +324,7 @@ drops, every stream ends at once and the app tasks get 5 s before they are cance
 | `4010` | Stop until Meshloom is updated | `update_required` |
 | `1013`, unknown `4xxx` | Retry after 5 to 15 min | `relay_paused` |
 | `1002`, `1009` | Logged as a protocol error, then the backoff below | `reconnecting` |
+| `1008 control_flood` | The backoff below (the CONTROL budget above should make it never happen) | `reconnecting` |
 | anything else, HTTP refusals | Backoff from 1 s doubling to 5 min, full jitter, reset after 60 s connected; a 429 waits at least its `Retry-After` (at most 15 min) | `reconnecting` |
 
 `link_status` is null while Remote is off, `community_off` while it is on with Community

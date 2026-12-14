@@ -2,7 +2,7 @@
 
 Provenance: tests/fixtures/remote_frames_vectors.json is a byte-for-byte copy of
 TwinRocket/meshloom-community docs/contracts/vectors/remote-frames.json on main at
-57edbd89 (PR #149, MSHL-76; vectors version 2), rules in docs/contracts/
+b278ef1 (vectors version 2), rules in docs/contracts/
 remote-registration.md ("Instance JWT") and remote-relay.md ("Edge lock"). sha256
 below. To update, copy the file again and change the hash; never edit the copy to
 make a test pass.
@@ -40,7 +40,7 @@ from app.services.instance_identity import (
 from app.services.remote_passes import PassState, normalize_access_code, verify_pass
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "remote_frames_vectors.json"
-VECTORS_SHA256 = "af856fdd859165e414595da81b92e176fa5dbf5500ee6b147b7d1c2d265af9a7"
+VECTORS_SHA256 = "0ee3ea3df0936f7687c651ceb18a695dac6a03b62788a3da6e2ccd707942fd9d"
 VECTORS: dict[str, Any] = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 JWT = VECTORS["jwt"]
 PASSES = VECTORS["passes"]

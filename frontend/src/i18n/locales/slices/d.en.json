@@ -100,7 +100,7 @@
         "delete": "Delete \"{{name}}\"? This cannot be undone."
       },
       "list": {
-        "experimentalBanner": "Integrations are in beta: they send what Meshloom hears to other services.",
+        "intro": "Integrations send what Meshloom hears to other services.",
         "addIntegration": "Add Integration",
         "backToList": "← Back to list",
         "name": "Name",

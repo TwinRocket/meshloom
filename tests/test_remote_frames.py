@@ -66,6 +66,20 @@ def test_constants_match_the_vectors() -> None:
     } == remote_relay.WANTED_LIMITS
 
 
+def test_control_budget_and_new_close_codes_match_the_vectors() -> None:
+    limits = VECTORS["limits"]
+    assert limits["control_per_message_max"] == remote_relay.CONTROL_PER_MESSAGE_MAX == 32
+    assert limits["control_per_minute_max"] == remote_relay.CONTROL_PER_MINUTE_MAX == 120
+    # The sliding window is a little longer than the relay's minute, never shorter.
+    assert remote_relay.CONTROL_WINDOW_S >= 60
+    # Enforced by the relay only; the instance just answers what it is sent.
+    assert limits["access_requests_per_client"] == 2
+    codes = VECTORS["close_codes"]
+    assert "control_flood" in codes["1008"]
+    assert "quota_exceeded" in codes["4004"]
+    assert remote_relay.CLOSE_QUOTA_EXCEEDED == "quota_exceeded"
+
+
 @pytest.mark.parametrize("frame", VECTORS["frames"], ids=lambda f: f["id"])
 def test_every_frame_encodes_and_decodes(frame: dict[str, Any]) -> None:
     payload = _payload(frame["payload"])

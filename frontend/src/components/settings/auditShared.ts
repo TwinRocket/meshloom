@@ -33,6 +33,7 @@ export const AUDIT_FAMILIES = {
     'pairing.used',
     'totp.enrolled',
     'totp.disabled',
+    'totp.recovery_regenerated',
     'passkey.added',
     'passkey.removed',
     'email_factor.verified',
@@ -91,7 +92,14 @@ export const AUDIT_FAMILIES = {
 export type AuditFamily = keyof typeof AUDIT_FAMILIES;
 
 export const AUDIT_FAMILY_IDS = Object.keys(AUDIT_FAMILIES) as AuditFamily[];
-export const AUDIT_OUTCOMES = ['success', 'failure', 'refused', 'delayed', 'error'] as const;
+export const AUDIT_OUTCOMES = [
+  'success',
+  'failure',
+  'refused',
+  'delayed',
+  'error',
+  'pending',
+] as const;
 const KNOWN_VIA = new Set(['lan', 'ingress', 'trusted', 'relay', 'cli', 'system']);
 const KNOWN_ACTIONS = new Set<string>(AUDIT_FAMILY_IDS.flatMap((f) => AUDIT_FAMILIES[f]));
 
