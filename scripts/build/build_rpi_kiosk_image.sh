@@ -320,8 +320,8 @@ df -h "$ROOTMNT"
 
 cp "$DEB" "$ROOTMNT/tmp/meshloom.deb"
 # The launcher (/usr/lib/meshloom/meshloom-kiosk) comes with the deb.
-# Host marker: the app creates the kiosk account and shows the installation
-# code only on a host that has it (app/services/kiosk.py). Same path as
+# Host marker: the app creates the kiosk account and its device token only on a
+# host that has it (app/services/kiosk.py). Same path as
 # pkg/nfpm/postinstall.sh, which writes it on images flashed before 5.0.0.
 install -D -m 0644 /dev/null "$ROOTMNT/var/lib/meshloom/kiosk"
 install -D -m 0755 "$RPI_DIR/meshloom-kiosk-setup" "$ROOTMNT/usr/lib/meshloom/meshloom-kiosk-setup"
@@ -338,7 +338,7 @@ fi
 # Apt source for later UI upgrades. Do not probe Pages here.
 write_meshloom_apt_source "$ROOTMNT"
 
-# Extensions are managed in the UI; the packaged meshloom.env keeps MESHCORE_DISABLE_PLUGINS commented out.
+# Extensions are managed in the UI; the packaged meshloom.env does not set MESHCORE_DISABLE_PLUGINS.
 # Do not install meshloom-console: it would seize tty1 from the desktop.
 
 for fs in proc sys dev dev/pts; do

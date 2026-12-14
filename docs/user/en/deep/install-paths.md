@@ -194,7 +194,7 @@ Started by hand without `--host`, Meshloom answers only on the machine itself, a
 
 ### The copy made before an upgrade
 
-When an upgrade has to change the structure of your database, Meshloom first makes a copy of it, in the same folder, under a name that says which structure it holds and which version made it: for example `meshcore.db.schema95.before-5.0.0.db` from 4.18.3, or `meshcore.db.schema95.before-5.0.0-rc.1.db` on a release candidate (schema 87 for 4.18.0 to 4.18.2, schema 95 for 4.18.3, the current stable version). When a `secrets.key` file exists, it is copied too, as `meshcore.db.schema144.before-5.1.0.secrets.key`. A new installation, or a start with nothing to upgrade, makes no copy.
+When an upgrade has to change the structure of your database, Meshloom first makes a copy of it, in the same folder, under a name that says which structure it holds and which version made it: for example `meshcore.db.schema95.before-5.0.0.db` from 4.18.3, or `meshcore.db.schema95.before-5.0.0-rc.1.db` on a release candidate (schema 87 for 4.18.0 to 4.18.2, schema 95 for 4.18.3, the last 4.18). When a `secrets.key` file exists, it is copied too, as `meshcore.db.schema144.before-5.1.0.secrets.key`. A new installation, or a start with nothing to upgrade, makes no copy.
 
 - **Size.** The copy is as large as the database, and takes up to a few minutes on a Raspberry Pi with a large database (the log shows its progress). Meshloom asks for the size of the database plus a quarter of it, 64 MB at least, free in that folder.
 - **If the copy fails.** Meshloom does not upgrade and does not start, and the log says why and how much space it needs. Your database is left as it was. Free some space and start again. An upgrade cannot be undone, so Meshloom prefers a start that waits to an upgrade with no way back.
@@ -205,7 +205,7 @@ When an upgrade has to change the structure of your database, Meshloom first mak
 
 Meshloom 5.0 and later refuse to start on a database made by a newer version, and leave it untouched. **4.18 does not**: it opens a database that 5.0 migrated and runs on it without a word, so the copy must be put back before 4.18 starts. To go back, put the copy back. Everything received or changed since the upgrade is lost.
 
-Go back to **4.18.3**, the last 4.18. Before you start 4.18, turn off automatic updates in its **Settings → Updates**, and hold the package so that nothing moves you to 5.0 again: `sudo apt-mark hold meshloom` (with `dnf`, `sudo dnf versionlock add meshloom`, which needs the versionlock plugin). With Docker, the pinned image below is enough.
+Go back to **4.18.3**, the last 4.18. Before you start 4.18, turn off automatic updates in its **Settings → Updates**, and hold the package so that nothing moves you to 5.0 again: `sudo apt-mark hold meshloom` (with `dnf`, `sudo dnf versionlock add meshloom`, which needs the versionlock plugin). With Docker, the pinned image below is enough. Do not run the usual install command afterwards: it installs 5.0 and migrates your database again. With the package held, it may also fail on that package.
 
 1. Stop Meshloom.
 2. In the data folder, put the copy in place of the database and remove the files that go with the old one (if the files are not yours, open a root shell first with `sudo -s`: with the Linux package `/var/lib/meshloom` is closed to other accounts, so a `sudo cp` from your own shell cannot expand the `*`):
@@ -231,6 +231,6 @@ sudo sed -i 's# testing main# stable main#' /etc/apt/sources.list.d/meshloom.lis
 sudo sed -i 's#/rpm/testing/#/rpm/#' /etc/yum.repos.d/meshloom.repo                 # dnf
 ```
 
-Once 5.0.0 is out, the usual install command does this too, and installs 5.0. Until then, `get.meshloom.app` serves the 4.18 installer, which, run from a `sudo` account, rewrites `/etc/meshloom/meshloom.env` and drops the lines you added. With Docker, the pin above is enough.
+Do not use the usual install command for this: it also moves the source back to stable, but installs 5.0. Keep the package held. With Docker, the pin above is enough.
 
 Your bots are back as they were on 4.18, and the `secrets.key` file left in the folder is simply not used. When you upgrade again, Meshloom makes a new copy and converts the bots again.
