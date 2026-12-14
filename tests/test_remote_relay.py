@@ -647,85 +647,152 @@ def _controls(message: bytes) -> int:
     return sum(f.type == rf.CONTROL for f in rf.decode_message(message).frames)
 
 
+class _Clock:
+    """A fake clock for ``ControlBudget``: ``sleep`` parks until ``advance``."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.wake = asyncio.Event()
+
+    async def sleep(self, delay: float) -> None:
+        self.wake.clear()
+        await self.wake.wait()
+
+    async def advance(self, seconds: float) -> None:
+        self.now += seconds
+        self.wake.set()
+        for _ in range(20):
+            await asyncio.sleep(0)
+
+
+def _budget(clock: _Clock, *, full: bool) -> remote_relay.ControlBudget:
+    budget = remote_relay.reset_control_budget_for_tests(
+        remote_relay.ControlBudget(clock=lambda: clock.now, sleep=clock.sleep)
+    )
+    if full:
+        budget.sent.extend([clock.now] * remote_relay.CONTROL_PER_MINUTE_MAX)
+    return budget
+
+
+def _ops(ws: _RecordingWs) -> list[dict[str, Any]]:
+    return [f.json() for m in ws.sent for f in rf.decode_message(m).frames]
+
+
+async def _settle() -> None:
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
 class TestControlBudget:
     """CONTROL from the instance stays under the relay's caps (1008 ``control_flood``)."""
 
     async def test_one_message_never_carries_more_than_32_control_frames(self):
         ws = _RecordingWs()
         link = remote_relay.RelayLink(ws, EchoApp())
-        sent = await asyncio.gather(*(link.send_control({"op": "gate", "n": i}) for i in range(70)))
+        sent = await asyncio.gather(
+            *(link.send_control({"op": "instance_update", "n": i}) for i in range(70))
+        )
         assert all(sent)
         await asyncio.sleep(remote_relay.BATCH_WINDOW_S * 3)
         assert [_controls(m) for m in ws.sent] == [32, 32, 6]
-        frames = [f.json()["n"] for m in ws.sent for f in rf.decode_message(m).frames]
-        assert frames == list(range(70))
+        assert [op["n"] for op in _ops(ws)] == list(range(70))
 
     async def test_other_frames_still_share_the_batch(self):
         ws = _RecordingWs()
         link = remote_relay.RelayLink(ws, EchoApp())
         for i in range(32):
-            await link.send_control({"op": "gate", "n": i})
+            await link.send_control({"op": "instance_update", "n": i})
         await link.emit(rf.encode_frame(rf.CREDIT, 1, 0, rf.credit_payload(1)))
-        await link.send_control({"op": "gate", "n": 32})
+        await link.send_control({"op": "instance_update", "n": 32})
         await asyncio.sleep(remote_relay.BATCH_WINDOW_S * 3)
         assert [_controls(m) for m in ws.sent] == [32, 1]
         assert len(rf.decode_message(ws.sent[0]).frames) == 33
 
-    async def test_past_120_a_minute_the_next_frame_waits_for_a_slot(self, caplog):
-        now = [1000.0]
-        waits: list[float] = []
+    async def test_waiters_are_released_in_arrival_order(self, caplog):
+        clock = _Clock()
+        budget = _budget(clock, full=False)
+        # The window fills one frame every 0.4 s, then 10 senders queue behind it.
+        for _ in range(remote_relay.CONTROL_PER_MINUTE_MAX):
+            assert await budget.acquire(object(), "x")
+            clock.now += 0.4
+        order: list[int] = []
 
-        async def sleep(delay: float) -> None:
-            waits.append(delay)
-            now[0] += delay
+        async def send(n: int) -> None:
+            assert await budget.acquire(object(), "x")
+            order.append(n)
 
-        budget = remote_relay.reset_control_budget_for_tests(
-            remote_relay.ControlBudget(clock=lambda: now[0], sleep=sleep)
-        )
-        ws = _RecordingWs()
-        link = remote_relay.RelayLink(ws, EchoApp())
-        for i in range(120):
-            assert await link.send_control({"op": "gate", "n": i})
-            now[0] += 0.1
-        assert waits == []
-        assert await link.send_control({"op": "gate", "n": 120})
-        assert waits and now[0] >= 1000.0 + remote_relay.CONTROL_WINDOW_S
-        assert "sending more slowly" in caplog.text
-        # Never more than 120 in any window, the waiting one included.
+        tasks = [asyncio.create_task(send(n)) for n in range(10)]
+        await _settle()
+        assert order == [] and "sending more slowly" in caplog.text
+        # The window frees one slot every 0.4 s; a newcomer arrives after each step.
+        for n in range(10, 30):
+            await clock.advance(0.4 if n > 10 else remote_relay.CONTROL_WINDOW_S - 48 + 0.01)
+            tasks.append(asyncio.create_task(send(n)))
+            await _settle()
+        await clock.advance(remote_relay.CONTROL_WINDOW_S)
+        await asyncio.gather(*tasks)
+        assert order == list(range(30))
         stamps = list(budget.sent)
         assert all(
-            sum(1 for t in stamps if s <= t < s + remote_relay.CONTROL_WINDOW_S) <= 120
+            sum(1 for t in stamps if s <= t < s + remote_relay.CONTROL_WINDOW_S)
+            <= remote_relay.CONTROL_PER_MINUTE_MAX
             for s in stamps
         )
 
-    async def test_a_waiting_frame_gives_up_when_the_link_closes(self):
-        now = [0.0]
+    async def test_a_queued_gate_never_overwrites_a_newer_revocation(self, test_db):
+        clock = _Clock()
+        _budget(clock, full=True)
+        ws = _RecordingWs()
+        link = remote_relay.RelayLink(ws, EchoApp())
+        remote.set_relay_link(link.send_control, remote_relay.CONNECTED)
+        stale = asyncio.create_task(remote.push_gate())  # built from gen 0, then waits
+        await _settle()
+        await RemoteRepository.update_state(gate_gen=7)  # a revoke-all meanwhile
+        newer = asyncio.create_task(remote.push_gate())
+        await _settle()
+        await clock.advance(remote_relay.CONTROL_WINDOW_S)
+        assert await stale and await newer
+        await asyncio.sleep(remote_relay.BATCH_WINDOW_S * 3)
+        gates = [op for op in _ops(ws) if op["op"] == "gate"]
+        assert len(gates) == 2
+        # The relay applies gates last-wins: it ends with the newest generation.
+        assert gates[-1]["gen"] == 7 and all(g["gen"] == 7 for g in gates)
+
+    async def test_a_waiting_frame_returns_at_once_when_the_link_closes(self):
+        clock = _Clock()
+        _budget(clock, full=True)
         link = remote_relay.RelayLink(_RecordingWs(), EchoApp())
+        other = remote_relay.RelayLink(_RecordingWs(), EchoApp())
+        mine = asyncio.create_task(link.send_control({"op": "access_deny"}))
+        theirs = asyncio.create_task(other.send_control({"op": "access_deny"}))
+        await _settle()
+        link.closed = True  # the clock never moves: no sleep ends
+        assert await asyncio.wait_for(mine, 1) is False
+        assert not theirs.done()
+        theirs.cancel()
 
-        async def sleep(delay: float) -> None:
-            link.closed = True
-
-        budget = remote_relay.reset_control_budget_for_tests(
-            remote_relay.ControlBudget(clock=lambda: now[0], sleep=sleep)
-        )
-        budget.sent.extend([0.0] * remote_relay.CONTROL_PER_MINUTE_MAX)
-        assert await link.send_control({"op": "gate"}) is False
-
-    async def test_too_many_waiting_drops_with_a_warning(self, caplog):
-        budget = remote_relay.reset_control_budget_for_tests()
-        budget.sent.extend([budget.clock()] * remote_relay.CONTROL_PER_MINUTE_MAX)
-        budget.waiting = remote_relay.CONTROL_WAITERS_MAX
+    async def test_past_120_waiting_senders_the_next_is_dropped(self, caplog):
+        clock = _Clock()
+        budget = _budget(clock, full=True)
         link = remote_relay.RelayLink(_RecordingWs(), EchoApp())
+        waiting = [
+            asyncio.create_task(link.send_control({"op": "instance_update", "n": i}))
+            for i in range(remote_relay.CONTROL_WAITERS_MAX)
+        ]
+        await _settle()
+        assert len(budget.queue) == remote_relay.CONTROL_WAITERS_MAX
         assert await link.send_control({"op": "access_deny"}) is False
         assert "CONTROL access_deny dropped" in caplog.text
+        link.closed = True
+        assert await asyncio.gather(*waiting) == [False] * remote_relay.CONTROL_WAITERS_MAX
 
     async def test_the_budget_outlives_a_reconnect(self):
         budget = remote_relay.reset_control_budget_for_tests()
         first = remote_relay.RelayLink(_RecordingWs(), EchoApp())
-        await first.send_control({"op": "gate"})
+        await first.send_control({"op": "instance_update"})
         first.closed = True
         second = remote_relay.RelayLink(_RecordingWs(), EchoApp())
-        await second.send_control({"op": "gate"})
+        await second.send_control({"op": "instance_update"})
         assert len(budget.sent) == 2
 
 

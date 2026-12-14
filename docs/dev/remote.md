@@ -296,9 +296,13 @@ earlier before passing 1 MiB, and at once for a final `RESP_HEAD`, a `WS_ACCEPT`
 (`1008 control_flood` above 32 in one message or 120 within a minute, a reconnect
 included): a batch flushes before its 33rd CONTROL frame, and `send_control` waits for a
 slot in a sliding window of 120 frames per 61 s shared by every connection
-(`ControlBudget`). Waiting keeps the frame (a revocation `gate`, an access answer) and
-slows a sender stuck in a loop; past 120 senders already waiting, the frame is dropped
-with a warning and `send_control` answers False. Even streams, unknown streams (the last 256 closed ones
+(`ControlBudget`), handed out strictly in arrival order. Waiting keeps the frame (a
+revocation `gate`, an access answer) and slows a sender stuck in a loop; past 120 senders
+already waiting, the frame is dropped with a warning and `send_control` answers False, as
+does a sender whose link closes while it waits. The relay applies gates last-wins, so a
+`gate` is rebuilt from `gate_state()` once its slot is granted, and frames leave in grant
+order: a gate that waited never overwrites a newer one. A slot is stamped when granted:
+a send stalled over a second, then a burst, could still cross the relay's minute. Even streams, unknown streams (the last 256 closed ones
 silently), unknown frame types and text messages are ignored and counted
 (`RelayLink.counters`); steps 1 to 3 of the contract's decoding, and an over-limit
 frame on stream 0 or an even stream, close with `1002` and the reason; an over-limit
