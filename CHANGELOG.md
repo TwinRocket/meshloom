@@ -2,660 +2,109 @@
 
 ---
 
-## [5.0.0-rc.8] - 2026-12-06
-
-Eighth release candidate of Meshloom 5.0. It fixes the Neighbors map of the repeater view. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new.
-
-### Fixed
-
-- **Repeater view: the Neighbors map fills its pane.** On a wide screen the map took only the top of the Neighbors pane and left the rest empty. It now fills the pane, and keeps its usual height on a narrow screen.
-
-### Français
-
-Huitième version candidate de Meshloom 5.0. Elle corrige la carte des voisins de la vue répéteur. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés.
-
-#### Corrections
-
-- **Vue répéteur : la carte des voisins remplit son panneau.** Sur un écran large, la carte n'occupait que le haut du panneau Voisins et laissait le reste vide. Elle remplit maintenant le panneau, et garde sa hauteur habituelle sur un écran étroit.
-
----
-
-## [5.0.0-rc.7] - 2026-12-06
-
-Seventh release candidate of Meshloom 5.0. It adds an optional daily reboot of the radio. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new.
-
-### Added
-
-- **Daily radio reboot.** **Settings → Radio → Advanced → Daily reboot** reboots the radio once a day at the time you pick (04:00 by default, local time of the machine that runs Meshloom). It is off by default. It can help a radio, often on Wi-Fi, that stops answering after a few days. Meshloom reconnects on its own and sends no "radio offline" notification for it. Turning it on or changing the time never reboots the radio at once. It cannot bring back a radio that has already dropped off the network ([Daily reboot](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.7/docs/user/en/deep/radio.md#daily-reboot)).
-
-### Changed
-
-- **Community docs: the archive.** Leaving Community now says that Community keeps an archive of what it received from your radio (packets, status messages, positions), never public, for one year. Leaving stops the collection at that moment, and what was received before stays until a year after it was received. To have it deleted, write to privacy@meshloom.app ([Leaving](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.7/docs/user/en/deep/community.md#leaving)).
-
-### Français
-
-Septième version candidate de Meshloom 5.0. Elle ajoute un redémarrage quotidien optionnel de la radio. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés.
-
-#### Ajouts
-
-- **Redémarrage quotidien de la radio.** **Réglages → Radio → Avancé → Redémarrage quotidien** redémarre la radio une fois par jour à l'heure choisie (04:00 par défaut, heure locale de la machine qui fait tourner Meshloom). Il est désactivé par défaut. Il peut aider une radio, souvent en Wi-Fi, qui ne répond plus après quelques jours. Meshloom se reconnecte tout seul et n'envoie pas de notification « radio hors ligne » pour lui. L'activer ou changer l'heure ne redémarre jamais la radio sur-le-champ. Il ne peut pas ramener une radio déjà sortie du réseau ([Redémarrage quotidien](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.7/docs/user/fr/deep/radio.md#redémarrage-quotidien)).
-
-#### Changements
-
-- **Doc de Community : l'archive.** Quitter Community indique maintenant que Community garde une archive de ce qu'il a reçu de votre radio (paquets, messages d'état, positions), jamais publique, pendant un an. Le départ arrête la collecte à ce moment-là, et ce qui a été reçu avant reste jusqu'à un an après sa réception. Pour la faire supprimer, écrivez à privacy@meshloom.app ([Quitter Community](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.7/docs/user/fr/deep/community.md#quitter-community)).
-
----
-
-## [5.0.0-rc.6] - 2026-11-12
-
-Sixth release candidate of Meshloom 5.0. It fixes what the upgrade tests from 4.18.3 found on rc.5. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new.
-
-### Fixed
-
-- **Settings → Updates on the pre-release source.** Until the final release is out, the page no longer asks you to run the installer from get.meshloom.app, which still installs 4.18: the machine keeps getting release candidates, and the page says to run it once the final version is out.
-- **Upgrade on a nearly full disk.** What an interrupted copy of the database left behind is removed at the next start instead of counting against the free space. The refusal for lack of space links to the section about the copy and, on a Linux package, gives the command that starts Meshloom again.
-- **Extensions.** When bubblewrap is installed but the system refuses its sandbox (Ubuntu 24.04 and later), **Settings → Extensions** and the log say so, instead of asking to install it.
-- **Logs.** A radio that cannot be reached logs one line per attempt instead of a full traceback. The warning about the 4.x Basic variables says it once, and only that they can be removed once an account exists.
-- **Docker.** The first 5.0 start no longer sets off the update helper on a stack that once asked for an update from 4.18.
-- **Installer.** Choosing Docker on Debian or Raspberry Pi OS without Docker now installs it: the installer asked for a package that only Ubuntu has, and stopped. When its input ends at a question, it now cancels instead of asking again forever, and its steps no longer show a total that changes on the way.
-- **Linux packages.** With `dnf`, the in-app update installs `bubblewrap` before it restarts Meshloom, so extensions are isolated right away rather than after the next restart. An upgrade lets the running server stop cleanly before it starts the new one, and no longer prints the lines meant for a fresh install. Upgrades from 5.0.0 on no longer print the removal message either.
-- **Upgrade docs.** `apt-get upgrade` keeps Meshloom on 4.18 without an error, because 5.0 recommends a new package: the docs give commands that work, also for scripts. After `sudo dnf install bubblewrap`, restart Meshloom. On a pre-release, wait for 5.0.0 before running the usual installer.
-
-### Français
-
-Sixième version candidate de Meshloom 5.0. Elle corrige ce que les tests de mise à jour depuis la 4.18.3 ont trouvé sur la rc.5. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés.
-
-#### Corrections
-
-- **Réglages → Mises à jour sur la source des pré-versions.** Tant que la version finale n'est pas sortie, la page ne demande plus de lancer l'installeur de get.meshloom.app, qui installe encore la 4.18 : la machine continue de recevoir les versions candidates, et la page dit de le lancer une fois la version finale sortie.
-- **Mise à jour sur un disque presque plein.** Ce qu'une copie interrompue de la base a laissé est supprimé au démarrage suivant au lieu de compter dans la place libre. Le refus pour manque de place renvoie à la section sur la copie et, avec un paquet Linux, donne la commande qui redémarre Meshloom.
-- **Extensions.** Quand bubblewrap est installé mais que le système refuse son bac à sable (Ubuntu 24.04 et suivantes), **Réglages → Extensions** et le journal le disent, au lieu de demander de l'installer.
-- **Journaux.** Une radio injoignable écrit une ligne par tentative au lieu d'une trace d'erreur complète. L'avertissement sur les variables Basic de la 4.x le dit une seule fois, et seulement qu'elles peuvent être retirées une fois un compte créé.
-- **Docker.** Le premier démarrage de la 5.0 ne déclenche plus l'assistant de mise à jour sur une pile qui avait demandé une mise à jour depuis la 4.18.
-- **Installeur.** Choisir Docker sous Debian ou Raspberry Pi OS sans Docker l'installe maintenant : l'installeur demandait un paquet que seul Ubuntu propose, et s'arrêtait. Quand son entrée se termine sur une question, il s'annule au lieu de la reposer sans fin, et ses étapes n'affichent plus un total qui change en route.
-- **Paquets Linux.** Avec `dnf`, la mise à jour depuis l'application installe `bubblewrap` avant de redémarrer Meshloom : les extensions sont isolées tout de suite, et non après le redémarrage suivant. Une mise à niveau laisse le serveur en cours s'arrêter proprement avant de démarrer le nouveau, et n'affiche plus les lignes prévues pour une première installation. À partir de la 5.0.0, les mises à niveau n'affichent plus non plus le message de désinstallation.
-- **Doc de mise à jour.** `apt-get upgrade` garde Meshloom en 4.18 sans erreur, parce que la 5.0 recommande un nouveau paquet : la doc donne des commandes qui fonctionnent, aussi pour les scripts. Après `sudo dnf install bubblewrap`, redémarrez Meshloom. Sur une pré-version, attendez la 5.0.0 avant de lancer l'installeur habituel.
-
----
-
-## [5.0.0-rc.5] - 2026-11-11
-
-Fifth release candidate of Meshloom 5.0. It makes the upgrade from 4.18 safer and fixes what testers and the pre-release review found. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new.
-
-### Changed
-
-- **First account after an upgrade from 4.x.** While the retired `MESHCORE_BASIC_AUTH_*` variables are still set and no account exists, the setup page also asks for that 4.x user name and password. Remove the variables once the administrator exists. A Meshloom reached through a public IP address is treated like one reached through a public name: create the account from the local network or with `meshloom-admin create-admin`.
-- **Update from a 4.18 page.** A 4.18.3 page left open during the update now reloads into the setup page instead of saying that Meshloom did not come back.
-- **Linux packages.** On `dnf`, the installer upgrades an installed Meshloom, and the in-app update installs `bubblewrap` when it is missing. A host that follows the pre-release source is told in **Settings → Updates** to run the stable installer once. Your `meshloom.env` is kept.
-- **Beta badge.** Meshloom Remote and Share: links and files show a *Beta* badge next to their name in Settings.
-
-### Fixed
-
-- **Extensions.** The sandbox of extensions blocks more system calls they never need.
-- **Logs.** Lines about outgoing requests keep only the host of the address, without its path or query.
-- **Errors.** A crash of one part of the page shows an error with a reload button instead of a blank page, and more server errors are translated.
-- **Manual update commands.** **Settings → Updates** and the docs now run `apt-get update` first and use `dnf upgrade --refresh`.
-- **Map tiles.** The check of the tile server address is stricter.
-- **Going back to 4.18.** The docs name the right copy of the database (`schema95` from 4.18.3).
-
-### Français
-
-Cinquième version candidate de Meshloom 5.0. Elle rend la mise à jour depuis la 4.18 plus sûre et corrige ce que les testeurs et la relecture de la pré-version ont trouvé. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés.
-
-#### Changements
-
-- **Premier compte après une mise à jour depuis la 4.x.** Tant que les anciennes variables `MESHCORE_BASIC_AUTH_*` sont définies et qu'aucun compte n'existe, la page de création demande aussi l'identifiant et le mot de passe de la 4.x. Retirez ces variables une fois l'administrateur créé. Un Meshloom joint par une adresse IP publique est traité comme un Meshloom joint par un nom public : créez le compte depuis le réseau local ou avec `meshloom-admin create-admin`.
-- **Mise à jour depuis une page 4.18.** Une page 4.18.3 restée ouverte pendant la mise à jour se recharge maintenant sur la page de création du compte, au lieu de dire que Meshloom n'est pas revenu.
-- **Paquets Linux.** Avec `dnf`, l'installeur met à jour un Meshloom déjà installé, et la mise à jour depuis l'application installe `bubblewrap` s'il manque. Une machine qui suit la source des pré-versions est invitée dans **Réglages → Mises à jour** à lancer une fois l'installeur stable. Votre `meshloom.env` est conservé.
-- **Badge Bêta.** Meshloom Remote et Partage : liens et fichiers affichent un badge *Bêta* à côté de leur nom dans les Réglages.
-
-#### Corrections
-
-- **Extensions.** Le bac à sable des extensions bloque davantage d'appels système dont elles n'ont jamais besoin.
-- **Journaux.** Les lignes sur les requêtes sortantes ne gardent que l'hôte de l'adresse, sans son chemin ni sa partie requête.
-- **Erreurs.** Si une partie de la page plante, une erreur s'affiche avec un bouton pour recharger, au lieu d'une page blanche, et davantage d'erreurs du serveur sont traduites.
-- **Commandes de mise à jour manuelle.** **Réglages → Mises à jour** et la doc lancent d'abord `apt-get update` et utilisent `dnf upgrade --refresh`.
-- **Tuiles de carte.** La vérification de l'adresse du serveur de tuiles est plus stricte.
-- **Retour à la 4.18.** La doc nomme la bonne copie de la base (`schema95` depuis la 4.18.3).
-
----
-
 ## [5.0.0] - Unreleased
 
-Meshloom 5.0 is a big release. Meshloom now has accounts and everyone signs in; Python bots become sandboxed extensions; notifications go through channels you choose; the Feed puts everything in one timeline; Meshloom Remote and link and photo sharing arrive, both optional. It changes your database and there is no way back in place, so read *Before you upgrade* first.
+Meshloom 5.0 is the biggest release so far. Everyone now signs in with their own account, Python bots become sandboxed extensions, notifications go through the channels you choose, and the Feed puts everything in one timeline. Two optional services arrive in beta: Meshloom Remote, to open your Meshloom from anywhere, and the sharing of links and photos. This page is a summary: the [documentation](https://meshloom.app/en/docs/) has the details.
+
+5.0 changes your database and there is no way back in place, so read *Before you upgrade* first.
 
 ### Before you upgrade
 
-- **Copy your data first, or use a new instance.** On 4.18, download a copy with **Settings → Database → Download meshcore.db** and keep it on another machine; a copy downloaded on 5.0 cannot take you back. Read [Upgrading from 4.18](https://meshloom.app/en/docs/upgrade-4-18/).
-- **After an update started from the 4.18 screen, the page reloads by itself.** A 4.18 page left open during the update reloads into the new version once 5.0 answers. If it shows an error saying that Meshloom did not come back instead, although it is running, reload it.
-- **Meshloom also copies the database before changing it** (`meshcore.db.schema95.before-5.0.0.db` from 4.18.3, next to the database; the number in the name is the schema of the version you come from, 87 for 4.18.0 to 4.18.2). It needs the size of the database plus a quarter (64 MB at least) free on disk: without that, it stops with a clear log and leaves the database untouched. [Where the copy is](https://meshloom.app/en/docs/deep/install-paths/#the-copy-made-before-an-upgrade).
-- **Going back.** Use a new instance, or put your copy on a fresh 4.18.3 install: the steps are in [Going back to 4.18](https://meshloom.app/en/docs/upgrade-4-18/#going-back-to-418). 4.18 does not refuse to open a database that 5.0 migrated, so put the copy back before it starts, turn off its automatic updates and hold the package. Never run the 4.18 install script on a machine running 5.0: it does not know it, and can start 4.18 on a database it cannot read.
-- **After the upgrade.** The first start asks you to create the administrator account. From the local network, you create it directly, also on the kiosk image. If you used the Basic login of 4.x, create the account from the local network right after upgrading, or with `meshloom-admin create-admin` on the machine. While the retired `MESHCORE_BASIC_AUTH_*` variables are set and no account exists, the setup page asks for the 4.x Basic credentials as well. Trusted network rules and converted bots stay off until an administrator turns them on.
-- **Linux packages.** The stable installer upgrades an installed `rpm` package on `dnf` (it used to leave it as it was). The 4.18 to 5.0.0 update started from the app does not add `bubblewrap` on `rpm`: run `sudo dnf install bubblewrap && sudo systemctl restart meshloom` or re-run the usual installer (5.0.0 or later), otherwise extensions run without OS isolation (**Settings → Extensions** shows the level). From 5.0.0 on, the in-app update installs it when missing. The packaged `meshloom.env` is the same as in 4.18.3, so a plain `apt upgrade` asks about it only on a host that skipped 4.18.3 with an edited copy: answer `N` in a terminal to keep your file. A machine that follows the pre-release source is told in **Settings → Updates** to run the stable installer once. If you tried a pre-release through `get.meshloom.app/next`, run the usual installer (5.0.0 or later) once: it moves the machine back to the stable package source.
-- **Docker.** The data folder is now readable by Meshloom's own user only (root in the image by default, uid 10001 with `MESHLOOM_RUN_AS_USER`). A backup that reads it as another user needs `sudo`, or **Settings → Database**.
-- **Two defaults to check.** **Include accounts** is ticked in the full backup, so the file holds password hashes and two-factor secrets: untick it before giving a backup to anyone. Once sharing is on, its mode is **Automatic**: Send shortens long addresses through the service without asking.
+- **Read [Upgrading from 4.18](https://meshloom.app/en/docs/upgrade-4-18/).** It says what changes, where the automatic copy of your database is, and how to go back.
+- **Prepare on 4.18.** Turn off automatic updates in **Settings → Updates** so the upgrade happens when you choose. Download a copy of the database (**Settings → Database → Download meshcore.db**) and keep it on another machine, then make a full backup. A copy downloaded on 5.0 cannot take you back.
+- **There is no way back in place.** Meshloom copies the database before it changes it, and needs free disk space for that (the size of the database plus a quarter). To go back, use a new instance, or put your copy on a fresh 4.18.3 install: see [Going back to 4.18](https://meshloom.app/en/docs/upgrade-4-18/#going-back-to-418). Never run the 4.18 install script on a machine running 5.0.
+- **Create the administrator account right away.** The first start asks for it. Create it from your local network, or with `meshloom-admin create-admin` on the machine. Do it at once if this Meshloom is reachable from the internet. Converted bots and trusted network rules stay off until an administrator turns them on.
+- **With `apt`, `apt-get upgrade` keeps Meshloom on 4.18.** It lists `meshloom` as "kept back", without an error, because 5.0 recommends a new package (`bubblewrap`). Use `sudo apt upgrade` or `sudo apt-get full-upgrade` instead. The in-app update and the installer are not affected.
+- **With `dnf`, add `bubblewrap` after the update from 4.18.** The in-app update does not add it: run `sudo dnf install bubblewrap && sudo systemctl restart meshloom`, or run the usual installer again. Without it, extensions run without operating-system isolation.
+- **On a 5.0 release candidate** with the `apt` or `dnf` package, run the usual installer once: it moves the machine back to the stable package source ([details](https://meshloom.app/en/docs/prerelease/#when-the-final-release-is-out)).
+
+### Highlights
+
+- **Accounts for everyone.** Signing in is now mandatory, and the shared 4.x Basic password is gone. Each person has an account with a role (administrator, member, viewer, or kiosk for a wall screen), managed in **Settings → Users & Access**. Passwords need at least 10 characters, and common ones are refused. [Accounts and access](https://meshloom.app/en/docs/deep/access/).
+- **Stronger sign-in.** Two-factor codes with recovery codes, passkeys, a code or link by e-mail, and your own OpenID Connect provider. Scripts and Home Assistant sensors use API tokens instead of a password, and **Pair a device** enrols a phone with a QR code. The Home Assistant add-on signs you in with your Home Assistant user.
+- **Meshloom Remote (beta).** Open your Meshloom from anywhere through a relay, with no open port and no TwinRocket account. It is off by default. You allow each device by QR code or access request, and can revoke it. The relay can read the traffic it passes: for traffic nobody else can read, use your own tunnel. [Meshloom Remote](https://meshloom.app/en/docs/deep/remote/).
+- **Links and photos (beta).** Short links and photo sharing through `meshl.ink`, off until an administrator accepts the terms. **Send a photo** in the composer removes position and camera data in your browser, and photos can be encrypted in private channels and direct messages. [Short links and photos](https://meshloom.app/en/docs/deep/share/).
+- **Extensions replace Python bots.** Your bots are converted into local extensions, with their code and conversations kept. Each one stays off until an administrator reviews what it may do, in **Settings → Extensions**. Extensions run in their own sandboxed process, and the **Store** tab adds more from a GitHub repository. Echo and Auto-responder ship with Meshloom. [Extensions](https://meshloom.app/en/docs/deep/plugins/).
+- **Notifications, your way.** **Settings → Notifications** holds as many channels as you want: e-mail, webhook, Web Push, ntfy, Discord, Apprise, and ready-made forms for Telegram, Gotify, Home Assistant, Pushover, Matrix, Signal, Slack and more. Your existing destinations come along. Choose what you receive: mentions, keywords, watched nodes, radio offline, quiet hours, do not disturb, digests, and a heartbeat that tells you when Meshloom itself is down. [Notifications](https://meshloom.app/en/docs/deep/notifications/).
+- **The Feed.** One live timeline of channels, direct messages, control traffic and events, with filters you can bookmark. Its display mode turns it into a wall screen, and **Settings → Navigation** chooses the page Meshloom opens on. [The feed](https://meshloom.app/en/docs/around/#the-feed).
+- **Safer by default.** Other websites can no longer use Meshloom through your browser. Wrong passwords slow sign-in down, and an address that keeps failing is banned for a while. Notification and integration secrets are encrypted. Webhooks refuse addresses on your network unless you allow them. Logs leave out message text by default. [Security](https://meshloom.app/en/docs/deep/security/).
+
+### Other changes
+
+- **Daily radio reboot.** **Settings → Radio → Advanced → Daily reboot** restarts the radio once a day at the time you pick. It is off by default, and can help a radio, often on Wi-Fi, that stops answering after a few days. [Daily reboot](https://meshloom.app/en/docs/deep/radio/#daily-reboot).
+- **Keep channels on the radio** (**Settings → Radio**, off by default) stops Meshloom from emptying the radio's channel slots at each connection.
+- **Community.** It is now opt-in on a new installation, and an existing one keeps its setting. Remote and sharing need it. Community keeps an archive of what it received from your radio for one year, never public: leaving stops the collection, and you can ask for deletion. [Leaving](https://meshloom.app/en/docs/deep/community/#leaving).
+- **Backups.** The full backup now holds accounts, notification channels and extensions, in a new format that 4.18 cannot fully read. **Include accounts** is ticked by default: untick it before giving a backup to anyone. **Download meshcore.db** leaves passwords and secrets out. Keep `secrets.key` with the database when you move an installation. [Back up your radio](https://meshloom.app/en/docs/backup/).
+- **Sharing defaults.** Once sharing is on, its mode is **Automatic**: Send shortens long addresses without asking. Photos load by themselves; **Settings → Share: links and files** changes both.
+- **Behind a reverse proxy**, list it in **Settings → Local Configuration → Trusted proxies**, otherwise every visitor seems to come from the proxy. [Behind a reverse proxy](https://meshloom.app/en/docs/deep/access/#behind-a-reverse-proxy).
+- **Your data folder is private.** On Docker it is readable by Meshloom's own user only, and with the Linux package other local accounts can no longer read `/var/lib/meshloom`. Use `sudo` to copy the database, or **Settings → Database**.
+- **Messages.** The server enforces the radio's size limit on every way of sending, the composer accepts a message of exactly that limit, a channel named with a `#` keeps its own key, and a deleted channel stays deleted.
+- **Installer.** It installs Docker on Debian and Raspberry Pi OS when you choose Docker, keeps your `/etc/meshloom/meshloom.env`, and upgrades an installed Meshloom on `dnf`.
+- **Repeater view.** The Neighbors map now fills its pane.
+- **Apprise fanout is deprecated.** **Convert to a notification channel** moves an integration over in one click. The output goes away in 5.2.0.
+- **For scripts.** HTTP Basic gets a 401: use `Authorization: Bearer` with an API token. The retired `MESHCORE_BASIC_AUTH_*`, `MESHCORE_DISABLE_BOTS` and `MESHLOOM_COMMUNITY*` variables are ignored, with a warning at start. A source install needs Python 3.13 or later. [API and device tokens](https://meshloom.app/en/docs/deep/access/#api-and-device-tokens).
 
 ### Known limits
 
-- **Remote and sharing need Community, and Community needs the radio's key.** Meshloom Remote and link and file sharing cannot be turned on while Community is off. Community needs an instance that holds the radio's private key, so none of them works behind a radio proxy, which never gives that key: connect the radio directly, or use the Meshloom that holds it ([Features that need Community](https://meshloom.app/en/docs/deep/community/#features-that-need-community)). A new registration, link or file also needs another station to have heard your radio in the last 14 days.
-- **No update takes you back.** Neither the updater nor the installer goes below an installed 5.0, and a version of Meshloom from 5.0 on refuses to start on a database from a newer one. Keep your copy of the data until you are sure.
-- **A bot that imports a third-party library does not work.** A converted bot with `import requests`, for example, shows as running but fails on each message, with the error in its log: extensions only reach the allowed standard library and their own `vendor/` folder.
-- **Meshloom Remote has a monthly quota per instance** ([Limits](https://meshloom.app/en/docs/deep/remote/#limits)).
-
-### Breaking
-
-- **Signing in is mandatory.** Every API route and the live connection need an account; only a minimal health check, the login and the first-run setup stay open. HTTP Basic is gone: scripts and Home Assistant sensors use an API token. The Home Assistant add-on signs you in with your Home Assistant user.
-- **Python bots are converted into local extensions**, with their code, conversations and on/off setting kept. No user code runs inside the server process any more. Each converted bot stays off until an administrator reviews its permissions in **Settings → Extensions** ([Bots from 4.18](https://meshloom.app/en/docs/deep/plugins/#bots-from-418-and-earlier)). Extensions need Linux or macOS; on Windows they are off.
-- **Trusted network rules are kept but off** until an administrator turns on **Login-free on the local network**. A rule never signs in an administrator.
-- **Community is opt-in on a new installation.** An existing installation keeps its setting. Its `MESHLOOM_COMMUNITY*` variables are no longer read, except a leftover `MESHLOOM_COMMUNITY_IATA`, copied once into an existing database.
-- **The full backup has a new format.** 4.18 reads it in part and drops the rest without saying so: restore it on 5.0 or later. **Settings → Database → Download meshcore.db** is scrubbed: no passwords, second factors, extension secrets or sessions, and consents are reset. After restoring it, nobody signs in with a password until you run `meshloom-admin`. For a complete restore, keep a full backup too.
-- **`secrets.key` now travels with the database.** Notification and integration secrets are encrypted with this file, kept next to `meshcore.db`: copy both when you move an installation. Without it Meshloom starts, and the affected channels stay off until you type the secrets again.
-- **The server enforces the radio's message size limit** on every way of sending. An oversized message from a bot or a script is refused and nothing is sent or stored.
-- **Behind a reverse proxy, list it in Settings → Local Configuration → Trusted proxies.** Otherwise every visitor has the proxy's address, and the session cookie is not the secure one over HTTPS. A proxy that replaces `Host` must send the original in `X-Forwarded-Host`, or the live connection is refused and live data stays empty. If you start Meshloom with your own command, add `--no-proxy-headers`.
-- **Destinations on your network.** Webhooks and integrations you already had toward your LAN keep working: the upgrade ticks **Allow a destination on a private network** for them, and changing an integration's address unticks it while the one-time notice is open; after **Got it**, the box stays ticked. An Apprise output to a service no longer accepted (SNS, SES, syslog...) is refused whatever the settings. Proxy variables such as `HTTPS_PROXY` no longer apply to webhooks and Web Push.
-- **Python 3.13 is the minimum**, which only affects a source install.
-- **With the Linux package, other local accounts can no longer read `/var/lib/meshloom`.** Use `sudo` to copy the database.
-
-### Accounts and sign-in
-
-- **Accounts and roles.** Administrator, member, viewer and kiosk (a wall screen: channels only, never a direct message), enforced by the server on every route, in **Settings → Users & Access**. An audit log records sensitive actions and `meshloom-admin` recovers access from the machine. [Accounts and access](https://meshloom.app/en/docs/deep/access/).
-- **Passwords.** The minimum is 10 characters. Common passwords are refused, short ones included, and existing passwords keep working. `meshloom-admin` applies the same list.
-- **Stronger sign-in.** Two-factor codes with recovery codes, passkeys (over https or `localhost` only), an e-mail code or sign-in link if an administrator picks a mail channel, and your own OpenID Connect provider (**Settings → Connection**). **Keep me signed in on this device** is off by default.
-- **Tokens and pairing.** API and device tokens with scopes replace passwords in scripts, and **Pair a device** enrols a phone with a single-use QR code.
-- **Sign-in rules** are in **Settings → Connection**: session lifetime, client addresses, trusted networks, address bans. **Public addresses** are in **Settings → Users & Access**; declaring one turns on the check of the address used and refuses plain HTTP from the internet.
-- **Kiosk image.** A Raspberry Pi kiosk gets a read-only account and signs itself in. The first administrator account is created from another device on the local network.
-
-### Meshloom Remote and sharing
-
-- **Both are in beta.** A *Beta* badge marks them in Settings.
-- **Meshloom Remote** opens your instance from anywhere through a relay, with no open port and no TwinRocket account. It is off by default, in **Settings → Remote access**: devices are allowed one by one, by QR code or access request, and can be revoked. [Your own domain](https://meshloom.app/en/docs/deep/remote-domain/) can redirect to it, and Web Push on iPhone works without typing a contact. The relay ends the encrypted connection, so it can read the traffic it passes. For traffic TwinRocket cannot read, use your own tunnel: see [Remote access on your own](https://meshloom.app/en/docs/deep/remote-self-hosted/).
-- **Short links and photos** through `meshl.ink`, off until an administrator accepts the terms; until then Meshloom makes no connection to it. In **Automatic** mode Send shortens long addresses by itself. **Send a photo** in the composer strips position and camera data in your browser, and photos can be encrypted in private channels and direct messages, with limits the guide spells out. Photos load by themselves by default: **Settings → Share: links and files** changes that. [Short links and photos](https://meshloom.app/en/docs/deep/share/).
-- **What the services keep.** Sharing signs with a key of its own, never the radio's. Each new link or file carries a pseudonymous code for the local account; Community keeps a confidential record of which radio obtained a proof for which service key, for one year. [Proof for Remote and sharing](https://meshloom.app/en/docs/deep/community/#proof-for-remote-and-sharing).
-
-### Notifications
-
-- **Channels.** **Settings → Notifications** replaces the fixed forms with as many channels as you want: e-mail, webhook, Web Push, ntfy, Discord, Apprise, and forms for Telegram, Gotify, Home Assistant, Pushover, Matrix, Signal, Slack, Mattermost, Rocket.Chat and SMS. Your existing destinations come along. [Notifications](https://meshloom.app/en/docs/deep/notifications/).
-- **Choosing what you receive.** An events-by-channels table, exceptions per conversation, the bell in each conversation, **Do not disturb**, **Quiet hours**, **Digest mode**, **Message templates**, and **My notifications** for your own devices.
-- **New events.** Mentions, **Keywords**, **Watched nodes**, radio offline and back online, Meshloom started, and a **Heartbeat** to learn when Meshloom itself is down.
-- **Limits and failures.** Each channel has limits, floods become one summary, and a channel that keeps failing tells you through the others, then pauses and retries. A shared image or link reads `[image]` or `[link]` in a notification, never its address.
-- **Apprise fanout is deprecated.** **Convert to a notification channel** moves an integration over in one click. The output goes away in 5.2.0.
-
-### Feed
-
-- **A single timeline.** The new **Feed** lists channels, direct messages, control traffic and events, live, with filters that a bookmark or a kiosk address can pin. **Control** is now a preset of the Feed, and old links to it keep working.
-- **Display mode** turns it into a screen for a wall: larger text, no controls but **Exit**, no direct messages, images not loaded.
-- **Start page.** **Settings → Navigation** chooses where Meshloom opens.
-
-### Extensions
-
-- **Settings → Extensions** lists them, shows what each may do before you accept, and offers a log, settings, **Pause all extensions** and a code editor for local ones. Only administrators change them, and each change is audited. Echo and Auto-responder ship with Meshloom and work offline.
-- **Custom repositories.** The **Store** tab adds an extension from a GitHub repository, with updates that hold back any new permission until you accept it. These extensions are neither reviewed nor signed by Meshloom. **Store online** is on by default, but nothing is sent until you add a repository. [Plugins](https://meshloom.app/en/docs/deep/plugins/).
-- **For authors.** `python -m meshloom_plugin.dev` checks, replays and packs a plugin without a radio. Plugins can send notifications through your channels, within limits.
-
-### Radio and backup
-
-- **Keep channels on the radio** (**Settings → Radio**, off by default) stops Meshloom from emptying the radio's channel slots at each connection.
-- **The full backup carries more:** accounts (**Include accounts**, ticked by default), notification channels and rules, extensions. Secrets of channels and extensions stay out, so those come back off and ask for them. An extension restored without its code offers **Reinstall**. Restore files are limited to 64 MiB.
-
-### Updates
-
-- **Version check through Community.** Every Meshloom, member or not, asks Community for the latest version about every 6 hours. Some versions do not install automatically: a banner then links to the update settings, which explain why.
-
-### Security
-
-What 5.0 closes or hardens compared with 4.18. This file is public: it says what changed, not how to abuse it.
-
-- **Other sites.** A page from another site can no longer use Meshloom through your browser, on the API or the live connection. **Allowed origins** is empty by default. Cookies stay on their own address.
-- **Who is who.** Forwarded headers are believed only from **Trusted proxies**. The first administrator account is created from the local network only; from anywhere else the page asks you to open Meshloom from there.
-- **Your network.** Webhooks, Web Push and fanout outputs refuse private and metadata addresses unless you allow a private network, and check again at each send. Test buttons no longer reveal network details. Apprise accepts only reviewed services.
-- **Secrets.** Notification and integration secrets are encrypted in the database and write-only in the API, and changing where one is sent requires typing it again. On Linux, programs that do not run as root can no longer read Meshloom's memory.
-- **Guessing and abuse.** Wrong passwords slow sign-in down without ever locking an account, and an address that keeps failing is banned for a while (**Address bans**). The Linux packages carry an optional [fail2ban](https://meshloom.app/en/docs/deep/fail2ban/) jail, off by default. Request sizes and read times are limited, and the radio proxy closes a connection that does not speak MeshCore.
-- **Sessions and live events.** Signing out, or any revocation, cuts the live connection, and each live event goes only to the roles allowed to see it. Security headers are sent, and answers that carry secrets are not cached.
-- **Extensions.** Each runs in its own supervised process, behind operating-system walls and kernel filters where the machine allows them. Quotas and loop guards hold plugins back from flooding the mesh. Where isolation is weaker, Meshloom says so at every start.
-- **Logs.** No message text or private channel name at the default level, no token in an address, and text from outside cannot forge a log line.
-- **Text and devices.** Names that reverse text direction can no longer reorder the text around them. Push devices belong to their account.
-
-### Fixed
-
-- **Share a photo.** The File tab shows the image as it will be sent, and a small image no longer comes out much larger than your file. A big PNG of over about one megapixel can still end up larger.
-- **Installer.** Run by a sudo user, the installer keeps `/etc/meshloom/meshloom.env`, and no longer stops without a word on a package question when moving from 4.18.
-- **A channel named with a `#`** keeps its own key when you send.
-- **A deleted channel stays deleted**, and its radio slot is emptied.
-- **The composer accepts a message of exactly the limit**, and a channel whose timed mute has ended counts its unread messages again.
-- **The Docker image starts without internet access**, and with `--user`.
-- **A failed start logs its cause and ends the process**, so systemd or Docker can restart it.
-- **Bulk room decryption** shows a translated message, and Apprise links open the current documentation.
-
-### For scripts and integrations
-
-- **Credentials.** `Authorization: Basic` gets a plain 401; use `Authorization: Bearer` with a token from `POST /api/auth/tokens`, or a pairing code ([contract](https://github.com/TwinRocket/meshloom/blob/5.0.0/docs/dev/device-pairing.md)).
-- **`/api/health`** answers `{"ok": true}` when not signed in. `basic_auth_enabled` is gone, `bots_disabled` and `bots_disabled_source` are deprecated, and `notification_statuses` is now keyed by channel id.
-- **Retired, warned about at start:** `MESHCORE_BASIC_AUTH_USERNAME`, `MESHCORE_BASIC_AUTH_PASSWORD`, `MESHCORE_DISABLE_BOTS` and `MESHLOOM_COMMUNITY*`, and the add-on's `basic_auth_*` and `disable_bots`. A package install that still has the shipped `MESHCORE_DISABLE_BOTS=true` gets an information line instead of a warning. To lock every extension, use `MESHCORE_DISABLE_PLUGINS` or the add-on's `disable_plugins`.
-- **Changed routes.** The `bot` fanout type answers `410 bot_type_retired`, `POST /api/fanout/bots/disable-until-restart` is gone, and `PATCH /api/community` with `enabled: true` while Community is off answers `409 join_requires_bind`: join with `PUT /api/community/me/iata` and `enable: true`.
-- **Removed in 5.2.0:** `/api/push/preferences`, `notification_destinations` in `PATCH /api/settings`, `POST /api/settings/notification-destinations/test`, the Apprise fanout type, `bots_disabled*`, and the bot conversion with its archive table.
-- **New.** `/api/notifications`, `/api/plugins`, `/api/share`, `/api/remote`, the `/api/auth` routes, webhook body v2 ([schema](https://meshloom.app/en/docs/deep/notifications-webhook/)), and new filters on `GET /api/messages` (`outgoing`, `since_id`, `muted`, `membership`, `conversation_keys`).
-- **More detail.** Schema and migrations are in [docs/dev/database.md](https://github.com/TwinRocket/meshloom/blob/5.0.0/docs/dev/database.md). The feature-by-feature development log of this cycle stays in the git history of this file. It was written as work landed and not revised, so some entries were later superseded.
+- **Remote and sharing need Community, and Community needs the radio's key.** None of them works behind a radio proxy: connect the radio directly, or use the Meshloom that holds it. A new registration, link or file also needs another station to have heard your radio in the last 14 days. [Features that need Community](https://meshloom.app/en/docs/deep/community/#features-that-need-community).
+- **Extensions without operating-system isolation on some systems.** With the Linux package, Ubuntu 24.04 and later refuse the sandbox of `bubblewrap`, so extensions run with Meshloom's own guards only, and **Settings → Extensions** says so. The same goes for macOS and for a machine without `bubblewrap`. On Windows, extensions are off. [Isolation](https://meshloom.app/en/docs/deep/plugins/#isolation).
+- **A bot that imports a third-party library does not work.** A converted bot with `import requests`, for example, shows as running but fails on each message. [Bots from 4.18](https://meshloom.app/en/docs/deep/plugins/#bots-from-418-and-earlier).
+- **No update takes you back.** Neither the updater nor the installer goes below 5.0, and Meshloom refuses to start on a database from a newer version. Keep your copy of the 4.18 data until you are sure.
+- **Meshloom Remote has a monthly quota per instance.** [Limits](https://meshloom.app/en/docs/deep/remote/#limits).
 
 ---
 
 ### Français
 
-Meshloom 5.0 est une grosse version. Meshloom a désormais des comptes et tout le monde se connecte ; les bots Python deviennent des extensions isolées ; les notifications passent par les canaux que vous choisissez ; le Fil réunit tout sur une seule chronologie ; Meshloom Remote et le partage de liens et de photos arrivent, tous deux facultatifs. Elle modifie votre base de données et il n'y a pas de retour en place : lisez d'abord *Avant de mettre à jour*.
+Meshloom 5.0 est la plus grosse version à ce jour. Chacun se connecte désormais avec son propre compte, les bots Python deviennent des extensions isolées, les notifications passent par les canaux que vous choisissez, et le Fil réunit tout sur une seule chronologie. Deux services facultatifs arrivent en bêta : Meshloom Remote, pour ouvrir votre Meshloom de partout, et le partage de liens et de photos. Cette page est un résumé : la [documentation](https://meshloom.app/docs/) donne les détails.
+
+La 5.0 modifie votre base de données et il n’y a pas de retour en place : lisez d’abord *Avant de mettre à jour*.
 
 #### Avant de mettre à jour
 
-- **Copiez d'abord vos données, ou utilisez une nouvelle instance.** Sur la 4.18, téléchargez une copie avec **Réglages → Base de données → Télécharger meshcore.db** et gardez-la sur une autre machine ; une copie téléchargée en 5.0 ne permet pas de revenir en arrière. Lisez [Passer de la 4.18 à la 5.0](https://meshloom.app/docs/upgrade-4-18/).
-- **Après une mise à jour lancée depuis l'écran de la 4.18, la page se recharge d'elle-même.** Une page 4.18 restée ouverte pendant la mise à jour se recharge sur la nouvelle version dès que la 5.0 répond. Si elle affiche à la place une erreur disant que Meshloom n'est pas revenu, alors qu'il tourne, rechargez-la.
-- **Meshloom copie aussi la base avant de la modifier** (`meshcore.db.schema95.before-5.0.0.db` depuis la 4.18.3, à côté de la base ; le numéro dans le nom est le schéma de la version d'où vous venez, 87 pour les 4.18.0 à 4.18.2). Il lui faut la taille de la base plus un quart (64 Mo au moins) de libre sur le disque : sinon il s'arrête avec un message clair et ne touche pas à la base. [Où est la copie](https://meshloom.app/docs/deep/install-paths/#la-copie-faite-avant-une-mise-à-niveau).
-- **Revenir en arrière.** Utilisez une nouvelle instance, ou remettez votre copie sur une installation neuve de la 4.18.3 : les étapes sont dans [Revenir à la 4.18](https://meshloom.app/docs/upgrade-4-18/#revenir-à-la-418). La 4.18 ne refuse pas d'ouvrir une base que la 5.0 a migrée : remettez la copie avant son démarrage, désactivez ses mises à jour automatiques et bloquez le paquet. Ne lancez jamais le script d'installation de la 4.18 sur une machine en 5.0 : il ne la connaît pas, et peut démarrer la 4.18 sur une base qu'elle ne sait pas lire.
-- **Après la mise à jour.** Le premier démarrage demande de créer le compte administrateur. Depuis le réseau local, vous le créez directement, y compris sur l'image kiosque. Si vous utilisiez la connexion Basic de la 4.x, créez le compte depuis le réseau local juste après la mise à jour, ou avec `meshloom-admin create-admin` sur la machine. Tant que les variables retirées `MESHCORE_BASIC_AUTH_*` sont définies et qu'aucun compte n'existe, la page de création demande aussi les identifiants Basic de la 4.x. Les règles de réseau de confiance et les bots convertis restent éteints jusqu'à ce qu'un administrateur les active.
-- **Paquets Linux.** Avec `dnf`, utilisez `sudo dnf upgrade --refresh meshloom`, et installez `bubblewrap` s'il manque, puis redémarrez Meshloom (`sudo systemctl restart meshloom`) : une mise à jour d'une installation `rpm` ne l'ajoute pas, et sans lui les extensions tournent avec une isolation plus faible. Un simple `apt upgrade` peut demander quoi faire de `/etc/meshloom/meshloom.env` : répondez `N` pour garder votre fichier. Si vous avez essayé une pré-version avec `get.meshloom.app/next`, lancez une fois l'installeur habituel (5.0.0 ou plus récent) : il remet la machine sur la source de paquets stable.
-- **Docker.** Le dossier de données n'est plus lisible que par l'utilisateur de Meshloom (root dans l'image par défaut, uid 10001 avec `MESHLOOM_RUN_AS_USER`). Une sauvegarde qui le lit avec un autre utilisateur demande `sudo`, ou **Réglages → Base de données**.
-- **Deux réglages par défaut à vérifier.** **Inclure les comptes** est coché dans la sauvegarde complète : le fichier contient alors les empreintes de mots de passe et les secrets à deux facteurs. Décochez-le avant de confier une sauvegarde à quelqu'un. Une fois le partage activé, son mode est **Automatique** : Envoyer raccourcit les longues adresses par le service sans demander.
+- **Lisez [Passer de la 4.18 à la 5.0](https://meshloom.app/docs/upgrade-4-18/).** Elle dit ce qui change, où se trouve la copie automatique de votre base, et comment revenir en arrière.
+- **Préparez-vous sur la 4.18.** Désactivez les mises à jour automatiques dans **Réglages → Mises à jour**, pour que la mise à jour se fasse quand vous le décidez. Téléchargez une copie de la base (**Réglages → Base de données → Télécharger meshcore.db**) et gardez-la sur une autre machine, puis faites une sauvegarde complète. Une copie téléchargée en 5.0 ne permet pas de revenir en arrière.
+- **Il n’y a pas de retour en place.** Meshloom copie la base avant de la modifier, et il lui faut pour cela de la place libre sur le disque (la taille de la base plus un quart). Pour revenir en arrière, utilisez une nouvelle instance, ou remettez votre copie sur une installation neuve de la 4.18.3 : voir [Revenir à la 4.18](https://meshloom.app/docs/upgrade-4-18/#revenir-à-la-418). Ne lancez jamais le script d’installation de la 4.18 sur une machine en 5.0.
+- **Créez tout de suite le compte administrateur.** Le premier démarrage le demande. Créez-le depuis votre réseau local, ou avec `meshloom-admin create-admin` sur la machine. Faites-le sans attendre si ce Meshloom est joignable depuis Internet. Les bots convertis et les règles de réseau de confiance restent éteints jusqu’à ce qu’un administrateur les active.
+- **Avec `apt`, `apt-get upgrade` garde Meshloom en 4.18.** Il indique `meshloom` comme « kept back » (retenu), sans erreur, parce que la 5.0 recommande un nouveau paquet (`bubblewrap`). Utilisez plutôt `sudo apt upgrade` ou `sudo apt-get full-upgrade`. La mise à jour depuis l’application et l’installeur ne sont pas concernés.
+- **Avec `dnf`, ajoutez `bubblewrap` après la mise à jour depuis la 4.18.** La mise à jour depuis l’application ne l’ajoute pas : lancez `sudo dnf install bubblewrap && sudo systemctl restart meshloom`, ou relancez l’installeur habituel. Sans lui, les extensions tournent sans l’isolation du système d’exploitation.
+- **Sur une version candidate de la 5.0** avec le paquet `apt` ou `dnf`, lancez une fois l’installeur habituel : il remet la machine sur la source de paquets stable ([détails](https://meshloom.app/docs/prerelease/#quand-la-version-finale-sort)).
+
+#### Les nouveautés
+
+- **Des comptes pour tous.** Se connecter est désormais obligatoire, et le mot de passe Basic partagé de la 4.x disparaît. Chaque personne a un compte avec un rôle (administrateur, membre, lecteur, ou kiosque pour un écran mural), géré dans **Réglages → Utilisateurs et accès**. Les mots de passe font au moins 10 caractères, et les plus courants sont refusés. [Comptes et accès](https://meshloom.app/docs/deep/access/).
+- **Une connexion plus solide.** Codes à deux facteurs avec codes de secours, passkeys, code ou lien par e-mail, et votre propre fournisseur OpenID Connect. Les scripts et les capteurs Home Assistant utilisent des jetons d’API au lieu d’un mot de passe, et **Appairer un appareil** enrôle un téléphone avec un QR code. L’add-on Home Assistant vous connecte avec votre utilisateur Home Assistant.
+- **Meshloom Remote (bêta).** Ouvrez votre Meshloom de partout via un relais, sans port ouvert et sans compte TwinRocket. Il est désactivé par défaut. Vous autorisez chaque appareil par QR code ou demande d’accès, et pouvez le révoquer. Le relais peut lire le trafic qu’il transmet : pour un trafic que personne d’autre ne peut lire, utilisez votre propre tunnel. [Meshloom Remote](https://meshloom.app/docs/deep/remote/).
+- **Liens et photos (bêta).** Liens courts et partage de photos via `meshl.ink`, désactivés tant qu’un administrateur n’a pas accepté les conditions. **Envoyer une photo**, dans la zone de saisie, retire la position et les données de l’appareil dans votre navigateur, et les photos peuvent être chiffrées dans les canaux privés et les messages directs. [Liens courts et photos](https://meshloom.app/docs/deep/share/).
+- **Les extensions remplacent les bots Python.** Vos bots sont convertis en extensions locales, avec leur code et leurs conversations conservés. Chacun reste éteint jusqu’à ce qu’un administrateur examine ce qu’il peut faire, dans **Réglages → Extensions**. Les extensions tournent dans leur propre processus isolé, et l’onglet **Store** en ajoute d’autres depuis un dépôt GitHub. Echo et Auto-responder sont fournies avec Meshloom. [Extensions](https://meshloom.app/docs/deep/plugins/).
+- **Des notifications à votre façon.** **Réglages → Notifications** accueille autant de canaux que vous voulez : e-mail, webhook, Web Push, ntfy, Discord, Apprise, et des formulaires prêts pour Telegram, Gotify, Home Assistant, Pushover, Matrix, Signal, Slack et d’autres. Vos destinations existantes suivent. Choisissez ce que vous recevez : mentions, mots-clés, nœuds surveillés, radio hors ligne, heures calmes, ne pas déranger, résumés, et un battement de cœur qui vous prévient quand Meshloom lui-même est arrêté. [Notifications](https://meshloom.app/docs/deep/notifications/).
+- **Le Fil.** Une seule chronologie en direct des canaux, des messages directs, du trafic de contrôle et des événements, avec des filtres que vous pouvez mettre en favori. Son mode affichage en fait un écran mural, et **Réglages → Navigation** choisit la page sur laquelle Meshloom s’ouvre. [Le fil](https://meshloom.app/docs/around/#le-fil).
+- **Plus sûr par défaut.** Les autres sites ne peuvent plus utiliser Meshloom à travers votre navigateur. Les mauvais mots de passe ralentissent la connexion, et une adresse qui échoue sans cesse est bannie un moment. Les secrets des notifications et des intégrations sont chiffrés. Les webhooks refusent les adresses de votre réseau sauf si vous les autorisez. Les journaux omettent le texte des messages par défaut. [Sécurité](https://meshloom.app/docs/deep/security/).
+
+#### Autres changements
+
+- **Redémarrage quotidien de la radio.** **Réglages → Radio → Avancé → Redémarrage quotidien** redémarre la radio une fois par jour à l’heure choisie. Il est désactivé par défaut, et peut aider une radio, souvent en Wi-Fi, qui ne répond plus après quelques jours. [Redémarrage quotidien](https://meshloom.app/docs/deep/radio/#redémarrage-quotidien).
+- **Garder les canaux sur la radio** (**Réglages → Radio**, désactivé par défaut) empêche Meshloom de vider les emplacements de canaux de la radio à chaque connexion.
+- **Community.** Il est désormais à activer soi-même sur une nouvelle installation, et une installation existante garde son réglage. Remote et le partage en ont besoin. Community garde pendant un an une archive de ce qu’il a reçu de votre radio, jamais publique : le départ arrête la collecte, et vous pouvez en demander la suppression. [Quitter Community](https://meshloom.app/docs/deep/community/#quitter-community).
+- **Sauvegardes.** La sauvegarde complète contient désormais les comptes, les canaux de notification et les extensions, dans un nouveau format que la 4.18 ne lit pas entièrement. **Inclure les comptes** est coché par défaut : décochez-le avant de confier une sauvegarde à quelqu’un. **Télécharger meshcore.db** laisse de côté les mots de passe et les secrets. Gardez `secrets.key` avec la base quand vous déplacez une installation. [Sauvegarder votre radio](https://meshloom.app/docs/backup/).
+- **Réglages par défaut du partage.** Une fois le partage activé, son mode est **Automatique** : Envoyer raccourcit les longues adresses sans demander. Les photos se chargent d’elles-mêmes ; **Réglages → Partage : liens et fichiers** change les deux.
+- **Derrière un proxy inverse**, déclarez-le dans **Réglages → Configuration locale → Proxies de confiance**, sinon tous les visiteurs semblent venir du proxy. [Derrière un reverse-proxy](https://meshloom.app/docs/deep/access/#derrière-un-reverse-proxy).
+- **Votre dossier de données est privé.** Avec Docker, il n’est lisible que par l’utilisateur de Meshloom, et avec le paquet Linux les autres comptes locaux ne peuvent plus lire `/var/lib/meshloom`. Utilisez `sudo` pour copier la base, ou **Réglages → Base de données**.
+- **Messages.** Le serveur applique la limite de taille de la radio quel que soit le mode d’envoi, la zone de saisie accepte un message d’exactement cette limite, un canal dont le nom commence par `#` garde sa propre clé, et un canal supprimé reste supprimé.
+- **Installeur.** Il installe Docker sous Debian et Raspberry Pi OS quand vous choisissez Docker, garde votre `/etc/meshloom/meshloom.env`, et met à jour un Meshloom déjà installé avec `dnf`.
+- **Vue répéteur.** La carte des voisins remplit maintenant son panneau.
+- **La sortie fanout Apprise est dépréciée.** **Convertir en canal de notification** y fait passer une intégration en un clic. Cette sortie disparaît en 5.2.0.
+- **Pour les scripts.** HTTP Basic reçoit un 401 : utilisez `Authorization: Bearer` avec un jeton d’API. Les variables retirées `MESHCORE_BASIC_AUTH_*`, `MESHCORE_DISABLE_BOTS` et `MESHLOOM_COMMUNITY*` sont ignorées, avec un avertissement au démarrage. Une installation depuis les sources demande Python 3.13 ou plus récent. [Les jetons d’API et d’appareil](https://meshloom.app/docs/deep/access/#les-jetons-dapi-et-dappareil).
 
 #### Limites connues
 
-- **Remote et le partage ont besoin de Community, et Community de la clé de la radio.** Meshloom Remote et le partage de liens et de fichiers ne s'activent pas tant que Community est désactivé. Community a besoin d'une instance qui détient la clé privée de la radio : aucun d'eux ne fonctionne donc derrière un proxy radio, qui ne donne jamais cette clé. Connectez la radio directement, ou utilisez le Meshloom qui la détient ([Fonctions qui ont besoin de Community](https://meshloom.app/docs/deep/community/#fonctions-qui-ont-besoin-de-community)). Un nouvel enregistrement, lien ou fichier demande aussi qu'une autre station ait entendu votre radio dans les 14 derniers jours.
-- **Aucune mise à jour ne vous ramène en arrière.** Ni le système de mise à jour ni l'installeur ne descendent sous une 5.0 installée, et une version de Meshloom à partir de la 5.0 refuse de démarrer sur une base d'une version plus récente. Gardez votre copie des données tant que vous n'êtes pas sûr.
-- **Un bot qui importe une bibliothèque tierce ne fonctionne pas.** Un bot converti avec `import requests`, par exemple, s'affiche en marche mais échoue à chaque message, avec l'erreur dans son journal : les extensions n'atteignent que la partie autorisée de la bibliothèque standard et leur propre dossier `vendor/`.
-- **Meshloom Remote a un quota mensuel par instance** ([Limites](https://meshloom.app/docs/deep/remote/#limites)).
-
-#### Ruptures
-
-- **Se connecter est obligatoire.** Toutes les routes de l'API et la connexion en direct demandent un compte ; seuls un contrôle de santé minimal, la connexion et la première installation restent ouverts. HTTP Basic disparaît : les scripts et les capteurs Home Assistant utilisent un jeton d'API. L'add-on Home Assistant vous connecte avec votre utilisateur Home Assistant.
-- **Les bots Python sont convertis en extensions locales**, avec leur code, leurs conversations et leur état conservés. Aucun code utilisateur ne tourne plus dans le processus du serveur. Chaque bot converti reste éteint jusqu'à ce qu'un administrateur examine ses permissions dans **Réglages → Extensions** ([Bots de la 4.18](https://meshloom.app/docs/deep/plugins/#les-bots-de-la-418-et-avant)). Les extensions demandent Linux ou macOS ; sous Windows elles sont désactivées.
-- **Les règles de réseau de confiance sont conservées mais éteintes** jusqu'à ce qu'un administrateur active **Accès sans connexion sur le réseau local**. Une règle ne connecte jamais un administrateur.
-- **Community est à activer soi-même sur une nouvelle installation.** Une installation existante garde son réglage. Ses variables `MESHLOOM_COMMUNITY*` ne sont plus lues, sauf un `MESHLOOM_COMMUNITY_IATA` restant, copié une fois dans une base existante.
-- **La sauvegarde complète change de format.** La 4.18 n'en lit qu'une partie et perd le reste sans le dire : restaurez-la en 5.0 ou plus. **Réglages → Base de données → Télécharger meshcore.db** est épuré : ni mots de passe, ni seconds facteurs, ni secrets d'extension, ni sessions, et les consentements sont réinitialisés. Après sa restauration, personne ne se connecte avec un mot de passe tant que vous n'avez pas lancé `meshloom-admin`. Pour une restauration complète, gardez aussi une sauvegarde complète.
-- **`secrets.key` accompagne désormais la base.** Les secrets des notifications et des intégrations sont chiffrés avec ce fichier, placé à côté de `meshcore.db` : copiez les deux quand vous déplacez une installation. Sans lui Meshloom démarre, et les canaux concernés restent éteints jusqu'à ce que vous saisissiez à nouveau les secrets.
-- **Le serveur applique la limite de taille des messages de la radio** quel que soit le mode d'envoi. Un message trop long venant d'un bot ou d'un script est refusé, et rien n'est envoyé ni enregistré.
-- **Derrière un proxy inverse, déclarez-le dans Réglages → Configuration locale → Proxies de confiance.** Sinon tous les visiteurs ont l'adresse du proxy et, en HTTPS, le cookie de session n'est pas le cookie sécurisé. Un proxy qui remplace `Host` doit envoyer l'original dans `X-Forwarded-Host`, sinon la connexion en direct est refusée et les données en direct restent vides. Si vous lancez Meshloom avec votre propre commande, ajoutez `--no-proxy-headers`.
-- **Destinations sur votre réseau.** Les webhooks et intégrations que vous aviez déjà vers votre réseau local continuent de fonctionner : la mise à jour coche pour eux **Autoriser une destination sur un réseau privé**, et changer l'adresse d'une intégration la décoche tant que l'avis unique est ouvert ; après **Compris**, la case reste cochée. Une sortie Apprise vers un service qui n'est plus accepté (SNS, SES, syslog...) est refusée quels que soient les réglages. Les variables de proxy comme `HTTPS_PROXY` ne s'appliquent plus aux webhooks ni au Web Push.
-- **Python 3.13 est le minimum**, ce qui ne concerne qu'une installation depuis les sources.
-- **Avec le paquet Linux, les autres comptes locaux ne peuvent plus lire `/var/lib/meshloom`.** Utilisez `sudo` pour copier la base.
-
-#### Comptes et connexion
-
-- **Comptes et rôles.** Administrateur, membre, lecteur et kiosque (un écran mural : canaux seulement, jamais de message direct), appliqués par le serveur sur chaque route, dans **Réglages → Utilisateurs et accès**. Un journal d'audit enregistre les actions sensibles et `meshloom-admin` rétablit l'accès depuis la machine. [Comptes et accès](https://meshloom.app/docs/deep/access/).
-- **Mots de passe.** Le minimum est de 10 caractères. Les mots de passe courants sont refusés, les plus courts compris, et les mots de passe existants continuent de fonctionner. `meshloom-admin` applique la même liste.
-- **Une connexion plus solide.** Codes à deux facteurs avec codes de secours, passkeys (en https ou sur `localhost` seulement), code ou lien de connexion par e-mail si un administrateur choisit un canal de messagerie, et votre propre fournisseur OpenID Connect (**Réglages → Connexion**). **Rester connecté sur cet appareil** est décoché par défaut.
-- **Jetons et appairage.** Les jetons d'API et d'appareil, avec leurs droits, remplacent les mots de passe dans les scripts, et **Appairer un appareil** enrôle un téléphone avec un QR code à usage unique.
-- **Les règles de connexion** sont dans **Réglages → Connexion** : durée de session, adresses des clients, réseaux de confiance, bannissements d'adresses. Les **Adresses publiques** sont dans **Réglages → Utilisateurs et accès** ; en déclarer une active le contrôle de l'adresse utilisée et refuse le HTTP simple depuis Internet.
-- **Image kiosque.** Un kiosque Raspberry Pi reçoit un compte en lecture seule et se connecte tout seul. Le premier compte administrateur se crée depuis un autre appareil du réseau local.
-
-#### Meshloom Remote et partage
-
-- **Les deux sont en bêta.** Un badge *Bêta* les signale dans les Réglages.
-- **Meshloom Remote** ouvre votre instance de partout via un relais, sans port ouvert et sans compte TwinRocket. Il est désactivé par défaut, dans **Réglages → Accès à distance** : les appareils sont autorisés un par un, par QR code ou demande d'accès, et révocables. [Votre propre domaine](https://meshloom.app/docs/deep/remote-domain/) peut y rediriger, et le Web Push sur iPhone fonctionne sans saisir de contact. Le relais termine la connexion chiffrée, il peut donc lire le trafic qu'il transmet. Pour un trafic que TwinRocket ne peut pas lire, utilisez votre propre tunnel : voir [L'accès à distance par vos propres moyens](https://meshloom.app/docs/deep/remote-self-hosted/).
-- **Liens courts et photos** via `meshl.ink`, désactivés tant qu'un administrateur n'a pas accepté les conditions ; d'ici là Meshloom ne s'y connecte pas. En mode **Automatique**, Envoyer raccourcit de lui-même les longues adresses. **Envoyer une photo**, dans la zone de saisie, retire la position et les données de l'appareil dans votre navigateur, et les photos peuvent être chiffrées dans les canaux privés et les messages directs, avec des limites que le guide détaille. Les photos se chargent d'elles-mêmes par défaut : **Réglages → Partage : liens et fichiers** le change. [Liens courts et photos](https://meshloom.app/docs/deep/share/).
-- **Ce que gardent les services.** Le partage signe avec une clé à lui, jamais celle de la radio. Chaque nouveau lien ou fichier porte un code pseudonyme du compte local ; Community garde un registre confidentiel de quelle radio a obtenu une preuve pour quelle clé de service, pendant un an. [La preuve pour Remote et le partage](https://meshloom.app/docs/deep/community/#preuve-pour-remote-et-le-partage).
-
-#### Notifications
-
-- **Canaux.** **Réglages → Notifications** remplace les formulaires fixes par autant de canaux que vous voulez : e-mail, webhook, Web Push, ntfy, Discord, Apprise, et des formulaires pour Telegram, Gotify, Home Assistant, Pushover, Matrix, Signal, Slack, Mattermost, Rocket.Chat et SMS. Vos destinations existantes suivent. [Notifications](https://meshloom.app/docs/deep/notifications/).
-- **Choisir ce que vous recevez.** Un tableau événements et canaux, des exceptions par conversation, la cloche de chaque conversation, **Ne pas déranger**, **Heures calmes**, **Mode résumé**, **Modèles de message**, et **Mes notifications** pour vos propres appareils.
-- **Nouveaux événements.** Mentions, **Mots-clés**, **Nœuds surveillés**, radio hors ligne et de retour, démarrage de Meshloom, et un **Battement de cœur** pour savoir quand Meshloom lui-même est arrêté.
-- **Limites et pannes.** Chaque canal a ses limites, un afflux devient un seul résumé, et un canal qui échoue sans cesse vous prévient par les autres, puis se met en pause et réessaie. Une image ou un lien partagé se lit `[image]` ou `[lien]` dans une notification, jamais son adresse.
-- **La sortie fanout Apprise est dépréciée.** **Convertir en canal de notification** y fait passer une intégration en un clic. Cette sortie disparaît en 5.2.0.
-
-#### Fil
-
-- **Une seule chronologie.** Le nouveau **Fil** réunit canaux, messages directs, trafic de contrôle et événements, en direct, avec des filtres qu'un marque-page ou une adresse de kiosque peut fixer. **Contrôle** est désormais un préréglage du Fil, et les anciens liens continuent de fonctionner.
-- **Le mode affichage** en fait un écran mural : texte plus grand, aucune commande sauf **Quitter**, aucun message direct, images non chargées.
-- **Page de démarrage.** **Réglages → Navigation** choisit où Meshloom s'ouvre.
-
-#### Extensions
-
-- **Réglages → Extensions** les liste, montre ce que chacune peut faire avant que vous acceptiez, et propose un journal, des réglages, **Mettre en pause toutes les extensions** et un éditeur de code pour les extensions locales. Seuls les administrateurs les modifient, et chaque modification est tracée. Echo et Auto-responder sont fournies avec Meshloom et fonctionnent hors ligne.
-- **Dépôts personnalisés.** L'onglet **Store** ajoute une extension depuis un dépôt GitHub, avec des mises à jour qui retiennent toute nouvelle permission jusqu'à votre accord. Ces extensions ne sont ni examinées ni signées par Meshloom. **Store en ligne** est activé par défaut, mais rien n'est envoyé tant que vous n'avez pas ajouté de dépôt. [Extensions](https://meshloom.app/docs/deep/plugins/).
-- **Pour les auteurs.** `python -m meshloom_plugin.dev` vérifie, rejoue et empaquette un plugin sans radio. Les plugins peuvent envoyer des notifications par vos canaux, dans certaines limites.
-
-#### Radio et sauvegarde
-
-- **Garder les canaux sur la radio** (**Réglages → Radio**, désactivé par défaut) empêche Meshloom de vider les emplacements de canaux de la radio à chaque connexion.
-- **La sauvegarde complète contient davantage :** les comptes (**Inclure les comptes**, coché par défaut), les canaux et règles de notification, les extensions. Les secrets des canaux et des extensions restent dehors : ceux-ci reviennent éteints et les redemandent. Une extension restaurée sans son code propose **Réinstaller**. Les fichiers à restaurer sont limités à 64 Mio.
-
-#### Mises à jour
-
-- **Vérification des versions par Community.** Chaque Meshloom, membre ou non, demande à Community la dernière version environ toutes les 6 heures. Certaines versions ne s'installent pas automatiquement : un bandeau renvoie alors vers les réglages de mise à jour, qui expliquent pourquoi.
-
-#### Sécurité
-
-Ce que la 5.0 ferme ou renforce par rapport à la 4.18. Ce fichier est public : il dit ce qui a changé, pas comment en abuser.
-
-- **Autres sites.** Une page d'un autre site ne peut plus utiliser Meshloom à travers votre navigateur, ni par l'API ni par la connexion en direct. **Origines autorisées** est vide par défaut. Les cookies restent sur leur propre adresse.
-- **Qui est qui.** Les en-têtes transmis ne sont crus que depuis les **Proxies de confiance**. Le premier compte administrateur ne se crée que depuis le réseau local ; depuis ailleurs, la page demande d'ouvrir Meshloom depuis là.
-- **Votre réseau.** Les webhooks, le Web Push et les sorties fanout refusent les adresses privées et de métadonnées, sauf si vous autorisez un réseau privé, et vérifient à nouveau à chaque envoi. Les boutons de test ne révèlent plus de détails sur le réseau. Apprise n'accepte que des services examinés.
-- **Secrets.** Les secrets des notifications et des intégrations sont chiffrés dans la base et en écriture seule dans l'API, et changer leur destination oblige à les saisir à nouveau. Sous Linux, les programmes qui ne tournent pas en root ne peuvent plus lire la mémoire de Meshloom.
-- **Tentatives et abus.** Les mauvais mots de passe ralentissent la connexion sans jamais verrouiller un compte, et une adresse qui échoue sans cesse est bannie un moment (**Bannissement d'adresses**). Les paquets Linux contiennent une prison [fail2ban](https://meshloom.app/docs/deep/fail2ban/) facultative, désactivée par défaut. La taille et le temps de lecture des requêtes sont limités, et le proxy radio ferme une connexion qui ne parle pas MeshCore.
-- **Sessions et événements en direct.** Se déconnecter, ou toute révocation, coupe la connexion en direct, et chaque événement en direct ne va qu'aux rôles autorisés à le voir. Les en-têtes de sécurité sont envoyés, et les réponses qui contiennent des secrets ne sont pas mises en cache.
-- **Extensions.** Chacune tourne dans son propre processus supervisé, derrière les protections du système d'exploitation et des filtres du noyau quand la machine les permet. Des quotas et des gardes contre les boucles empêchent les plugins d'inonder le mesh. Quand l'isolation est plus faible, Meshloom le dit à chaque démarrage.
-- **Journaux.** Ni texte de message ni nom de canal privé au niveau par défaut, aucun jeton dans une adresse, et un texte venu de l'extérieur ne peut pas forger une ligne de journal.
-- **Texte et appareils.** Les noms qui inversent le sens du texte ne peuvent plus réordonner le texte autour d'eux. Les appareils Web Push appartiennent à leur compte.
-
-#### Corrections
-
-- **Partage de photo.** L'onglet Fichier montre l'image telle qu'elle partira, et une petite image ne devient plus bien plus lourde que votre fichier. Un grand PNG de plus d'un mégapixel environ peut encore finir plus lourd.
-- **Installeur.** Lancé par un utilisateur sudo, l'installeur garde `/etc/meshloom/meshloom.env`, et ne s'arrête plus sans rien dire sur une question du paquet lors du passage depuis la 4.18.
-- **Un canal dont le nom commence par `#`** garde sa propre clé à l'envoi.
-- **Un canal supprimé reste supprimé**, et son emplacement sur la radio est vidé.
-- **La zone de saisie accepte un message d'exactement la limite**, et un canal dont la sourdine temporaire est terminée compte à nouveau ses messages non lus.
-- **L'image Docker démarre sans accès à Internet**, et avec `--user`.
-- **Un démarrage raté journalise sa cause et termine le processus**, pour que systemd ou Docker puisse le relancer.
-- **Le déchiffrement groupé des salons** affiche un message traduit, et les liens Apprise ouvrent la documentation à jour.
-
-#### Pour les scripts et les intégrations
-
-- **Identifiants.** `Authorization: Basic` reçoit un simple 401 ; utilisez `Authorization: Bearer` avec un jeton de `POST /api/auth/tokens`, ou un code d'appairage ([contrat, en anglais](https://github.com/TwinRocket/meshloom/blob/5.0.0/docs/dev/device-pairing.md)).
-- **`/api/health`** répond `{"ok": true}` sans connexion. `basic_auth_enabled` disparaît, `bots_disabled` et `bots_disabled_source` sont dépréciés, et `notification_statuses` est désormais indexé par identifiant de canal.
-- **Retirées, signalées au démarrage :** `MESHCORE_BASIC_AUTH_USERNAME`, `MESHCORE_BASIC_AUTH_PASSWORD`, `MESHCORE_DISABLE_BOTS` et `MESHLOOM_COMMUNITY*`, ainsi que les options `basic_auth_*` et `disable_bots` de l'add-on. Une installation par paquet qui garde le `MESHCORE_DISABLE_BOTS=true` livré n'a qu'une ligne d'information, pas un avertissement. Pour verrouiller toutes les extensions, utilisez `MESHCORE_DISABLE_PLUGINS` ou l'option `disable_plugins` de l'add-on.
-- **Routes modifiées.** Le type de fanout `bot` répond `410 bot_type_retired`, `POST /api/fanout/bots/disable-until-restart` disparaît, et `PATCH /api/community` avec `enabled: true` alors que Community est désactivé répond `409 join_requires_bind` : rejoignez avec `PUT /api/community/me/iata` et `enable: true`.
-- **Retirés en 5.2.0 :** `/api/push/preferences`, `notification_destinations` dans `PATCH /api/settings`, `POST /api/settings/notification-destinations/test`, le type de fanout Apprise, `bots_disabled*`, et la conversion des bots avec sa table d'archive.
-- **Nouveau.** `/api/notifications`, `/api/plugins`, `/api/share`, `/api/remote`, les routes `/api/auth`, le corps de webhook v2 ([schéma](https://meshloom.app/docs/deep/notifications-webhook/)), et de nouveaux filtres sur `GET /api/messages` (`outgoing`, `since_id`, `muted`, `membership`, `conversation_keys`).
-- **Plus de détails.** Le schéma et les migrations sont dans [docs/dev/database.md](https://github.com/TwinRocket/meshloom/blob/5.0.0/docs/dev/database.md) (en anglais). Le journal de développement fonction par fonction de ce cycle reste dans l'historique git de ce fichier. Écrit au fil de l'eau et non révisé, il contient des entrées remplacées depuis.
+- **Remote et le partage ont besoin de Community, et Community de la clé de la radio.** Aucun d’eux ne fonctionne derrière un proxy radio : connectez la radio directement, ou utilisez le Meshloom qui la détient. Un nouvel enregistrement, lien ou fichier demande aussi qu’une autre station ait entendu votre radio dans les 14 derniers jours. [Fonctions qui ont besoin de Community](https://meshloom.app/docs/deep/community/#fonctions-qui-ont-besoin-de-community).
+- **Des extensions sans isolation du système d’exploitation sur certains systèmes.** Avec le paquet Linux, Ubuntu 24.04 et suivantes refusent le bac à sable de `bubblewrap` : les extensions tournent alors avec les seules protections de Meshloom, et **Réglages → Extensions** le dit. Il en va de même sous macOS et sur une machine sans `bubblewrap`. Sous Windows, les extensions sont désactivées. [Isolation](https://meshloom.app/docs/deep/plugins/#isolation).
+- **Un bot qui importe une bibliothèque tierce ne fonctionne pas.** Un bot converti avec `import requests`, par exemple, s’affiche en marche mais échoue à chaque message. [Les bots de la 4.18](https://meshloom.app/docs/deep/plugins/#les-bots-de-la-418-et-avant).
+- **Aucune mise à jour ne vous ramène en arrière.** Ni le système de mise à jour ni l’installeur ne descendent sous la 5.0, et Meshloom refuse de démarrer sur une base d’une version plus récente. Gardez votre copie des données de la 4.18 tant que vous n’êtes pas sûr.
+- **Meshloom Remote a un quota mensuel par instance.** [Limites](https://meshloom.app/docs/deep/remote/#limites).
 
 ---
-
-## [5.0.0-rc.4] - 2026-11-07
-
-Fourth release candidate of Meshloom 5.0. Creating the first account gets simpler. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new.
-
-### Changed
-
-- **First account.** There is no installation code any more. From the local network, you create the administrator account directly, also after an upgrade and on the kiosk image. From anywhere else the page asks you to open Meshloom from the local network. On a machine you publish through a tunnel Meshloom cannot detect, create the account with `meshloom-admin create-admin` first ([details](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.4/docs/user/en/deep/access.md#the-first-administrator)).
-- **Passwords.** The minimum goes from 12 to 10 characters. Common passwords are still refused, and that list now covers shorter ones. Existing passwords keep working. `meshloom-admin` applies the same list.
-- **Version check through Community.** Every Meshloom, member or not, now asks Community for the latest version, about every 6 hours. Some versions do not install automatically: a banner then links to the update settings, which explain why.
-
-### Français
-
-Quatrième version candidate de Meshloom 5.0. Créer le premier compte devient plus simple. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés.
-
-#### Changements
-
-- **Premier compte.** Il n'y a plus de code d'installation. Depuis le réseau local, vous créez directement le compte administrateur, y compris après une mise à jour et sur l'image kiosque. Depuis ailleurs, la page vous demande d'ouvrir Meshloom depuis le réseau local. Sur une machine publiée par un tunnel que Meshloom ne peut pas détecter, créez d'abord le compte avec `meshloom-admin create-admin` ([détails](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.4/docs/user/fr/deep/access.md#le-premier-administrateur)).
-- **Mots de passe.** Le minimum passe de 12 à 10 caractères. Les mots de passe courants restent refusés, et cette liste couvre maintenant les plus courts. Les mots de passe existants continuent de fonctionner. `meshloom-admin` applique la même liste.
-- **Vérification des versions par Community.** Chaque Meshloom, membre ou non, demande maintenant la dernière version à Community, environ toutes les 6 heures. Certaines versions ne s'installent pas automatiquement : un bandeau renvoie alors vers les réglages de mise à jour, qui expliquent pourquoi.
-
----
-
-## [5.0.0-rc.3] - 2026-11-07
-
-Third release candidate of Meshloom 5.0. It improves photo sharing. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new.
-
-### Changed
-
-- **Share a photo.** The File tab now shows the image as it will be sent, instead of a line about its size.
-
-### Fixed
-
-- **Share a photo.** A small image no longer comes out much larger than your file: it is saved again at a lower quality, or as an optimised PNG. A big PNG of over about one megapixel can still end up larger.
-
-### Français
-
-Troisième version candidate de Meshloom 5.0. Elle améliore le partage de photos. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés.
-
-#### Changements
-
-- **Partage de photo.** L'onglet Fichier montre maintenant l'image telle qu'elle partira, au lieu d'une ligne sur sa taille.
-
-#### Corrections
-
-- **Partage de photo.** Une petite image ne devient plus bien plus lourde que votre fichier : elle est réenregistrée en qualité plus basse, ou en PNG optimisé. Un grand PNG de plus d'un mégapixel environ peut encore finir plus lourd.
-
----
-
-## [5.0.0-rc.2] - 2026-11-07
-
-Second release candidate of Meshloom 5.0. It fixes the installer. [The notes of rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) still apply: before you try it, known limits, and what is new. The copy made before an upgrade is now named `meshcore.db.schema87.before-5.0.0-rc.2.db`.
-
-### Fixed
-
-- **Installer.** Run by a sudo user, the installer no longer replaces `/etc/meshloom/meshloom.env`, and no longer stops without a word on a package question while moving from 4.18: your file is kept. It can also pick up an install that was stopped midway.
-- **If rc.1's installer looks frozen** on "Installing from the Meshloom package repository": press Enter once and it finishes.
-
-### Français
-
-Deuxième version candidate de Meshloom 5.0. Elle corrige l'installeur. [Les notes de la rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.0.0-rc.1) restent valables : avant d'essayer, limites connues et nouveautés. La copie faite avant une mise à niveau s'appelle désormais `meshcore.db.schema87.before-5.0.0-rc.2.db`.
-
-#### Corrections
-
-- **Installeur.** Lancé par un utilisateur sudo, l'installeur ne remplace plus `/etc/meshloom/meshloom.env` et ne s'arrête plus sans rien dire sur une question du paquet lors du passage depuis la 4.18 : votre fichier est conservé. Il sait aussi reprendre une installation interrompue.
-- **Si l'installeur de la rc.1 semble figé** sur « Installation depuis le dépôt de paquets Meshloom. » : appuyez une fois sur Entrée et il se termine.
-
----
-
-## [5.0.0-rc.1] - 2026-11-06
-
-First release candidate of Meshloom 5.0, for people who accept to test. Meshloom now has accounts and everyone signs in; Python bots become sandboxed extensions; notifications go through channels you choose; the Feed puts everything in one timeline; Meshloom Remote and link and photo sharing arrive, both optional. It changes your database and there is no way back in place, so read *Before you try it* first.
-
-### Before you try it
-
-- **Copy your data first, or use a new instance.** On 4.18, download a copy with **Settings → Database → Download meshcore.db** and keep it on another machine; a copy downloaded on 5.0 cannot take you back. Read [Upgrading from 4.18](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/upgrade-4-18.md).
-- **Install.** `/bin/bash -c "$(curl -fsSL https://get.meshloom.app/next)"` installs or moves to the latest release candidate, with the normal installer's questions: see [Try the pre-release](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/prerelease.md). A machine that does not run this command never receives a pre-release.
-- **Meshloom also copies the database before changing it** (`meshcore.db.schema87.before-5.0.0-rc.1.db` on this version, next to the database). It needs the size of the database plus a quarter (64 MB at least) free on disk: without that, it stops with a clear log and leaves the database untouched. [Where the copy is](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/install-paths.md#the-copy-made-before-an-upgrade).
-- **Going back.** Use a new instance, or put your copy on a fresh 4.18 install: the steps are in [Going back to 4.18](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/upgrade-4-18.md#going-back-to-418). Never run the 4.18 install script on a machine running a pre-release: it does not know them, and can start 4.18 on a database it cannot read.
-- **Two defaults to check.** **Include accounts** is ticked in the full backup, so the file holds password hashes and two-factor secrets: untick it before giving a backup to anyone. Once sharing is on, its mode is **Automatic**: Send shortens long addresses through the service without asking.
-- **After the upgrade.** The first start asks you to create the administrator account and, when the installation already held data, to type the installation code from the log. Trusted network rules and converted bots stay off until an administrator turns them on.
-
-### Known limits of this pre-release
-
-- **Remote and sharing need Community, and Community needs the radio's key.** Meshloom Remote and link and file sharing cannot be turned on while Community is off. Community needs an instance that holds the radio's private key, so none of them works behind a radio proxy, which never gives that key: connect the radio directly, or use the Meshloom that holds it ([Features that need Community](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/community.md#features-that-need-community)). A new registration, link or file also needs another station to have heard your radio in the last 14 days.
-- **No 32-bit package.** Pre-releases have no armhf package, so the installer changes nothing on a 32-bit machine unless you pick Docker. Docker covers ARMv7 only (a Pi 2, 3 or 4 on a 32-bit system), and this pre-release's armv7 image has never been run yet. ARMv6 and 32-bit x86 have no image. The Home Assistant add-on stays on 4.18: it is not offered this pre-release.
-- **Updates reach only stable releases.** **Settings → Updates** does not announce a newer pre-release: run the `/next` command again to get one. When the final 5.0.0 is out, it is offered there and the same database carries on, but only Docker, once you accept it, then follows stable releases by itself. A machine on the `apt` or `dnf` package stays on the pre-release source until you run the usual install command, and with `dnf` then `sudo dnf upgrade meshloom`. [What to do at the final release](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/prerelease.md#when-the-final-release-is-out).
-- **No update takes you back.** Neither the updater nor this version's installer goes below an installed pre-release (the 4.18 installer does not know them, see above), and a version of Meshloom from 5.0 on refuses to start on a database from a newer one. Keep your copy of the data until you are sure.
-- **A bot that imports a third-party library does not work.** A converted bot with `import requests`, for example, shows as running but fails on each message, with the error in its log: extensions only reach the allowed standard library and their own `vendor/` folder.
-- **Meshloom Remote has a monthly quota per instance** ([Limits](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/remote.md#limits)).
-- **Documentation.** The links here go to this version's documentation on GitHub. Many links from one of those pages to another answer 404 there. Those of *Try the pre-release* and *Upgrading from 4.18* open; for the others, use the [folder listing](https://github.com/TwinRocket/meshloom/tree/5.0.0-rc.1/docs/user/en). As long as meshloom.app does not carry the 5.0 documentation, it describes 4.18, and the help links for Remote and sharing in Settings answer 404.
-
-### What to try and how to report
-
-- **Try:** creating the administrator account, signing in with a passkey or a second factor, turning on [Meshloom Remote](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/remote.md) and allowing a phone, sharing a link or a photo ([Sharing](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/share.md)), reviewing a converted bot or adding an extension ([Extensions](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/plugins.md)), setting up a notification channel and Web Push, restoring a full backup.
-- **Report** on [GitHub](https://github.com/TwinRocket/meshloom/issues) with the bug report form: the version in **Settings → About**, how you installed it, what you did and what happened. Never paste a password, token or installation code. A security problem goes through [SECURITY.md](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/SECURITY.md), not a public issue.
-
-### Breaking
-
-- **Signing in is mandatory.** Every API route and the live connection need an account; only a minimal health check, the login and the first-run setup stay open. HTTP Basic is gone: scripts and Home Assistant sensors use an API token. The Home Assistant add-on signs you in with your Home Assistant user.
-- **Python bots are converted into local extensions**, with their code, conversations and on/off setting kept. No user code runs inside the server process any more. Each converted bot stays off until an administrator reviews its permissions in **Settings → Extensions** ([Bots from 4.18](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/plugins.md#bots-from-418-and-earlier)). Extensions need Linux or macOS; on Windows they are off.
-- **Trusted network rules are kept but off** until an administrator turns on **Login-free on the local network**. A rule never signs in an administrator.
-- **Community is opt-in on a new installation.** An existing installation keeps its setting. Its `MESHLOOM_COMMUNITY*` variables are no longer read, except a leftover `MESHLOOM_COMMUNITY_IATA`, copied once into an existing database.
-- **The full backup has a new format.** 4.18 reads it in part and drops the rest without saying so: restore it on 5.0 or later. **Settings → Database → Download meshcore.db** is scrubbed: no passwords, second factors, extension secrets or sessions, and consents are reset. After restoring it, nobody signs in with a password until you run `meshloom-admin`. For a complete restore, keep a full backup too.
-- **`secrets.key` now travels with the database.** Notification and integration secrets are encrypted with this file, kept next to `meshcore.db`: copy both when you move an installation. Without it Meshloom starts, and the affected channels stay off until you type the secrets again.
-- **The server enforces the radio's message size limit** on every way of sending. An oversized message from a bot or a script is refused and nothing is sent or stored.
-- **Behind a reverse proxy, list it in Settings → Local Configuration → Trusted proxies.** Otherwise every visitor has the proxy's address, and the session cookie is not the secure one over HTTPS. A proxy that replaces `Host` must send the original in `X-Forwarded-Host`, or the live connection is refused and live data stays empty. If you start Meshloom with your own command, add `--no-proxy-headers`.
-- **Destinations on your network.** Webhooks and integrations you already had toward your LAN keep working: the upgrade ticks **Allow a destination on a private network** for them, and changing an integration's address unticks it while the one-time notice is open; after **Got it**, the box stays ticked. An Apprise output to a service no longer accepted (SNS, SES, syslog...) is refused whatever the settings. Proxy variables such as `HTTPS_PROXY` no longer apply to webhooks and Web Push.
-- **Python 3.13 is the minimum**, which only affects a source install.
-- **With the Linux package, other local accounts can no longer read `/var/lib/meshloom`.** Use `sudo` to copy the database.
-
-### Accounts and sign-in
-
-- **Accounts and roles.** Administrator, member, viewer and kiosk (a wall screen: channels only, never a direct message), enforced by the server on every route, in **Settings → Users & Access**. An audit log records sensitive actions and `meshloom-admin` recovers access from the machine. [Accounts and access](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/access.md).
-- **Stronger sign-in.** Two-factor codes with recovery codes, passkeys (over https or `localhost` only), an e-mail code or sign-in link if an administrator picks a mail channel, and your own OpenID Connect provider (**Settings → Connection**). **Keep me signed in on this device** is off by default.
-- **Tokens and pairing.** API and device tokens with scopes replace passwords in scripts, and **Pair a device** enrols a phone with a single-use QR code.
-- **Sign-in rules** are in **Settings → Connection**: session lifetime, client addresses, trusted networks, address bans. **Public addresses** are in **Settings → Users & Access**; declaring one turns on the check of the address used and refuses plain HTTP from the internet.
-- **Kiosk image.** A Raspberry Pi kiosk gets a read-only account, shows the installation code on its own screen and signs itself in.
-
-### Meshloom Remote and sharing
-
-- **Meshloom Remote** opens your instance from anywhere through a relay, with no open port and no TwinRocket account. It is off by default, in **Settings → Remote access**: devices are allowed one by one, by QR code or access request, and can be revoked. [Your own domain](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/remote-domain.md) can redirect to it, and Web Push on iPhone works without typing a contact. Prefer your own tunnel? See [Remote access on your own](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/remote-self-hosted.md).
-- **Short links and photos** through `meshl.ink`, off until an administrator accepts the terms; until then Meshloom makes no connection to it. In **Automatic** mode Send shortens long addresses by itself. **Send a photo** in the composer strips position and camera data in your browser, and photos can be encrypted in private channels and direct messages, with limits the guide spells out. Photos load by themselves by default: **Settings → Share: links and files** changes that. [Short links and photos](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/share.md).
-- **What the services keep.** Sharing signs with a key of its own, never the radio's. Each new link or file carries a pseudonymous code for the local account; Community keeps a confidential record of which radio obtained a proof for which service key, for one year. [Proof for Remote and sharing](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/community.md#proof-for-remote-and-sharing).
-
-### Notifications
-
-- **Channels.** **Settings → Notifications** replaces the fixed forms with as many channels as you want: e-mail, webhook, Web Push, ntfy, Discord, Apprise, and forms for Telegram, Gotify, Home Assistant, Pushover, Matrix, Signal, Slack, Mattermost, Rocket.Chat and SMS. Your existing destinations come along. [Notifications](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/notifications.md).
-- **Choosing what you receive.** An events-by-channels table, exceptions per conversation, the bell in each conversation, **Do not disturb**, **Quiet hours**, **Digest mode**, **Message templates**, and **My notifications** for your own devices.
-- **New events.** Mentions, **Keywords**, **Watched nodes**, radio offline and back online, Meshloom started, and a **Heartbeat** to learn when Meshloom itself is down.
-- **Limits and failures.** Each channel has limits, floods become one summary, and a channel that keeps failing tells you through the others, then pauses and retries. A shared image or link reads `[image]` or `[link]` in a notification, never its address.
-- **Apprise fanout is deprecated.** **Convert to a notification channel** moves an integration over in one click. The output goes away in 5.2.0.
-
-### Feed
-
-- **A single timeline.** The new **Feed** lists channels, direct messages, control traffic and events, live, with filters that a bookmark or a kiosk address can pin. **Control** is now a preset of the Feed, and old links to it keep working.
-- **Display mode** turns it into a screen for a wall: larger text, no controls but **Exit**, no direct messages, images not loaded.
-- **Start page.** **Settings → Navigation** chooses where Meshloom opens.
-
-### Extensions
-
-- **Settings → Extensions** lists them, shows what each may do before you accept, and offers a log, settings, **Pause all extensions** and a code editor for local ones. Only administrators change them, and each change is audited. Echo and Auto-responder ship with Meshloom and work offline.
-- **Custom repositories.** The **Store** tab adds an extension from a GitHub repository, with updates that hold back any new permission until you accept it. These extensions are neither reviewed nor signed by Meshloom. **Store online** is on by default, but nothing is sent until you add a repository. [Plugins](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/plugins.md).
-- **For authors.** `python -m meshloom_plugin.dev` checks, replays and packs a plugin without a radio. Plugins can send notifications through your channels, within limits.
-
-### Radio and backup
-
-- **Keep channels on the radio** (**Settings → Radio**, off by default) stops Meshloom from emptying the radio's channel slots at each connection.
-- **The full backup carries more:** accounts (**Include accounts**, ticked by default), notification channels and rules, extensions. Secrets of channels and extensions stay out, so those come back off and ask for them. An extension restored without its code offers **Reinstall**. Restore files are limited to 64 MiB.
-
-### Security
-
-What 5.0 closes or hardens compared with 4.18. This file is public: it says what changed, not how to abuse it.
-
-- **Other sites.** A page from another site can no longer use Meshloom through your browser, on the API or the live connection. **Allowed origins** is empty by default. Cookies stay on their own address.
-- **Who is who.** Forwarded headers are believed only from **Trusted proxies**. A new instance opened under a domain name asks for the installation code, even from the local network.
-- **Your network.** Webhooks, Web Push and fanout outputs refuse private and metadata addresses unless you allow a private network, and check again at each send. Test buttons no longer reveal network details. Apprise accepts only reviewed services.
-- **Secrets.** Notification and integration secrets are encrypted in the database and write-only in the API, and changing where one is sent requires typing it again. On Linux, programs that do not run as root can no longer read Meshloom's memory.
-- **Guessing and abuse.** Wrong passwords slow sign-in down without ever locking an account, and an address that keeps failing is banned for a while (**Address bans**). The Linux packages carry an optional [fail2ban](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/fail2ban.md) jail, off by default. Request sizes and read times are limited, and the radio proxy closes a connection that does not speak MeshCore.
-- **Sessions and live events.** Signing out, or any revocation, cuts the live connection, and each live event goes only to the roles allowed to see it. Security headers are sent, and answers that carry secrets are not cached.
-- **Extensions.** Each runs in its own supervised process, behind operating-system walls and kernel filters where the machine allows them. Quotas and loop guards hold plugins back from flooding the mesh. Where isolation is weaker, Meshloom says so at every start.
-- **Logs.** No message text or private channel name at the default level, no token in an address, and text from outside cannot forge a log line.
-- **Text and devices.** Names that reverse text direction can no longer reorder the text around them. Push devices belong to their account.
-
-### Fixed
-
-- **A channel named with a `#`** keeps its own key when you send.
-- **A deleted channel stays deleted**, and its radio slot is emptied.
-- **The composer accepts a message of exactly the limit**, and a channel whose timed mute has ended counts its unread messages again.
-- **The Docker image starts without internet access**, and with `--user`.
-- **A failed start logs its cause and ends the process**, so systemd or Docker can restart it.
-- **Bulk room decryption** shows a translated message, and Apprise links open the current documentation.
-
-### For scripts and integrations
-
-- **Credentials.** `Authorization: Basic` gets a plain 401; use `Authorization: Bearer` with a token from `POST /api/auth/tokens`, or a pairing code ([contract](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/dev/device-pairing.md)).
-- **`/api/health`** answers `{"ok": true}` when not signed in. `basic_auth_enabled` is gone, `bots_disabled` and `bots_disabled_source` are deprecated, and `notification_statuses` is now keyed by channel id.
-- **Retired, warned about at start:** `MESHCORE_BASIC_AUTH_USERNAME`, `MESHCORE_BASIC_AUTH_PASSWORD`, `MESHCORE_DISABLE_BOTS` and `MESHLOOM_COMMUNITY*`, and the add-on's `basic_auth_*` and `disable_bots`. To lock every extension, use `MESHCORE_DISABLE_PLUGINS` or the add-on's `disable_plugins`.
-- **Changed routes.** The `bot` fanout type answers `410 bot_type_retired`, `POST /api/fanout/bots/disable-until-restart` is gone, and `PATCH /api/community` with `enabled: true` while Community is off answers `409 join_requires_bind`: join with `PUT /api/community/me/iata` and `enable: true`.
-- **Removed in 5.2.0:** `/api/push/preferences`, `notification_destinations` in `PATCH /api/settings`, `POST /api/settings/notification-destinations/test`, the Apprise fanout type, `bots_disabled*`, and the bot conversion with its archive table.
-- **New.** `/api/notifications`, `/api/plugins`, `/api/share`, `/api/remote`, the `/api/auth` routes, webhook body v2 ([schema](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/en/deep/notifications-webhook.md)), and new filters on `GET /api/messages` (`outgoing`, `since_id`, `muted`, `membership`, `conversation_keys`).
-- **More detail.** Schema and migrations are in [docs/dev/database.md](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/dev/database.md). The feature-by-feature development log of this cycle stays in the git history of this file. It was written as work landed and not revised, so some entries were later superseded.
-
----
-
-### Français
-
-Première version candidate de Meshloom 5.0, pour celles et ceux qui acceptent de tester. Meshloom a désormais des comptes et tout le monde se connecte ; les bots Python deviennent des extensions isolées ; les notifications passent par les canaux que vous choisissez ; le Fil réunit tout sur une seule chronologie ; Meshloom Remote et le partage de liens et de photos arrivent, tous deux facultatifs. Elle modifie votre base de données et il n'y a pas de retour en place : lisez d'abord *Avant d'essayer*.
-
-#### Avant d'essayer
-
-- **Copiez d'abord vos données, ou utilisez une nouvelle instance.** Sur la 4.18, téléchargez une copie avec **Réglages → Base de données → Télécharger meshcore.db** et gardez-la sur une autre machine ; une copie téléchargée en 5.0 ne permet pas de revenir en arrière. Lisez [Passer de la 4.18 à la 5.0](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/upgrade-4-18.md).
-- **Installer.** `/bin/bash -c "$(curl -fsSL https://get.meshloom.app/next)"` installe la dernière version candidate ou y passe, avec les questions de l'installeur habituel : voir [Essayer la pré-version](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/prerelease.md). Une machine qui ne lance pas cette commande ne reçoit jamais de pré-version.
-- **Meshloom copie aussi la base avant de la modifier** (`meshcore.db.schema87.before-5.0.0-rc.1.db` sur cette version, à côté de la base). Il lui faut la taille de la base plus un quart (64 Mo au moins) de libre sur le disque : sinon il s'arrête avec un message clair et ne touche pas à la base. [Où est la copie](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/install-paths.md#la-copie-faite-avant-une-mise-à-niveau).
-- **Revenir en arrière.** Utilisez une nouvelle instance, ou remettez votre copie sur une installation neuve de la 4.18 : les étapes sont dans [Revenir à la 4.18](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/upgrade-4-18.md#revenir-à-la-418). Ne lancez jamais le script d'installation de la 4.18 sur une machine en pré-version : il ne connaît pas les pré-versions et peut démarrer la 4.18 sur une base qu'elle ne sait pas lire.
-- **Deux réglages par défaut à vérifier.** **Inclure les comptes** est coché dans la sauvegarde complète : le fichier contient alors les empreintes de mots de passe et les secrets à deux facteurs. Décochez-le avant de confier une sauvegarde à quelqu'un. Une fois le partage activé, son mode est **Automatique** : Envoyer raccourcit les longues adresses par le service sans demander.
-- **Après la mise à jour.** Le premier démarrage demande de créer le compte administrateur et, si l'installation contenait déjà des données, de saisir le code d'installation du journal. Les règles de réseau de confiance et les bots convertis restent éteints jusqu'à ce qu'un administrateur les active.
-
-#### Limites connues de cette pré-version
-
-- **Remote et le partage ont besoin de Community, et Community de la clé de la radio.** Meshloom Remote et le partage de liens et de fichiers ne s'activent pas tant que Community est désactivé. Community a besoin d'une instance qui détient la clé privée de la radio : aucun d'eux ne fonctionne donc derrière un proxy radio, qui ne donne jamais cette clé. Connectez la radio directement, ou utilisez le Meshloom qui la détient ([Fonctions qui ont besoin de Community](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/community.md#fonctions-qui-ont-besoin-de-community)). Un nouvel enregistrement, lien ou fichier demande aussi qu'une autre station ait entendu votre radio dans les 14 derniers jours.
-- **Pas de paquet 32 bits.** Les pré-versions n'ont pas de paquet armhf : sur une machine 32 bits, l'installeur ne change rien sauf si vous choisissez Docker. Docker ne couvre que l'ARMv7 (un Pi 2, 3 ou 4 sous un système 32 bits), et l'image armv7 de cette pré-version n'a encore jamais été lancée. L'ARMv6 et le x86 32 bits n'ont pas d'image. L'add-on Home Assistant reste en 4.18 : cette pré-version ne lui est pas proposée.
-- **Les mises à jour ne visent que les versions stables.** **Réglages → Mises à jour** n'annonce pas de pré-version plus récente : relancez la commande `/next` pour l'obtenir. Quand la 5.0.0 finale sera sortie, elle y sera proposée et la même base continuera de servir, mais seul Docker, une fois que vous aurez accepté, suivra ensuite les versions stables de lui-même. Une machine avec le paquet `apt` ou `dnf` reste sur la source des pré-versions jusqu'à ce que vous lanciez la commande d'installation habituelle, puis, avec `dnf`, `sudo dnf upgrade meshloom`. [Que faire à la version finale](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/prerelease.md#quand-la-version-finale-sort).
-- **Aucune mise à jour ne vous ramène en arrière.** Ni le système de mise à jour ni l'installeur de cette version ne descendent sous une pré-version installée (celui de la 4.18 ne les connaît pas, voir plus haut), et une version de Meshloom à partir de la 5.0 refuse de démarrer sur une base d'une version plus récente. Gardez votre copie des données tant que vous n'êtes pas sûr.
-- **Un bot qui importe une bibliothèque tierce ne fonctionne pas.** Un bot converti avec `import requests`, par exemple, s'affiche en marche mais échoue à chaque message, avec l'erreur dans son journal : les extensions n'atteignent que la partie autorisée de la bibliothèque standard et leur propre dossier `vendor/`.
-- **Meshloom Remote a un quota mensuel par instance** ([Limites](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/remote.md#limites)).
-- **Documentation.** Les liens d'ici mènent à la documentation de cette version sur GitHub. Beaucoup de liens d'une de ces pages vers une autre y répondent 404. Ceux de *Essayer la pré-version* et *Passer de la 4.18 à la 5.0* s'ouvrent ; pour les autres, passez par la [liste du dossier](https://github.com/TwinRocket/meshloom/tree/5.0.0-rc.1/docs/user/fr). Tant que meshloom.app ne contient pas la documentation de la 5.0, il décrit la 4.18, et les liens d'aide de Remote et du partage dans les Réglages répondent 404.
-
-#### À essayer et comment signaler
-
-- **À essayer :** créer le compte administrateur, se connecter avec une passkey ou un second facteur, activer [Meshloom Remote](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/remote.md) et autoriser un téléphone, partager un lien ou une photo ([Partage](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/share.md)), examiner un bot converti ou ajouter une extension ([Extensions](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/plugins.md)), configurer un canal de notification et le Web Push, restaurer une sauvegarde complète.
-- **Signalez** sur [GitHub](https://github.com/TwinRocket/meshloom/issues) avec le formulaire de bug : la version dans **Réglages → À propos**, comment vous l'avez installée, ce que vous avez fait et ce qui s'est passé. Ne collez jamais de mot de passe, de jeton ni de code d'installation. Un problème de sécurité passe par [SECURITY.md](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/SECURITY.md), pas par un ticket public.
-
-#### Ruptures
-
-- **Se connecter est obligatoire.** Toutes les routes de l'API et la connexion en direct demandent un compte ; seuls un contrôle de santé minimal, la connexion et la première installation restent ouverts. HTTP Basic disparaît : les scripts et les capteurs Home Assistant utilisent un jeton d'API. L'add-on Home Assistant vous connecte avec votre utilisateur Home Assistant.
-- **Les bots Python sont convertis en extensions locales**, avec leur code, leurs conversations et leur état conservés. Aucun code utilisateur ne tourne plus dans le processus du serveur. Chaque bot converti reste éteint jusqu'à ce qu'un administrateur examine ses permissions dans **Réglages → Extensions** ([Bots de la 4.18](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/plugins.md#les-bots-de-la-418-et-avant)). Les extensions demandent Linux ou macOS ; sous Windows elles sont désactivées.
-- **Les règles de réseau de confiance sont conservées mais éteintes** jusqu'à ce qu'un administrateur active **Accès sans connexion sur le réseau local**. Une règle ne connecte jamais un administrateur.
-- **Community est à activer soi-même sur une nouvelle installation.** Une installation existante garde son réglage. Ses variables `MESHLOOM_COMMUNITY*` ne sont plus lues, sauf un `MESHLOOM_COMMUNITY_IATA` restant, copié une fois dans une base existante.
-- **La sauvegarde complète change de format.** La 4.18 n'en lit qu'une partie et perd le reste sans le dire : restaurez-la en 5.0 ou plus. **Réglages → Base de données → Télécharger meshcore.db** est épuré : ni mots de passe, ni seconds facteurs, ni secrets d'extension, ni sessions, et les consentements sont réinitialisés. Après sa restauration, personne ne se connecte avec un mot de passe tant que vous n'avez pas lancé `meshloom-admin`. Pour une restauration complète, gardez aussi une sauvegarde complète.
-- **`secrets.key` accompagne désormais la base.** Les secrets des notifications et des intégrations sont chiffrés avec ce fichier, placé à côté de `meshcore.db` : copiez les deux quand vous déplacez une installation. Sans lui Meshloom démarre, et les canaux concernés restent éteints jusqu'à ce que vous saisissiez à nouveau les secrets.
-- **Le serveur applique la limite de taille des messages de la radio** quel que soit le mode d'envoi. Un message trop long venant d'un bot ou d'un script est refusé, et rien n'est envoyé ni enregistré.
-- **Derrière un proxy inverse, déclarez-le dans Réglages → Configuration locale → Proxies de confiance.** Sinon tous les visiteurs ont l'adresse du proxy et, en HTTPS, le cookie de session n'est pas le cookie sécurisé. Un proxy qui remplace `Host` doit envoyer l'original dans `X-Forwarded-Host`, sinon la connexion en direct est refusée et les données en direct restent vides. Si vous lancez Meshloom avec votre propre commande, ajoutez `--no-proxy-headers`.
-- **Destinations sur votre réseau.** Les webhooks et intégrations que vous aviez déjà vers votre réseau local continuent de fonctionner : la mise à jour coche pour eux **Autoriser une destination sur un réseau privé**, et changer l'adresse d'une intégration la décoche tant que l'avis unique est ouvert ; après **Compris**, la case reste cochée. Une sortie Apprise vers un service qui n'est plus accepté (SNS, SES, syslog...) est refusée quels que soient les réglages. Les variables de proxy comme `HTTPS_PROXY` ne s'appliquent plus aux webhooks ni au Web Push.
-- **Python 3.13 est le minimum**, ce qui ne concerne qu'une installation depuis les sources.
-- **Avec le paquet Linux, les autres comptes locaux ne peuvent plus lire `/var/lib/meshloom`.** Utilisez `sudo` pour copier la base.
-
-#### Comptes et connexion
-
-- **Comptes et rôles.** Administrateur, membre, lecteur et kiosque (un écran mural : canaux seulement, jamais de message direct), appliqués par le serveur sur chaque route, dans **Réglages → Utilisateurs et accès**. Un journal d'audit enregistre les actions sensibles et `meshloom-admin` rétablit l'accès depuis la machine. [Comptes et accès](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/access.md).
-- **Une connexion plus solide.** Codes à deux facteurs avec codes de secours, passkeys (en https ou sur `localhost` seulement), code ou lien de connexion par e-mail si un administrateur choisit un canal de messagerie, et votre propre fournisseur OpenID Connect (**Réglages → Connexion**). **Rester connecté sur cet appareil** est décoché par défaut.
-- **Jetons et appairage.** Les jetons d'API et d'appareil, avec leurs droits, remplacent les mots de passe dans les scripts, et **Appairer un appareil** enrôle un téléphone avec un QR code à usage unique.
-- **Les règles de connexion** sont dans **Réglages → Connexion** : durée de session, adresses des clients, réseaux de confiance, bannissements d'adresses. Les **Adresses publiques** sont dans **Réglages → Utilisateurs et accès** ; en déclarer une active le contrôle de l'adresse utilisée et refuse le HTTP simple depuis Internet.
-- **Image kiosque.** Un kiosque Raspberry Pi reçoit un compte en lecture seule, affiche le code d'installation sur son écran et se connecte tout seul.
-
-#### Meshloom Remote et partage
-
-- **Meshloom Remote** ouvre votre instance de partout via un relais, sans port ouvert et sans compte TwinRocket. Il est désactivé par défaut, dans **Réglages → Accès à distance** : les appareils sont autorisés un par un, par QR code ou demande d'accès, et révocables. [Votre propre domaine](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/remote-domain.md) peut y rediriger, et le Web Push sur iPhone fonctionne sans saisir de contact. Vous préférez votre propre tunnel ? Voir [L'accès à distance par vos propres moyens](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/remote-self-hosted.md).
-- **Liens courts et photos** via `meshl.ink`, désactivés tant qu'un administrateur n'a pas accepté les conditions ; d'ici là Meshloom ne s'y connecte pas. En mode **Automatique**, Envoyer raccourcit de lui-même les longues adresses. **Envoyer une photo**, dans la zone de saisie, retire la position et les données de l'appareil dans votre navigateur, et les photos peuvent être chiffrées dans les canaux privés et les messages directs, avec des limites que le guide détaille. Les photos se chargent d'elles-mêmes par défaut : **Réglages → Partage : liens et fichiers** le change. [Liens courts et photos](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/share.md).
-- **Ce que gardent les services.** Le partage signe avec une clé à lui, jamais celle de la radio. Chaque nouveau lien ou fichier porte un code pseudonyme du compte local ; Community garde un registre confidentiel de quelle radio a obtenu une preuve pour quelle clé de service, pendant un an. [La preuve pour Remote et le partage](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/community.md#preuve-pour-remote-et-le-partage).
-
-#### Notifications
-
-- **Canaux.** **Réglages → Notifications** remplace les formulaires fixes par autant de canaux que vous voulez : e-mail, webhook, Web Push, ntfy, Discord, Apprise, et des formulaires pour Telegram, Gotify, Home Assistant, Pushover, Matrix, Signal, Slack, Mattermost, Rocket.Chat et SMS. Vos destinations existantes suivent. [Notifications](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/notifications.md).
-- **Choisir ce que vous recevez.** Un tableau événements et canaux, des exceptions par conversation, la cloche de chaque conversation, **Ne pas déranger**, **Heures calmes**, **Mode résumé**, **Modèles de message**, et **Mes notifications** pour vos propres appareils.
-- **Nouveaux événements.** Mentions, **Mots-clés**, **Nœuds surveillés**, radio hors ligne et de retour, démarrage de Meshloom, et un **Battement de cœur** pour savoir quand Meshloom lui-même est arrêté.
-- **Limites et pannes.** Chaque canal a ses limites, un afflux devient un seul résumé, et un canal qui échoue sans cesse vous prévient par les autres, puis se met en pause et réessaie. Une image ou un lien partagé se lit `[image]` ou `[lien]` dans une notification, jamais son adresse.
-- **La sortie fanout Apprise est dépréciée.** **Convertir en canal de notification** y fait passer une intégration en un clic. Cette sortie disparaît en 5.2.0.
-
-#### Fil
-
-- **Une seule chronologie.** Le nouveau **Fil** réunit canaux, messages directs, trafic de contrôle et événements, en direct, avec des filtres qu'un marque-page ou une adresse de kiosque peut fixer. **Contrôle** est désormais un préréglage du Fil, et les anciens liens continuent de fonctionner.
-- **Le mode affichage** en fait un écran mural : texte plus grand, aucune commande sauf **Quitter**, aucun message direct, images non chargées.
-- **Page de démarrage.** **Réglages → Navigation** choisit où Meshloom s'ouvre.
-
-#### Extensions
-
-- **Réglages → Extensions** les liste, montre ce que chacune peut faire avant que vous acceptiez, et propose un journal, des réglages, **Mettre en pause toutes les extensions** et un éditeur de code pour les extensions locales. Seuls les administrateurs les modifient, et chaque modification est tracée. Echo et Auto-responder sont fournies avec Meshloom et fonctionnent hors ligne.
-- **Dépôts personnalisés.** L'onglet **Store** ajoute une extension depuis un dépôt GitHub, avec des mises à jour qui retiennent toute nouvelle permission jusqu'à votre accord. Ces extensions ne sont ni examinées ni signées par Meshloom. **Store en ligne** est activé par défaut, mais rien n'est envoyé tant que vous n'avez pas ajouté de dépôt. [Extensions](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/plugins.md).
-- **Pour les auteurs.** `python -m meshloom_plugin.dev` vérifie, rejoue et empaquette un plugin sans radio. Les plugins peuvent envoyer des notifications par vos canaux, dans certaines limites.
-
-#### Radio et sauvegarde
-
-- **Garder les canaux sur la radio** (**Réglages → Radio**, désactivé par défaut) empêche Meshloom de vider les emplacements de canaux de la radio à chaque connexion.
-- **La sauvegarde complète contient davantage :** les comptes (**Inclure les comptes**, coché par défaut), les canaux et règles de notification, les extensions. Les secrets des canaux et des extensions restent dehors : ceux-ci reviennent éteints et les redemandent. Une extension restaurée sans son code propose **Réinstaller**. Les fichiers à restaurer sont limités à 64 Mio.
-
-#### Sécurité
-
-Ce que la 5.0 ferme ou renforce par rapport à la 4.18. Ce fichier est public : il dit ce qui a changé, pas comment en abuser.
-
-- **Autres sites.** Une page d'un autre site ne peut plus utiliser Meshloom à travers votre navigateur, ni par l'API ni par la connexion en direct. **Origines autorisées** est vide par défaut. Les cookies restent sur leur propre adresse.
-- **Qui est qui.** Les en-têtes transmis ne sont crus que depuis les **Proxies de confiance**. Une nouvelle instance ouverte sous un nom de domaine demande le code d'installation, même depuis le réseau local.
-- **Votre réseau.** Les webhooks, le Web Push et les sorties fanout refusent les adresses privées et de métadonnées, sauf si vous autorisez un réseau privé, et vérifient à nouveau à chaque envoi. Les boutons de test ne révèlent plus de détails sur le réseau. Apprise n'accepte que des services examinés.
-- **Secrets.** Les secrets des notifications et des intégrations sont chiffrés dans la base et en écriture seule dans l'API, et changer leur destination oblige à les saisir à nouveau. Sous Linux, les programmes qui ne tournent pas en root ne peuvent plus lire la mémoire de Meshloom.
-- **Tentatives et abus.** Les mauvais mots de passe ralentissent la connexion sans jamais verrouiller un compte, et une adresse qui échoue sans cesse est bannie un moment (**Bannissement d'adresses**). Les paquets Linux contiennent une prison [fail2ban](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/fail2ban.md) facultative, désactivée par défaut. La taille et le temps de lecture des requêtes sont limités, et le proxy radio ferme une connexion qui ne parle pas MeshCore.
-- **Sessions et événements en direct.** Se déconnecter, ou toute révocation, coupe la connexion en direct, et chaque événement en direct ne va qu'aux rôles autorisés à le voir. Les en-têtes de sécurité sont envoyés, et les réponses qui contiennent des secrets ne sont pas mises en cache.
-- **Extensions.** Chacune tourne dans son propre processus supervisé, derrière les protections du système d'exploitation et des filtres du noyau quand la machine les permet. Des quotas et des gardes contre les boucles empêchent les plugins d'inonder le mesh. Quand l'isolation est plus faible, Meshloom le dit à chaque démarrage.
-- **Journaux.** Ni texte de message ni nom de canal privé au niveau par défaut, aucun jeton dans une adresse, et un texte venu de l'extérieur ne peut pas forger une ligne de journal.
-- **Texte et appareils.** Les noms qui inversent le sens du texte ne peuvent plus réordonner le texte autour d'eux. Les appareils Web Push appartiennent à leur compte.
-
-#### Corrections
-
-- **Un canal dont le nom commence par `#`** garde sa propre clé à l'envoi.
-- **Un canal supprimé reste supprimé**, et son emplacement sur la radio est vidé.
-- **La zone de saisie accepte un message d'exactement la limite**, et un canal dont la sourdine temporaire est terminée compte à nouveau ses messages non lus.
-- **L'image Docker démarre sans accès à Internet**, et avec `--user`.
-- **Un démarrage raté journalise sa cause et termine le processus**, pour que systemd ou Docker puisse le relancer.
-- **Le déchiffrement groupé des salons** affiche un message traduit, et les liens Apprise ouvrent la documentation à jour.
-
-#### Pour les scripts et les intégrations
-
-- **Identifiants.** `Authorization: Basic` reçoit un simple 401 ; utilisez `Authorization: Bearer` avec un jeton de `POST /api/auth/tokens`, ou un code d'appairage ([contrat, en anglais](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/dev/device-pairing.md)).
-- **`/api/health`** répond `{"ok": true}` sans connexion. `basic_auth_enabled` disparaît, `bots_disabled` et `bots_disabled_source` sont dépréciés, et `notification_statuses` est désormais indexé par identifiant de canal.
-- **Retirées, signalées au démarrage :** `MESHCORE_BASIC_AUTH_USERNAME`, `MESHCORE_BASIC_AUTH_PASSWORD`, `MESHCORE_DISABLE_BOTS` et `MESHLOOM_COMMUNITY*`, ainsi que les options `basic_auth_*` et `disable_bots` de l'add-on. Pour verrouiller toutes les extensions, utilisez `MESHCORE_DISABLE_PLUGINS` ou l'option `disable_plugins` de l'add-on.
-- **Routes modifiées.** Le type de fanout `bot` répond `410 bot_type_retired`, `POST /api/fanout/bots/disable-until-restart` disparaît, et `PATCH /api/community` avec `enabled: true` alors que Community est désactivé répond `409 join_requires_bind` : rejoignez avec `PUT /api/community/me/iata` et `enable: true`.
-- **Retirés en 5.2.0 :** `/api/push/preferences`, `notification_destinations` dans `PATCH /api/settings`, `POST /api/settings/notification-destinations/test`, le type de fanout Apprise, `bots_disabled*`, et la conversion des bots avec sa table d'archive.
-- **Nouveau.** `/api/notifications`, `/api/plugins`, `/api/share`, `/api/remote`, les routes `/api/auth`, le corps de webhook v2 ([schéma](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/user/fr/deep/notifications-webhook.md)), et de nouveaux filtres sur `GET /api/messages` (`outgoing`, `since_id`, `muted`, `membership`, `conversation_keys`).
-- **Plus de détails.** Le schéma et les migrations sont dans [docs/dev/database.md](https://github.com/TwinRocket/meshloom/blob/5.0.0-rc.1/docs/dev/database.md) (en anglais). Le journal de développement fonction par fonction de ce cycle reste dans l'historique git de ce fichier. Écrit au fil de l'eau et non révisé, il contient des entrées remplacées depuis.
-
----
-
 
 ## [4.18.3] - 2026-11-07
 
