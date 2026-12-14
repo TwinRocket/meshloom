@@ -69,6 +69,24 @@ RUN chmod +x scripts/build/build_nfpm_packages.sh \
         --skip-deps \
         --skip-frontend
 
+# Smoke import on a bare trixie that has only what the .deb declares on armhf
+# (the "# ARCH:armhf" lines of pkg/nfpm/nfpm.yaml.tmpl): a compiled extension that
+# needs a library missing from Depends fails the build here, not on a Pi. The tree
+# is bind-mounted read-only, so nothing this import writes can reach the package.
+FROM arm32v7/debian:trixie-slim@sha256:e958ee9cb97626ef502ff94a6325e2aeb303366fc2208e7ceb830bc48066b8f4 AS smoke
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libffi8 \
+    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,from=tree,source=/opt/meshloom,target=/opt/meshloom \
+    cd /opt/meshloom \
+    && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -c \
+        "import cbor2._cbor2, cryptography.hazmat.bindings._rust, nacl.bindings, uvloop, app.main" \
+    && touch /smoke-passed
+
 FROM scratch
 
 COPY --from=tree /opt/meshloom /opt/meshloom
+# Ties the smoke stage to the output: BuildKit skips a stage nothing copies from.
+# nFPM packs /opt/meshloom only, so this empty file never reaches the package.
+COPY --from=smoke /smoke-passed /smoke-passed

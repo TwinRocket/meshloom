@@ -108,9 +108,18 @@ overrides:
   # shown in /api/health. A required rpm dependency would break the in-app
   # update, which enables the meshloom repository only: apply-update and
   # install.sh install it from the system repositories instead.
+  #
+  # Lines ending in "# ARCH:<arch>" or "# ARCH:!<arch>" are kept for that
+  # architecture only, or for every other one (filter_arch_lines in
+  # build_nfpm_packages.sh). armhf is built on Debian trixie and compiles some
+  # extensions there, cffi among them, so its tree needs glibc 2.38 and the
+  # system libffi; the amd64 and arm64 wheels bundle what they need.
+  # Dockerfile.nfpm-armhf's smoke stage installs the same extra packages.
   deb:
     depends:
-      - libc6
+      - libc6 # ARCH:!armhf
+      - libc6 (>= 2.38) # ARCH:armhf
+      - libffi8 # ARCH:armhf
     recommends:
       - bubblewrap
     suggests:
