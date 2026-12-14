@@ -137,7 +137,7 @@ Sous les réglages du firmware, **Capteurs de la radio** montre ce que la radio 
 
 ## Télémétrie des répéteurs et des contacts
 
-Chaque fois que Meshloom récupère la télémétrie d’un répéteur ou des capteurs d’un contact (depuis son volet, par l’API ou par le relevé automatique), il garde les lectures 30 jours, et au plus 1 000 échantillons par nœud. Le relevé automatique se règle dans **Réglages → Gestion Radio-App** : l’intervalle, et les répéteurs et contacts relevés, 8 de chaque au plus pour ne pas encombrer le mesh.
+Chaque fois que Meshloom récupère la télémétrie d’un répéteur ou des capteurs d’un contact (depuis son volet, par l’API ou par le relevé automatique), il garde les lectures 30 jours, et au plus 1 000 échantillons par nœud. Le relevé automatique se règle dans **Réglages → Gestion radio-application** : l’intervalle, et les répéteurs et contacts relevés, 8 de chaque au plus pour ne pas encombrer le mesh.
 
 Sur un répéteur ou un serveur de salon, **Mémoriser le mot de passe** l’enregistre en clair dans le stockage de ce navigateur. Préférez une entrée ACL une fois la première connexion réussie.
 
