@@ -99,8 +99,9 @@ COPY meshloom_plugin/ ./meshloom_plugin/
 # (repo path first, then this packaged copy next to meshcore_channels.py).
 COPY frontend/src/data/meshcoreChannels.snapshot.json ./app/data/meshcoreChannels.snapshot.json
 
-# Copy license attributions
-COPY LICENSES.md ./
+# Meshloom licence (FSL-1.1-ALv2, plus the MIT upstream notice) and third-party attributions
+COPY LICENSE.md LICENSES.md ./
+COPY LICENSES/ ./LICENSES/
 
 # Copy built frontend from first stage
 COPY --from=frontend-builder /build/dist ./frontend/dist

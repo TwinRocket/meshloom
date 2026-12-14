@@ -21,3 +21,7 @@ At start, an instance installed from an older version is updated in place to the
 (`app/plugins/bundled_update.py`; added permissions hold it until the admin accepts, see
 `docs/dev/plugins.md`). A package's `version` changes only when its files change; `tests/test_official_plugins.py`
 checks both packages.
+
+The plugin SDK (`meshloom_plugin/`) and these packages are licensed under the Apache License,
+Version 2.0 (`meshloom_plugin/LICENSE`; each package carries its own copy), unlike the rest of
+Meshloom (FSL-1.1-ALv2, see `LICENSE.md` at the repository root).

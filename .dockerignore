@@ -29,6 +29,7 @@ frontend/src/test/
 # Docs
 *.md
 !README.md
+!LICENSE.md
 !LICENSES.md
 !app/data/NOTICE-*.md
 

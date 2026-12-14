@@ -44,6 +44,7 @@ Meshloom 5.0 is the biggest release so far. Everyone now signs in with their own
 - **32-bit package (armhf).** It now declares what it needs: Debian 13 (trixie) or later, Raspberry Pi OS included, and `libffi8`. On an older 32-bit system it could install but not start; `apt` now refuses it before installing. [Which Pi?](https://meshloom.app/en/docs/rpi/#which-pi)
 - **Apprise fanout is deprecated.** **Convert to a notification channel** moves an integration over in one click. The output goes away in 5.2.0.
 - **For scripts.** HTTP Basic gets a 401: use `Authorization: Bearer` with an API token. The retired `MESHCORE_BASIC_AUTH_*`, `MESHCORE_DISABLE_BOTS` and `MESHLOOM_COMMUNITY*` variables are ignored, with a warning at start. A source install needs Python 3.13 or later. [API and device tokens](https://meshloom.app/en/docs/deep/access/#api-and-device-tokens).
+- **License.** From 5.0.0, Meshloom is source-available under the Functional Source License (FSL-1.1-ALv2): you can use, modify and self-host it freely, except to offer a competing product or service; each version becomes Apache 2.0 two years after its release. Versions before 5.0.0 stay MIT. The plugin SDK and the official extensions are Apache 2.0.
 
 ### Known limits
 
@@ -97,6 +98,7 @@ La 5.0 modifie votre base de données et il n’y a pas de retour en place : lis
 - **Paquet 32 bits (armhf).** Il déclare désormais ce dont il a besoin : Debian 13 (trixie) ou plus récent, Raspberry Pi OS compris, et `libffi8`. Sur un système 32 bits plus ancien, il s’installait sans démarrer ; `apt` le refuse maintenant avant l’installation. [Quel Pi ?](https://meshloom.app/docs/rpi/#quel-pi)
 - **La sortie fanout Apprise est dépréciée.** **Convertir en canal de notification** y fait passer une intégration en un clic. Cette sortie disparaît en 5.2.0.
 - **Pour les scripts.** HTTP Basic reçoit un 401 : utilisez `Authorization: Bearer` avec un jeton d’API. Les variables retirées `MESHCORE_BASIC_AUTH_*`, `MESHCORE_DISABLE_BOTS` et `MESHLOOM_COMMUNITY*` sont ignorées, avec un avertissement au démarrage. Une installation depuis les sources demande Python 3.13 ou plus récent. [Les jetons d’API et d’appareil](https://meshloom.app/docs/deep/access/#les-jetons-dapi-et-dappareil).
+- **Licence.** Depuis la 5.0.0, Meshloom est publié en source disponible sous la Functional Source License (FSL-1.1-ALv2) : vous pouvez l’utiliser, le modifier et l’héberger vous-même librement, sauf pour proposer un produit ou service concurrent ; chaque version passe sous Apache 2.0 deux ans après sa sortie. Les versions antérieures à la 5.0.0 restent sous MIT. Le SDK des extensions et les extensions officielles sont sous Apache 2.0.
 
 #### Limites connues
 

@@ -564,11 +564,12 @@ async def test_auto_responder_update_stops_prefilling_and_keeps_the_instance(old
     assert "default" in untouched["config_schema"]["properties"]["rules"]
 
     ship_the_real_package()
+    shipped = json.loads((installer.BUNDLED_ROOT / "auto_responder" / "manifest.json").read_text())
     await update_bundled()
 
     for row in (untouched, mine, chose_them):
         after = await PluginRepository.get(row["instance_id"])
-        assert after["version"] == "1.0.1" and after["manifest"]["version"] == "1.0.1"
+        assert after["version"] == shipped["version"] == after["manifest"]["version"]
         assert "default" not in after["config_schema"]["properties"]["rules"]
         # No hold: same permissions and privacy, so a running plugin stays as it was.
         assert after["enabled"] and after["status"] == row["status"]
