@@ -2,8 +2,9 @@
 # Fail unless every place that carries the release version equals the tag.
 #
 # Usage: scripts/build/check_version_consistency.sh X.Y.Z|X.Y.Z-rc.N
-# Sources: pyproject.toml, frontend/package.json, meshloom/config.yaml
-# (Home Assistant add-on) and the FROM tag of meshloom/Dockerfile.
+# Sources: pyproject.toml, frontend/package.json, the root version of
+# frontend/package-lock.json (when present), meshloom/config.yaml (Home Assistant
+# add-on) and the FROM tag of meshloom/Dockerfile.
 #
 # An rc leaves the add-on alone: Home Assistant reads config.yaml from the default
 # branch, so it must keep naming the last stable release, in both of its files.
@@ -30,6 +31,10 @@ check() {
 
 check "pyproject.toml version" "$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/pyproject.toml" | head -n 1)"
 check "frontend/package.json version" "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("version",""))' "$ROOT/frontend/package.json")"
+if [ -f "$ROOT/frontend/package-lock.json" ]; then
+    check "frontend/package-lock.json version" "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("version",""))' "$ROOT/frontend/package-lock.json")"
+    check "frontend/package-lock.json packages[\"\"] version" "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("packages",{}).get("",{}).get("version",""))' "$ROOT/frontend/package-lock.json")"
+fi
 
 ADDON_VERSION="$(sed -n 's/^version: "\(.*\)"$/\1/p' "$ROOT/meshloom/config.yaml" | head -n 1)"
 ADDON_IMAGE="$(sed -n 's|^FROM ghcr.io/twinrocket/meshloom:\([^ @]*\).*$|\1|p' "$ROOT/meshloom/Dockerfile" | head -n 1)"

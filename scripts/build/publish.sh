@@ -6,7 +6,8 @@
 # is an uncommitted CHANGELOG.md edit: write the [X.Y.Z] section by hand, then run
 # this. It runs the quality gate, regenerates LICENSES.md, bumps the four version
 # sources (pyproject.toml, frontend/package.json, meshloom/config.yaml, the FROM
-# tag of meshloom/Dockerfile) and uv.lock, checks them, commits exactly those files
+# tag of meshloom/Dockerfile), the root version of frontend/package-lock.json and
+# uv.lock, checks them, commits exactly those files
 # (plus CHANGELOG.md), pushes main, then creates and pushes the annotated X.Y.Z tag.
 # The tag starts release.yml and docker.yml; nothing is built here.
 #
@@ -14,8 +15,8 @@
 # finish with scripts/build/tag_release.sh X.Y.Z.
 #
 # A release candidate is scripts/build/publish.sh X.Y.Z-rc.N, on main or on
-# preversion-5, and pushes that branch. It bumps pyproject.toml, frontend/package.json
-# and uv.lock only: the Home Assistant add-on reads config.yaml from the default
+# preversion-5, and pushes that branch. It bumps pyproject.toml, frontend/package.json,
+# frontend/package-lock.json and uv.lock only: the Home Assistant add-on reads config.yaml from the default
 # branch, so an rc leaves it and the FROM tag of meshloom/Dockerfile alone.
 #
 # The tag is deliberately not GPG-signed: the artifacts it produces are signed by
@@ -181,6 +182,24 @@ release_sed_i "s/^version = \".*\"/version = \"$VERSION\"/" pyproject.toml
 echo -e "${YELLOW}Updating frontend/package.json...${NC}"
 release_sed_i "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" frontend/package.json
 
+# The lock repeats the root version twice (top level and packages[""]); npm would
+# rewrite it on the next install, so it moves with package.json. Dependencies stay.
+if [ -f frontend/package-lock.json ]; then
+    echo -e "${YELLOW}Updating frontend/package-lock.json...${NC}"
+    python3 -I - "$VERSION" frontend/package-lock.json <<'PY'
+import json
+import sys
+
+version, path = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as fh:
+    lock = json.load(fh)
+lock["version"] = version
+lock.setdefault("packages", {}).setdefault("", {})["version"] = version
+with open(path, "w", encoding="utf-8") as fh:
+    fh.write(json.dumps(lock, indent=2, ensure_ascii=False) + "\n")
+PY
+fi
+
 # The add-on advertises the image it installs, so its version is the release's or it
 # is a lie. Written here rather than by hand, for the same reason the other two are.
 # Not for an rc: the add-on would offer every Home Assistant user a pre-release.
@@ -270,6 +289,9 @@ echo -e "${YELLOW}Committing changes...${NC}"
 # Only the files this script writes: never `git add .`, which would also commit
 # whatever else the quality gate's autofixers touched.
 git add pyproject.toml uv.lock frontend/package.json CHANGELOG.md
+if [ -f frontend/package-lock.json ]; then
+    git add frontend/package-lock.json
+fi
 if ! release_is_rc "$VERSION"; then
     git add meshloom/config.yaml meshloom/Dockerfile
 fi

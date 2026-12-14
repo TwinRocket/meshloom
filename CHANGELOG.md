@@ -16,7 +16,7 @@ Meshloom 5.0 is the biggest release so far. Everyone now signs in with their own
 - **Create the administrator account right away.** The first start asks for it. Create it from your local network, or with `meshloom-admin create-admin` on the machine. Do it at once if this Meshloom is reachable from the internet. Converted bots and trusted network rules stay off until an administrator turns them on.
 - **With `apt`, `apt-get upgrade` keeps Meshloom on 4.18.** It lists `meshloom` as "kept back", without an error, because 5.0 recommends a new package (`bubblewrap`). Use `sudo apt upgrade` or `sudo apt-get full-upgrade` instead. The in-app update and the installer are not affected.
 - **With `dnf`, add `bubblewrap` after the update from 4.18.** The in-app update does not add it: run `sudo dnf install bubblewrap && sudo systemctl restart meshloom`, or run the usual installer again. Without it, extensions run without operating-system isolation.
-- **On a 5.0 release candidate** with the `apt` or `dnf` package, run the usual installer once: it moves the machine back to the stable package source ([details](https://meshloom.app/en/docs/prerelease/#when-the-final-release-is-out)).
+- **On a 5.0 release candidate** with the `apt` or `dnf` package, run the usual installer once: it moves the machine back to the stable package source ([details](https://meshloom.app/en/docs/prerelease/#after-the-final-release)).
 
 ### Highlights
 
@@ -70,7 +70,7 @@ La 5.0 modifie votre base de données et il n’y a pas de retour en place : lis
 - **Créez tout de suite le compte administrateur.** Le premier démarrage le demande. Créez-le depuis votre réseau local, ou avec `meshloom-admin create-admin` sur la machine. Faites-le sans attendre si ce Meshloom est joignable depuis Internet. Les bots convertis et les règles de réseau de confiance restent éteints jusqu’à ce qu’un administrateur les active.
 - **Avec `apt`, `apt-get upgrade` garde Meshloom en 4.18.** Il indique `meshloom` comme « kept back » (retenu), sans erreur, parce que la 5.0 recommande un nouveau paquet (`bubblewrap`). Utilisez plutôt `sudo apt upgrade` ou `sudo apt-get full-upgrade`. La mise à jour depuis l’application et l’installeur ne sont pas concernés.
 - **Avec `dnf`, ajoutez `bubblewrap` après la mise à jour depuis la 4.18.** La mise à jour depuis l’application ne l’ajoute pas : lancez `sudo dnf install bubblewrap && sudo systemctl restart meshloom`, ou relancez l’installeur habituel. Sans lui, les extensions tournent sans l’isolation du système d’exploitation.
-- **Sur une version candidate de la 5.0** avec le paquet `apt` ou `dnf`, lancez une fois l’installeur habituel : il remet la machine sur la source de paquets stable ([détails](https://meshloom.app/docs/prerelease/#quand-la-version-finale-sort)).
+- **Sur une version candidate de la 5.0** avec le paquet `apt` ou `dnf`, lancez une fois l’installeur habituel : il remet la machine sur la source de paquets stable ([détails](https://meshloom.app/docs/prerelease/#après-la-version-finale)).
 
 #### Les nouveautés
 
@@ -95,7 +95,7 @@ La 5.0 modifie votre base de données et il n’y a pas de retour en place : lis
 - **Messages.** Le serveur applique la limite de taille de la radio quel que soit le mode d’envoi, la zone de saisie accepte un message d’exactement cette limite, un canal dont le nom commence par `#` garde sa propre clé, et un canal supprimé reste supprimé.
 - **Installeur.** Il installe Docker sous Debian et Raspberry Pi OS quand vous choisissez Docker, garde votre `/etc/meshloom/meshloom.env`, et met à jour un Meshloom déjà installé avec `dnf`.
 - **Vue répéteur.** La carte des voisins remplit maintenant son panneau.
-- **Paquet 32 bits (armhf).** Il déclare désormais ce dont il a besoin : Debian 13 (trixie) ou plus récent, Raspberry Pi OS compris, et `libffi8`. Sur un système 32 bits plus ancien, il s’installait sans démarrer ; `apt` le refuse maintenant avant l’installation. [Quel Pi ?](https://meshloom.app/docs/rpi/#quel-pi)
+- **Paquet 32 bits (armhf).** Il déclare désormais ce dont il a besoin : Debian 13 (trixie) ou plus récent, Raspberry Pi OS compris, et `libffi8`. Sur un système 32 bits plus ancien, il s’installait sans démarrer ; `apt` le refuse maintenant avant l’installation. [Choisir le Pi](https://meshloom.app/docs/rpi/#choisir-le-pi)
 - **La sortie fanout Apprise est dépréciée.** **Convertir en canal de notification** y fait passer une intégration en un clic. Cette sortie disparaît en 5.2.0.
 - **Pour les scripts.** HTTP Basic reçoit un 401 : utilisez `Authorization: Bearer` avec un jeton d’API. Les variables retirées `MESHCORE_BASIC_AUTH_*`, `MESHCORE_DISABLE_BOTS` et `MESHLOOM_COMMUNITY*` sont ignorées, avec un avertissement au démarrage. Une installation depuis les sources demande Python 3.13 ou plus récent. [Les jetons d’API et d’appareil](https://meshloom.app/docs/deep/access/#les-jetons-dapi-et-dappareil).
 - **Licence.** Depuis la 5.0.0, Meshloom est publié en source disponible sous la Functional Source License (FSL-1.1-ALv2) : vous pouvez l’utiliser, le modifier et l’héberger vous-même librement, sauf pour proposer un produit ou service concurrent ; chaque version passe sous Apache 2.0 deux ans après sa sortie. Les versions antérieures à la 5.0.0 restent sous MIT. Le SDK des extensions et les extensions officielles sont sous Apache 2.0.

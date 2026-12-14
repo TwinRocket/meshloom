@@ -212,7 +212,8 @@ Go back to **4.18.3**, the last 4.18. Before you start 4.18, turn off automatic 
 
    ```bash
    cp -p meshcore.db.schema95.before-*.db meshcore.db &&
-     rm -f meshcore.db-wal meshcore.db-shm meshcore.db.migration-in-progress
+     rm -f meshcore.db-wal meshcore.db-shm meshcore.db.migration-in-progress \
+       meshcore.db.copy-in-progress.lock
    ```
 
    The number in the name is the schema of the version you go back to: `schema95` for 4.18.3, `schema87` if you went back to 4.18.0, 4.18.1 or 4.18.2. With several copies matching, or none, the command fails and the database stays as it was: list the copies with `ls meshcore.db.schema*` and name the file you want.
