@@ -169,6 +169,12 @@ def _format_reconnect_failure(
             )
             return (message, message, False)
 
+    if isinstance(exc, OSError):
+        # Radio off, unplugged or out of reach (refused, reset, timeout, unknown host):
+        # expected while it stays away, so one line every few seconds, not a traceback.
+        text = str(exc) or type(exc).__name__
+        return (f"Reconnection failed: {type(exc).__name__}: {text}", text, False)
+
     return (f"Reconnection failed: {exc}", str(exc), True)
 
 
@@ -422,6 +428,29 @@ class RadioManager:
         except (TypeError, ValueError):
             return 1
 
+    def keep_channels_on_radio(self) -> bool:
+        """Whether the channel slots are kept on the radio (off by default)."""
+        return radio_workarounds.current().keep_channels_on_radio
+
+    def get_scratch_channel_slot(self) -> int:
+        """The slot reserved for on-demand sends when channels are kept on the radio.
+
+        The highest slot of the firmware's limit; the slots below it keep their
+        channels and are never written by a send.
+        """
+        return self.get_channel_send_cache_capacity() - 1
+
+    def get_kept_channel_slot_count(self) -> int:
+        """How many slots keep their channel when the keep mode is on (limit - 1)."""
+        return max(0, self.get_channel_send_cache_capacity() - 1)
+
+    def temp_channel_slot(self, default_slot: int) -> int:
+        """The slot a one-off send may borrow: the scratch slot when channels are
+        kept on the radio (so a kept channel is never overwritten), else ``default_slot``."""
+        if self.keep_channels_on_radio():
+            return self.get_scratch_channel_slot()
+        return default_slot
+
     def get_cached_channel_slot(self, channel_key: str) -> int | None:
         """Return the cached radio slot for a channel key, if present."""
         return self._channel_slot_by_key.get(channel_key.upper())
@@ -435,14 +464,27 @@ class RadioManager:
         """Choose a radio slot for a channel send.
 
         Returns `(slot, needs_configure, evicted_channel_key)`.
+
+        When channels are kept on the radio (``keep_channels_on_radio``), a send
+        reuses the slot of a channel already on the radio, and any other channel
+        goes through the scratch slot (the highest): the kept slots are never
+        evicted. Without slot reuse (TCP, forced reconfigure) every send rewrites
+        the scratch slot, never ``preferred_slot``.
         """
+        keep = self.keep_channels_on_radio()
         if not self.channel_slot_reuse_enabled():
+            if keep:
+                return self.get_scratch_channel_slot(), True, None
             return preferred_slot, True, None
 
         normalized_key = channel_key.upper()
         cached_slot = self._channel_slot_by_key.get(normalized_key)
         if cached_slot is not None:
             return cached_slot, False, None
+
+        if keep:
+            scratch = self.get_scratch_channel_slot()
+            return scratch, True, self._channel_key_by_slot.get(scratch)
 
         capacity = self.get_channel_send_cache_capacity()
         if len(self._channel_slot_by_key) < capacity:
@@ -598,6 +640,17 @@ class RadioManager:
         self._last_connected = False
         self.clear_expected_reboot()
         await self.disconnect()
+
+    def _transport_target(self) -> str:
+        """Where the next connect goes, for a log line: the stored transport, else the last one."""
+        snapshot = self._transport_snapshot
+        if snapshot is not None and snapshot.configured:
+            if snapshot.transport == "tcp":
+                return f"TCP {snapshot.tcp_host}:{snapshot.tcp_port}"
+            if snapshot.transport == "ble":
+                return f"BLE {snapshot.ble_address}"
+            return f"serial {snapshot.serial_port or 'auto-detect'}"
+        return self._connection_info or "unknown"
 
     def _reset_reconnect_error_broadcasts(self) -> None:
         self._frontend_reconnect_error_broadcasts = 0
@@ -945,8 +998,17 @@ class RadioManager:
                 )
                 if self.expected_reboot is not None:
                     logger.info("Radio not back yet after its expected reboot: %s", log_message)
+                elif include_traceback:
+                    logger.warning(log_message, exc_info=True)
                 else:
-                    logger.warning(log_message, exc_info=include_traceback)
+                    if self._frontend_reconnect_error_broadcasts == 0:
+                        # The first failure since the last success says what happens next.
+                        log_message = (
+                            f"{log_message} (target {self._transport_target()}; Meshloom keeps "
+                            "retrying, the traceback is logged at DEBUG)"
+                        )
+                    logger.warning(log_message)
+                    logger.debug("Reconnection failure details", exc_info=True)
                 self._broadcast_reconnect_error_if_needed(frontend_detail)
                 return False
 

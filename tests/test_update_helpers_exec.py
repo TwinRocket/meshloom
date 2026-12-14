@@ -175,6 +175,7 @@ def env_root(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
         stubs / "rpm",
         common
         + """
+        case "$*" in *bubblewrap*) [ "${STUB_BWRAP:-1}" = 1 ]; exit $? ;; esac
         [ -n "$installed" ] || exit 1
         printf '%s' "$installed"
         """,
@@ -504,6 +505,37 @@ def test_apply_update_dnf_uses_only_the_signed_repo(dnf_host) -> None:
     assert status["version"] == "4.18.0-1"
 
 
+def test_apply_update_dnf_adds_bubblewrap_from_the_system_repos(dnf_host) -> None:
+    """The meshloom-only transaction cannot pull the weak dependency.
+
+    Installed before it: the package's %post restarts the server, which picks its
+    plugin isolation once at start, so bubblewrap must already be there.
+    """
+    root, log, env = dnf_host
+    (root / "etc/yum.repos.d/meshloom.repo").write_text(_GOOD_REPO)
+    env["STUB_BWRAP"] = "0"
+    assert _run(APPLY_UPDATE, env).returncode == 0
+    dnf = [line for line in log.read_text().splitlines() if line.startswith("dnf ")]
+    assert dnf == [
+        "dnf -y --setopt=install_weak_deps=False install bubblewrap",
+        "dnf -y --refresh --disablerepo=* --enablerepo=meshloom --setopt=meshloom.gpgcheck=1 "
+        "--setopt=meshloom.repo_gpgcheck=1 upgrade meshloom",
+    ]
+
+
+def test_apply_update_dnf_succeeds_when_bubblewrap_cannot_be_installed(dnf_host) -> None:
+    root, log, env = dnf_host
+    (root / "etc/yum.repos.d/meshloom.repo").write_text(_GOOD_REPO)
+    env["STUB_BWRAP"] = "0"
+    stub = Path(env["PATH"].split(":")[0]) / "dnf"
+    text = stub.read_text()
+    stub.write_text(text.replace("exit 0\n", 'case "$*" in *bubblewrap*) exit 1 ;; esac\nexit 0\n'))
+    result = _run(APPLY_UPDATE, env)
+    assert result.returncode == 0, result.stderr
+    assert "could not install bubblewrap" in result.stderr
+    assert _status(root / "var/lib/meshloom-update/status.json")["state"] == "succeeded"
+
+
 def test_apply_update_dnf_installs_when_absent(dnf_host) -> None:
     root, log, env = dnf_host
     (root / "etc/yum.repos.d/meshloom.repo").write_text(_GOOD_REPO)
@@ -718,6 +750,46 @@ def test_compose_update_refuses_downgrade(compose_host, signers) -> None:
     assert _docker_calls(log) == []
 
 
+@pytest.mark.parametrize("mode", [[], ["--bootstrap"]])
+def test_compose_update_never_goes_from_an_rc_to_an_older_release(
+    compose_host, signers, mode: list[str]
+) -> None:
+    root, log, env, files, compose_dir = compose_host
+    pin = f"MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:5.0.0-rc.1@{OLD_DIGEST}\n"
+    (compose_dir / ".env").write_text(pin)
+    _publish(files, signers["release"], "4.18.0")
+    result = _run(COMPOSE_UPDATE, env, *mode)
+    assert result.returncode == 1
+    assert "refusing downgrade from 5.0.0-rc.1 to 4.18.0" in result.stderr
+    assert (compose_dir / ".env").read_text() == pin
+    assert _docker_calls(log) == []
+
+
+def test_compose_update_compares_the_whole_version_of_an_rc(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    pin = f"MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:5.0.1-rc.1@{OLD_DIGEST}\n"
+    (compose_dir / ".env").write_text(pin)
+    _publish(files, signers["release"], "5.0.0")
+    result = _run(COMPOSE_UPDATE, env)
+    assert result.returncode == 1
+    assert "refusing downgrade from 5.0.1-rc.1 to 5.0.0" in result.stderr
+    assert (compose_dir / ".env").read_text() == pin
+
+
+def test_compose_update_goes_from_an_rc_to_its_final_release(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    (compose_dir / ".env").write_text(
+        f"MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:5.0.0-rc.1@{OLD_DIGEST}\n"
+    )
+    _publish(files, signers["release"], "5.0.0")
+    result = _run(COMPOSE_UPDATE, env)
+    assert result.returncode == 0, result.stderr
+    assert f"MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:5.0.0@{DIGEST}" in (
+        (compose_dir / ".env").read_text().splitlines()
+    )
+    assert _status(compose_dir / "update-status/status.json")["version"] == "5.0.0"
+
+
 def test_compose_update_cooldown(compose_host, signers) -> None:
     root, log, env, files, compose_dir = compose_host
     _publish(files, signers["release"], "4.18.0")
@@ -853,7 +925,8 @@ def test_entrypoint_drops_to_requested_uid(entry) -> None:
     assert "nosync=1" in result.stdout
     calls = log.read_text().splitlines()
     assert calls[-1].startswith(
-        "setpriv --reuid=10001 --regid=10001 --clear-groups --inh-caps=-all -- "
+        "setpriv --reuid=10001 --regid=10001 --clear-groups"
+        " --inh-caps=-all,+setgid,+setuid --ambient-caps=+setgid,+setuid -- "
     )
 
 
@@ -920,9 +993,15 @@ def test_units_pass_systemd_analyze_verify(tmp_path: Path) -> None:
     result = subprocess.run(
         ["systemd-analyze", "verify", *paths], capture_output=True, text=True, check=False
     )
+    # Warnings about the host's own units (a newer systemd on the CI image flags
+    # options of stock units it loads as dependencies) are not ours.
+    host_units = ("/usr/lib/systemd/", "/lib/systemd/", "/etc/systemd/", "/run/systemd/")
     problems = [
         line
         for line in (result.stdout + result.stderr).splitlines()
-        if line.strip() and "docker.service" not in line and "network-online" not in line
+        if line.strip()
+        and "docker.service" not in line
+        and "network-online" not in line
+        and not line.startswith(host_units)
     ]
     assert problems == [], problems

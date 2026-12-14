@@ -55,7 +55,7 @@ done
 if [ ! -f /etc/meshloom/meshloom.env ]; then
     # meshloom.service needs its EnvironmentFile; recreate the packaged defaults.
     printf '%s\n' "MESHCORE_DATABASE_PATH=/var/lib/meshloom/meshcore.db" \
-        "MESHLOOM_INSTALL_KIND=package" "MESHCORE_DISABLE_BOTS=true" >/etc/meshloom/meshloom.env
+        "MESHLOOM_INSTALL_KIND=package" >/etc/meshloom/meshloom.env
     chmod 0640 /etc/meshloom/meshloom.env
 fi
 
@@ -114,6 +114,65 @@ EOF
 migrate_apt_source
 migrate_dnf_source
 
+# Kiosk image flashed before 5.0.0: the image, not the deb, installed the
+# autostart entry and the setup helper, so they identify it. The launcher is not
+# a signal here: the deb ships it, a plain install has it too. The marker is
+# read by the app (app/services/kiosk.py); never created on a plain install.
+mark_kiosk_host() {
+    [ -f /etc/xdg/autostart/meshloom-kiosk.desktop ] \
+        || [ -f /usr/lib/meshloom/meshloom-kiosk-setup ] || return 0
+    if [ -e /var/lib/meshloom/kiosk ] && [ ! -L /var/lib/meshloom/kiosk ]; then
+        return 0
+    fi
+    mkdir -p /var/lib/meshloom || return 0
+    # The meshloom user owns this directory and could plant a link at this name:
+    # root never writes through it. Built in the root-owned directory, then renamed
+    # over whatever is there (a rename replaces a link, it does not follow it).
+    marker=$(mktemp /var/lib/meshloom-update/kiosk.XXXXXX) || return 0
+    chmod 0644 "$marker" || true
+    mv -fT "$marker" /var/lib/meshloom/kiosk || { rm -f "$marker"; return 0; }
+    echo "==> Kiosk image detected: marked this host as a Meshloom kiosk."
+}
+mark_kiosk_host || true
+
+# Up to 4.18 meshloom.service reset this directory to 0755 at every start, with a
+# 0644 database inside. Closing the directory shuts out other accounts now; the
+# server tightens the database files itself at its next start, as meshloom. Root
+# does not walk this tree: the meshloom user could plant links in it.
+state_dir=/var/lib/meshloom
+if [ -d "$state_dir" ] && [ ! -L "$state_dir" ]; then
+    chmod 0750 "$state_dir" || true
+fi
+
+# Kiosk device token (app/services/kiosk.py, docs/dev/auth.md "Kiosk device
+# token"): the server writes /var/lib/meshloom-kiosk/kiosk.token (0640) and the
+# desktop session user, uid 1000 as in meshloom-kiosk-setup, reads it through
+# the meshloom-kiosk group. setgid directory: the file gets the group without
+# meshloom being a member. Only on a kiosk host; the server refuses the
+# directory unless meshloom owns it and others get nothing.
+provision_kiosk_token_dir() {
+    [ -e /var/lib/meshloom/kiosk ] || return 0
+    getent passwd meshloom >/dev/null 2>&1 || return 0
+    if ! getent group meshloom-kiosk >/dev/null 2>&1; then
+        groupadd --system meshloom-kiosk || return 0
+    fi
+    dir=/var/lib/meshloom-kiosk
+    if [ -L "$dir" ] || { [ -e "$dir" ] && [ ! -d "$dir" ]; }; then
+        rm -f "$dir"
+    fi
+    mkdir -p "$dir"
+    chown meshloom:meshloom-kiosk "$dir"
+    chmod 2750 "$dir"
+    # Upgrade of an image flashed before 5.0.0: its own meshloom-kiosk-setup
+    # (installed by the image) does not know the group. Effective at the next
+    # login; the launcher also tries `sg` meanwhile.
+    session_user="$(getent passwd 1000 | cut -d: -f1 || true)"
+    if [ -n "$session_user" ] && command -v usermod >/dev/null 2>&1; then
+        usermod -aG meshloom-kiosk "$session_user" || true
+    fi
+}
+provision_kiosk_token_dir || true
+
 if command -v systemctl >/dev/null 2>&1; then
     # Works offline too (image builds, chroots): enable only writes the
     # wants/ symlink. Before 4.18 this ran only with systemd up, so baked
@@ -121,21 +180,65 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl enable meshloom-update.path || true
 fi
 
+# Deb: $1=configure $2=old-version. RPM %post: $1>=2 on upgrade.
+is_upgrade() {
+    { [ "$1" = "configure" ] && [ -n "$2" ]; } || [ "$1" = "2" ] || [ "$1" = "upgrade" ]
+}
+
+# True while an in-app update from 4.12.0 to 4.13.4 is running: that server's
+# request waits on a blocking `systemctl start meshloom-update.service`, which
+# itself waits for this script (4.13.5 and later pass --no-block, so they never
+# match). pgrep comes with procps; without it, /proc is read directly.
+old_server_waits_on_update() {
+    if command -v pgrep >/dev/null 2>&1; then
+        pgrep -x -f 'systemctl start meshloom-update.service' >/dev/null 2>&1
+        return
+    fi
+    for cmdline in /proc/[0-9]*/cmdline; do
+        [ "$(tr '\0' ' ' <"$cmdline" 2>/dev/null)" = "systemctl start meshloom-update.service " ] &&
+            return 0
+    done
+    return 1
+}
+
+# Stops the old server before the new one starts.
+# - In-app update from 4.12.0 to 4.13.4: SIGKILL right away. meshloom.service has
+#   the default KillMode=control-group, so a SIGTERM also reaches the waiting
+#   systemctl client: it exits with an error, the server records the update as
+#   failed and sends "failed" to the open page before it exits, although the old
+#   helper then finishes the upgrade. SIGKILL gives it no chance to answer.
+# - Otherwise: SIGTERM, so the server closes the radio and the database itself (a
+#   normal stop takes well under a second), then SIGKILL after 20 s. Polled here
+#   rather than through TimeoutStopSec=, which would need a drop-in and a reload.
+#   is-active says "deactivating" while it stops.
+stop_old_server() {
+    if old_server_waits_on_update; then
+        systemctl kill --kill-whom=all -s SIGKILL meshloom.service || true
+        return 0
+    fi
+    systemctl stop --no-block meshloom.service || true
+    i=0
+    while [ "$i" -lt 20 ]; do
+        case "$(systemctl is-active meshloom.service 2>/dev/null || true)" in
+            active | deactivating | reloading) ;;
+            *) return 0 ;;
+        esac
+        i=$((i + 1))
+        sleep 1
+    done
+    systemctl kill --kill-whom=all -s SIGKILL meshloom.service || true
+}
+
 if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload || true
     # PathChanged= is edge-triggered: a leftover request file cannot start an
     # apply, so the watcher can start right away.
     systemctl stop meshloom-update.path || true
     systemctl start meshloom-update.path || true
-    # Deb: $1=configure $2=old-version. RPM %post: $1>=2 on upgrade.
     # Fresh install leaves meshloom off so the operator can set the radio first.
-    if { [ "$1" = "configure" ] && [ -n "$2" ]; } || [ "$1" = "2" ] || [ "$1" = "upgrade" ]; then
+    if is_upgrade "$@"; then
         systemctl enable meshloom || true
-        # In-app 4.13.4 POST is blocked on systemctl start. SIGTERM lets uvicorn
-        # finish that request as job.failed + "See systemctl status…".
-        # kill -s SIGKILL is immediate and does not depend on a drop-in reload.
-        # https://www.freedesktop.org/software/systemd/man/latest/systemctl.html
-        systemctl kill --kill-whom=all -s SIGKILL meshloom.service || true
+        stop_old_server
         systemctl reset-failed meshloom.service || true
         systemctl start meshloom || true
         i=0
@@ -150,6 +253,11 @@ if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
     fi
 fi
 
-echo "==> Choose USB, TCP, or Bluetooth in the web UI (Settings > Radio)."
-echo "==> Start Meshloom with: sudo systemctl enable --now meshloom"
+# An upgrade keeps the radio and starts the service: nothing to do then.
+if ! is_upgrade "$@"; then
+    echo "==> Choose USB, TCP, or Bluetooth in the web UI (Settings > Radio)."
+    if ! { command -v systemctl >/dev/null 2>&1 && systemctl is-enabled --quiet meshloom 2>/dev/null; }; then
+        echo "==> Start Meshloom with: sudo systemctl enable --now meshloom"
+    fi
+fi
 echo "==> UI: http://localhost:8000"

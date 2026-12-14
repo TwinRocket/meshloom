@@ -51,6 +51,7 @@ import { RadioBlePairing } from './RadioBlePairing';
 import { RadioFactoryReset } from './RadioFactoryReset';
 import { RadioFirmwareSettings } from './RadioFirmwareSettings';
 import { RadioWifiSettings } from './RadioWifiSettings';
+import { RadioScheduledRebootSettings } from './RadioScheduledRebootSettings';
 import { RadioSelfTelemetrySettings } from './RadioSelfTelemetrySettings';
 import { LazyBoundary } from '../LazyBoundary';
 
@@ -661,6 +662,76 @@ function RadioWorkaroundsPanel({
             </div>
           );
         })}
+      </div>
+    </SettingsGroup>
+  );
+}
+
+// Keep the channels in the radio's slots instead of emptying them at
+// every connect. The last slot stays Meshloom's scratch slot (app/radio.py).
+export function KeepChannelsPanel({
+  appSettings,
+  maxChannels,
+  onSaveAppSettings,
+}: {
+  appSettings: AppSettings;
+  maxChannels: number | null | undefined;
+  onSaveAppSettings: (update: AppSettingsUpdate) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  const enabled = appSettings.keep_channels_on_radio ?? false;
+  const kept = typeof maxChannels === 'number' && maxChannels > 0 ? maxChannels - 1 : null;
+
+  const toggle = async (value: boolean) => {
+    setSaving(true);
+    try {
+      await onSaveAppSettings({ keep_channels_on_radio: value });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('settings.radio.saveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <SettingsGroup id="radio-keep-channels">
+      <SettingsGroupHeader
+        id="radio-keep-channels"
+        title={t('settings.radio.keepChannels.title')}
+        storedOn="server"
+      />
+      <div className="flex items-start gap-3 rounded-md border border-border/60 p-3">
+        <Checkbox
+          id="keep-channels-on-radio"
+          aria-describedby="keep-channels-on-radio-help"
+          checked={enabled}
+          disabled={saving}
+          onCheckedChange={(checked) => void toggle(checked === true)}
+          className="mt-0.5"
+        />
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <Label htmlFor="keep-channels-on-radio">{t('settings.radio.keepChannels.label')}</Label>
+            <span className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
+              {t('settings.radio.advancedAppliesNextConnection')}
+            </span>
+          </div>
+          <p
+            id="keep-channels-on-radio-help"
+            className="max-w-prose text-[0.8125rem] text-muted-foreground"
+          >
+            {t('settings.radio.keepChannels.help')}
+          </p>
+          {enabled && (
+            <p className="max-w-prose text-[0.8125rem] text-muted-foreground">
+              {kept !== null
+                ? t('settings.radio.keepChannels.slots', { count: kept })
+                : t('settings.radio.keepChannels.slotsUnknown')}{' '}
+              {t('settings.radio.keepChannels.deleteNote')}
+            </p>
+          )}
+        </div>
       </div>
     </SettingsGroup>
   );
@@ -1398,7 +1469,9 @@ export function SettingsRadioSection({
           ? t(
               health?.reboot_reason === 'wifi_config'
                 ? 'settings.radio.rebootingWifiConfig'
-                : 'settings.radio.rebootingClockFix',
+                : health?.reboot_reason === 'scheduled'
+                  ? 'settings.radio.rebootingScheduled'
+                  : 'settings.radio.rebootingClockFix',
               {
                 info: health?.connection_info || t('settings.radio.radioNoun'),
               }
@@ -1470,7 +1543,9 @@ export function SettingsRadioSection({
             t(
               result.params?.reason === 'wifi_config'
                 ? 'settings.radio.rebootingReconnectRequestedWifiConfig'
-                : 'settings.radio.rebootingReconnectRequested'
+                : result.params?.reason === 'scheduled'
+                  ? 'settings.radio.rebootingReconnectRequestedScheduled'
+                  : 'settings.radio.rebootingReconnectRequested'
             )
           );
         } else {
@@ -1597,6 +1672,11 @@ export function SettingsRadioSection({
               </>
             ) : null}
             <RadioWorkaroundsPanel
+              appSettings={appSettings}
+              onSaveAppSettings={onSaveAppSettings}
+            />
+            <Separator />
+            <RadioScheduledRebootSettings
               appSettings={appSettings}
               onSaveAppSettings={onSaveAppSettings}
             />
@@ -2363,6 +2443,12 @@ export function SettingsRadioSection({
                   </span>
                 </div>
               </SettingsGroup>
+
+              <KeepChannelsPanel
+                appSettings={appSettings}
+                maxChannels={health?.radio_device_info?.max_channels}
+                onSaveAppSettings={onSaveAppSettings}
+              />
             </TabsContent>
 
             <TabsContent value="advert" className="m-0 space-y-4">

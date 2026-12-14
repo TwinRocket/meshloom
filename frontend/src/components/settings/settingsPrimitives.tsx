@@ -1,3 +1,4 @@
+import { BetaBadge } from '../BetaBadge';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -5,18 +6,19 @@ import type { ReactNode } from 'react';
 /**
  * Shared chrome for settings groups.
  *
- * Settings in this app land in three different places — the radio's own flash,
- * Meshloom's database, and this browser — and used to look identical whichever it
+ * Settings in this app land in different places — the radio's own flash, Meshloom's
+ * database, this browser, and for the Remote alert e-mail the relay — and used to look identical whichever it
  * was. Two adjacent checkboxes could have opposite persistence with nothing on
  * screen to tell them apart. These pieces exist so every group says where its
  * values go and whether anything is waiting to be saved.
  */
 
 /** Where a group's values are written. Rendered next to the group title. */
-export type StorageTarget = 'radio' | 'server' | 'browser';
+export type StorageTarget = 'radio' | 'relay' | 'server' | 'browser';
 
 const TARGET_KEYS: Record<StorageTarget, string> = {
   radio: 'settings.common.storedOnRadio',
+  relay: 'settings.common.storedOnRelay',
   server: 'settings.common.storedInMeshloom',
   browser: 'settings.common.storedInBrowser',
 };
@@ -27,6 +29,7 @@ export function SettingsGroupHeader({
   storedOn,
   instant,
   dirty,
+  beta,
 }: {
   id?: string;
   title: string;
@@ -35,6 +38,8 @@ export function SettingsGroupHeader({
   instant?: boolean;
   /** Set when the group holds edits an explicit Save has not written yet. */
   dirty?: boolean;
+  /** Set when the feature is in beta: shows the Beta badge next to the title. */
+  beta?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -42,6 +47,7 @@ export function SettingsGroupHeader({
       <h3 id={id} className="text-base font-semibold tracking-tight">
         {title}
       </h3>
+      {beta && <BetaBadge className="self-center" />}
       <span className="text-[0.625rem] uppercase tracking-wider text-muted-foreground">
         {t(TARGET_KEYS[storedOn])}
         {instant && ` · ${t('settings.common.appliesImmediately')}`}

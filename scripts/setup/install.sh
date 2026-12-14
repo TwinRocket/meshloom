@@ -7,6 +7,10 @@
 # Run from a checkout:
 #   bash scripts/setup/install.sh
 #
+# Pre-releases: `get.meshloom.app/next` serves this same file from the latest release
+# candidate, with the line INSTALLER_PRERELEASE below set to its version
+# (scripts/build/stage_install_sh.sh).
+#
 # Answers are normalised (CR/whitespace) because some terminals send "2\r".
 
 set -euo pipefail
@@ -31,11 +35,52 @@ priv() {
     fi
 }
 
+# /etc/meshloom is 0750: without root, `test -f` and reads say "absent" for a file
+# that exists. Prints a root-only file, never asks for a password (this also runs
+# before the summary's sudo step), and fails when the file cannot be read.
+read_root_file() {
+    if is_root || [ -r "$1" ]; then
+        cat "$1" 2>/dev/null
+    else
+        command sudo -n cat "$1" 2>/dev/null
+    fi
+}
+
+# Every apt-get of this installer. Its output goes to the log, so a question would
+# be invisible: never ask, keep the user's config files (a changed conffile stays,
+# the packaged one lands next to it as .dpkg-dist), and give no terminal to read.
+apt_get() {
+    as_root env DEBIAN_FRONTEND=noninteractive apt-get \
+        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" </dev/null
+}
+
+# An install stopped midway leaves dpkg refusing every apt-get until it is finished.
+finish_interrupted_package() {
+    case "$(dpkg-query -W -f='${Status}' meshloom 2>/dev/null || true)" in
+        *unpacked* | *half-configured* | *half-installed* | *triggers-awaited* | *triggers-pending*)
+            # Soft: a package whose own script fails is replaced by the install that follows.
+            run_soft as_root env DEBIAN_FRONTEND=noninteractive dpkg \
+                --force-confdef --force-confold --configure -a </dev/null || true
+            ;;
+    esac
+}
+
 REPO="TwinRocket/meshloom"
 GIT_URL="https://github.com/${REPO}.git"
 PAGES_BASE="https://twinrocket.github.io/meshloom"
 GHCR_IMAGE="ghcr.io/twinrocket/meshloom"
 API_RELEASES="https://api.github.com/repos/${REPO}/releases/latest"
+
+# The one line a release candidate's copy of this file changes. Keep it exact.
+INSTALLER_PRERELEASE=""
+APT_SUITE="stable"
+RPM_PREFIX=""
+if [ -n "$INSTALLER_PRERELEASE" ]; then
+    APT_SUITE="testing"
+    RPM_PREFIX="testing/"
+fi
+PRERELEASE_DIGEST=""
+NEXT_URL="https://get.meshloom.app/next"
 
 ML_LANG="en"
 OS_FAMILY=""
@@ -55,7 +100,8 @@ BLE_ADDRESS=""
 BLE_PIN=""
 INSTALL_DIR=""
 IN_CHECKOUT=""
-STEP_TOTAL=3
+# Steps are numbered without a total: it depends on choices made on the way
+# (Docker with several USB radios has one more), so "1/3" then "2/2" never shows.
 INSTALL_STEP=3
 UI_CLEAR=1
 UI_COLOR=1
@@ -71,6 +117,26 @@ t() {
     local key="$1"
     shift || true
     case "${ML_LANG}:${key}" in
+        en:prerelease_copy_first) echo "Copy your data first. Going back means restoring your copy on a 4.18 install: $1" ;;
+        fr:prerelease_copy_first) echo "Copiez d'abord vos données. Revenir en arrière, c'est restaurer votre copie sur une installation 4.18 : $1" ;;
+        en:prerelease_rerun) echo "For a newer pre-release, run this command again." ;;
+        fr:prerelease_rerun) echo "Pour une pré-version plus récente, relancez cette commande." ;;
+        en:prerelease_docs) echo "About pre-releases" ;;
+        fr:prerelease_docs) echo "À propos des pré-versions" ;;
+        en:prerelease_above) echo "This machine runs the pre-release $1, newer than $2. Nothing was changed. See how to go back: $3" ;;
+        fr:prerelease_above) echo "Cette machine fait tourner la pré-version $1, plus récente que la $2. Rien n'a été modifié. Pour revenir en arrière : $3" ;;
+        en:prerelease_older) echo "This machine runs $1, newer than the pre-release $2. Nothing was changed." ;;
+        fr:prerelease_older) echo "Cette machine fait tourner la $1, plus récente que la pré-version $2. Rien n'a été modifié." ;;
+        en:major_below) echo "This machine runs $1, and $2 cannot start on its database. Nothing was changed. See how to go back: https://meshloom.app/en/docs/deep/install-paths/#going-back-to-an-older-version" ;;
+        fr:major_below) echo "Cette machine fait tourner la $1, et la $2 ne peut pas démarrer sur sa base. Rien n'a été modifié. Pour revenir en arrière : https://meshloom.app/docs/deep/install-paths/#revenir-à-une-version-plus-ancienne" ;;
+        en:prerelease_armhf) echo "Pre-releases have no 32-bit package, so nothing was changed here. Docker can run them: $1" ;;
+        fr:prerelease_armhf) echo "Les pré-versions n'ont pas de paquet 32 bits : rien n'a été modifié ici. Docker peut les faire tourner : $1" ;;
+        en:prerelease_no_package) echo "Pre-releases come as apt or dnf packages, or with Docker, so nothing was changed here: $1" ;;
+        fr:prerelease_no_package) echo "Les pré-versions existent en paquets apt ou dnf, ou avec Docker : rien n'a été modifié ici. $1" ;;
+        en:prerelease_pull_failed) echo "Could not download the pre-release image, so it was not started. Try again shortly." ;;
+        fr:prerelease_pull_failed) echo "Impossible de télécharger l'image de la pré-version : elle n'a pas été démarrée. Réessayez un peu plus tard." ;;
+        en:prerelease_image_failed) echo "Could not verify the signed image of the pre-release. Nothing was changed." ;;
+        fr:prerelease_image_failed) echo "Impossible de vérifier l'image signée de la pré-version. Rien n'a été modifié." ;;
         en:title) echo "Meshloom installation" ;;
         fr:title) echo "Installation Meshloom" ;;
         en:tagline) echo "Web interface for MeshCore mesh radio networks" ;;
@@ -328,7 +394,7 @@ ui_screen() {
         ui_dim "  $(t tagline)"
         printf '\n'
         if [ -n "$num" ]; then
-            ui_dim "  $(t step) ${num}/${STEP_TOTAL}  ·  ${label}"
+            ui_dim "  $(t step) ${num}  ·  ${label}"
         else
             ui_dim "  ${label}"
         fi
@@ -336,7 +402,7 @@ ui_screen() {
         printf '\n'
     else
         printf '\n== '
-        [ -n "$num" ] && printf '[%s/%s] ' "$num" "$STEP_TOTAL"
+        [ -n "$num" ] && printf '[%s] ' "$num"
         printf '%s ==\n\n' "$label"
     fi
 }
@@ -397,21 +463,11 @@ ui_ask() {
     printf '%s' "$raw"
 }
 
-ui_ask_required() {
-    local prompt="$1" hint="${2:-}" value=""
-    while [ -z "$value" ]; do
-        value="$(ui_ask "$prompt" "" "$hint")"
-        if [ -z "$value" ]; then
-            ui_err "$(t required)"
-        fi
-    done
-    printf '%s' "$value"
-}
-
 ui_menu() {
     local max="$1" default="${2:-1}" ans
     while :; do
-        ans="$(ui_ask "$(t choice) [1-${max}]" "$default")"
+        # ui_ask exits on EOF, but only its subshell: stop here too.
+        ans="$(ui_ask "$(t choice) [1-${max}]" "$default")" || exit 130
         case "$ans" in
             '' | *[!0-9]*) ;;
             *)
@@ -573,10 +629,33 @@ normalize_version() {
     v="${v#v}"
     v="${v#V}"
     v="${v%%+*}"
+    # A release candidate stays one: packages spell it 5.0.0~rc.1(-1), the tag 5.0.0-rc.1.
+    v="${v/\~rc./-rc.}"
     case "$v" in
+        *-rc.*)
+            local rc="${v#*-rc.}"
+            v="${v%%-rc.*}-rc.${rc%%-*}"
+            ;;
         *-*) v="${v%%-*}" ;;
     esac
     printf '%s' "$v"
+}
+
+# True when A > B (X.Y.Z or X.Y.Z-rc.N). An rc sorts before its final release.
+version_gt() {
+    local a="${1%%-rc.*}" b="${2%%-rc.*}" i ar=9999999 br=9999999
+    local -a pa pb
+    IFS=. read -r -a pa <<<"$a"
+    IFS=. read -r -a pb <<<"$b"
+    for i in 0 1 2; do
+        if [ "${pa[$i]:-0}" -ne "${pb[$i]:-0}" ]; then
+            [ "${pa[$i]:-0}" -gt "${pb[$i]:-0}" ]
+            return
+        fi
+    done
+    case "$1" in *-rc.*) ar="${1##*-rc.}" ;; esac
+    case "$2" in *-rc.*) br="${2##*-rc.}" ;; esac
+    [ "$ar" -gt "$br" ]
 }
 
 is_installer_lang() {
@@ -590,6 +669,15 @@ conf_get() {
     local file="$1" key="$2" raw=""
     [ -f "$file" ] || return 1
     raw="$(sed -n "s/^${key}=//p" "$file" | head -n 1)"
+    raw="$(ui_norm "$raw")"
+    [ -n "$raw" ] || return 1
+    printf '%s' "$raw"
+}
+
+# conf_get for /etc/meshloom/installer.conf, which only root can reach.
+system_conf_get() {
+    local raw=""
+    raw="$(read_root_file "$(system_installer_conf)" | sed -n "s/^${1}=//p" | head -n 1 || true)"
     raw="$(ui_norm "$raw")"
     [ -n "$raw" ] || return 1
     printf '%s' "$raw"
@@ -650,10 +738,8 @@ save_system_installer_conf() {
     local dest tmp prev_version="" prev_dir=""
     dest="$(system_installer_conf)"
     tmp="$(mktemp /tmp/meshloom-installer.XXXXXX)"
-    if [ -f "$dest" ]; then
-        prev_version="$(conf_get "$dest" version || true)"
-        prev_dir="$(conf_get "$dest" compose_dir || true)"
-    fi
+    prev_version="$(system_conf_get version || true)"
+    prev_dir="$(system_conf_get compose_dir || true)"
     write_installer_conf "$tmp" "$ML_LANG" "${TARGET_VERSION:-$prev_version}" "${COMPOSE_DIR_SAVED:-$prev_dir}"
     secure_etc_meshloom
     install_etc_file "$tmp" "$dest" 0644
@@ -669,6 +755,7 @@ load_saved_language() {
         LANG_SAVED="env"
         return 0
     fi
+    # No sudo here: the ARMv6 refusal comes through. A sudo user has the copy in their own conf.
     raw="$(conf_get "$(system_installer_conf)" lang || true)"
     raw="$(printf '%s' "$raw" | tr 'A-Z' 'a-z')"
     if is_installer_lang "$raw"; then
@@ -743,7 +830,7 @@ compose_image_version() {
 }
 
 detect_installed_version() {
-    local v="" wd="" conf=""
+    local v="" wd=""
     INSTALLED_VERSION=""
     if v="$(package_installed_version)"; then
         INSTALLED_VERSION="$v"
@@ -758,18 +845,16 @@ detect_installed_version() {
         INSTALLED_VERSION="$v"
         return 0
     fi
-    for conf in "$(system_installer_conf)" "$(user_installer_conf)"; do
-        v="$(normalize_version "$(conf_get "$conf" version || true)")"
-        if [ -n "$v" ]; then
-            INSTALLED_VERSION="$v"
-            return 0
-        fi
-    done
+    v="$(normalize_version "$(system_conf_get version || conf_get "$(user_installer_conf)" version || true)")"
+    if [ -n "$v" ]; then
+        INSTALLED_VERSION="$v"
+        return 0
+    fi
     if v="$(compose_image_version "${IN_CHECKOUT:+${IN_CHECKOUT}/docker-compose.yml}")"; then
         INSTALLED_VERSION="$v"
         return 0
     fi
-    wd="$(conf_get "$(system_installer_conf)" compose_dir || true)"
+    wd="$(system_conf_get compose_dir || true)"
     if [ -n "$wd" ] && v="$(compose_image_version "${wd}/docker-compose.yml")"; then
         INSTALLED_VERSION="$v"
         return 0
@@ -784,6 +869,10 @@ detect_installed_version() {
 detect_target_version() {
     local v="" tag=""
     TARGET_VERSION=""
+    if [ -n "$INSTALLER_PRERELEASE" ]; then
+        TARGET_VERSION="$INSTALLER_PRERELEASE"
+        return 0
+    fi
     if [ "$INSTALL_MODE" = "service" ] && [ -n "$IN_CHECKOUT" ]; then
         if [ "$PKG_MGR" != "apt" ] && [ "$PKG_MGR" != "dnf" ]; then
             if v="$(read_project_version "$IN_CHECKOUT")"; then
@@ -930,7 +1019,9 @@ lan_ip() {
 
 # ── prompts ───────────────────────────────────────────────────────────────────
 
-ensure_cmd() {
+# Offers to install the packages that provide $1. Returns 1 when $1 is still
+# missing afterwards, so a caller can try something else.
+offer_cmd_install() {
     local cmd="$1" packages="$2" yn
     if command -v "$cmd" >/dev/null 2>&1; then
         return 0
@@ -938,30 +1029,35 @@ ensure_cmd() {
     ui_warn "$(t missing): ${cmd}"
     if [ "$PKG_MGR" = "apt" ]; then
         printf '  %s %s\n' "$(t how_install)" "$(priv apt-get install -y $packages)"
-        yn="$(ui_ask "$(t offer_install) $(t hint_no)" "n")"
+        yn="$(ui_ask "$(t offer_install) $(t hint_no)" "n")" || exit 130
         case "$(printf '%s' "$yn" | tr 'A-Z' 'a-z')" in
             y | yes | o | oui)
-                as_root apt-get update
+                apt_get update || true
                 # shellcheck disable=SC2086
-                as_root apt-get install -y $packages
+                apt_get install -y $packages || true
                 ;;
         esac
     elif [ "$PKG_MGR" = "dnf" ]; then
         printf '  %s %s\n' "$(t how_install)" "$(priv dnf install -y $packages)"
-        yn="$(ui_ask "$(t offer_install) $(t hint_no)" "n")"
+        yn="$(ui_ask "$(t offer_install) $(t hint_no)" "n")" || exit 130
         case "$(printf '%s' "$yn" | tr 'A-Z' 'a-z')" in
             y | yes | o | oui)
                 # shellcheck disable=SC2086
-                as_root dnf install -y $packages
+                as_root dnf install -y $packages || true
                 ;;
         esac
     else
         printf '  %s your package manager, then re-run this installer.\n' "$(t how_install)"
     fi
-    if ! command -v "$cmd" >/dev/null 2>&1; then
-        ui_err "$(t missing): ${cmd}"
-        exit 1
+    command -v "$cmd" >/dev/null 2>&1
+}
+
+ensure_cmd() {
+    if offer_cmd_install "$1" "$2"; then
+        return 0
     fi
+    ui_err "$(t missing): $1"
+    exit 1
 }
 
 ensure_uv() {
@@ -971,7 +1067,7 @@ ensure_uv() {
     fi
     ui_warn "$(t missing): uv"
     printf '  %s curl -LsSf https://astral.sh/uv/install.sh | sh\n' "$(t how_install)"
-    yn="$(ui_ask "$(t offer_install) $(t hint_no)" "n")"
+    yn="$(ui_ask "$(t offer_install) $(t hint_no)" "n")" || exit 130
     case "$(printf '%s' "$yn" | tr 'A-Z' 'a-z')" in
         y | yes | o | oui)
             curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -986,15 +1082,45 @@ ensure_uv() {
     fi
 }
 
+# Ubuntu or a derivative (Linux Mint, Pop!_OS...), from /etc/os-release.
+is_ubuntu_like() {
+    (
+        # shellcheck disable=SC1091
+        . /etc/os-release 2>/dev/null || exit 1
+        case " ${ID:-} ${ID_LIKE:-} " in
+            *" ubuntu "*) exit 0 ;;
+        esac
+        exit 1
+    )
+}
+
+# Ubuntu names the Compose v2 package docker-compose-v2 (its docker-compose is
+# v1 on 24.04); Debian and Raspberry Pi OS have no such package and ship Compose
+# as docker-compose (v2 from Debian 13; Debian 12's v1 also works through
+# compose_cmd). Runs before `apt-get update`: when the lists know neither
+# package (a fresh cloud or container image), /etc/os-release decides.
+docker_packages() {
+    if [ "$PKG_MGR" = "dnf" ]; then
+        printf '%s' "docker docker-compose"
+        return 0
+    fi
+    if apt-cache show --no-all-versions docker-compose-v2 >/dev/null 2>&1; then
+        printf '%s' "docker.io docker-compose-v2"
+    elif apt-cache show --no-all-versions docker-compose >/dev/null 2>&1; then
+        printf '%s' "docker.io docker-compose"
+    elif is_ubuntu_like; then
+        printf '%s' "docker.io docker-compose-v2"
+    else
+        printf '%s' "docker.io docker-compose"
+    fi
+}
+
 ensure_docker() {
-    ensure_cmd docker "docker.io docker-compose-v2" || true
-    if ! command -v docker >/dev/null 2>&1; then
-        if [ "$PKG_MGR" = "dnf" ]; then
-            ensure_cmd docker "docker docker-compose"
-        else
-            echo "See https://docs.docker.com/engine/install/"
-            exit 1
-        fi
+    if ! command -v docker >/dev/null 2>&1 \
+        && ! offer_cmd_install docker "$(docker_packages)"; then
+        ui_err "$(t missing): docker"
+        echo "See https://docs.docker.com/engine/install/"
+        exit 1
     fi
     if docker compose version >/dev/null 2>&1; then
         return 0
@@ -1027,7 +1153,7 @@ choose_language() {
     ui_option 1 "English" "Continue in English."
     ui_option 2 "Français" "Continuer en français."
     while :; do
-        ans="$(ui_ask "Language / Langue [1-2]" "$default")"
+        ans="$(ui_ask "Language / Langue [1-2]" "$default")" || exit 130
         case "$(printf '%s' "$ans" | tr 'A-Z' 'a-z')" in
             2 | fr | fra | français | francais | french)
                 ML_LANG="fr"
@@ -1084,7 +1210,7 @@ choose_install_mode() {
     fi
     ui_option "$i" "$(t opt_browser)" "$(t opt_browser_desc)"
     BROWSER_IDX="$i"
-    choice="$(ui_menu "$i" 1)"
+    choice="$(ui_menu "$i" 1)" || exit 130
     if [ -n "$SERVICE_IDX" ] && [ "$choice" = "$SERVICE_IDX" ]; then
         INSTALL_MODE="service"
     elif [ -n "$DOCKER_IDX" ] && [ "$choice" = "$DOCKER_IDX" ]; then
@@ -1191,7 +1317,7 @@ choose_serial_among_found() {
     done
     ui_option "$n" "$(t opt_no_map)" "$(t opt_no_map_desc)"
     idx_none="$n"
-    choice="$(ui_menu "$n" 1)"
+    choice="$(ui_menu "$n" 1)" || exit 130
     if [ "$choice" = "$idx_none" ]; then
         TRANSPORT="ui"
         SERIAL_PORT=""
@@ -1211,7 +1337,6 @@ prepare_docker_mappings() {
     SERIAL_PORT=""
     SERIAL_COMPOSE_HOST_PATH=""
     DBUS_SOCKET=""
-    STEP_TOTAL=2
     INSTALL_STEP=2
 
     if ! docker_allows_usb; then
@@ -1230,7 +1355,6 @@ prepare_docker_mappings() {
         fi
         return 0
     fi
-    STEP_TOTAL=3
     INSTALL_STEP=3
     choose_serial_among_found
 }
@@ -1268,6 +1392,7 @@ confirm_question() {
 confirm_install() {
     local step_label
     resolve_upgrade_kind
+    refuse_going_below_a_prerelease
     if [ -n "$UPGRADE_KIND" ]; then
         step_label="$(t step_upgrade)"
     else
@@ -1291,6 +1416,10 @@ confirm_install() {
     if [ -n "$UPGRADE_KIND" ]; then
         ui_wrap 2 70 "$(t upgrade_keeps_data)"
         printf '\n'
+        if [ -n "$INSTALLER_PRERELEASE" ]; then
+            ui_wrap 2 70 "$(t prerelease_copy_first "$(prerelease_docs_url)")"
+            printf '\n'
+        fi
     fi
     if ! is_root; then
         ui_wrap 2 70 "$(t sudo_note)"
@@ -1488,7 +1617,7 @@ add_signed_repo() {
         as_root install -D -m 0644 "$tmp" /etc/apt/preferences.d/meshloom.pref
         rm -f "$tmp"
         as_root mkdir -p /etc/apt/sources.list.d
-        echo "deb [signed-by=${KEYRING_PATH}] ${PAGES_BASE}/apt stable main" |
+        echo "deb [signed-by=${KEYRING_PATH}] ${PAGES_BASE}/apt ${APT_SUITE} main" |
             as_root tee /etc/apt/sources.list.d/meshloom.list >/dev/null
         as_root chmod 0644 /etc/apt/sources.list.d/meshloom.list
     else
@@ -1496,7 +1625,7 @@ add_signed_repo() {
         as_root tee /etc/yum.repos.d/meshloom.repo >/dev/null <<EOF
 [meshloom]
 name=Meshloom
-baseurl=${PAGES_BASE}/rpm/\$basearch
+baseurl=${PAGES_BASE}/rpm/${RPM_PREFIX}\$basearch
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
@@ -1535,13 +1664,13 @@ _env_drop_key() {
 
 _restore_package_update_helper() {
     if [ "${PKG_MGR:-}" = "apt" ]; then
-        as_root apt-get update || true
-        as_root apt-get install -y --only-upgrade meshloom || true
+        apt_get update || true
+        apt_get install -y --only-upgrade meshloom || true
         if ! _package_update_helper_present; then
-            as_root apt-get install --reinstall -y meshloom || true
+            apt_get install --reinstall -y meshloom || true
         fi
     elif [ "${PKG_MGR:-}" = "dnf" ]; then
-        as_root dnf install -y meshloom || true
+        dnf_meshloom || true
         if ! _package_update_helper_present; then
             as_root dnf reinstall -y meshloom || true
         fi
@@ -1658,13 +1787,16 @@ on_exit() {
     fi
 }
 
-# version_gt A B: true when A > B (both already match VERSION_RE).
+# version_gt A B: true when A > B. B is a release (VERSION_RE); A is a release or the
+# X.Y.Z-rc.N a pre-release's installer pinned. An rc sorts before its final release.
 version_gt() {
-    a1=${1%%.*}; rest=${1#*.}; a2=${rest%%.*}; a3=${rest#*.}
+    a=${1%%-rc.*}
+    a1=${a%%.*}; rest=${a#*.}; a2=${rest%%.*}; a3=${rest#*.}
     b1=${2%%.*}; rest=${2#*.}; b2=${rest%%.*}; b3=${rest#*.}
     [ "$a1" -ne "$b1" ] && { [ "$a1" -gt "$b1" ]; return; }
     [ "$a2" -ne "$b2" ] && { [ "$a2" -gt "$b2" ]; return; }
-    [ "$a3" -gt "$b3" ]
+    [ "$a3" -ne "$b3" ] && { [ "$a3" -gt "$b3" ]; return; }
+    return 1
 }
 
 # Latest release tag from the releases/latest redirect. The Location header
@@ -1704,7 +1836,7 @@ signed_digest() {
 current_version() {
     [ -f "$ENV_FILE" ] || return 0
     sed -n 's/^MESHLOOM_IMAGE=//p' "$ENV_FILE" | head -n 1 |
-        sed -n "s|^ghcr\.io/twinrocket/meshloom:\([0-9]*\.[0-9]*\.[0-9]*\)@sha256:[0-9a-f]\{64\}\$|\1|p"
+        sed -n "s|^ghcr\.io/twinrocket/meshloom:\([0-9]*\.[0-9]*\.[0-9]*\(-rc\.[1-9][0-9]*\)\{0,1\}\)@sha256:[0-9a-f]\{64\}\$|\1|p"
 }
 
 write_env() {
@@ -1958,7 +2090,10 @@ install_compose_update_helper() {
     # Up to 4.17 the root helper read its target back from this file.
     as_root rm -f "${dir}/data/update-job.json"
     as_root systemctl daemon-reload || true
-    if ! run_soft as_root env MESHLOOM_COMPOSE_DIR="$dir" /usr/lib/meshloom/compose-update --bootstrap; then
+    if [ -n "$INSTALLER_PRERELEASE" ]; then
+        # The helper's bootstrap pins the latest stable release, which is not the target here.
+        pin_prerelease_image "$dir"
+    elif ! run_soft as_root env MESHLOOM_COMPOSE_DIR="$dir" /usr/lib/meshloom/compose-update --bootstrap; then
         ui_err "$(t compose_pin_failed)"
         tail -n 20 "$INSTALL_LOG" >&2 || true
         printf '  %s: %s\n' "$(t log_at)" "$INSTALL_LOG" >&2
@@ -1973,7 +2108,8 @@ enable_compose_update_helper() {
 write_meshloom_env() {
     local dest="$1" tmp
     secure_etc_meshloom
-    if [ ! -f "$dest" ]; then
+    # As root: /etc/meshloom is 0750, and this file is a conffile holding the user's lines.
+    if ! as_root test -f "$dest"; then
         tmp="$(mktemp /tmp/meshloom-env.XXXXXX)"
         {
             echo "# Generated by Meshloom install.sh"
@@ -1999,17 +2135,40 @@ write_meshloom_env() {
 start_meshloom_unit() {
     as_root systemctl daemon-reload
     as_root systemctl enable meshloom
+    # The unit may be at its start limit (StartLimitBurst).
+    as_root systemctl reset-failed meshloom 2>/dev/null || true
     as_root systemctl restart meshloom
+}
+
+# dnf install does nothing on an installed package (dnf5), and a cached metadata
+# set can hide a new release: upgrade an installed meshloom, --refresh either way.
+dnf_meshloom() {
+    if rpm -q meshloom >/dev/null 2>&1; then
+        as_root dnf -y --refresh upgrade meshloom
+    else
+        as_root dnf -y --refresh install meshloom
+    fi
+}
+
+# bubblewrap isolates the plugins. It is a weak dependency of the rpm, which
+# install_weak_deps=False (or an upgrade made by the in-app helper of 4.18)
+# leaves out. Best effort: Meshloom runs without it, with no plugin isolation.
+ensure_bubblewrap_rpm() {
+    [ "${PKG_MGR:-}" = "dnf" ] || return 0
+    rpm -q bubblewrap >/dev/null 2>&1 && return 0
+    run_soft as_root dnf -y install bubblewrap || true
 }
 
 install_from_pages() {
     phase "$(t using_repo)"
     add_signed_repo
     if [ "$PKG_MGR" = "apt" ]; then
-        run_quiet as_root apt-get update
-        run_quiet as_root apt-get install -y meshloom
+        run_quiet apt_get update
+        finish_interrupted_package
+        run_quiet apt_get install -y meshloom
     else
-        run_quiet as_root dnf install -y meshloom
+        run_quiet dnf_meshloom
+        ensure_bubblewrap_rpm
     fi
     REPO_HAS_ARCH=1
     write_meshloom_env /etc/meshloom/meshloom.env
@@ -2090,9 +2249,11 @@ install_from_release_asset() {
         exit 1
     fi
     if [ "$PKG_MGR" = "apt" ]; then
-        run_quiet as_root apt-get install -y "$tmp"
+        finish_interrupted_package
+        run_quiet apt_get install -y "$tmp"
     else
         run_quiet as_root dnf install -y "$tmp"
+        ensure_bubblewrap_rpm
     fi
     rm -rf "$tmpdir"
     # Always add the signed repository so later updates come from it. When it
@@ -2117,7 +2278,7 @@ ensure_clone() {
         return 0
     fi
     local default="${HOME}/meshloom" tag
-    INSTALL_DIR="$(ui_ask "$(t prompt_dir)" "$default")"
+    INSTALL_DIR="$(ui_ask "$(t prompt_dir)" "$default")" || exit 130
     INSTALL_DIR="${INSTALL_DIR:-$default}"
     if [ -f "${INSTALL_DIR}/app/main.py" ]; then
         return 0
@@ -2181,6 +2342,10 @@ print_done_native() {
 install_native_service() {
     ensure_cmd curl "curl"
     confirm_install
+    if [ -n "$INSTALLER_PRERELEASE" ]; then
+        install_prerelease_package
+        return
+    fi
     # The architecture check is what keeps a 32-bit Raspberry Pi out of a
     # repository built for amd64 and arm64. Without it the installer added the
     # repository, apt found no candidate, and the source install below, which
@@ -2284,13 +2449,17 @@ write_docker_compose() {
 # Stacks without the root helper (Docker Desktop, rootless Docker) follow
 # :latest, so the manual "pull && up -d" recipe keeps upgrading them.
 write_unmanaged_env() {
-    local dir="$1"
+    local dir="$1" image="${GHCR_IMAGE}:latest"
+    # No moving tag for a pre-release: its version, pinned by its signed digest.
+    if [ -n "$INSTALLER_PRERELEASE" ]; then
+        image="${GHCR_IMAGE}:${INSTALLER_PRERELEASE}@${PRERELEASE_DIGEST}"
+    fi
     if [ -f "${dir}/.env" ]; then
         grep -v '^MESHLOOM_IMAGE=' "${dir}/.env" >"${dir}/.env.new" || true
     else
         : >"${dir}/.env.new"
     fi
-    { echo "MESHLOOM_IMAGE=${GHCR_IMAGE}:latest"; cat "${dir}/.env.new"; } >"${dir}/.env"
+    { echo "MESHLOOM_IMAGE=${image}"; cat "${dir}/.env.new"; } >"${dir}/.env"
     rm -f "${dir}/.env.new"
 }
 
@@ -2298,10 +2467,10 @@ write_unmanaged_env() {
 # also ask the old helper's config and a running Meshloom container.
 saved_compose_dir() {
     local dir="" p
-    dir="$(conf_get "$(system_installer_conf)" compose_dir 2>/dev/null ||
+    dir="$(system_conf_get compose_dir 2>/dev/null ||
         conf_get "$(user_installer_conf)" compose_dir 2>/dev/null || true)"
-    if [ -z "$dir" ] && [ -r /etc/meshloom/compose-update.env ]; then
-        dir="$(sed -n 's/^MESHLOOM_COMPOSE_DIR=//p' /etc/meshloom/compose-update.env | head -n 1)"
+    if [ -z "$dir" ]; then
+        dir="$(read_root_file /etc/meshloom/compose-update.env | sed -n 's/^MESHLOOM_COMPOSE_DIR=//p' | head -n 1 || true)"
     fi
     if [ -z "$dir" ] && command -v docker >/dev/null 2>&1; then
         dir="$({ docker ps -a --filter label=com.docker.compose.service=meshloom \
@@ -2501,7 +2670,7 @@ install_docker_stack() {
     if [ -n "$saved" ]; then
         ui_dim "  $(t compose_found) ${saved}"
     fi
-    INSTALL_DIR="$(ui_ask "$(t prompt_dir)" "$default")"
+    INSTALL_DIR="$(ui_ask "$(t prompt_dir)" "$default")" || exit 130
     INSTALL_DIR="${INSTALL_DIR:-$default}"
     case "$INSTALL_DIR" in
         /*) ;;
@@ -2534,6 +2703,9 @@ install_docker_stack() {
         fi
     fi
     confirm_install
+    if [ -n "$INSTALLER_PRERELEASE" ]; then
+        resolve_prerelease_digest
+    fi
     mkdir -p "$INSTALL_DIR"
     if [ "$managed" = 0 ] && [ "$OS_FAMILY" = "linux" ] && [ "$DOCKER_KIND" = "linux-rootful" ] &&
         ! compose_dir_is_safe "$INSTALL_DIR"; then
@@ -2548,6 +2720,9 @@ install_docker_stack() {
         cp -p "${INSTALL_DIR}/docker-compose.yml" \
             "${INSTALL_DIR}/docker-compose.yml.bak-$(date +%Y%m%d-%H%M%S)"
         ui_dim "  $(t compose_backup)"
+    fi
+    if [ -n "$INSTALLER_PRERELEASE" ]; then
+        save_env_before_prerelease "$INSTALL_DIR"
     fi
     if [ "$managed" = 1 ]; then
         phase "$(t compose_secure)"
@@ -2576,7 +2751,11 @@ install_docker_stack() {
         phase "$(t working)"
         (
             cd "$INSTALL_DIR"
-            run_quiet as_root $dc pull
+            if [ -n "$INSTALLER_PRERELEASE" ]; then
+                pull_prerelease_or_put_back "$dc" "$managed"
+            else
+                run_quiet as_root $dc pull
+            fi
             run_quiet as_root $dc up -d
         )
         phase_ok
@@ -2592,7 +2771,9 @@ install_docker_stack() {
         ui_ok "  $(t done)"
     fi
     printf '  %s\n    %s\n' "$(t open_at)" "http://127.0.0.1:8000"
-    if [ "$managed" = 1 ]; then
+    if [ -n "$INSTALLER_PRERELEASE" ]; then
+        print_prerelease_notes
+    elif [ "$managed" = 1 ]; then
         ui_dim "  $(t update_docker_managed)"
     else
         ui_dim "  $(t update_docker): $(priv "$dc pull") && $(priv "$dc up -d")"
@@ -2600,12 +2781,152 @@ install_docker_stack() {
 }
 
 show_browser_only() {
-    STEP_TOTAL=2
     ui_screen "$(t step_browser)" 2
     ui_wrap 2 70 "$(t browser_body)"
     printf '\n'
     ui_dim "  $(t browser_hint)"
     printf '\n  http://<ip>:8000\n'
+}
+
+# ── pre-releases ─────────────────────────────────────────────────────────
+#
+# What only an rc's copy of this file runs, except the refusal, which every copy runs.
+
+prerelease_docs_url() {
+    printf '%s/docs/%s' "$NEXT_URL" "$ML_LANG"
+}
+
+# An older version must not start on a database an rc or a newer major migrated: stop before
+# writing anything. A stable above stable of the same major (a moved `latest`) is left alone.
+refuse_going_below_a_prerelease() {
+    # Only versions can be compared: an `edge` image or a source install's tag is left alone.
+    [[ "$INSTALLED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || return 0
+    [[ "$TARGET_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || return 0
+    version_gt "$INSTALLED_VERSION" "$TARGET_VERSION" || return 0
+    if [ -n "$INSTALLER_PRERELEASE" ]; then
+        ui_err "$(t prerelease_older "$INSTALLED_VERSION" "$TARGET_VERSION")"
+        exit 1
+    fi
+    case "$INSTALLED_VERSION" in
+        *-rc.*)
+            ui_err "$(t prerelease_above "$INSTALLED_VERSION" "$TARGET_VERSION" "$(prerelease_docs_url)")"
+            exit 1
+            ;;
+    esac
+    # 5.0 migrates the database for good: a 4.18 (a `latest` moved back) would start on it.
+    if [ "${INSTALLED_VERSION%%.*}" -gt "${TARGET_VERSION%%.*}" ]; then
+        ui_err "$(t major_below "$INSTALLED_VERSION" "$TARGET_VERSION")"
+        exit 1
+    fi
+}
+
+# Can this machine run a pre-release? Nothing is written yet.
+prepare_prerelease() {
+    if [ "$INSTALL_MODE" != "service" ]; then
+        return 0
+    fi
+    if [ "$(host_arch)" = "armhf" ]; then
+        ui_err "$(t prerelease_armhf "$(prerelease_docs_url)")"
+        exit 1
+    fi
+    if [ "$(host_arch)" = "unknown" ] || { [ "$PKG_MGR" != "apt" ] && [ "$PKG_MGR" != "dnf" ]; }; then
+        ui_err "$(t prerelease_no_package "$(prerelease_docs_url)")"
+        exit 1
+    fi
+}
+
+# Digest of the rc's image index, from the release's signed OCI-DIGESTS.
+signed_image_digest() {
+    local tag="$1" dir base="https://github.com/${REPO}/releases/download/${1}" line
+    dir="$(mktemp -d /tmp/meshloom-digest.XXXXXX)"
+    if ! run_soft curl -fsSL --proto '=https' --max-time 60 "${base}/OCI-DIGESTS" -o "${dir}/OCI-DIGESTS" ||
+        ! run_soft curl -fsSL --proto '=https' --max-time 60 "${base}/OCI-DIGESTS.asc" -o "${dir}/OCI-DIGESTS.asc" ||
+        ! run_soft gpgv --keyring "${RELEASE_KEY_DIR}/meshloom.gpg" "${dir}/OCI-DIGESTS.asc" "${dir}/OCI-DIGESTS"; then
+        rm -rf "$dir"
+        return 1
+    fi
+    line="$(grep -xE "ghcr\.io/twinrocket/meshloom:${tag//./\\.} sha256:[0-9a-f]{64}" "${dir}/OCI-DIGESTS" || true)"
+    rm -rf "$dir"
+    [ -n "$line" ] || return 1
+    printf '%s' "${line##* }"
+}
+
+resolve_prerelease_digest() {
+    ensure_log
+    ensure_cmd curl "curl"
+    ensure_gpgv
+    prepare_release_key
+    if ! PRERELEASE_DIGEST="$(signed_image_digest "$INSTALLER_PRERELEASE")"; then
+        ui_err "$(t prerelease_image_failed)"
+        exit 1
+    fi
+}
+
+# Same file as the helper writes, which accepts this pin afterwards.
+pin_prerelease_image() {
+    local dir="$1" tmp
+    tmp="$(mktemp)"
+    {
+        echo "# Managed by meshloom-compose-update. MESHLOOM_IMAGE is pinned by digest."
+        echo "MESHLOOM_IMAGE=${GHCR_IMAGE}:${INSTALLER_PRERELEASE}@${PRERELEASE_DIGEST}"
+        as_root grep -v -e '^MESHLOOM_IMAGE=' -e '^# Managed by meshloom-compose-update' "${dir}/.env" 2>/dev/null || true
+    } >"$tmp"
+    as_root install -m 0644 "$tmp" "${dir}/.env"
+    rm -f "$tmp"
+}
+
+save_env_before_prerelease() {
+    if [ -f "$1/.env" ]; then
+        as_root cp -p "$1/.env" "$1/.env.before-prerelease"
+    fi
+}
+
+# Run from the stack's folder. A failed pull leaves the old version running: its pin goes back,
+# or the helper would refuse to go from a pin on the rc to the version that really runs. A
+# failed `up` keeps the rc's pin: the rc may have started, and running the command again repairs.
+pull_prerelease_or_put_back() {
+    local dc="$1" managed="$2"
+    if run_soft as_root $dc pull; then
+        as_root rm -f .env.before-prerelease update-status/status.json
+        return 0
+    fi
+    if [ -f .env.before-prerelease ]; then
+        as_root mv -f .env.before-prerelease .env
+    fi
+    if [ "$managed" = 1 ]; then
+        run_soft enable_compose_update_helper || true
+    fi
+    ui_err "$(t prerelease_pull_failed)"
+    printf '  %s: %s\n' "$(t log_at)" "$INSTALL_LOG" >&2
+    exit 1
+}
+
+print_prerelease_notes() {
+    ui_dim "  $(t prerelease_rerun)"
+    ui_dim "  $(t prerelease_docs): $(prerelease_docs_url)"
+}
+
+# From the signed `testing` suite and nothing else. No fallback to a release asset or a
+# source install, which would quietly be something else.
+install_prerelease_package() {
+    phase "$(t using_repo)"
+    add_signed_repo
+    if [ "$PKG_MGR" = "apt" ]; then
+        run_quiet apt_get update
+        finish_interrupted_package
+        run_quiet apt_get install -y meshloom
+    else
+        run_quiet dnf_meshloom
+        ensure_bubblewrap_rpm
+    fi
+    REPO_HAS_ARCH=1
+    write_meshloom_env /etc/meshloom/meshloom.env
+    start_meshloom_unit
+    persist_installer_state
+    ensure_update_helper
+    phase_ok
+    print_done_native
+    print_prerelease_notes
 }
 
 # ── main ──────────────────────────────────────────────────────────────────────
@@ -2623,8 +2944,11 @@ if [ "$INSTALL_MODE" = "browser" ]; then
     exit 0
 fi
 
+if [ -n "$INSTALLER_PRERELEASE" ]; then
+    prepare_prerelease
+fi
+
 if [ "$INSTALL_MODE" = "service" ]; then
-    STEP_TOTAL=2
     INSTALL_STEP=2
     TRANSPORT="ui"
     install_native_service

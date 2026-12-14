@@ -9,6 +9,7 @@ import { Checkbox } from '../ui/checkbox';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { SettingsGroup, SettingsGroupHeader } from './settingsPrimitives';
+import { usePluginUpdateCount } from '../../stores/pluginUpdatesStore';
 
 const ISO_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
@@ -56,6 +57,7 @@ export function SettingsUpdatesSection({
   onApply,
   onPatchSettings,
   onOpenManualHelp,
+  onOpenExtensionUpdates,
   checking = false,
   applying = false,
   className,
@@ -65,11 +67,14 @@ export function SettingsUpdatesSection({
   onApply?: () => void;
   onPatchSettings?: (settings: OssUpdateSettingsPatch) => void;
   onOpenManualHelp?: () => void;
+  /** Admins: opens Settings > Extensions > Updates (the plugin updates). */
+  onOpenExtensionUpdates?: () => void;
   checking?: boolean;
   applying?: boolean;
   className?: string;
 }) {
   const { t, i18n } = useTranslation();
+  const pluginUpdates = usePluginUpdateCount();
   const applySupported = updates?.apply_supported === true;
   const updateAvailable = updates?.update_available === true;
   const kind = updates?.install_kind;
@@ -78,6 +83,13 @@ export function SettingsUpdatesSection({
   const showRecipes = !applySupported && kind !== 'addon';
   const showInstall = applySupported && updateAvailable && Boolean(onApply);
   const showLegacyHelper = updates?.legacy_update_helper === true;
+  const onTestingChannel = kind === 'package' && updates?.package_channel === 'testing';
+  // Until the final release is out, get.meshloom.app serves an older stable version:
+  // never send a pre-release host to it.
+  const testingChannelKey =
+    updates?.stable_reaches_current === true
+      ? 'settings.updates.testingChannel'
+      : 'settings.updates.testingChannelUntilFinal';
   const showJobError =
     Boolean(updates?.job?.error) &&
     updateAvailable &&
@@ -171,7 +183,34 @@ export function SettingsUpdatesSection({
             {t('settings.updates.legacyHelper')}
           </p>
         ) : null}
+        {onTestingChannel ? (
+          <p
+            role="status"
+            data-testid="updates-testing-channel"
+            className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[0.8125rem] text-foreground"
+          >
+            {t(testingChannelKey)}
+          </p>
+        ) : null}
       </SettingsGroup>
+
+      {onOpenExtensionUpdates && (
+        <SettingsGroup id="settings-updates-extensions">
+          <div
+            className="flex flex-wrap items-center gap-3 text-sm"
+            data-testid="updates-extensions-link"
+          >
+            <p className="min-w-0 flex-1 text-muted-foreground">
+              {pluginUpdates > 0
+                ? t('pluginStore.updates.linkCount', { count: pluginUpdates })
+                : t('pluginStore.updates.linkNone')}
+            </p>
+            <Button size="sm" variant="outline" onClick={onOpenExtensionUpdates}>
+              {t('pluginStore.updates.openExtensionUpdates')}
+            </Button>
+          </div>
+        </SettingsGroup>
+      )}
 
       <SettingsGroup id="settings-updates-actions">
         <SettingsGroupHeader
@@ -229,8 +268,8 @@ export function SettingsUpdatesSection({
             <Recipe
               title={t('updates.packagesTitle')}
               code={[
-                'sudo apt-get install --only-upgrade meshloom   # Debian / Ubuntu',
-                'sudo dnf install meshloom                      # Fedora / Rocky / Alma',
+                'sudo apt-get update && sudo apt-get install --only-upgrade meshloom   # Debian / Ubuntu',
+                'sudo dnf upgrade --refresh meshloom                                    # Fedora',
               ].join('\n')}
             />
             <Recipe

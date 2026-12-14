@@ -7,6 +7,7 @@ import {
   applyTextReplacements,
   DEFAULT_MAP_JSON,
 } from '../utils/textReplace';
+import i18n from '../i18n';
 
 beforeEach(() => {
   localStorage.clear();
@@ -38,17 +39,21 @@ describe('map JSON persistence', () => {
 
   it('rejects invalid JSON with error string', () => {
     const err = setTextReplaceMapJson('not json');
-    expect(err).toBeTypeOf('string');
+    expect(err).toBe(i18n.t('settings.local.textReplaceErrors.invalidJson'));
     // localStorage unchanged — still returns default
     expect(getTextReplaceMapJson()).toBe(DEFAULT_MAP_JSON);
   });
 
   it('rejects arrays', () => {
-    expect(setTextReplaceMapJson('["a","b"]')).toBeTypeOf('string');
+    expect(setTextReplaceMapJson('["a","b"]')).toBe(
+      i18n.t('settings.local.textReplaceErrors.notObject')
+    );
   });
 
   it('rejects non-string values', () => {
-    expect(setTextReplaceMapJson('{"a":123}')).toBeTypeOf('string');
+    expect(setTextReplaceMapJson('{"a":123}')).toBe(
+      i18n.t('settings.local.textReplaceErrors.notStrings')
+    );
   });
 
   it('rejects null', () => {
@@ -60,19 +65,36 @@ describe('map JSON persistence', () => {
   });
 });
 
+describe('validation messages', () => {
+  it('translates every error in both languages', async () => {
+    for (const lng of ['en', 'fr']) {
+      const tl = i18n.getFixedT(lng);
+      for (const k of ['notObject', 'notStrings', 'reExpand', 'invalidJson']) {
+        expect(tl(`settings.local.textReplaceErrors.${k}`)).not.toContain('settings.local');
+      }
+    }
+    await i18n.changeLanguage('en');
+    try {
+      expect(setTextReplaceMapJson('null')).toBe('Write a JSON object.');
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
+  });
+});
+
 describe('re-expansion validation', () => {
   it('rejects when a key appears in its own replacement', () => {
     const err = setTextReplaceMapJson(JSON.stringify({ a: 'aa' }));
-    expect(err).toBeTypeOf('string');
-    expect(err).toContain('"a"');
-    expect(err).toContain('"aa"');
+    expect(err).toBe(
+      i18n.t('settings.local.textReplaceErrors.reExpand', { needle: 'a', replacement: 'aa' })
+    );
   });
 
   it('rejects when a key appears in another replacement', () => {
     const err = setTextReplaceMapJson(JSON.stringify({ a: 'X', b: 'ab' }));
-    expect(err).toBeTypeOf('string');
-    expect(err).toContain('"a"');
-    expect(err).toContain('"ab"');
+    expect(err).toBe(
+      i18n.t('settings.local.textReplaceErrors.reExpand', { needle: 'a', replacement: 'ab' })
+    );
   });
 
   it('allows replacements that do not contain any key', () => {

@@ -13,6 +13,7 @@ wheels/
 # Virtual environments
 .venv
 frontend/node_modules/
+frontend/src/test/node_modules/
 frontend/test-results/
 
 # Frontend build output (built from source by end users)
@@ -47,3 +48,4 @@ ha_test_config/
 *.SECRET*
 *-subkey.asc
 *revoke*
+.playwright-mcp/

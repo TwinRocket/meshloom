@@ -263,9 +263,9 @@ async def _maybe_notify_oss_update() -> None:
     if last == latest:
         return
 
-    from app.push.manager import push_manager
+    from app.notifications.producers import emit_oss_update
 
-    sent = await push_manager.dispatch_oss_update(status["current"], latest)
+    sent = await emit_oss_update(status["current"], latest)
     if sent:
         await AppSettingsRepository.set_last_notified_update_version(latest)
 
@@ -287,6 +287,25 @@ async def refresh_oss_update_cache() -> dict[str, Any] | None:
         except Exception:
             logger.debug("OSS update push notify failed", exc_info=True)
     return payload
+
+
+def stable_release_reaches(current: str) -> bool:
+    """True when Community's latest release is a final release at or above ``current``.
+
+    Then the stable installer (get.meshloom.app) installs this version or a newer
+    one, never an older one over a database it cannot read. The operator's
+    ``MESHLOOM_UPDATE_LATEST`` pin is not a published release, so it never counts.
+    """
+    version = _payload_version(_latest_payload)
+    if version is None:
+        return False
+    parsed = Version(version)
+    if parsed.is_prerelease:
+        return False
+    try:
+        return parsed >= Version(_strip_leading_v(current))
+    except InvalidVersion:
+        return False
 
 
 def get_update_status() -> dict[str, Any]:
@@ -313,6 +332,7 @@ def get_update_status() -> dict[str, Any]:
         "source": "env" if env_latest else _payload_source(_latest_payload),
         "auto_update_held": held,
         "auto_update_hold_reason": hold_reason,
+        "stable_reaches_current": stable_release_reaches(current),
         # The operator's pin does not depend on Community answering.
         "check_stale": _last_check_failed and not env_latest,
     }
@@ -380,10 +400,26 @@ async def _maybe_auto_apply() -> None:
             return
     if job.get("state") == "failed" and last_attempt_recent(job):
         return
+    from app.auth import audit
+
     try:
         await start_apply(kind, target=status["latest"])
     except UpdateApplyBusy:
         return
+    except Exception:
+        await audit.record(
+            "update.triggered",
+            "error",
+            actor=audit.SYSTEM_ACTOR,
+            details={"trigger": "auto", "target": status["latest"]},
+        )
+        raise
+    await audit.record(
+        "update.triggered",
+        "success",
+        actor=audit.SYSTEM_ACTOR,
+        details={"trigger": "auto", "target": status["latest"]},
+    )
 
 
 async def recheck_auto_apply() -> None:

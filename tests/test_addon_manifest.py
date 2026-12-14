@@ -75,21 +75,26 @@ def test_a_bluetooth_radio_can_be_reached() -> None:
 def test_the_host_bus_is_documented_as_a_root_grant() -> None:
     """The host's D-Bus is not a narrow grant: the add-on runs as root on it.
 
-    Bots run arbitrary Python inside the add-on, so with the bus mounted they can
-    ask systemd or logind to act as root on the host. The add-on documentation has
-    to say so where bots are described, or the option reads as harmless.
+    Extensions run Python inside the add-on's container (each copy unprivileged, but
+    the bus is shared), so the add-on documentation has to say so where the lock is
+    described, or the option reads as harmless.
     """
     assert _config()["host_dbus"] is True
     docs = (ADDON / "DOCS.md").read_text(encoding="utf-8")
-    bots_row = next(line for line in docs.splitlines() if line.startswith("| `disable_bots`"))
-    assert "D-Bus" in bots_row
-    assert "root" in bots_row
+    plugins_row = next(line for line in docs.splitlines() if line.startswith("| `disable_plugins`"))
+    assert "D-Bus" in plugins_row
+    assert "root" in plugins_row
 
 
 def test_every_option_is_described_by_the_schema() -> None:
-    """An option with no schema entry is silently dropped by the supervisor."""
+    """An option with no schema entry is silently dropped by the supervisor.
+
+    The reverse is allowed for optional (`?`) entries only: `disable_bots` stays in the
+    schema with no default so a 4.18 value still reaches migration 122."""
     config = _config()
-    assert set(config["options"]) == set(config["schema"])
+    assert set(config["options"]) <= set(config["schema"])
+    for key in set(config["schema"]) - set(config["options"]):
+        assert str(config["schema"][key]).endswith("?"), key
 
 
 def test_the_addon_builds_on_the_release_image_rather_than_running_it_as_is() -> None:
@@ -179,3 +184,10 @@ def test_the_image_reference_cannot_carry_capitals() -> None:
     workflow = (ADDON.parent / ".github" / "workflows" / "docker.yml").read_text(encoding="utf-8")
     assert "ghcr.io/${{ github.repository }}" not in workflow
     assert "${GITHUB_REPOSITORY,,}" in workflow
+
+
+def test_share_cache_is_left_out_of_backups() -> None:
+    """The shared images cache is rebuilt on demand; share-tmp holds uploads in progress."""
+    excluded = _config().get("backup_exclude", [])
+    assert "share-cache" in excluded
+    assert "share-tmp" in excluded

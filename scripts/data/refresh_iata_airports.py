@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild ``app/data/iata_airports.json`` from meshloom-community's airport snapshot.
+"""Rebuild ``app/data/iata_airports.json`` from Meshloom Community's airport snapshot.
 
 Meshloom keeps an offline copy of the airport list Community uses, for two things
 that must work without any request:
@@ -11,13 +11,14 @@ that must work without any request:
 - placing a code on a map (the Live regions, the location picker), which once
   asked an outside airport search.
 
-Source, read from a git ref of a meshloom-community checkout (default
-``origin/main``), never from a working tree, so the same ref gives the same file:
+Source, read from a git ref of a Meshloom Community source checkout (default
+``origin/main``), never from a working tree, so the same ref gives the same file.
+The two paths inside that checkout are given on the command line:
 
-- ``api/airports/ourairports_snapshot.csv``: ``iata_code,latitude_deg,longitude_deg,type,source``.
+- the airport snapshot (``--snapshot-path``): ``iata_code,latitude_deg,longitude_deg,type,source``.
   A duplicate code keeps the larger airport (``large_airport`` first), as
   Community's ``load_airports`` does;
-- ``api/airports/metro_codes.csv``: metropolitan area codes (PAR, LON...), each placed
+- the metropolitan area codes (``--metro-path``): metropolitan area codes (PAR, LON...), each placed
   at the plain mean of its member airports present in the snapshot, type
   ``metro_area``, as Community's ``airports()`` does. A code that is a real airport
   of the snapshot is skipped (the airport wins).
@@ -28,10 +29,10 @@ Sorted by code, one entry per line, so a refresh shows as a readable diff.
 Usage::
 
     uv run python scripts/data/refresh_iata_airports.py \
-        --community ../meshloom-community [--ref origin/main]
+        --community <checkout> --snapshot-path <csv> --metro-path <csv> [--ref origin/main]
 
 Data: OurAirports (public domain) and OpenTravelData (CC BY 4.0), as merged by
-meshloom-community's ``api/airports/refresh_snapshot.py``. The attribution ships
+Meshloom Community. The attribution ships
 next to the file (``app/data/NOTICE-iata-airports.md``) and in ``LICENSES.md``
 (``scripts/build/collect_licenses.sh``, "Bundled Data").
 """
@@ -48,10 +49,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = REPO_ROOT / "app" / "data" / "iata_airports.json"
-SNAPSHOT_PATH = "api/airports/ourairports_snapshot.csv"
-METRO_PATH = "api/airports/metro_codes.csv"
 IATA_RE = re.compile(r"^[A-Z]{3}$")
-# Community's PLACEHOLDER_IATAS (api/iata.py): never a metro area code.
+# Community's placeholder codes: never a metro area code.
 PLACEHOLDER_IATAS = frozenset({"XXX", "LOC", "AAA"})
 TYPE_PREFERENCE = {"large_airport": 0, "medium_airport": 1, "small_airport": 2}
 METRO_AREA = "metro_area"
@@ -112,10 +111,10 @@ def build(snapshot_text: str, metro_text: str, commit: str) -> str:
     index = {kind: i for i, kind in enumerate(kinds)}
     lines = [
         "{",
-        f'"source":{json.dumps(f"meshloom-community {SNAPSHOT_PATH} + {METRO_PATH}")},',
+        '"source":"Meshloom Community airport snapshot + metropolitan area codes",',
         f'"community_commit":{json.dumps(commit)},',
         '"license":"OurAirports (public domain) and OpenTravelData (CC BY 4.0, '
-        'https://github.com/opentraveldata/opentraveldata), modified: merged and recomputed; '
+        "https://github.com/opentraveldata/opentraveldata), modified: merged and recomputed; "
         'see app/data/NOTICE-iata-airports.md",',
         f'"kinds":{json.dumps(kinds)},',
         '"airports":{',
@@ -131,17 +130,25 @@ def build(snapshot_text: str, metro_text: str, commit: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--community", type=Path, required=True, help="meshloom-community checkout")
+    parser.add_argument(
+        "--community", type=Path, required=True, help="Meshloom Community source checkout"
+    )
+    parser.add_argument(
+        "--snapshot-path", required=True, help="airport snapshot CSV, inside the checkout"
+    )
+    parser.add_argument(
+        "--metro-path", required=True, help="metropolitan area codes CSV, inside the checkout"
+    )
     parser.add_argument(
         "--ref", default="origin/main", help="git ref to read (default origin/main)"
     )
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
     commit = _git(args.community, "rev-parse", f"{args.ref}^{{commit}}").strip()
-    snapshot_text = _git(args.community, "show", f"{commit}:{SNAPSHOT_PATH}")
-    metro_text = _git(args.community, "show", f"{commit}:{METRO_PATH}")
+    snapshot_text = _git(args.community, "show", f"{commit}:{args.snapshot_path}")
+    metro_text = _git(args.community, "show", f"{commit}:{args.metro_path}")
     args.output.write_text(build(snapshot_text, metro_text, commit), encoding="utf-8")
-    print(f"Wrote {args.output} from meshloom-community {commit}")
+    print(f"Wrote {args.output} from Meshloom Community {commit}")
 
 
 if __name__ == "__main__":

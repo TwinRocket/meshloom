@@ -1443,7 +1443,7 @@ class TestSyncAndOffloadChannels:
         assert result["cleared"] == 1
 
     @pytest.mark.asyncio
-    async def test_iterates_all_40_channel_slots(self):
+    async def test_iterates_all_40_channel_slots(self, test_db):
         """All firmware-reported channel slots are checked."""
         from app.radio_sync import sync_and_offload_channels
 
@@ -1672,7 +1672,7 @@ class TestEnsureDefaultChannels:
 # RadioDisconnectedError (disconnect between pre-check and lock) or
 # RadioOperationBusyError (lock already held).  These tests verify the
 # loops handle both gracefully and that the lock-scoped mc is what gets
-# forwarded to helper functions (the R1 fix).
+# forwarded to helper functions.
 # ---------------------------------------------------------------------------
 
 

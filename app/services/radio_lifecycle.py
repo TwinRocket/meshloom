@@ -2,6 +2,8 @@ import asyncio
 import logging
 from typing import Literal
 
+from app.notifications.radio_watch import radio_watch
+
 logger = logging.getLogger(__name__)
 
 POST_CONNECT_SETUP_TIMEOUT_SECONDS = 300
@@ -16,14 +18,20 @@ PostConnectSetupOutcome = Literal["done", "reconnect"]
 # Reboots Meshloom sends and then waits for (see RadioManager.note_expected_reboot):
 # "clock_sync", the one-time clock fix; "wifi_config", a reboot that applies Wi-Fi
 # settings stored through the companion CLI (POST /api/radio/wifi/reboot and the
-# Wi-Fi routes' reboot option).
-ExpectedRebootReason = Literal["clock_sync", "wifi_config"]
-EXPECTED_REBOOT_REASONS: tuple[ExpectedRebootReason, ...] = ("clock_sync", "wifi_config")
+# Wi-Fi routes' reboot option); "scheduled", the daily reboot of
+# app/services/radio_scheduled_reboot.py.
+ExpectedRebootReason = Literal["clock_sync", "wifi_config", "scheduled"]
+EXPECTED_REBOOT_REASONS: tuple[ExpectedRebootReason, ...] = (
+    "clock_sync",
+    "wifi_config",
+    "scheduled",
+)
 
 # Log and toast wording per reason ("Radio rebooted <...>").
 _REBOOT_PURPOSE: dict[str, str] = {
     "clock_sync": "to reset its clock",
     "wifi_config": "to apply its Wi-Fi settings",
+    "scheduled": "for its daily schedule",
 }
 
 
@@ -37,7 +45,7 @@ def expected_reboot_reason(radio_manager) -> ExpectedRebootReason | None:
 
 
 def reboot_purpose(reason: str | None) -> str:
-    """``"to reset its clock"`` / ``"to apply its Wi-Fi settings"``, for logs and messages."""
+    """``"to reset its clock"``, ``"to apply its Wi-Fi settings"``..., for logs and messages."""
     return _REBOOT_PURPOSE.get(reason or "", "on Meshloom's request")
 
 
@@ -466,6 +474,9 @@ async def connection_monitor_loop(radio_manager) -> None:
     while True:
         try:
             await asyncio.sleep(check_interval_seconds)
+
+            # Radio offline / online notifications (never raises).
+            await radio_watch.observe(radio_manager)
 
             # A radio that reconnected and is still in setup (a long offload) is
             # back: only a radio still unreachable past the bound is reported.

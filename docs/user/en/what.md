@@ -37,7 +37,7 @@ Two practical consequences:
 - **It keeps listening when you close the tab.** The server stays connected to the radio and records every message and packet it hears in a database. Open the page tomorrow and the history is still there.
 - **It remembers more than the radio can.** The contacts and channels that do not fit in the radio stay on the server, along with the raw packets. If you add a channel key next week, last week's traffic can be decrypted, as long as those packets are still stored.
 
-Meshloom also adds what a radio alone cannot do: a map of the nodes it has heard, a visualizer of the paths packets actually took, a feed of raw packets, a search across all your messages, and outputs to MQTT, Home Assistant, a webhook, Apprise (Discord, Telegram, email and more) or an SQS queue. Repeaters can be polled at regular intervals, with an alert when a reading leaves the limits you set. Notifications can reach you by Web Push, email or webhook. Meshloom can also share your radio over the network, so a phone app can use it through Meshloom.
+Meshloom also adds what a radio alone cannot do: a map of the nodes it has heard, a visualizer of the paths packets actually took, a feed of raw packets, a search across all your messages, and outputs to MQTT, Home Assistant, a webhook, Apprise (Discord, Telegram, email and more) or an SQS queue. Repeaters can be polled at regular intervals, with an alert when a reading leaves the limits you set. Notifications can reach you by Web Push, email, webhook, ntfy, Discord or Apprise (with ready-made Telegram, Gotify and Home Assistant presets); see [Notifications](/en/docs/deep/notifications/). Meshloom can also share your radio over the network, so a phone app can use it through Meshloom.
 
 **Meshloom Community** is an optional shared directory. It gives names to nodes you have not heard yet, shows which other radios heard the same packet, and offers a transmission test. It also helps decrypt public hashtag channels you do not know yet; they then appear in **Discovered channels**. Meshloom already carries a list of common public channel names and tries them on its own, even without Community.
 
@@ -47,6 +47,6 @@ It is not firmware: the radio keeps its own, and Meshloom does not replace it. T
 
 One thing to know before you start: **Meshloom takes control of the radio's contacts and channels.** It loads, unloads and replaces them according to what it thinks is useful. That is how it works around the device's memory limit. It is a poor fit if you often swap radios and expect each device to keep its own favorites.
 
-As for its origin: Meshloom started from the MeshCore web client written by Jack Kingsman, which Ian Langworth carried on for a while. The original copyright remains in the MIT licence.
+As for its origin: Meshloom started from the MeshCore web client written by Jack Kingsman, which Ian Langworth carried on for a while. The original copyright remains in its MIT licence, as do the versions before 5.0.0. From 5.0.0, Meshloom is source-available under the Functional Source License (FSL-1.1-ALv2): you can use, modify and self-host it freely, except to offer a competing product or service, and each version becomes Apache 2.0 two years after its release. The extension SDK is Apache 2.0.
 
 Next: [Install](/en/docs/install/).
