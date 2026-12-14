@@ -2,3 +2,7 @@ Meshloom plugin SDK and official plugins
 Copyright 2026 TwinRocket
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Parts of compat.py (the bot signature analysis and BotCallPlan) derive from
+Remote Terminal for MeshCore, Copyright 2026 Jack Kingsman and contributors,
+under the MIT licence; its text is in LICENSES/MIT-upstream.md.

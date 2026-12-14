@@ -6,7 +6,7 @@ readme = "README.md"
 # FSL-1.1-ALv2 has no SPDX identifier yet: PEP 639 LicenseRef. The plugin SDK
 # (meshloom_plugin/) is Apache-2.0; see LICENSE.md, "Scope and other licences".
 license = "LicenseRef-FSL-1.1-ALv2"
-license-files = ["LICENSE.md", "LICENSES/MIT-upstream.md", "meshloom_plugin/LICENSE"]
+license-files = ["LICENSE.md", "LICENSES/MIT-upstream.md", "meshloom_plugin/LICENSE", "meshloom_plugin/LICENSES/MIT-upstream.md"]
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.162.0",

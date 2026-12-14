@@ -112,7 +112,8 @@ This licence covers Meshloom from version 5.0.0 on, except for:
 
 - the plugin SDK (`meshloom_plugin/`) and the official plugins
   (`meshloom_plugin/official/`), licensed under the Apache License, Version 2.0
-  (see `meshloom_plugin/LICENSE`);
+  (see `meshloom_plugin/LICENSE` and `meshloom_plugin/NOTICE`; parts of
+  `meshloom_plugin/compat.py` derive from the MIT-licensed upstream project);
 - code inherited from the MIT-licensed upstream project and MIT contributions
   made before 5.0.0, which keep their MIT notice (see `LICENSES/MIT-upstream.md`);
 - third-party dependencies and bundled data, under their own licences (see

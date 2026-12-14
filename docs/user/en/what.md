@@ -47,6 +47,6 @@ It is not firmware: the radio keeps its own, and Meshloom does not replace it. T
 
 One thing to know before you start: **Meshloom takes control of the radio's contacts and channels.** It loads, unloads and replaces them according to what it thinks is useful. That is how it works around the device's memory limit. It is a poor fit if you often swap radios and expect each device to keep its own favorites.
 
-As for its origin: Meshloom started from the MeshCore web client written by Jack Kingsman, which Ian Langworth carried on for a while. The original copyright remains in its MIT licence, as do the versions before 5.0.0. From 5.0.0, Meshloom is source-available under the Functional Source License (FSL-1.1-ALv2): you can use, modify and self-host it freely, and each version becomes Apache 2.0 two years after its release. The extension SDK is Apache 2.0.
+As for its origin: Meshloom started from the MeshCore web client written by Jack Kingsman, which Ian Langworth carried on for a while. The original copyright remains in its MIT licence, as do the versions before 5.0.0. From 5.0.0, Meshloom is source-available under the Functional Source License (FSL-1.1-ALv2): you can use, modify and self-host it freely, except to offer a competing product or service, and each version becomes Apache 2.0 two years after its release. The extension SDK is Apache 2.0.
 
 Next: [Install](/en/docs/install/).

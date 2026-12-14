@@ -82,10 +82,14 @@ def test_armhf_overlay_runs_for_old_and_new_tags(tmp_path: Path, tag_has_package
     if tag_has_package:
         (tag / "meshloom_plugin").mkdir()
         (tag / "meshloom_plugin" / "runner.py").write_text("# tag runner\n")
+        (tag / "LICENSES").mkdir()
+        (tag / "LICENSES" / "MIT-upstream.md").write_text("tag notice\n")
     for name in ("pyproject.toml", "uv.lock", "LICENSE.md"):
         (tag / name).write_text(name)
     (tmp_path / "meshloom_plugin").mkdir()
     (tmp_path / "meshloom_plugin" / "runner.py").write_text("# default-branch runner\n")
+    (tmp_path / "LICENSES").mkdir()
+    (tmp_path / "LICENSES" / "MIT-upstream.md").write_text("default-branch notice\n")
     subprocess.run(["bash", "-e", "-c", _overlay_script()], cwd=tmp_path, check=True)
     assert not tag.exists()
     assert (tmp_path / "meshloom_plugin").is_dir()
@@ -95,6 +99,13 @@ def test_armhf_overlay_runs_for_old_and_new_tags(tmp_path: Path, tag_has_package
     else:
         # Never the default branch's runner inside an old package: an empty dir.
         assert list((tmp_path / "meshloom_plugin").iterdir()) == []
+    # LICENSES/ always comes from the tag (empty for a tag before 5.0).
+    licences = tmp_path / "LICENSES"
+    assert licences.is_dir()
+    if tag_has_package:
+        assert (licences / "MIT-upstream.md").read_text() == "tag notice\n"
+    else:
+        assert list(licences.iterdir()) == []
 
 
 def test_upgrade_matrix_image_carries_the_package() -> None:
