@@ -592,7 +592,7 @@ macOS laptop on the same LAN) and the host's own name:
 | Docker host network | fails | resolves (host stub answers its own name) | measured; a peer would resolve only if the host resolver does mDNS |
 | Bridge or host + `libnss-mdns` added | fails | as above | measured: `libnss-mdns` (`mdns4_minimal`) needs `avahi-daemon` and its socket; without them it answers nothing |
 | Home Assistant add-on | probably resolves on HA OS, not guaranteed | n/a | inferred, not measured: the add-on image is the Docker image on the Supervisor network, whose resolver is the Supervisor's CoreDNS (docs say it resolves `.local` through the host's mDNS on HA OS); Supervised and Container installs depend on their host |
-| deb / rpm | depends on the host | host name resolves | inferred: `libc6` only, so it uses the host's nsswitch: works with `libnss-mdns`/avahi or systemd-resolved mDNS (usual on desktop distros), not on a bare server |
+| deb / rpm | depends on the host | host name resolves | inferred: no NSS package in Depends (`libc6`, plus `libffi8` on armhf), so it uses the host's nsswitch: works with `libnss-mdns`/avahi or systemd-resolved mDNS (usual on desktop distros), not on a bare server |
 | Raspberry Pi image | depends on the host | `meshloom.local` is self, refused by the egress guard | inferred: the image runs `avahi-daemon` (`scripts/build/build_rpi_image.sh`) on Raspberry Pi OS, which ships `libnss-mdns`; the Pi's own name resolves, and peers should |
 
 Decision: **do not add `libnss-mdns` to the image.** It does nothing without an
