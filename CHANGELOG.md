@@ -2,7 +2,7 @@
 
 ---
 
-## [5.0.0] - Unreleased
+## [5.0.0] - 2026-12-14
 
 Meshloom 5.0 is the biggest release so far. Everyone now signs in with their own account, Python bots become sandboxed extensions, notifications go through the channels you choose, and the Feed puts everything in one timeline. Two optional services arrive in beta: Meshloom Remote, to open your Meshloom from anywhere, and the sharing of links and photos. This page is a summary: the [documentation](https://meshloom.app/en/docs/) has the details.
 
