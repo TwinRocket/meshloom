@@ -73,15 +73,19 @@
   "enroll_answer_timeout_s": 10,
   "access_request_ttl_s": 600,
   "access_requests_pending_max": 5,
-  "access_status_poll_min_s": 3
+  "access_requests_per_client": 2,
+  "access_status_poll_min_s": 3,
+  "control_per_message_max": 32,
+  "control_per_minute_max": 120
  },
  "close_codes": {
   "1002": "protocol violation (reason: frame_truncated, frame_type_invalid, frame_too_large on stream 0, hello_invalid, hello_timeout)",
+  "1008": "too many CONTROL frames from the instance (reason control_flood): reconnect with backoff",
   "1009": "a WebSocket message above max_message_bytes",
   "1013": "relay paused globally or over budget (reason relay_paused): long backoff",
   "4001": "token rejected (reason: the rejection code): mint a new token, reconnect",
   "4003": "instance not registered (reason instance_unknown): register again, then reconnect once",
-  "4004": "instance paused or frozen by the operator: stay disconnected, retry slowly",
+  "4004": "instance paused or frozen by the operator, or over its monthly quota (reason quota_exceeded): stay disconnected, retry slowly",
   "4005": "replaced by a newer connection with the same key: reconnect once, then stop, state replaced",
   "4009": "instance banned: terminal",
   "4010": "protocol version unsupported: stop until Meshloom is updated"
