@@ -2,7 +2,7 @@
 
 The browser sends the raw bytes of an image to the backend, which checks them
 locally and forwards them to ``POST /v1/files`` with the instance JWT
-(contract ``meshloom-community/docs/contracts/links-files.md``). Nothing leaves
+(the Community API contract, links-files.md). Nothing leaves
 the instance before every local check passed.
 
 - **Staging.** ``staged_upload`` streams the request body (``request.stream()``)
@@ -41,7 +41,7 @@ the instance before every local check passed.
   ``mode + "\\n" + sha256 + "\\n" + proposed_id + "\\n" + content_length``
   (no ``X-Share-Id`` in public mode, so ``proposed_id`` is empty).
 
-- **Encrypted upload** (``upload_encrypted``, MSHL-255): after the same staging and
+- **Encrypted upload** (``upload_encrypted``): after the same staging and
   checks, the image is sealed in an envelope v1 (``share_crypto``) under the
   conversation secret (``share_secrets.upload_secret``) and a fresh base58 id
   drawn here (``new_share_id``: the id is in the key derivation and the AAD, so the

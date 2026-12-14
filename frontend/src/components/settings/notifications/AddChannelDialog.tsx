@@ -39,7 +39,7 @@ const PRESETS: ReceivePreset[] = ['like_push', 'alerts_only', 'everything'];
  * shared `SchemaForm` fed with the JSON Schemas of `GET /notifications/types`.
  *
  * When the new channel sends where an active fanout Apprise row already sends (the
- * response's `fanout_duplicates`, MSHL-134), a last step offers to convert those rows into
+ * response's `fanout_duplicates`), a last step offers to convert those rows into
  * it, so each message is not notified twice.
  */
 export function AddChannelDialog({
@@ -146,7 +146,7 @@ export function AddChannelDialog({
         const result = await api.convertFanoutToChannel(row.id, createdId);
         for (const note of result?.notes ?? []) notes.add(note);
       }
-      // Only the notes about the channels themselves (MSHL-403): the scope notes describe
+      // Only the notes about the channels themselves: the scope notes describe
       // the target channel's rules, which the owner set up in this dialog.
       const description = [...notes]
         .filter((note) => note === 'pending_channel_kept')

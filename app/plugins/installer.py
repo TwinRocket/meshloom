@@ -17,11 +17,11 @@ The archive is then validated and extracted (`app/plugins/package.py`: zip-slip,
 symlinks, special files, size and entry caps) into `<data>/plugins/_staging/<uuid>/`,
 its manifest must equal the entry (id, version, permissions), and the tree is moved
 atomically into `<data>/plugins/<plugin_id>/`, shared by the instances of that plugin.
-An update (`app/plugins/updates.py`, MSHL-197) goes through the same pipeline and uses
+An update (`app/plugins/updates.py`) goes through the same pipeline and uses
 `PreparedInstall.swap` instead of `commit`, so the old tree goes back (`restore_tree`)
 when the rows cannot be written.
 `custom` and `store` sources come from resolvers (`register_resolver`): `custom` is
-registered by `app/plugins/custom_repos.py` (MSHL-196); `store` has none yet and
+registered by `app/plugins/custom_repos.py`; `store` has none yet and
 answers `plugin_source_unavailable`.
 
 `bundled` plugins are packages in the app tree (`meshloom_plugin/official/<dir>/`),
@@ -376,7 +376,7 @@ def grant_problems(manifest: dict[str, Any], granted: dict[str, Any]) -> list[st
 
 # --- generic installer (sources, download, staging) ---------------------------------
 #
-# One path for every source (MSHL-195): the source announces a manifest entry (id,
+# One path for every source: the source announces a manifest entry (id,
 # version, permissions) and an archive with its sha256; the archive is downloaded under
 # the 5 MiB cap, its size and sha256 checked before anything is extracted, validated and
 # extracted into `_staging/<hex>` (`package.py`), compared with the entry, and only then
@@ -544,7 +544,7 @@ async def download_archive(url: str, *, allowed_hosts: HostAllowlist, max_bytes:
     return response.content
 
 
-# Store egress (MSHL-194): remote downloads are refused until a gate says yes. The app
+# Store egress: remote downloads are refused until a gate says yes. The app
 # wires `store_egress_allowed` at startup (`app/main.py`); `download_archive` checks the
 # switch again through `store_fetch`.
 DownloadGate = Callable[[], Awaitable[bool]]
@@ -668,7 +668,7 @@ class PreparedInstall:
         _clean_staging(self.staging.parent, self.staging)
 
     def swap(self) -> Path | None:
-        """Move the tree in place and keep the old one (an update, MSHL-197): returns
+        """Move the tree in place and keep the old one (an update): returns
         where it went (`_staging/previous-<hex>`), for `discard_previous` or
         `restore_tree`; None when there was none."""
         try:

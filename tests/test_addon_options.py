@@ -44,7 +44,7 @@ def test_values_are_trimmed_before_they_are_passed_on() -> None:
 
 
 def test_the_removed_basic_auth_options_are_not_passed_on() -> None:
-    """MSHL-100: HTTP Basic auth is gone; a stale options.json value reaches nothing."""
+    """HTTP Basic auth is gone; a stale options.json value reaches nothing."""
     env = addon.build_environment({"basic_auth_username": "mesh", "basic_auth_password": "x"})
     assert not any(name.startswith("MESHCORE_BASIC_AUTH") for name in env)
     assert "basic_auth_username" not in addon.RETIRED_PASS_THROUGH

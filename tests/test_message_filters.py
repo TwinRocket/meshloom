@@ -1,4 +1,4 @@
-"""Block lists and mute for the outputs that forward a message to people (MSHL-104).
+"""Block lists and mute for the outputs that forward a message to people.
 
 The Apprise notification medium and the Apprise fanout skip blocked senders and
 muted channels; MQTT, SQS and the webhook fanout still get everything.
@@ -177,7 +177,7 @@ async def test_machine_outputs_still_get_blocked_and_muted_messages(test_db):
     publisher.publish.assert_awaited_once()
 
 
-# -- the in-memory block-list cache (carried over from MSHL-113 / #265) ---------------
+# -- the in-memory block-list cache (carried over from #265) ---------------
 
 
 @pytest.mark.asyncio

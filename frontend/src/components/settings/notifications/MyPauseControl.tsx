@@ -9,7 +9,7 @@ import { formatRemaining, pauseRemaining, pauseUntil, type PauseChoice } from '.
 const CHOICES: PauseChoice[] = ['1h', '8h', 'tomorrow'];
 
 /**
- * "Do not disturb" for this account's own devices (MSHL-363): 1 h / 8 h / until tomorrow / until
+ * "Do not disturb" for this account's own devices: 1 h / 8 h / until tomorrow / until
  * I resume, then resume. Does not touch the administrator's pause or the other accounts.
  */
 export function MyPauseControl({

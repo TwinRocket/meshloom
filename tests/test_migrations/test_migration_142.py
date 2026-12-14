@@ -1,4 +1,4 @@
-"""Migration 142: cached Community attestations (MSHL-445)."""
+"""Migration 142: cached Community attestations."""
 
 import aiosqlite
 import pytest

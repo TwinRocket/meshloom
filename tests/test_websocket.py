@@ -637,7 +637,7 @@ class TestHistoricalMessageFlag:
 
 
 class TestNotificationEventFrame:
-    """MSHL-138: the notification_event frame matches its documented fixture."""
+    """The notification_event frame matches its documented fixture."""
 
     def test_fixture_matches_the_built_frame(self):
         from pathlib import Path
@@ -651,7 +651,7 @@ class TestNotificationEventFrame:
         fixtures = json.loads(
             (Path(__file__).parent / "fixtures" / "websocket_events.json").read_text()
         )
-        # The mention, and the four ids the Feed consumes (MSHL-166).
+        # The mention, and the four ids the Feed consumes.
         names = sorted(name for name in fixtures if name.startswith("notification_event_"))
         assert {
             "notification_event_mention",

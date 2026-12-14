@@ -1,4 +1,4 @@
-"""``meshloom-admin list-bans / unban / whitelist`` (MSHL-422) against a database file,
+"""``meshloom-admin list-bans / unban / whitelist`` against a database file,
 including an unban that applies to a running service at once."""
 
 from __future__ import annotations

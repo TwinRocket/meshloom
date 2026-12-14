@@ -1,4 +1,4 @@
-"""Untrusted text never forges a log line, least of all an ``AUTH_FAIL`` one (MSHL-432).
+"""Untrusted text never forges a log line, least of all an ``AUTH_FAIL`` one.
 
 ``app/log_redaction.py`` (``RedactingFormatter``, ``escape_control``,
 ``format_exception_safe``) escapes control characters in every record of every
@@ -455,7 +455,7 @@ def test_the_ban_is_fed_even_when_the_line_cannot_be_formatted(monkeypatch, capl
     assert not [r for r in caplog.records if r.getMessage().startswith("AUTH_FAIL ")]
 
 
-# --- Long lines: journald and Docker split them (MSHL-435) ----------------------------
+# --- Long lines: journald and Docker split them ----------------------------
 
 DOCKER_LINE_MAX = 16 * 1024  # the smallest split: Docker's log drivers; journald is 48 KiB
 
@@ -603,7 +603,7 @@ def test_a_real_auth_fail_line_is_far_below_the_cap():
     assert forged_matches(out.replace("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff", VICTIM))
 
 
-# --- What Python prints to stderr by itself (MSHL-435) --------------------------------
+# --- What Python prints to stderr by itself --------------------------------
 
 
 @pytest.fixture

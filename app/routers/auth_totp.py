@@ -10,7 +10,7 @@ step of a login whose password checked (public, ``PUBLIC_ROUTES``): a TOTP
 code, a recovery code, a passkey assertion for options from ``POST
 /auth/webauthn/login/options`` with the same pending token
 (``app/routers/auth_webauthn.py``), or with ``method: "email"`` the code mailed by
-``POST /auth/login/2fa/email`` (``app/routers/auth_email.py``, MSHL-426). Codes are
+``POST /auth/login/2fa/email`` (``app/routers/auth_email.py``). Codes are
 checked under the login delays (``app/auth/ratelimit.py``): a wrong code counts
 as a failed login for the client's address and the account's name. Rules:
 ``app/auth/totp.py``, ``docs/dev/auth.md``, "Second factor". Nothing here logs a
@@ -109,7 +109,7 @@ class LoginSecondFactorRequest(BaseModel):
     pending_token: SecretStr = Field(min_length=1, max_length=128)
     code: SecretStr | None = Field(default=None, min_length=1, max_length=_MAX_CODE_LENGTH)
     passkey: dict[str, Any] | None = None
-    # ``email``: ``code`` is the code mailed for this pending login (MSHL-426); else a
+    # ``email``: ``code`` is the code mailed for this pending login; else a
     # TOTP or recovery code.
     method: Literal["totp", "email"] | None = None
 

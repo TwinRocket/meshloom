@@ -1,4 +1,4 @@
-"""Migration 138: Meshloom Remote seed column and tables (MSHL-79)."""
+"""Migration 138: Meshloom Remote seed column and tables."""
 
 import aiosqlite
 import pytest

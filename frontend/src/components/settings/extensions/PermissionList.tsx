@@ -57,10 +57,10 @@ function PermissionRow({
   const key = permissionKey(name);
   const hosts = name === 'http' ? httpHosts({ http: params }).join(', ') : '';
   // Each LAN device is named on its own line: the consent says which device of the
-  // user's network the plugin will be able to talk to (MSHL-282).
+  // user's network the plugin will be able to talk to.
   const lanHosts = name === 'http' ? httpLanHosts({ http: params }) : [];
   const lanOnly = name === 'http' && !hosts && lanHosts.length > 0;
-  // Only LAN devices declared: the plugin does not reach the Internet (MSHL-331).
+  // Only LAN devices declared: the plugin does not reach the Internet.
   const title = lanOnly ? t(`${key}.title_lan_only`) : t(`${key}.title`);
   const description = lanOnly
     ? t(`${key}.description_lan_only`)

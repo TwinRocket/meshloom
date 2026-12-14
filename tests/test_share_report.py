@@ -1,4 +1,4 @@
-"""``POST /api/share/{id}/report`` (MSHL-246): forwarded with the instance key, coded errors."""
+"""``POST /api/share/{id}/report``: forwarded with the instance key, coded errors."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from tests.share_fakes import Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 # The recorder replaces httpx.AsyncClient: keep the real class for the app client.

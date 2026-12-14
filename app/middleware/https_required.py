@@ -1,4 +1,4 @@
-"""HTTPS from the internet once a public address is declared (MSHL-437, docs/dev/auth.md).
+"""HTTPS from the internet once a public address is declared (docs/dev/auth.md).
 
 A Meshloom reachable from the internet must be reached over https: over plain
 http the session cookie, the password and every message cross the network in

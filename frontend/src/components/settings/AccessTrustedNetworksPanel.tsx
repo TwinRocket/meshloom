@@ -99,7 +99,7 @@ export function AccessTrustedNetworksPanel({
 
   if (saved === null) return null;
 
-  // An administrator is never offered: the server refuses such a rule (MSHL-100).
+  // An administrator is never offered: the server refuses such a rule.
   const enabledUsers = users.filter((user) => !user.disabled && user.role !== 'admin');
   const userById = new Map(users.map((user) => [user.id, user]));
   const dirty = !sameRules(draft, saved);

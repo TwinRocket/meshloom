@@ -6,7 +6,7 @@ import i18n from '../i18n';
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options);
 
-describe('notifications.send consent (MSHL-213)', () => {
+describe('notifications.send consent', () => {
   it('names the rules matrix as the destination and shows the default quota', () => {
     render(<PermissionList declared={{ 'notifications.send': {} }} />);
     expect(screen.getByText(t('plugins.permissions.notifications_send.title'))).toBeInTheDocument();

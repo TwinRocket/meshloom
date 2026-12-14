@@ -1,4 +1,4 @@
-"""Remote off means no connection to the relay or its registry (MSHL-79).
+"""Remote off means no connection to the relay or its registry.
 
 A recorder replaces ``httpx.AsyncClient`` for the whole test (the egress guard's
 pinned clients are ``httpx.AsyncClient`` too). With ``remote_state.enabled`` false,
@@ -7,9 +7,9 @@ every ``/api/remote/*`` route but ``POST /api/remote/enable`` (found from
 any request. Turned on, requests go only to ``RELAY_HOST`` and carry neither the
 Remote seed nor the share seed, in any form. Disabled again, nothing leaves.
 
-Remote needs Community on (MSHL-445), so these tests turn Community on in the database
+Remote needs Community on, so these tests turn Community on in the database
 (the ``community_on`` fixture) to reach the Remote opt-in at all. The relay socket
-(``app/services/remote_relay.py``, MSHL-87) never opens while Remote is off or
+(``app/services/remote_relay.py``) never opens while Remote is off or
 unregistered, even with Community on: a recorder in place of ``websockets.connect`` sees
 nothing. The other direction (Remote on, Community off: nothing either, the link status
 says ``community_off``) is in ``tests/test_community_off_no_egress.py`` and
@@ -180,7 +180,7 @@ async def test_on_only_the_relay_host_and_no_seed(recorder):
     assert len(recorder.requests) == count
 
 
-# ---------------------------------------------------------------- the relay socket (MSHL-87)
+# ---------------------------------------------------------------- the relay socket
 
 
 class _WsRecorder:

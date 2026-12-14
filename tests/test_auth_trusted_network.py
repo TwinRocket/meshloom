@@ -392,7 +392,7 @@ async def test_the_notice_names_an_admin_rule_with_reduced_plugin_isolation(monk
         )
         body = (await client.get("/api/auth/settings")).json()
         assert body["security_notices"] == ["trusted_admin_reduced_plugin_isolation"]
-        # The global pause does not lift it: the risk is back on resume (MSHL-341).
+        # The global pause does not lift it: the risk is back on resume.
         fields["plugins_disabled_source"] = "paused"
         notices = (await client.get("/api/auth/settings")).json()["security_notices"]
         assert notices == ["trusted_admin_reduced_plugin_isolation"]
@@ -406,7 +406,7 @@ async def test_the_notice_names_an_admin_rule_with_reduced_plugin_isolation(monk
 
 async def test_the_notice_names_remote_on_with_reduced_plugin_isolation(monkeypatch):
     """Remote puts the admin accounts within reach of the internet: with reduced plugin
-    isolation the Access security notice says so, trusted networks or not (MSHL-82)."""
+    isolation the Access security notice says so, trusted networks or not."""
     from app.plugins import lifecycle
     from app.repository.remote import RemoteRepository
 
@@ -443,7 +443,7 @@ async def test_only_an_admin_reads_or_changes_the_rules():
     assert (await AuthSettingsRepository.get()).lan_login_free is False
 
 
-# ---------------------------------------------------------------- MSHL-100 guards
+# ---------------------------------------------------------------- Basic is never a credential
 
 
 async def test_the_switch_off_disables_every_rule():
@@ -727,7 +727,7 @@ def _relayed_client(base_url: str, peer: tuple[str, int]) -> httpx.AsyncClient:
     ],
 )
 async def test_a_relayed_request_never_reaches_the_rule(monkeypatch, kind, cidr, base_url, peer):
-    """MSHL-431: the relay's local end is loopback or a LAN address, never a LAN client."""
+    """The relay's local end is loopback or a LAN address, never a LAN client."""
     monkeypatch.setenv("MESHLOOM_INSTALL_KIND", kind)
     await _rule(cidr)
     async with make_client(base_url, peer) as client:

@@ -176,7 +176,7 @@ async def test_events_catalogue(test_db, client):
     ids = {e["id"]: e for e in body["events"]}
     assert body["contract_version"] == 1
     assert ids["radio.offline"]["urgent"] is True
-    # The events quiet hours and the pauses never hold (channel_failed since MSHL-407).
+    # The events quiet hours and the pauses never hold (channel_failed included).
     assert {i for i, e in ids.items() if e["urgent"]} == {
         "radio.offline",
         "telemetry.alert",
@@ -212,7 +212,7 @@ async def test_create_get_list_redact_secrets(test_db, client, payload, secret_n
     for name in secret_names:
         assert created["config"][name] == "********"
     fetched = await client.get(f"/api/notifications/channels/{created['id']}")
-    # The creation answer alone carries the Apprise fanout duplicates (MSHL-134).
+    # The creation answer alone carries the Apprise fanout duplicates.
     assert created.pop("fanout_duplicates") == []
     assert fetched.json() == created
     assert_no_secret(fetched)
@@ -1060,7 +1060,7 @@ async def test_an_apprise_failure_stores_the_line_and_the_code_only(test_db, cli
 
 
 async def test_webhook_body_type_is_v1_or_v2(test_db, client):
-    """MSHL-137: an unknown body format is refused on create and on update, like any other
+    """An unknown body format is refused on create and on update, like any other
     invalid config value (400 ``invalid_config`` naming the field, not FastAPI's 422: the
     config is a free dict at the route and validated by the type's model)."""
     payload = webhook()
@@ -1082,7 +1082,7 @@ async def test_webhook_body_type_is_v1_or_v2(test_db, client):
     assert response.json()["config"]["body_type"] == "v1"
 
 
-# ── Secrets at rest (MSHL-133) ──────────────────────────────────────────
+# ── Secrets at rest ──────────────────────────────────────────
 
 
 @pytest.fixture

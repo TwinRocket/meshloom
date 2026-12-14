@@ -1,4 +1,4 @@
-"""A sudo user runs the installer on a machine where /etc/meshloom is 0750 (MSHL-473).
+"""A sudo user runs the installer on a machine where /etc/meshloom is 0750.
 
 Runs the functions of scripts/setup/install.sh for real. A `sudo` on PATH opens the
 directory for the length of one command, so the script sees what an unprivileged

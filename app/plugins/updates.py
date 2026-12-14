@@ -1,6 +1,6 @@
-"""Updates of installed Store plugins (MSHL-197, Store M2): list, apply, auto-update.
+"""Updates of installed Store plugins (Store M2): list, apply, auto-update.
 
-Only ``kind = custom`` instances (a custom GitHub repository, MSHL-196) update here:
+Only ``kind = custom`` instances (a custom GitHub repository) update here:
 ``store`` waits for the signed index (M2b) and ``bundled`` follows meshloom at start
 (``app/plugins/bundled_update.py``). An instance restored without its code
 (``attention.type = reinstall``) is reinstalled first, never updated.
@@ -48,7 +48,7 @@ Only ``kind = custom`` instances (a custom GitHub repository, MSHL-196) update h
   is a ``config_required`` hold instead.
 - ``auto_update()`` is a Store evaluator (``register_store_evaluator``): it reads only
   the releases the refresh cached and runs after each refresh tick and every
-  ``store_egress.EVALUATE_INTERVAL_S`` (1 h) in between, while the Store is on (MSHL-393),
+  ``store_egress.EVALUATE_INTERVAL_S`` (1 h) in between, while the Store is on,
   so a window of at least 1 h is never missed. Inside the update window of the app
   settings (``auto_update_window_*``, ``app/services/update_window.py``) it applies the
   updates of the plugins whose instances all have ``auto_update`` on, never one that

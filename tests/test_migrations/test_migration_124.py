@@ -1,4 +1,4 @@
-"""Migration 124: Slack presets keep one ``webhook`` secret (MSHL-365)."""
+"""Migration 124: Slack presets keep one ``webhook`` secret."""
 
 import json
 

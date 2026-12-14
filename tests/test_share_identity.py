@@ -1,10 +1,9 @@
-"""Instance identity and share tokens (MSHL-230, app/services/instance_identity.py).
+"""Instance identity and share tokens (app/services/instance_identity.py).
 
-Provenance: tests/fixtures/links_files_vectors.json is a byte-for-byte copy of
-TwinRocket/meshloom-community docs/contracts/vectors/links-files.json on main
-at the merge commit of PR #141 (3856ca17; vectors
-version 1, MSHL-370), rules in docs/contracts/links-files.md,
-"Instance JWT". sha256 below. To update, copy the file again and change the
+Provenance: tests/fixtures/links_files_vectors.json is a copy of the Links & Files
+vectors of the Community API contract (vectors version 1), identical but for its
+``$comment``; rules in the contract's links-files.md, "Instance JWT". sha256 below.
+To update, copy the file again, rewrite its ``$comment`` the same way and change the
 hash; never edit the copy to make a test pass.
 
 ``_worker_verify`` re-implements the Worker's checks in the contract's order. It
@@ -43,7 +42,7 @@ from app.services.instance_identity import (
 )
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "links_files_vectors.json"
-VECTORS_SHA256 = "ab2c633174034b8ea0ce026bfbf21029c152f762cb3a7c213ce4aa8388611275"
+VECTORS_SHA256 = "ddccf736a14d6b84e4315ac726b10dfd949ffe004c471e7cfa578fbbbcf70f4d"
 VECTORS: dict[str, Any] = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 JWT = VECTORS["jwt"]
 
@@ -149,7 +148,7 @@ def _claims(token: str) -> dict[str, Any]:
 def test_vectors_are_an_unedited_copy() -> None:
     digest = hashlib.sha256(VECTORS_PATH.read_bytes()).hexdigest()
     assert digest == VECTORS_SHA256, (
-        "copy changed: re-copy from meshloom-community and update the hash"
+        "copy changed: re-copy from the Community API contract and update the hash"
     )
     assert VECTORS["version"] == 1
 
@@ -314,7 +313,7 @@ async def test_created_is_logged_only_by_the_writer_that_won(test_db, caplog, mo
     assert "Created the share instance identity" in caplog.text
 
 
-# acct (MSHL-445): pinned for the vector seed, so a change of the derivation is seen.
+# acct: pinned for the vector seed, so a change of the derivation is seen.
 ACCT_OF_VECTOR_SEED = {1: "5iNOri-9E5jsd6fTOYiTGw", 2: "JUzZF4jgJotLQh7rphua2A"}
 
 

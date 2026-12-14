@@ -2,7 +2,7 @@
 
 The first half is generic and runs on every preset of ``PRESETS`` (and on a preset added
 here as pure data); the second half pins what is specific to Telegram, Gotify,
-Home Assistant and the presets added by MSHL-132 (Pushover, Matrix, Signal, Slack, ...).
+Home Assistant and the added presets (Pushover, Matrix, Signal, Slack, ...).
 """
 
 from __future__ import annotations
@@ -516,7 +516,7 @@ async def test_a_preset_channel_cannot_be_built_on_another_base_type(test_db):
     assert isinstance(Channel(id="a", type="apprise", name="a", preset="telegram"), Channel)
 
 
-# ── Field validation (MSHL-309) ─────────────────────────────────────────
+# ── Field validation ─────────────────────────────────────────
 
 
 def test_no_preset_pattern_uses_unicode_classes():
@@ -612,7 +612,7 @@ def test_the_help_texts_of_the_url_fields_mention_the_path_rule():
         assert "/ha" in help_
 
 
-# ── Pushover, Matrix, Signal, Slack, Mattermost, Rocket.Chat, SMS (MSHL-132) ──
+# ── Pushover, Matrix, Signal, Slack, Mattermost, Rocket.Chat, SMS ──
 
 
 def spec_of(preset_id: str) -> Preset:

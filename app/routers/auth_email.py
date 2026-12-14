@@ -1,4 +1,4 @@
-"""The e-mail code and sign-in links (MSHL-426): ``/api/auth/email*``,
+"""The e-mail code and sign-in links: ``/api/auth/email*``,
 ``POST /api/auth/login/2fa/email`` and ``/api/auth/magic-link*``.
 
 - ``GET/PATCH /auth/email/settings`` (admin): the notification e-mail channel whose

@@ -235,7 +235,7 @@ class AuthMethods(BaseModel):
     # (``app/auth/oidc.py``); ``oidc_label`` names its button.
     oidc: bool = False
     oidc_label: str | None = None
-    # "E-mail me a sign-in link" (MSHL-426, ``app/auth/email_factor.py``): an SMTP
+    # "E-mail me a sign-in link" (``app/auth/email_factor.py``): an SMTP
     # profile is set and at least one enabled account allows sign-in links.
     magic_link: bool = False
 
@@ -405,7 +405,7 @@ async def _magic_link_offered(request: Request) -> bool:
 
 
 async def _email_code_on(user: User) -> bool:
-    """The account asks for an e-mail code after its password (MSHL-426)."""
+    """The account asks for an e-mail code after its password."""
     if user.provider != "local" or user.role == "kiosk":
         return False
     factor = await EmailFactorRepository.get(user.id)
@@ -782,7 +782,7 @@ async def _second_factor_challenge(
     pending-login token for ``POST /auth/login/2fa`` (``app/auth/totp.py``).
 
     ``email``: the e-mail code may answer it (the password step only: an OpenID
-    Connect sign-in or a sign-in link never asks for it, MSHL-426). ``device_cookie``:
+    Connect sign-in or a sign-in link never asks for it). ``device_cookie``:
     the session it opens gets a known-device cookie (a password was checked)."""
     # Read again: a rehash on this login moved updated_at after ``user`` was read.
     current = await UserRepository.get(user.id)
@@ -1214,7 +1214,7 @@ async def _security_notices(settings: AuthSettings) -> list[SecurityNotice]:
                 notices.append("trusted_loopback_or_gateway_public")
         if any(trusted_network.public_or_wide(rule.cidr) for rule in rules):
             notices.append("trusted_network_public_or_wide")
-    # Remote puts the admin accounts within reach of the internet (MSHL-82).
+    # Remote puts the admin accounts within reach of the internet.
     if (await RemoteRepository.get_state()).enabled and _plugins_isolation_reduced():
         notices.append("remote_reduced_plugin_isolation")
     return notices
@@ -1335,11 +1335,11 @@ async def patch_auth_settings(body: AuthSettingsPatch, request: Request) -> Auth
                 {"host": host_guard.request_host(request.headers.get("host", "")) or "unknown"},
             )
         # Never save a public address that would make the HTTPS rule refuse the
-        # request being answered (a remote administrator on plain http, MSHL-437).
+        # request being answered (a remote administrator on plain http).
         if public_urls and https_required.would_refuse(request.scope, public_urls):
             raise _error(400, "auth_https_would_lock_out")
-        # Declaring the first public address switches the guard to enforce
-        # (MSHL-437), unless this request names the mode itself or enforcing would
+        # Declaring the first public address switches the guard to enforce,
+        # unless this request names the mode itself or enforcing would
         # reject the address in use (then observation stays; the screen shows it).
         if (
             host_guard_mode is None

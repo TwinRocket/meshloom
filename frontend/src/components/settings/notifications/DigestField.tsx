@@ -11,7 +11,7 @@ const SELECT_CLASS =
   'h-9 w-full px-3 rounded-md border border-input bg-background text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2';
 
 /**
- * The channel's digest mode (MSHL-136): one summary per interval instead of one notification
+ * The channel's digest mode: one summary per interval instead of one notification
  * per message. Offered on every channel type.
  */
 export function DigestField({

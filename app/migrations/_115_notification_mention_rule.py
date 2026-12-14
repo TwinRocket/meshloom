@@ -1,6 +1,6 @@
 """Migration 115: the ``message.mention`` rule, copied from ``message.dm``.
 
-Mentions notified nobody until the mention producer (MSHL-121). The default rule routes them to
+Mentions notified nobody until the mention producer. The default rule routes them to
 the channels of ``message.dm``, the way a direct message is. Installs whose rules were imported
 by migration 113 have no ``message.mention`` entry; this adds one. Idempotent: an existing entry
 (even an empty one the user chose) is left alone, and nothing happens without stored rules.

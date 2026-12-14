@@ -33,7 +33,7 @@ router = APIRouter(prefix="/tools", tags=["tools"])
 
 # Radio slot borrowed for the test send. It is rewritten empty in a finally so
 # the test channel's name and secret never stay resident on the radio. When the
-# channels are kept on the radio (MSHL-41) the scratch slot is borrowed instead
+# channels are kept on the radio the scratch slot is borrowed instead
 # (``radio_manager.temp_channel_slot``), so a kept channel is never wiped.
 MESH_TEST_RADIO_SLOT = 0
 MESH_TEST_BODY_PREFIX = "meshloom-test"

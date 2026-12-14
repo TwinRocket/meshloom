@@ -10,13 +10,13 @@ order, all before any DNS lookup or connection:
   a positive timeout (clamped to `MAX_TIMEOUT_SECONDS`);
 - `verify_tls` (optional boolean, default true): false skips the certificate
   check, allowed only when the URL is a declared `lan_hosts` device (a
-  self-signed device, MSHL-331; `invalid_params` otherwise) and applied only to
+  self-signed device; `invalid_params` otherwise) and applied only to
   the hops to such a device; a redirect to a public host is still checked;
 - the host is one of the instance's effective `http.hosts` or `http.lan_hosts`
   (`host_not_allowed`): exact match, the declared port or else the scheme's
   default port only; `meshloom.app` and its subdomains only for a `meshloom.*`
   plugin;
-- HTTPS (`https_required`) for a public host; a declared LAN host (MSHL-282)
+- HTTPS (`https_required`) for a public host; a declared LAN host
   may also use plain HTTP;
 - the quota, `PER_HOUR` requests per instance and clock hour, in memory
   (`quota_exceeded`, `params.period`, `params.limit`, `params.retry_after`).
@@ -25,7 +25,7 @@ Then the guard: pinned resolution, private and reserved addresses refused for a
 public host (`host_not_allowed`), a LAN host that does not resolve to LAN
 addresses only (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7), or resolves to
 an address of the Meshloom host itself, refused too (`host_not_allowed`, DNS
-rebinding, MSHL-330), at most `MAX_REDIRECTS` redirects, each hop
+rebinding), at most `MAX_REDIRECTS` redirects, each hop
 re-validated against the same hosts (`host_not_allowed`, or `https_required` for
 a hop to `http:` on a public host), credentials dropped when a hop leaves the origin, `Host`,
 `Content-Length`, `Transfer-Encoding`, `Cookie` and the hop-by-hop headers

@@ -378,8 +378,7 @@ SNAPSHOT_RESET_COLUMNS: tuple[str, ...] = (
 # sessions, TOTP recovery codes and device pairing codes are deleted. The
 # plugin config secrets (docs/dev/plugins.md) are deleted too: a restored
 # instance asks for them again. A restored snapshot keeps the accounts but none
-# can log in with a password: recovery goes through the admin reset (Access
-# tickets).
+# can log in with a password: recovery goes through the admin reset.
 SNAPSHOT_SCRUBBED_AUTH_COLUMNS: dict[str, tuple[str, ...]] = {
     "users": ("password_hash", "totp_secret", "totp_enabled_at", "totp_last_counter"),
     "auth_settings": ("device_cookie_key",),

@@ -87,7 +87,7 @@ USERS_SECTION = "users"
 # 3: each user carries ``passkeys`` (WebAuthn, Access T52).
 USERS_SECTION_VERSION = 3
 API_TOKENS_SECTION = "api_tokens"
-# Registered in ``services/backup_notifications.py``: it rides with the accounts (MSHL-321).
+# Registered in ``services/backup_notifications.py``: it rides with the accounts.
 USER_NOTIFICATION_RULES_SECTION = "notification_user_rules"
 # Sections the "Include accounts" box covers.
 ACCOUNT_SECTIONS: tuple[str, ...] = (
@@ -399,7 +399,7 @@ def _close_account_sockets(user_ids: set[int]) -> None:
 def restored_username_keys(section: BackupSection | None) -> set[str] | None:
     """The username keys the accounts restore would leave, or None when it would keep the
     current accounts (no section, a newer or unreadable one, no admin who can sign in).
-    Read-only, for the restore preview (push owners, MSHL-328)."""
+    Read-only, for the restore preview (push owners)."""
     if section is None or section.version > USERS_SECTION_VERSION:
         return None
     try:
@@ -437,13 +437,13 @@ async def restore_users(section: BackupSection, conn: aiosqlite.Connection) -> l
     # OpenID Connect links name account ids, which may now be someone else's: an
     # admin links the identities again (docs/dev/auth.md, "OpenID Connect").
     await conn.execute("DELETE FROM oidc_links")
-    # E-mail sign-in opt-ins too (MSHL-426): each account verifies its address again.
+    # E-mail sign-in opt-ins too: each account verifies its address again.
     await conn.execute("DELETE FROM user_email_factor")
     # Push devices outlive the accounts they belonged to (ON DELETE CASCADE would drop
     # them, those the restore just wrote included): unowned while the users are
     # replaced, then given back to the account of the same username (never the same
     # id, which may name someone else); with none, they stay unowned and go to the
-    # first administrator (``PushSubscriptionRepository``, MSHL-320).
+    # first administrator (``PushSubscriptionRepository``).
     async with conn.execute(
         "SELECT ps.id, u.username_key FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id"
     ) as cursor:

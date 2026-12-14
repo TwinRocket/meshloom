@@ -1,4 +1,4 @@
-"""``/api/share`` per role (MSHL-248): the registry, the kiosk PRIV rule, the audit rows.
+"""``/api/share`` per role: the registry, the kiosk PRIV rule, the audit rows.
 
 Writes are ``send`` (member, admin), the cache clear and the share settings
 ``admin``, reads ``read`` (every role, kiosk included). A kiosk never reads an
@@ -20,7 +20,7 @@ from tests.share_fakes import Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 # The recorder replaces httpx.AsyncClient: keep the real class for the app client.

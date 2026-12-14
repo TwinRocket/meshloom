@@ -1,4 +1,4 @@
-"""Migration 127: ``store_repositories.config_schema`` (MSHL-197).
+"""Migration 127: ``store_repositories.config_schema``.
 
 The config schema of the cached release (``config.schema.json`` read from the checked
 archive, JSON; NULL when the release has none or was cached before this migration), so

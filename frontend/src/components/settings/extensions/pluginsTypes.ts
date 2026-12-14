@@ -98,7 +98,7 @@ export interface ScanReason {
   informative: boolean;
 }
 
-/** A local-network device found in a local plugin's code (MSHL-342): a suggestion only. */
+/** A local-network device found in a local plugin's code: a suggestion only. */
 export interface LanHostSuggestion {
   /** The `lan_hosts` entry (no credentials, no default port). */
   host: string;
@@ -149,7 +149,7 @@ export interface PluginTestResult {
 
 export type { PluginInstance };
 
-/** The catalogue entry of a custom repository's last good release (MSHL-196). */
+/** The catalogue entry of a custom repository's last good release. */
 export interface CustomCatalogueEntry {
   tier: 'custom';
   signed: false;

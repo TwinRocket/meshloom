@@ -1,4 +1,4 @@
-"""What counts as a local (non-public) client address: one definition for the auth gate (MSHL-431).
+"""What counts as a local (non-public) client address: one definition for the auth gate.
 
 A request's **client** address is either *local* (it can only come from this
 host or the household network) or *public* (anything else). Every inbound
@@ -26,7 +26,7 @@ heuristics (``app/services/backup.endpoint_looks_private``,
 - link-local: ``169.254.0.0/16``, ``fe80::/10``;
 - shared address space ``100.64.0.0/10`` (carrier-grade NAT, Tailscale).
 
-**Ban-exempt** (``is_ban_exempt``, MSHL-434) is local minus ``TAILNET_NETWORKS``:
+**Ban-exempt** (``is_ban_exempt``) is local minus ``TAILNET_NETWORKS``:
 the shared address space and Tailscale's IPv6 ULA ``fd7a:115c:a1e0::/48``
 (MagicDNS hands out both). A tailnet device or a CGNAT neighbour is a distinct
 remote client, so its failed sign-ins are counted and it can be banned, while
@@ -89,7 +89,7 @@ RFC1918_NETWORKS: tuple[ipaddress.IPv4Network, ...] = tuple(
     ipaddress.IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
 )
 
-# Carrier-grade NAT and Tailscale: local, but not exempt from the ban (MSHL-434).
+# Carrier-grade NAT and Tailscale: local, but not exempt from the ban.
 SHARED_ADDRESS_SPACE = ipaddress.IPv4Network("100.64.0.0/10")
 # Tailscale's IPv6 range, inside fc00::/7: local, but not exempt from the ban.
 TAILSCALE_IPV6 = ipaddress.IPv6Network("fd7a:115c:a1e0::/48")

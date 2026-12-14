@@ -1,4 +1,4 @@
-"""API and device tokens (MSHL-69): creation, scopes, Bearer on HTTP and on the
+"""API and device tokens: creation, scopes, Bearer on HTTP and on the
 WebSocket upgrade, revocation, expiry, ingress refusal, audit."""
 
 import asyncio

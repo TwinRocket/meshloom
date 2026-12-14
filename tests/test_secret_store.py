@@ -1,4 +1,4 @@
-"""``app.secret_store``: the key file and the AES-256-GCM tokens (MSHL-133)."""
+"""``app.secret_store``: the key file and the AES-256-GCM tokens."""
 
 import base64
 import logging

@@ -24,7 +24,7 @@ def test_notification_ids_exist_in_the_catalogue() -> None:
 
 
 async def test_notification_ids_are_served_by_the_catalogue_api(test_db, client) -> None:
-    """MSHL-166: the ids the Feed reads from ``notification_event`` frames are the ones
+    """The ids the Feed reads from ``notification_event`` frames are the ones
     ``GET /api/notifications/events`` lists, and every role that reads may get them
     (``read`` audience: no ``notify.*``, no conversation)."""
     from app.websocket import _notification_event_audience

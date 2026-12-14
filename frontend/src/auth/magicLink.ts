@@ -1,5 +1,5 @@
 /**
- * Sign-in links (MSHL-426, `docs/dev/auth.md`, "E-mail code and sign-in links").
+ * Sign-in links (`docs/dev/auth.md`, "E-mail code and sign-in links").
  *
  * The mail carries `<app address>#magic_link=<token>`: a fragment, so a mail scanner
  * that fetches the link never sends the token to the server. The login page reads it

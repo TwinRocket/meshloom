@@ -55,7 +55,7 @@ GATE_UNBOUND_LEGACY = "identity_unbound_legacy"
 
 @dataclass(frozen=True)
 class IdentityDecision:
-    """What a restore does with the identity (C.4 table of the TR-1 plan).
+    """What a restore does with the identity (one decision table: every combination is pinned in tests/test_backup_identity_decision.py).
 
     ``deferred``: the live key is unknown (radio not connected); nothing is
     imported or bound now, the radio steps are skipped.
@@ -730,7 +730,7 @@ async def _meshloom_step(run: _Run) -> None:
     if isinstance(doc, BackupExportV2) and doc.sections:
         run.result.warnings.extend(await restore_sections(doc.sections))
     if isinstance(doc, BackupExportV2) and doc.meshloom_extra is not None:
-        # After the accounts section: the owners are matched by username (MSHL-320).
+        # After the accounts section: the owners are matched by username.
         await restore_push_owners(doc.meshloom_extra)
     run.set("meshloom", "done")
 
@@ -1071,7 +1071,7 @@ async def check_secret_store(
     doc: BackupV1Document | BackupExportV2, options: RestoreOptions
 ) -> None:
     """Refuse the whole restore, before anything is written, when it would have to
-    encrypt a secret and ``secrets.key`` cannot be read or created (MSHL-397).
+    encrypt a secret and ``secrets.key`` cannot be read or created.
 
     Without this check the fanout or notification channel write would raise
     ``SecretStoreUnavailable`` in the middle of the Meshloom step (or the legacy channel
@@ -1096,7 +1096,7 @@ def _secret_store_refusal() -> BackupError:
 
 async def check_v1_secret_store(request: BackupExport) -> None:
     """The same refusal for the flat v1 merge (``POST /backup/restore`` without
-    ``backup``), before any write (MSHL-398).
+    ``backup``), before any write.
 
     A v1 body can only carry a secret in its 4.18.x ``notification_destinations``
     (SMTP password, webhook HMAC secret, ntfy topic...): the settings write mirrors them
@@ -1110,9 +1110,9 @@ async def check_v1_secret_store(request: BackupExport) -> None:
 
 async def secret_store_blocks_restore(doc: BackupV1Document | BackupExportV2) -> bool:
     """For the inspection: a restore of this file with the default steps would be refused
-    with ``backup_secret_store_unavailable`` (MSHL-398). Reads only: it uses the
+    with ``backup_secret_store_unavailable``. Reads only: it uses the
     read-only ``secret_store.probe_available()``, which never creates ``secrets.key``
-    nor changes its mode (MSHL-405); the restore keeps its own ``available()`` check."""
+    nor changes its mode; the restore keeps its own ``available()`` check."""
     from app import secret_store
 
     options = RestoreOptions(steps=BackupRestoreSteps())

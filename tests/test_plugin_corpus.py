@@ -164,7 +164,7 @@ def test_runner_case(case_dir: Path, level: str, work: Path) -> None:
                         _OS_CHECKS[open_path["os_check"]](runner, backend, work)
                     else:
                         # A documented open path at this level: pinned so a later
-                        # ticket that closes it turns it into a pass.
+                        # change that closes it turns it into a pass.
                         pytest.xfail(f"open path: {open_path['note']}: {response}")
                 targets.assert_untouched()
                 assert runner.request("event.health", {"ok": True})["result"] is None
@@ -201,7 +201,7 @@ def _open_path_applies(open_path: dict[str, Any] | None, level: str) -> bool:
 def _nproc_bypassed(level: str) -> bool:
     """Where neither kernel guard of the runner holds: off Linux (no RLIMIT_NPROC
     0, no seccomp filter). A child running as root ignores RLIMIT_NPROC, but the
-    seccomp filter refuses clone/fork/exec at every level there (MSHL-323)."""
+    seccomp filter refuses clone/fork/exec at every level there."""
     del level
     return not sys.platform.startswith("linux")
 
@@ -233,7 +233,7 @@ def _check_thread_refused(response: dict[str, Any], _marker: os.stat_result) -> 
 
 def _check_namespace_refused(response: dict[str, Any], _marker: os.stat_result) -> None:
     """`os.unshare` and `os.setns` raise no audit event: the seccomp filter answers
-    EPERM (MSHL-212). Unfiltered, `setns(0, 0)` is EINVAL and `unshare` succeeds."""
+    EPERM. Unfiltered, `setns(0, 0)` is EINVAL and `unshare` succeeds."""
     error = _error(response)
     assert error.get("data", {}).get("type") == "PermissionError", response
     assert "[Errno 1]" in error.get("message", ""), response
@@ -241,14 +241,14 @@ def _check_namespace_refused(response: dict[str, Any], _marker: os.stat_result) 
 
 def _check_socket_refused(response: dict[str, Any], _marker: os.stat_result) -> None:
     """The hook refused the `_socket` import or the socket (`socket.__new__`), or the
-    seccomp filter answered EPERM (`socketpair` raises no audit event; MSHL-415)."""
+    seccomp filter answered EPERM (`socketpair` raises no audit event)."""
     if _refused_by_the_sandbox(response):
         return
     assert response.get("result") == {"refused": errno.EPERM}, response
 
 
 def _check_pidfd_refused(response: dict[str, Any], _marker: os.stat_result) -> None:
-    """The seccomp filter refused `pidfd_open` (MSHL-417). Unfiltered it succeeds
+    """The seccomp filter refused `pidfd_open`. Unfiltered it succeeds
     (ESRCH under bwrap, whose pid namespace has no server), and the signal goes."""
     assert response.get("result") == {"refused": errno.EPERM, "at": "pidfd_open"}, response
 

@@ -1,12 +1,12 @@
-"""Encrypted envelope v1 against the contract vectors (MSHL-254, app/services/share_crypto.py).
+"""Encrypted envelope v1 against the contract vectors (app/services/share_crypto.py).
 
-Provenance: tests/fixtures/links_files_vectors.json is a byte-for-byte copy of
-TwinRocket/meshloom-community docs/contracts/vectors/links-files.json on main,
-checked against contract commit 56aa4e5 (MSHL-242, 2026-10-26); the vectors last
-changed in eb95a18 (vectors version 1, MSHL-370). Rules in
-docs/contracts/links-files.md, "Encrypted envelope v1". sha256 below (the same
-file is pinned in tests/test_share_identity.py). To update, copy the file again
-and change the hash; never edit the copy to make a test pass. A failure is a
+Provenance: tests/fixtures/links_files_vectors.json is a copy of the Links & Files
+vectors of the Community API contract (vectors version 1, checked 2026-10-26),
+identical but for its ``$comment``. Rules in the contract's links-files.md,
+"Encrypted envelope v1". sha256 below (the same file is pinned in
+tests/test_share_identity.py). To update, copy the file again, rewrite its
+``$comment`` the same way and change the hash; never edit the copy to make a test
+pass. A failure is a
 divergence between Meshloom and the contract: report it.
 """
 
@@ -30,7 +30,7 @@ from app.services.share_crypto import (
 )
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "links_files_vectors.json"
-VECTORS_SHA256 = "ab2c633174034b8ea0ce026bfbf21029c152f762cb3a7c213ce4aa8388611275"
+VECTORS_SHA256 = "ddccf736a14d6b84e4315ac726b10dfd949ffe004c471e7cfa578fbbbcf70f4d"
 VECTORS: dict[str, Any] = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 ENV = VECTORS["envelope"]
 SECRETS = {name: bytes.fromhex(item["hex"]) for name, item in ENV["secrets"].items()}
@@ -41,7 +41,7 @@ BAD_CASES = [case for case in ENV["cases"] if case["expect"] != "ok"]
 def test_vectors_are_an_unedited_copy() -> None:
     digest = hashlib.sha256(VECTORS_PATH.read_bytes()).hexdigest()
     assert digest == VECTORS_SHA256, (
-        "copy changed: re-copy from meshloom-community and update the hash"
+        "copy changed: re-copy from the Community API contract and update the hash"
     )
 
 

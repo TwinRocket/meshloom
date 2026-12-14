@@ -690,7 +690,7 @@ class TestCommunityModuleKeyUnavailable:
                 SimpleNamespace(is_connected=True, is_setup_complete=True),
             ),
         ):
-            # A code the settings translate (MSHL-471), not an English sentence.
+            # A code the settings translate, not an English sentence.
             assert module.last_error == "radio_key_unavailable"
             # A populated last_error promotes the status to "error" so the
             # fanout card shows the actionable detail instead of "Disconnected".

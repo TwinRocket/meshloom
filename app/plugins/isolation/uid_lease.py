@@ -1,4 +1,4 @@
-"""Host-wide leases of the per-instance uids at the `setuid` level (MSHL-357).
+"""Host-wide leases of the per-instance uids at the `setuid` level.
 
 `plugin_uids` keeps each uid unique in one database, and `uid_is_free` only asks
 passwd and group. Two Meshloom installs on one kernel (two containers, or two
@@ -74,7 +74,7 @@ class UidLeaseTaken(UidLeaseError):
 
 class UidLeaseIOError(UidLeaseError):
     """A lease or lease directory cannot be written or read: an `OSError` such as
-    `ENOSPC` (a plugin filled the shared tmpfs), `EACCES` or `EROFS` (MSHL-360).
+    `ENOSPC` (a plugin filled the shared tmpfs), `EACCES` or `EROFS`.
     Fail closed like the others, but nobody else is known to hold the uid."""
 
 
@@ -200,7 +200,7 @@ class UidLeases:
         never seen empty. The temp file is locked before the link, so the lease is
         never seen unlocked either. Returns its locked fd when this call linked
         it; None when another process won the name (the caller opens and reads
-        it). On failure, nothing this call wrote stays (MSHL-360)."""
+        it). On failure, nothing this call wrote stays."""
         tmp = f".{name}.{secrets.token_hex(4)}"
         fd = os.open(
             tmp,
@@ -291,9 +291,9 @@ class UidLeases:
                     except OSError as exc:
                         # ENOSPC (a plugin filled the shared tmpfs), EACCES...: the
                         # lease cannot be written nor checked, so fail closed with
-                        # the error every caller handles (MSHL-359), its own kind
-                        # so the start reason does not blame another install
-                        # (MSHL-360). `_create` left nothing behind.
+                        # the error every caller handles, its own kind
+                        # so the start reason does not blame another install.
+                        # `_create` left nothing behind.
                         raise UidLeaseIOError(
                             f"{path / name}: cannot be leased ({exc.strerror or exc})",
                             [str(path / name)],

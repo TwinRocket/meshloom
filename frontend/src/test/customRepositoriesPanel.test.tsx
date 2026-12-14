@@ -75,7 +75,7 @@ describe('CustomRepositoriesPanel', () => {
   });
 
   // The details (sha256 is an integrity check only, no online revocation) are in
-  // docs/user/<lang>/deep/plugins.md; the panel keeps the one-line warning (MSHL-449).
+  // docs/user/<lang>/deep/plugins.md; the panel keeps the one-line warning.
   it('shows the warning: not reviewed, not signed', async () => {
     vi.spyOn(api, 'getStoreRepositories').mockResolvedValue(payload());
     renderPanel();

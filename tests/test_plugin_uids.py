@@ -1,4 +1,4 @@
-"""Per-instance uids at the `setuid` level (MSHL-339): allocation, purge, release.
+"""Per-instance uids at the `setuid` level: allocation, purge, release.
 
 The backend is faked (no uid switch): what is checked is the bookkeeping in
 `PluginUidRepository` and `PluginManager`. The real uid switch, the kill and
@@ -139,7 +139,7 @@ async def test_startup_purges_leftovers_and_the_shared_uid(
 async def test_blocking_dirs_reach_health_until_a_purge_succeeds(
     test_db, fake_setuid, monkeypatch, tmp_path
 ):
-    """MSHL-349: a directory the purge cannot list keeps the uid; health names it
+    """A directory the purge cannot list keeps the uid; health names it
     (admins only) until the uid is purged cleanly."""
     from app.plugins import lifecycle
 
@@ -175,7 +175,7 @@ async def test_blocking_dirs_reach_health_until_a_purge_succeeds(
 
 
 async def test_a_helper_timeout_keeps_the_uid(test_db, fake_setuid, monkeypatch, tmp_path):
-    """MSHL-349: a purge helper that hangs past its timeout keeps the uid taken."""
+    """A purge helper that hangs past its timeout keeps the uid taken."""
 
     def hang(self, dirs=None):
         raise subprocess.TimeoutExpired(["python"], setuid_module.HELPER_TIMEOUT)
@@ -259,7 +259,7 @@ async def test_a_uid_taken_meanwhile_is_skipped(test_db):
 
 
 async def test_a_pick_lost_to_the_same_instance_is_released(test_db):
-    """MSHL-359: a concurrent call stored another uid for this instance between the
+    """A concurrent call stored another uid for this instance between the
     pick (which took its lease) and the insert: the pick is given back. A pick
     another instance stored is not: that row owns it now."""
     a, b = await _instance("a"), await _instance("b")

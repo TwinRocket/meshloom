@@ -1,4 +1,4 @@
-"""Migration 137: escalating ban durations for repeat offenders (MSHL-434, ``app/auth/ip_ban.py``).
+"""Migration 137: escalating ban durations for repeat offenders (``app/auth/ip_ban.py``).
 
 - ``auth_settings.ip_ban_max_duration_minutes`` (1440): the longest a repeated
   ban may last. Added only when the table exists (``SCHEMA_TABLES`` creates it

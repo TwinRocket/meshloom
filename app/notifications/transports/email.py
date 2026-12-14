@@ -18,7 +18,7 @@ the host is checked by the egress guard right before the send, but the connectio
 cannot be pinned to the validated address (the residual of the Apprise channels).
 
 ``send_message()`` holds those checks and the send; the sign-in mails of
-``app/auth/email_factor.py`` (MSHL-426) go through it with their own recipient, so
+``app/auth/email_factor.py`` go through it with their own recipient, so
 they follow the same egress, TLS and plaintext rules as a notification.
 """
 

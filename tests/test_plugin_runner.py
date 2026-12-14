@@ -516,7 +516,7 @@ def _assert_no_thread_or_process(runner: Runner) -> None:
     line = next(line for line in limits.splitlines() if line.startswith("Max processes"))
     assert line.split()[2:4] == ["0", "0"], line
     # And the seccomp filter refusing clone/fork/exec, which also binds a root
-    # child (MSHL-323; tests/test_plugin_seccomp.py proves what it refuses).
+    # child (tests/test_plugin_seccomp.py proves what it refuses).
     if seccomp.native_abi() is not None:
         status = Path(f"/proc/{pid}/status").read_text()
         mode = next(line for line in status.splitlines() if line.startswith("Seccomp:"))

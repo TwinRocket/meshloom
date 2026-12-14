@@ -161,7 +161,7 @@ class HeartbeatData:
 
 @dataclass(frozen=True)
 class PluginNotificationData:
-    """``plugin.notification`` (MSHL-213): what a plugin instance sent with the
+    """``plugin.notification``: what a plugin instance sent with the
     ``notifications.send`` capability. ``label`` is the instance's label (its plugin id
     when unnamed), shown before the title so a plugin cannot pass for Meshloom itself;
     ``title`` and ``body`` are the plugin's own text, already cleaned by the capability."""
@@ -404,8 +404,8 @@ class ChannelChangedEvent(NotificationEvent):
 @dataclass(frozen=True, kw_only=True)
 class ChannelFailedEvent(NotificationEvent):
     """``notify.channel_failed``: a channel keeps failing, or a push service unsubscribed a
-    browser (``app/notifications/failures.py``). Never sent to the failing channel. Urgent
-    (MSHL-407): it goes through quiet hours and the pauses at once, not in their summary."""
+    browser (``app/notifications/failures.py``). Never sent to the failing channel. Urgent:
+    it goes through quiet hours and the pauses at once, not in their summary."""
 
     data: ChannelFailedData
 
@@ -424,7 +424,7 @@ class ChannelFailedEvent(NotificationEvent):
 @dataclass(frozen=True, kw_only=True)
 class HeartbeatEvent(NotificationEvent):
     """``notify.heartbeat``: the periodic "still running" message of a channel with a heartbeat
-    (MSHL-131, ``app/notifications/heartbeat.py``). Sent to that channel only, outside the
+    (``app/notifications/heartbeat.py``). Sent to that channel only, outside the
     rules, the pauses, quiet hours and the buckets."""
 
     data: HeartbeatData
@@ -442,7 +442,7 @@ class HeartbeatEvent(NotificationEvent):
 
 @dataclass(frozen=True, kw_only=True)
 class PluginNotificationEvent(NotificationEvent):
-    """``plugin.notification``: a plugin's ``notifications.send`` (MSHL-213,
+    """``plugin.notification``: a plugin's ``notifications.send`` (
     ``app/plugins/capabilities/notifications.py``). Routed by the rules matrix like any
     event; never urgent, whatever its ``level``: a plugin cannot pass the global pause or
     quiet hours (the user may tick "always deliver"). On Web Push it reaches administrators'

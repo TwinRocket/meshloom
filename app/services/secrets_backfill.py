@@ -1,4 +1,4 @@
-"""Encrypt the secrets still stored in plain text (MSHL-133).
+"""Encrypt the secrets still stored in plain text.
 
 Migration 129 encrypts the stored secrets once; when it ran without a usable key
 it changed nothing and is still recorded as applied. ``Database.connect`` therefore

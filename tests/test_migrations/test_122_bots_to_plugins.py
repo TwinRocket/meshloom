@@ -1,4 +1,4 @@
-"""Migration 122: 4.18.x bots become local plugins waiting for review (MSHL-192)."""
+"""Migration 122: 4.18.x bots become local plugins waiting for review."""
 
 import json
 import sqlite3

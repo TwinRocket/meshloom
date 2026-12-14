@@ -1,4 +1,4 @@
-"""``/api/auth/oidc/*``: sign-in with an OpenID Connect provider (MSHL-427).
+"""``/api/auth/oidc/*``: sign-in with an OpenID Connect provider.
 
 Included by ``app/routers/auth.py``. Rules in ``app/auth/oidc.py``; contract in
 ``docs/dev/auth.md``, "OpenID Connect".

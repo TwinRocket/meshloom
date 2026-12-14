@@ -1,4 +1,4 @@
-"""Public addresses and the Host guard mode through ``PATCH /api/auth/settings`` (MSHL-65)."""
+"""Public addresses and the Host guard mode through ``PATCH /api/auth/settings``."""
 
 from __future__ import annotations
 
@@ -216,7 +216,7 @@ async def test_only_an_admin_changes_the_public_addresses():
     assert (await AuthSettingsRepository.get()).public_urls == []
 
 
-# --- HTTPS from the internet (MSHL-437) -------------------------------------------
+# --- HTTPS from the internet -------------------------------------------
 
 PUBLIC_PEER = ("203.0.113.9", 40000)
 

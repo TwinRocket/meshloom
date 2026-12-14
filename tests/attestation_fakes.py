@@ -1,4 +1,4 @@
-"""A stand-in for Community's ``POST /v1/me/attestations`` (MSHL-445).
+"""A stand-in for Community's ``POST /v1/me/attestations``.
 
 ``fake_attestation_token`` builds a token of the contract's wire shape
 (``header_b64.payload_b64.signature_hex``) for a key and an audience; its signature is

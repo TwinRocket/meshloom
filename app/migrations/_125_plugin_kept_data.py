@@ -1,4 +1,4 @@
-"""Migration 125: ``plugin_kept_data``, the data an uninstall kept (MSHL-366).
+"""Migration 125: ``plugin_kept_data``, the data an uninstall kept.
 
 An uninstall with ``keep_data`` keeps the instance's ``plugin_kv`` and ``plugin_secrets``
 rows, keyed by an ``instance_id`` that no longer exists. One row here records who owned

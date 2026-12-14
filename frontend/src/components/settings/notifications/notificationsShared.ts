@@ -67,7 +67,7 @@ export const FAILING_AFTER = 3;
 export type ChannelAttention = 'secret_unreadable' | 'paused' | 'failing';
 
 /**
- * Why a channel needs a look (MSHL-130), or `null`: a stored secret the key cannot open, an
+ * Why a channel needs a look, or `null`: a stored secret the key cannot open, an
  * auto-pause after repeated failures, or `FAILING_AFTER` failures in a row.
  */
 export function channelAttention(channel: NotificationChannel): ChannelAttention | null {
@@ -78,7 +78,7 @@ export function channelAttention(channel: NotificationChannel): ChannelAttention
   return null;
 }
 
-/** `legacy:*` channels still decided by the 4.18.x settings (MSHL-112). */
+/** `legacy:*` channels still decided by the 4.18.x settings. */
 export function isLegacyChannel(id: string): boolean {
   return id.startsWith('legacy:');
 }
@@ -211,7 +211,7 @@ export interface ChannelDraft {
   rate_per_hour: string;
   rate_per_day: string;
   quiet_hours_exempt: boolean;
-  /** Digest mode (MSHL-136): 0 is off, else a summary every N seconds. */
+  /** Digest mode: 0 is off, else a summary every N seconds. */
   digest_interval_s: number;
   /** Heartbeat: 0 is off. The URL as typed: '' keeps the saved one unless cleared. */
   heartbeat_interval_s: number;

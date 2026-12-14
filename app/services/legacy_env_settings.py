@@ -23,14 +23,14 @@ import: it could only switch the clock wraparound on, and ``auto_clock_wraparoun
 startup warning, plus a second one when it is set to a false value (it kept the fix
 off, the setting now starts on).
 
-``MESHCORE_BASIC_AUTH_USERNAME`` / ``_PASSWORD`` are retired without an import
-(MSHL-100): HTTP Basic auth is gone, ``Authorization: Basic`` is ignored and the
+``MESHCORE_BASIC_AUTH_USERNAME`` / ``_PASSWORD`` are retired without an import:
+HTTP Basic auth is gone, ``Authorization: Basic`` is ignored and the
 variables no longer become an account. One use is left: while no account exists,
 first-run setup asks for those credentials (``app/auth/first_run.py``, "The 4.x
 Basic credentials"), so their startup warning says to remove them only once the
 administrator exists; once it does, the warning only says they are ignored.
 
-The 4.18.x bot lock (``ENV_BOT_LOCK``) is retired with the bots (MSHL-192):
+The 4.18.x bot lock (``ENV_BOT_LOCK``) is retired with the bots:
 migration 122 reads it once to store the converted bots disabled, then each start
 warns that it is set and names ``MESHCORE_DISABLE_PLUGINS``, the lock of every
 extension. It is not mapped onto that variable. The packaged ``meshloom.env`` still

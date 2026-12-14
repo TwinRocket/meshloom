@@ -1,4 +1,4 @@
-"""decide_identity_restore over the twelve rows of the TR-1 plan (C.4)."""
+"""decide_identity_restore over the twelve rows of its decision table."""
 
 import pytest
 

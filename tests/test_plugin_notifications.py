@@ -1,4 +1,4 @@
-"""The `notifications.send` capability (MSHL-213): a plugin notifies through the host's
+"""The `notifications.send` capability: a plugin notifies through the host's
 notification dispatcher, as the catalogue event `plugin.notification`, to the channels the
 user ticked in the rules matrix, within its quota; without the permission it is refused.
 

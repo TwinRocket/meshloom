@@ -48,7 +48,7 @@ type Bundle = { base: Record<string, unknown>; slices: Record<string, unknown> }
 
 // One file per language, loaded on demand: only the active language is fetched at startup, the
 // other one when the user switches. A file per slice would mean some 90 requests at once, and
-// the Remote relay refuses a request beyond 64 open at a time (MSHL-470).
+// the Remote relay refuses a request beyond 64 open at a time.
 const bundleLoaders: Record<string, () => Promise<Bundle>> = {
   en: () => import('./bundle.en'),
   fr: () => import('./bundle.fr'),

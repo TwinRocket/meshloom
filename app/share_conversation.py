@@ -1,4 +1,4 @@
-"""Opaque conversation id of a channel for encrypted share uploads (MSHL-378).
+"""Opaque conversation id of a channel for encrypted share uploads.
 
 The browser names the channel an encrypted file is sealed for by this id, never
 by its key: the backend resolves it to the channel (``share_secrets``). It is

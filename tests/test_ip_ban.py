@@ -1,4 +1,4 @@
-"""The built-in IP ban (MSHL-422): ``app/auth/ip_ban.py``, ``docs/dev/auth.md``, "IP ban".
+"""The built-in IP ban: ``app/auth/ip_ban.py``, ``docs/dev/auth.md``, "IP ban".
 
 Fed by the ``AUTH_FAIL`` events (``app/auth/fail_log.py``) with their fields;
 enforced by ``AuthMiddleware`` before any credential is read.
@@ -88,7 +88,7 @@ def test_a_bad_ban_key_is_refused(raw):
 
 @pytest.mark.parametrize("raw", ["8.8.8.8 ", " 8.8.8.8", "8.8.8.8\n", "2001:db8::1%x"])
 def test_a_failure_whose_line_reads_no_ip_counts_nothing(raw):
-    """The AUTH_FAIL line shows ``ip=-`` for these: the ban agrees (MSHL-431)."""
+    """The AUTH_FAIL line shows ``ip=-`` for these: the ban agrees."""
     from app.auth import fail_log
 
     assert fail_log.ip_field(raw) == "-"
@@ -490,7 +490,7 @@ class TestEnforcement:
         assert await IpBanRepository.get(OTHER) is None
 
 
-# --- Policy: address range x proxy situation (MSHL-434) ---------------------------------
+# --- Policy: address range x proxy situation ---------------------------------
 
 # (address, banned): the ranges the ban never touches, and the ones it does.
 RANGES = [
@@ -594,7 +594,7 @@ def test_ban_exempt_is_local_minus_the_tailnet():
 
 
 def test_the_settings_bounds_hold_without_the_router():
-    """The model itself refuses an out-of-range duration (MSHL-434)."""
+    """The model itself refuses an out-of-range duration."""
     from pydantic import ValidationError
 
     from app.auth.models import AuthSettings
@@ -619,7 +619,7 @@ async def test_a_cgnat_ban_applies(clock):
         assert (await client.get("/api/auth/me")).status_code == 429
 
 
-# --- Escalation (MSHL-434) --------------------------------------------------------------
+# --- Escalation --------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -965,7 +965,7 @@ class TestHostPrefixes:
         assert ip_ban.bannable(LAN_CLIENT) is None
 
 
-# --- On-link routes: a DHCPv6 host (MSHL-434) ---------------------------------------------
+# --- On-link routes: a DHCPv6 host ---------------------------------------------
 
 # A DHCPv6 host: one /128 on eth0, its LAN /64 learnt from the router advertisements.
 DHCP_LAN = "2a01:e0a:12:3460::/64"

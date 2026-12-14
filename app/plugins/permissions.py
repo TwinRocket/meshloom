@@ -1,12 +1,12 @@
 """Permission registry: names, parameter schemas and caps.
 
 Reserved names are refused with a clear error until implemented (M4);
-`notifications.send` left the reserved list with MSHL-213. The `http`
+`notifications.send` is no longer reserved. The `http`
 host rules live here: `hosts` are public hosts (HTTPS only), `lan_hosts` the devices
-of the user's local network the plugin may reach (MSHL-282; local names and LAN IP
-literals only, MSHL-330; plain HTTP allowed; the egress guard checks that each one
+of the user's local network the plugin may reach (local names and LAN IP
+literals only; plain HTTP allowed; the egress guard checks that each one
 resolves to a LAN address that is not the Meshloom host itself; in the Home Assistant
-add-on the supervisor network is refused too, here and in the guard, MSHL-350). The
+add-on the supervisor network is refused too, here and in the guard). The
 `*.meshloom.app` rule depends on the plugin id and is applied by the manifest model.
 """
 
@@ -139,7 +139,7 @@ def check_lan_host(value: str) -> str:
     itself), a loopback, link-local, metadata or public address. In the Home Assistant
     add-on, never an address of the supervisor network (172.30.32.0/23,
     fd0c:ac1e:2100::/48: the Supervisor, the other add-ons), so this check depends on
-    the install there (MSHL-350); a name that resolves into it is refused by the egress
+    the install there; a name that resolves into it is refused by the egress
     guard at fetch time."""
     if len(value) > 260:
         raise PydanticCustomError("lan_host_invalid", "host is too long")
@@ -189,8 +189,8 @@ def check_lan_host(value: str) -> str:
         )
     if "." in host and not host.endswith(_LAN_NAME_SUFFIXES):
         # A public DNS name is answered by its owner's servers: whoever owns
-        # `nas.example.com` would pick which device of the user's network it reaches
-        # (MSHL-330). Only names the user's own network answers are accepted.
+        # `nas.example.com` would pick which device of the user's network it reaches.
+        # Only names the user's own network answers are accepted.
         raise PydanticCustomError(
             "lan_host_public_name",
             "a LAN host name is a single label or ends in .local, .lan, .home.arpa or "
@@ -229,7 +229,7 @@ class MessagesSendParams(_Params):
 
 
 class NotificationsSendParams(_Params):
-    """`notifications.send` (MSHL-213): the instance's own quota request. The
+    """`notifications.send`: the instance's own quota request. The
     destinations are not a parameter: the notification channels ticked for the
     `plugin.notification` event in Settings > Notifications > Default notifications decide."""
 

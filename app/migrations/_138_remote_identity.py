@@ -1,4 +1,4 @@
-"""Migration 138: Meshloom Remote identity, registration and devices (MSHL-79).
+"""Migration 138: Meshloom Remote identity, registration and devices.
 
 - ``app_settings.remote_instance_seed`` (``''``): the Remote instance identity seed
   (``app/services/instance_identity.py``), distinct from ``share_instance_seed``.

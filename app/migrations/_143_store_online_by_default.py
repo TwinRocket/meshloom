@@ -1,4 +1,4 @@
-"""Migration 143: the Store is online by default (MSHL-456).
+"""Migration 143: the Store is online by default.
 
 ``app_settings.store_online`` was a consent, off until an administrator clicked. It is now
 a setting that is on unless turned off. Every existing row goes to 1: a stored 0 cannot tell

@@ -7,7 +7,7 @@ bot conversion (`app/plugins/bot_conversion.py`, attention `review_permissions`)
 and by `dev check` (Store T4d).
 
 It also lists the local-network devices of the `http://` and `https://` literals
-that `check_lan_host` accepts (`lan_hosts`, MSHL-342): suggestions the local plugin
+that `check_lan_host` accepts (`lan_hosts`): suggestions the local plugin
 editor offers one by one with their source line, never added on their own. Nothing
 is resolved: the Meshloom machine's own names (its host name, `meshloom`, Docker's
 `host.docker.internal`...) are dropped by name, and the fetch-time egress guard
@@ -42,7 +42,7 @@ from app.plugins.permissions import (
 )
 from meshloom_plugin import policy
 
-# The runner's own lists (MSHL-176), so the scan and the sandbox never drift. A
+# The runner's own lists, so the scan and the sandbox never drift. A
 # local source has no `vendor/`, so any other name is flagged.
 ALLOWED_IMPORTS = policy.ALLOWED_IMPORTS
 DENIED_MODULES = policy.DENIED_MODULES

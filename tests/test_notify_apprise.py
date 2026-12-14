@@ -1,4 +1,4 @@
-"""Apprise as the fourth notification medium (notifications phase 0, MSHL-104).
+"""Apprise as the fourth notification medium (notifications phase 0).
 
 The transport runs with ``_send_sync`` mocked (one call per URL object), except
 for one test that goes through a local HTTP server to check that the real

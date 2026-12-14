@@ -4,7 +4,7 @@ An opt-in pytest suite (`tests/radio_bench/`, marker `radio`) that drives a
 running Meshloom instance and its radio: the REST API, the WebSocket at
 `/api/ws` and the radio proxy (through the pinned `meshcore` client). It gives
 real-radio coverage to changes that the unit tests fake. The reference target
-is `meshloom-next` and its dedicated test radio.
+is a test instance with a dedicated test radio, never a radio in daily use.
 
 It is not part of the gate: without `MESHLOOM_RADIO_BENCH_URL` every test is
 skipped, so `pytest tests/` and `all_quality.sh` report them as skipped.
@@ -12,8 +12,8 @@ skipped, so `pytest tests/` and `all_quality.sh` report them as skipped.
 ## Running it
 
 ```bash
-MESHLOOM_RADIO_BENCH_URL=http://192.168.42.226:8010 \
-MESHLOOM_RADIO_BENCH_PROXY=192.168.42.226:5011 \
+MESHLOOM_RADIO_BENCH_URL=http://192.0.2.10:8010 \
+MESHLOOM_RADIO_BENCH_PROXY=192.0.2.10:5011 \
 uv run pytest tests/radio_bench -m radio -n 0 -v
 ```
 
@@ -21,7 +21,7 @@ uv run pytest tests/radio_bench -m radio -n 0 -v
 |---|---|---|
 | `MESHLOOM_RADIO_BENCH_URL` | yes | Base URL of the instance (with or without `/api`). Setting it is what turns the bench on. |
 | `MESHLOOM_RADIO_BENCH_PROXY` | no | `host:port` of the instance's radio proxy, as reachable from the bench. Without it the proxy tests are skipped. |
-| `MESHLOOM_RADIO_BENCH_CHANNEL` | no | Adopted channel used for sends, default `#meshloom-next-test`. |
+| `MESHLOOM_RADIO_BENCH_CHANNEL` | no | Adopted channel used for sends, default `#meshloom-bench-test`. |
 
 These are test variables, read only by `tests/radio_bench/bench.py`: never
 document them in `docs/user/`.

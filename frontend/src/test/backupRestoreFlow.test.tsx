@@ -152,7 +152,7 @@ describe('BackupRestoreFlow', () => {
     expect(restore).toBeEnabled();
   });
 
-  it('says whether the restored channels stay on the radio (MSHL-41)', async () => {
+  it('says whether the restored channels stay on the radio', async () => {
     render(<BackupRestoreFlow />);
     pickFile(V2);
     expect(

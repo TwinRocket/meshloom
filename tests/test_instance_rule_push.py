@@ -1,4 +1,4 @@
-"""Web Push for keyword rules and watched nodes (MSHL-400): administrators' devices only, fail
+"""Web Push for keyword rules and watched nodes: administrators' devices only, fail
 closed, an account's own pause and conversation exception respected, no second push for an
 administrator who already gets the message, no message text on a device whose owner may not
 read it, payloads clipped, and the 15-failure eviction still applies."""
@@ -255,7 +255,7 @@ async def test_a_digest_mode_web_push_still_gets_the_keyword_alert(test_db, monk
     async def digest() -> set[str]:
         return {"builtin:push"}
 
-    # Web Push in digest mode only counts the message in its summary (MSHL-136): the
+    # Web Push in digest mode only counts the message in its summary: the
     # administrator the message targets does not "already" get it, so the alert reaches them.
     monkeypatch.setattr("app.notifications.producers._digest_channels", digest)
     await emit_message(dict(_SECOURS))

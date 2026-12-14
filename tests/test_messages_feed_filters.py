@@ -600,7 +600,7 @@ async def test_feed_and_unread_query_share_one_mute_fragment(test_db, monkeypatc
 
 @pytest.mark.asyncio
 async def test_unread_counts_expired_mute_counts_again(test_db):
-    """The drift this ticket fixes: the unread query ignored `muted_until`."""
+    """The drift this fixes: the unread query ignored `muted_until`."""
     for key, kwargs in (
         (K_FOREVER, {"muted": 1}),
         (K_EXPIRED, {"muted": 1, "muted_until": NOW - 60}),

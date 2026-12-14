@@ -18,7 +18,7 @@ from app.database import db
 # MAX_BANS, the ban that ends first makes room; past MAX_WHITELIST, an add is refused.
 MAX_BANS = 10000
 # An ended ban is kept this long, so a repeat offender's next ban is longer
-# (``IpBan.strikes``, MSHL-434). ``unban`` forgets it at once.
+# (``IpBan.strikes``). ``unban`` forgets it at once.
 STRIKE_MEMORY_S = 7 * 86400
 MAX_WHITELIST = 256
 NOTE_MAX_LENGTH = 200
@@ -34,7 +34,7 @@ class IpBan(BaseModel):
     failures: int
     route: str
     # 1 for a first ban, one more for each ban that follows one that ended
-    # less than ``STRIKE_MEMORY_S`` before (MSHL-434).
+    # less than ``STRIKE_MEMORY_S`` before.
     strikes: int = 1
 
 

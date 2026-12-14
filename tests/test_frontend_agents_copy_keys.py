@@ -1,4 +1,4 @@
-"""frontend/AGENTS.md only cites UI strings that exist, in English and French (MSHL-449).
+"""frontend/AGENTS.md only cites UI strings that exist, in English and French.
 
 The agent doc describes some dialogs by the strings they render (the Remote line and
 enable dialog, the Links consent). When a copy pass removes a string, the doc that
@@ -72,5 +72,5 @@ def test_every_cited_string_exists(language: str) -> None:
     ],
 )
 def test_a_removed_string_would_fail(removed: str) -> None:
-    # The removed MSHL-449 strings must not resolve, so citing them would fail above.
+    # The removed strings must not resolve, so citing them would fail above.
     assert not _resolves(_strings("en"), removed)

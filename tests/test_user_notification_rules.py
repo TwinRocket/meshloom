@@ -1,4 +1,4 @@
-"""Per-account notification rules for Web Push (MSHL-321, migration 123)."""
+"""Per-account notification rules for Web Push (migration 123)."""
 
 from __future__ import annotations
 

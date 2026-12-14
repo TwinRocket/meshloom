@@ -363,7 +363,7 @@ async def test_bad_rules_are_logged_at_start_and_status_is_localised(host):
 
 def test_the_rules_field_shows_no_rule_the_plugin_would_not_run():
     """The form shows a schema default as if it were saved, while the plugin only reads the
-    saved config: a default rule would be on screen and not running (MSHL-472)."""
+    saved config: a default rule would be on screen and not running."""
     schema = json.loads((OFFICIAL / "auto_responder" / "config.schema.json").read_text("utf-8"))
     assert "default" not in schema["properties"]["rules"]
 

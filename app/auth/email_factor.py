@@ -1,4 +1,4 @@
-"""E-mail code (second factor) and sign-in links (MSHL-426).
+"""E-mail code (second factor) and sign-in links.
 
 Rules (``docs/dev/auth.md``, "E-mail code and sign-in links"):
 

@@ -13,7 +13,7 @@ type Mode = 'totp' | 'recovery' | 'email';
 
 /**
  * The second step of a sign-in: the password checked, a TOTP code (or a recovery code,
- * or a code sent by e-mail, MSHL-426) opens the session. The pending login lives
+ * or a code sent by e-mail) opens the session. The pending login lives
  * `expires_in` seconds on the server (sending an e-mail code extends it to the code's
  * 10 minutes); when it runs out, or the server says it is gone, the reader goes back to
  * the password. An account whose only factor is the e-mail code gets its mail at once.

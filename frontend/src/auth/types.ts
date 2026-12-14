@@ -420,7 +420,7 @@ export interface OidcLinkCreate {
   email?: string;
 }
 
-/** `GET /auth/email` (own account): the sign-in address and its opt-ins (MSHL-426). */
+/** `GET /auth/email` (own account): the sign-in address and its opt-ins. */
 export interface EmailFactorStatus {
   /** A local account with a password, outside `kiosk`. */
   applicable: boolean;

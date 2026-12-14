@@ -279,7 +279,7 @@ class TestFanoutRoutes:
         cfg = await _create(
             "webhook", {"url": "http://127.0.0.1:1880/hook", "allow_private_network": True}
         )
-        # Write-only (MSHL-275): the scheme and host only.
+        # Write-only: the scheme and host only.
         assert cfg["config"]["url"] == "********"
         assert cfg["config"]["url_redacted"] == "http://127.0.0.1:1880/****"
 

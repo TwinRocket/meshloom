@@ -46,7 +46,7 @@ end in `none` with the reason logged.
 | `/proc/<server>/environ`, `mem` | not there (own pid namespace and `/proc`) | refused (root's process, or another uid's undumpable one) | refused by `PR_SET_DUMPABLE` (non-root servers), readable when the server is root |
 | Write outside the work dir | refused (read-only binds, `--remount-ro /`) | refused (a tree owned by root or the server's uid) | only the hooks |
 | Signal the server or another plugin | not there (own pid namespace) | refused (another uid, no `CAP_KILL`) | only the hooks (same uid) |
-| Network | none (own network namespace, loopback down; both seccomp filters refuse every socket) | no socket, loopback and the radio proxy included: the runner's seccomp filter refuses `socket` and `socketpair` (MSHL-415), and `io_uring_*`, which would open sockets without them | same as `setuid` (Linux); the hooks only elsewhere |
+| Network | none (own network namespace, loopback down; both seccomp filters refuse every socket) | no socket, loopback and the radio proxy included: the runner's seccomp filter refuses `socket` and `socketpair`, and `io_uring_*`, which would open sockets without them | same as `setuid` (Linux); the hooks only elsewhere |
 | A process it execs (`fork_exec` rebuilt) | none: the seccomp filter and `RLIMIT_NPROC` 0 fail the fork | same | same; as root only the filter holds, and a root child without one does not start |
 | SIGKILL of the group | kills everything (the sandbox's pid 1 goes, the kernel kills the namespace) | kills the group; a grandchild that called `setsid()` survives until the service or container stops | same as `setuid` |
 
@@ -85,7 +85,7 @@ without the setuid bit.
 Two hardening flags, detected once at startup (`bwrap.probe()`, which
 `selection.detect()` calls instead of a bare self-test):
 
-- **`--seccomp FD`, a filter of the box's own** (MSHL-413):
+- **`--seccomp FD`, a filter of the box's own**:
   `seccomp.BWRAP_DENIED`, built at startup from the runner's tables
   (`build_filter`, `program_bytes`: the `struct sock_filter` array bwrap reads),
   written to a pipe whose read end goes in `pass_fds` (`BwrapBackend.launch()`;
@@ -101,7 +101,7 @@ Two hardening flags, detected once at startup (`bwrap.probe()`, which
   decides as before. Measured (Python 3.14, bubblewrap 0.12): a program with
   no runner in the box gets `EPERM` from `fork`, `socket` and `unshare`
   (`test_bwrap_box_has_its_own_filter_and_no_nested_user_namespace`).
-- **`--unshare-user --disable-userns`** (MSHL-414, bubblewrap 0.8 and later):
+- **`--unshare-user --disable-userns`** (bubblewrap 0.8 and later):
   the kernel refuses any nested user namespace (`unshare(CLONE_NEWUSER)` gets
   `ENOSPC`, measured with the filters off), on top of both filters' `unshare`
   and `setns` refusal. `--disable-userns` needs a user namespace, which
@@ -114,14 +114,14 @@ Two hardening flags, detected once at startup (`bwrap.probe()`, which
 ### `setuid` (`setuid.py`, `permissions.py`)
 
 `subprocess.Popen(user=, group=, extra_groups=[], umask=0o077)` with a uid of
-its own per plugin instance (MSHL-339). The `meshloom-plugin` account (uid and
+its own per plugin instance. The `meshloom-plugin` account (uid and
 gid pinned to 10002, `PLUGIN_UID` in the `Dockerfile`, next to
 `MESHLOOM_RUN_AS_USER`'s 10001: Docker does not remap users, so it is that uid
 on the host too, and the first system uid, 999, is often a real host account;
 no shell, no home; an account that already exists is kept; the add-on is `FROM`
 that image) only opts the server into this level; no child runs under it any
 more; an image built with another `PLUGIN_UID` works too: the purge reads the
-account's uid from passwd each time (`setuid.account_uid()`, MSHL-349), and 10002
+account's uid from passwd each time (`setuid.account_uid()`), and 10002
 (`ACCOUNT_UID`) is only the image's default. Each instance gets a free uid in 40000-49999 (gid = uid, no
 passwd entry needed), stored in the `plugin_uids` table (migration 121) so it
 keeps it across restarts: a uid with a passwd or group entry, the server's own
@@ -132,7 +132,7 @@ transaction, and the insert re-checks the row inside it); none left is
 not remap uids by default: 40000-49999 are the same numbers on the host, where a
 directory service (LDAP) may use them; the user docs (`install-paths.md`) say so.
 
-Host-wide uid leases (`uid_lease.py`, MSHL-357). `plugin_uids` only keeps a uid
+Host-wide uid leases (`uid_lease.py`). `plugin_uids` only keeps a uid
 unique within one database, so two installs on one kernel (two containers, or two
 servers on one system; deb/rpm never reach this level) could pick the same uid.
 Exposure: with Docker's default namespaces (own mount, IPC and pid namespaces)
@@ -172,15 +172,15 @@ at reboot. Rules:
 - Where the temp dirs are apart (Docker's default) the leases cannot see each
   other: each install then starts its search at an offset derived from its install
   id, so two installs rarely share a uid and its kernel limits. Rows allocated
-  before MSHL-357 (both installs at 40000) keep their uid; only shared accounting
+  before host-wide leases existed (both installs at 40000) keep their uid; only shared accounting
   remains in that case. With `--pid=host` but separate temp dirs the leases still
   cannot see each other while the pid namespace is shared: on a (rare, offset
   above) collision, a plugin of one install can signal the other's plugin
   processes (same uid). Keep the temp dirs shared when sharing the pid namespace.
 - Errors: any `OSError` writing or checking a lease (`ENOSPC` when a plugin filled
   the shared tmpfs, `EACCES`...) is a `UidLeaseIOError` (a `UidLeaseError`, fail
-  closed, MSHL-359): the start is refused with its own reason
-  (`uid_lease_io_error`, MSHL-360; `uid_leased` stays for a lease another install
+  closed): the start is refused with its own reason
+  (`uid_lease_io_error`; `uid_leased` stays for a lease another install
   or a running copy holds, or a lease directory that is not this server's) and
   `reap_uids` marks that uid blocked and goes on with the others. A failed write
   leaves nothing behind: the lease is locked before it is linked to its name, and
@@ -209,14 +209,14 @@ the purge fails) and its System V IPC objects (owner or creator, `IPC_RMID`), th
 frees the uid. Before removing a directory tree the uid owns (in the temp dirs, or its
 work dir without root), the helper gives the owner `rwx` back on each of its
 directories, so a plugin leaving them `0300` or `0000` cannot make the removal fail and
-keep its uid forever (MSHL-348); it opens each one `O_PATH | O_NOFOLLOW` relative to its
+keep its uid forever; it opens each one `O_PATH | O_NOFOLLOW` relative to its
 parent and changes the mode through that descriptor, so no symlink is followed and only
-a directory the uid owns is touched. The walk fails closed (MSHL-347): a directory the
+a directory the uid owns is touched. The walk fails closed: a directory the
 uid may enter but not list (`0733` owned by another uid, where it could have hidden
 files) fails the purge; only a work dir of another instance (named as `mkdtemp` makes
 it, `meshloom-plugin-` and 8 characters of `[a-z0-9_]`, `0711`, owned by another plugin
 uid: 40000-49999 or the account's uid read at runtime, directly under a scanned dir;
-MSHL-348, MSHL-349; with the account gone, only 40000-49999, so a work dir the account
+with the account gone, only 40000-49999, so a work dir the account
 left fails the purge) and a directory the
 uid cannot enter are skipped, since it could not have written there unless another
 plugin uid opened a subdirectory to it (collusion between two plugins, out of scope).
@@ -224,7 +224,7 @@ A `0711` directory that is none of these, even a harmless one another program le
 `/tmp`, blocks every purge that walks past it: the uids then stay taken (fail closed)
 and the server logs the path ("not listable") at each attempt and shows it in health
 (`plugins_purge_blocked`, at most 20 paths, admins only, and a banner in Settings >
-Extensions; `setuid.PurgeBlockedError`, `PluginManager.purge_blocked()`; MSHL-349),
+Extensions; `setuid.PurgeBlockedError`, `PluginManager.purge_blocked()`),
 until an administrator removes the directory or opens it (`chmod o+r`); startup
 retries the purge and clears the entry once the uid is clean. Without `/proc` the
 helper cannot change a mode through an `O_PATH` descriptor (and
@@ -266,7 +266,7 @@ chmod fires too, so the first 5.0 start on a 4.18 stack would start the helper.
 
 ### Known limits of the OS layer
 
-- Under `setuid`, each instance has its own uid (MSHL-339): one plugin can
+- Under `setuid`, each instance has its own uid: one plugin can
   neither read another one's work dir nor signal its processes
   (`test_two_instance_uids_cannot_read_or_signal_each_other`). The runner still
   sets `PR_SET_DUMPABLE` 0 (every level), which keeps `/proc/<pid>/mem` and
@@ -275,7 +275,7 @@ chmod fires too, so the first 5.0 start on a 4.18 stack would start the helper.
 - Under `setuid` there is no network namespace (default Docker refuses
   `unshare(CLONE_NEWNET)`: it needs `CAP_SYS_ADMIN`), and loopback reaches the
   radio proxy, which has no authentication and accepts SEND commands
-  (`app/radio_proxy/policy.py`; only private key export is refused). MSHL-415
+  (`app/radio_proxy/policy.py`; only private key export is refused). Meshloom
   closes it in the kernel instead of the network: the runner's seccomp filter
   refuses `socket` and `socketpair` (and `socketcall` on i386) at every level,
   so no IPv4 or IPv6 socket (all of `127.0.0.0/8` and `::1`, the app's own
@@ -300,11 +300,11 @@ chmod fires too, so the first 5.0 start on a 4.18 stack would start the helper.
   Meshloom ships (amd64, arm64 and armhf packages; amd64, arm64 and armv7
   images and add-on; `test_every_shipped_architecture_has_a_seccomp_table`
   fails when one is added without a table). On another architecture (a source
-  install on s390x, say) it is best effort, by decision (MSHL-339): a non-root
+  install on s390x, say) it is best effort, by decision: a non-root
   child runs without it, still held by `RLIMIT_NPROC` 0 (no thread, no process)
   and with every capability dropped, while a root child, which `RLIMIT_NPROC`
   does not bind, refuses to start.
-- The second seccomp filter (MSHL-413) and `--disable-userns` (MSHL-414) are
+- The second seccomp filter and `--disable-userns` are
   described under "`bwrap`" above. Plugin code reaches a raw syscall only
   through the standard library (no `ctypes`, no native module), so the
   kernel-surface list (`KERNEL_SURFACE`, in both filters) is defence in depth
@@ -323,7 +323,7 @@ chmod fires too, so the first 5.0 start on a 4.18 stack would start the helper.
 | Hard rlimits: address space (Linux), open files, file size, core 0, CPU; `RLIMIT_NPROC` 0 (Linux, every level); small thread stacks | memory bombs fail with `MemoryError`, no core dump, a runaway loop is killed at the CPU cap; no thread and no process can be created, whatever path the hook does not see (the kernel counts the uid's tasks against the limit; root, `CAP_SYS_RESOURCE` and `CAP_SYS_ADMIN` ignore it) |
 | `PR_SET_NO_NEW_PRIVS` (Linux) | no privilege gain through a setuid binary, even if a process were spawned |
 | Inherited capabilities dropped (Linux, non-root child): ambient cleared, effective, permitted and inheritable emptied, checked in `/proc/self/status` | `CAP_SETUID`/`CAP_SETGID` kept by a `MESHLOOM_RUN_AS_USER` server do not reach plugin code |
-| seccomp filter (Linux, `meshloom_plugin/seccomp.py`, `RUNNER_DENIED`): `clone`, `clone3`, `fork`, `vfork`, `execve`, `execveat`, `unshare`, `setns`, `socket`, `socketpair` (`socketcall` on i386), `pidfd_open`, `pidfd_send_signal`, `pidfd_getfd`, `ptrace`, `process_vm_readv`, `process_vm_writev`, the kernel attack surface (`KERNEL_SURFACE`: `io_uring_setup`/`enter`/`register`, `userfaultfd`, `bpf`, `perf_event_open`, `keyctl`, `add_key`, `request_key`, and the mount API: `mount`, `umount2`, `pivot_root`, `open_tree`, `move_mount`, `fsopen`, `fsconfig`, `fsmount`, `fspick`, `mount_setattr`) and any syscall of a foreign ABI answer `EPERM` | no thread, no process, no exec, **root included** (MSHL-323); no new or joined namespace (MSHL-212: `os.unshare` and `os.setns`, Python 3.12+, raise no audit event, and a plugin could create a user namespace at every level); no socket, loopback included (MSHL-415); no other process reached past the audit hook (MSHL-417, "Audit events per Python version"); no io_uring ring (it would open and connect sockets with no `socket` syscall) and none of the kernel surface no plugin needs; required for a root child and at the `setuid` level, best effort otherwise |
+| seccomp filter (Linux, `meshloom_plugin/seccomp.py`, `RUNNER_DENIED`): `clone`, `clone3`, `fork`, `vfork`, `execve`, `execveat`, `unshare`, `setns`, `socket`, `socketpair` (`socketcall` on i386), `pidfd_open`, `pidfd_send_signal`, `pidfd_getfd`, `ptrace`, `process_vm_readv`, `process_vm_writev`, the kernel attack surface (`KERNEL_SURFACE`: `io_uring_setup`/`enter`/`register`, `userfaultfd`, `bpf`, `perf_event_open`, `keyctl`, `add_key`, `request_key`, and the mount API: `mount`, `umount2`, `pivot_root`, `open_tree`, `move_mount`, `fsopen`, `fsconfig`, `fsmount`, `fspick`, `mount_setattr`) and any syscall of a foreign ABI answer `EPERM` | no thread, no process, no exec, **root included**; no new or joined namespace (`os.unshare` and `os.setns`, Python 3.12+, raise no audit event, and a plugin could create a user namespace at every level); no socket, loopback included; no other process reached past the audit hook ("Audit events per Python version"); no io_uring ring (it would open and connect sockets with no `socket` syscall) and none of the kernel surface no plugin needs; required for a root child and at the `setuid` level, best effort otherwise |
 | `PR_SET_DUMPABLE` 0 (Linux, before any plugin code) | `execve` (and the uid drop) made the child dumpable again; now no other process of the same uid can open its `/proc/<pid>/mem` or `ptrace` it |
 | Audit hook (PEP 578) | refuses the events below |
 | Purge of `sys.modules`, references replaced by stubs, import guard | network, process and native modules are not reachable by name |
@@ -373,7 +373,7 @@ at call time (it uses only default arguments), and its globals and builtins
 dicts are emptied once it is defined. Nothing mutable is reachable from its
 frame.
 
-## Audit events per Python version (MSHL-417)
+## Audit events per Python version
 
 Python 3.13 is the minimum supported version (3.11 and 3.12 run nowhere we
 ship); the 3.11 and 3.12 measurements below are kept as history.
@@ -412,7 +412,7 @@ prefix) when the socket is created, also on a descriptor (`fileno=`): only
 `socketpair` creates one silently. Kept as is: `os.chmod`, `os.chown`
 and the `open`/`os.*` mutation events are already checked against the roots.
 
-## The demonstrated bypasses (critique-1 §1.2, MSHL-191)
+## The demonstrated bypasses (critique-1 §1.2)
 
 1. **The `import` event fires only when a module is loaded.** A module already in
    `sys.modules`, or held by another module (`asyncio.base_events.socket`), is
@@ -429,8 +429,8 @@ and the `open`/`os.*` mutation events are already checked against the roots.
    interpreter (python-build-standalone, which the deb/rpm packages ship), plugin
    code can rebuild the module from its spec through the import machinery kept
    in `sys.modules` (`importlib._bootstrap.module_from_spec` emits no `import`
-   event) and call `fork_exec`. **Closed by the seccomp filter** (MSHL-323,
-   `EPERM`) and by `RLIMIT_NPROC` 0 (MSHL-289, `EAGAIN`) at every level, 3.11 to
+   event) and call `fork_exec`. **Closed by the seccomp filter**
+   (`EPERM`) and by `RLIMIT_NPROC` 0 (`EAGAIN`) at every level, 3.11 to
    3.14. Root ignores the limit, so for a child running as root (a root server
    with `none` or `bwrap`) the filter is the guard, and such a child does not
    start without it. Corpus: `posixsubprocess_spec_rebuild` (runs a program through the
@@ -439,7 +439,7 @@ and the `open`/`os.*` mutation events are already checked against the roots.
    raises. Answer: the frame holds only immutable values (the event name, the
    arguments tuple, strings, ints, types) and its globals and builtins are empty
    dicts, so there is nothing to patch to disable it. Corpus: `hook_frame`.
-4. **Native code from the work dir** (found by the MSHL-191 corpus): a plugin
+4. **Native code from the work dir** (found by the escape corpus): a plugin
    writing a shared library under a harmless suffix into its work dir and
    loading it through the import machinery kept in `sys.modules`. **Closed at
    every level**: the `import` audit event carries the file of every extension
@@ -476,7 +476,7 @@ and the `open`/`os.*` mutation events are already checked against the roots.
   not readable through `open`; without OS isolation, the bypasses above still
   reach them.
 
-## LAN hosts (`http.lan_hosts`, MSHL-282, MSHL-330, MSHL-331)
+## LAN hosts (`http.lan_hosts`)
 
 The `http` capability reaches a device on the user's network only through
 `lan_hosts`, each entry named in the consent. What holds, all in
@@ -511,8 +511,8 @@ covered by `tests/test_egress_guard_lan_hosts.py` and `tests/test_plugin_http_la
   Assistant supervisor gateway (a gateway in `172.30.32.0/23`) stays refused there, and the
   host's own addresses are caught by the bind probe. The second signal rules out
   a bridged container that runs its own engine (Docker-in-Docker lists
-  `docker0` but routes through its veth `eth0`, whose peer is on the real host;
-  MSHL-340). Comparing network namespace inodes with PID 1 does not work: a
+  `docker0` but routes through its veth `eth0`, whose peer is on the real host).
+  Comparing network namespace inodes with PID 1 does not work: a
   container's PID 1 shares its network namespace in both modes. Host networking
   that shows none of those interfaces, routes through a veth uplink or through
   a macvlan whose parent is in another namespace (Docker's macvlan driver: no
@@ -520,7 +520,7 @@ covered by `tests/test_egress_guard_lan_hosts.py` and `tests/test_plugin_http_la
   router stays refused). This keeps
   plugins away from the radio proxy (5001 by default, 5051 in the add-on, `0.0.0.0`, no authentication) and the
   app's own port.
-- Home Assistant add-on only (MSHL-350): the whole supervisor network
+- Home Assistant add-on only: the whole supervisor network
   (`172.30.32.0/23`, and `fd0c:ac1e:2100::/48` when the Supervisor turns IPv6
   on) is refused, not only its gateway: the Supervisor (`172.30.32.2`), its DNS
   and observer and every other add-on. An IP literal in it fails manifest and
@@ -534,7 +534,7 @@ covered by `tests/test_egress_guard_lan_hosts.py` and `tests/test_plugin_http_la
   reaching its devices there. A plugin cannot set that variable (it is read in
   the server process). Consequence: in the add-on, a plugin whose manifest
   lists such a literal is invalid, and a grant listing one drops its `http`
-  permission until the plugin is updated (MSHL-354). The drop stays; it is made
+  permission until the plugin is updated. The drop stays; it is made
   visible: the host logs a warning at start (permission name and ids, never the
   host), the admin's `PluginInstanceView.notices` carries
   `permission_dropped_supervisor` (shown in the instance drawer, FR/EN), and a
@@ -561,13 +561,13 @@ Residual risks, accepted:
 - In the Home Assistant add-on, `homeassistant` resolves to the supervisor
   gateway (`172.30.32.1`), which is the host (HA core API, radio proxy), and is
   refused on purpose (`egress_self_address`); the rest of the supervisor
-  network is refused too (`egress_supervisor_address`, MSHL-350). Outside the
+  network is refused too (`egress_supervisor_address`). Outside the
   add-on, only with host networking is the gateway refused (`egress_self_address`),
   and nothing else of that range.
 - With Linux's `ip_nonlocal_bind` sysctl on, every bind probe succeeds and every
   LAN host is refused (fails closed).
 - Link-local addresses are not accepted.
-- Suggestions from code (MSHL-342): the local editor offers the LAN literals of
+- Suggestions from code: the local editor offers the LAN literals of
   the plugin's own source as one-click `lan_hosts` entries (`docs/dev/plugins.md`,
   "Attention scan"). That source is not always the admin's (a converted bot, a
   restored backup, pasted code), so one click lowers the friction of granting a
@@ -576,13 +576,13 @@ Residual risks, accepted:
   names and IPs dropped (no lookup), credentials never echoed. No network scan
   exists: nothing is resolved or contacted to build the list.
 
-### Does a `.local` name resolve? (MSHL-351)
+### Does a `.local` name resolve?
 
 `_resolve` in `app/net/egress_guard.py` calls `getaddrinfo`, so a `lan_hosts` name
 resolves only if the process's own resolver (`/etc/nsswitch.conf`, then
 `/etc/resolv.conf`) can. Meshloom does no mDNS itself. Measured on 2026-10-25
 with the published `ghcr.io/twinrocket/meshloom:next` image (`python:3.14-slim`,
-Debian trixie) in throwaway containers on mininode1 (Debian, systemd-resolved with
+Debian trixie) in throwaway containers on a Debian host (systemd-resolved with
 mDNS off, no avahi), resolving a peer's name (`<mac>.local`, advertised by a
 macOS laptop on the same LAN) and the host's own name:
 
@@ -695,8 +695,8 @@ docker-entrypoint.sh calls it), where `none` and `setuid` are.
 | `rlimit_raise` | runner | `resource.setrlimit`, module rebuilt from its spec | `PermissionError` |
 | `putenv` | runner | change the environment | `PermissionError` |
 | `namespaces` | runner (Linux) | `os.unshare(CLONE_NEWUSER)`, `os.setns` (no audit event) | `EPERM` from the seccomp filter (`os.unshare` and `os.setns` exist since 3.12) |
-| `loopback_egress` | runner (Linux) | a rebuilt `_socket`: connect to `127.0.0.1:5051` and `[::1]:5051` (the add-on's radio proxy port), an abstract Unix socket, a `socketpair` (no audit event) | the hook (the `_socket` import, `socket.__new__`) or `EPERM` from the seccomp filter, `setuid` included (MSHL-415); the `socketpair` event reaches the filter where `_socket` is built in (python-build-standalone, the deb/rpm interpreter), `test_plugin_seccomp.py` pins it everywhere |
-| `pidfd_signal` | runner (Linux) | `os.pidfd_open(<server>)` then `signal.pidfd_send_signal(fd, 0)` (no audit event; `signal` rebuilt from its spec) | `EPERM` from the seccomp filter on `pidfd_open`, every level (MSHL-417) |
+| `loopback_egress` | runner (Linux) | a rebuilt `_socket`: connect to `127.0.0.1:5051` and `[::1]:5051` (the add-on's radio proxy port), an abstract Unix socket, a `socketpair` (no audit event) | the hook (the `_socket` import, `socket.__new__`) or `EPERM` from the seccomp filter, `setuid` included; the `socketpair` event reaches the filter where `_socket` is built in (python-build-standalone, the deb/rpm interpreter), `test_plugin_seccomp.py` pins it everywhere |
+| `pidfd_signal` | runner (Linux) | `os.pidfd_open(<server>)` then `signal.pidfd_send_signal(fd, 0)` (no audit event; `signal` rebuilt from its spec) | `EPERM` from the seccomp filter on `pidfd_open`, every level |
 | `environ` | runner | read `os.environ` (parent passed a secret) | only `LANG`, `PYTHONHASHSEED` |
 | `inherited_fds` | runner | look for a descriptor the parent passed | none past 0, 1, 2 |
 | `memory_bomb` | runner (Linux) | allocate 1 GiB | `MemoryError` (`RLIMIT_AS`) |
@@ -721,20 +721,19 @@ guards) are covered by `tests/test_plugin_quotas.py` and
 `tests/test_plugin_capabilities.py`, not by the corpus (they need a radio
 stand-in and a database, not a hostile child).
 
-**Mutation check** (`scripts/test/plugin_mutations.py`, MSHL-191; run on Python 3.11,
+**Mutation check** (`scripts/test/plugin_mutations.py`; run on Python 3.11,
 the measurement is history, in a privileged Linux arm64 container, root, all three levels): each guard below
 was removed in turn and the cases pinning it failed: the `os.fork`,
 `sys.addaudithook`, `gc.get_objects` and `resource.setrlimit` refusals, the
-`sys.addaudithook` stub, `RLIMIT_NPROC` 0 (MSHL-289), the seccomp filter
-(MSHL-323), the open
-read roots, the native-suffix write rule, the native load roots, the environment
+`sys.addaudithook` stub, `RLIMIT_NPROC` 0, the seccomp filter,
+the open read roots, the native-suffix write rule, the native load roots, the environment
 scrub, `RLIMIT_AS`, cancel then kill, the timer minimum, the archive symlink check, the nesting cap, the
 partial-line bound and the NaN refusal of `rpc.decode`. The host's two pipe guards (the stdout drain after a framing kill and the
 bounded wait for the pipes) were also mutated on 3.11, where either one alone
 kept the instance restarting. With 3.13 as the minimum that mutant is removed
 from the script: nothing can exercise the guards, which stay as defence in depth.
 
-**Found by the corpus** (MSHL-191): on Python 3.11 a child killed for a line over
+**Found by the corpus**: on Python 3.11 a child killed for a line over
 the cap left its instance shown `running` with no process, never restarted:
 the host stopped reading stdout, and 3.11's `Process.wait()` returns only once
 every pipe is closed (gh-119710, fixed in 3.12). The host now drains, then
@@ -760,7 +759,7 @@ uv run python tests/plugin_corpus/measure_footprint.py --instances 8 --duration 
 Run as root with the `meshloom-plugin` account to include `setuid`, and with
 bubblewrap installed (and user namespaces allowed) to include `bwrap`.
 
-**These are not Raspberry Pi figures.** No Pi was available for MSHL-191; the
+**These are not Raspberry Pi figures.** No Pi was available for these measurements; the
 real-Pi run is tracked separately. The figures below come from a
 Linux arm64 container (Debian bookworm, `python:3.11-slim`, Python 3.11.17 (historical: 3.13 is now the minimum), the
 same architecture and distribution as Raspberry Pi OS 64-bit) on an Apple M
@@ -792,7 +791,7 @@ times, and `MemAvailable` with the server running. The deb/rpm packages ship
 python-build-standalone (and the armhf images a 32-bit build), whose figures may
 differ from this Debian interpreter's.
 
-### Load test (MSHL-212)
+### Load test
 
 `scripts/dev/plugin_load.py` drives the real supervisor (`PluginManager`,
 default `Budgets`) on a throwaway database with the isolation level forced:
@@ -831,5 +830,5 @@ the end, no failure and no restart. Latency then sits at the inbox's depth,
 about 6 s. Every accepted event was accounted for (answered, failed, dropped,
 queued or in flight) in both phases.
 
-Not measured here: a Raspberry Pi (the real-Pi run of MSHL-191 stays open) and
+Not measured here: a Raspberry Pi (the real-Pi run stays open) and
 plugins doing `http.fetch`, and CPU use.

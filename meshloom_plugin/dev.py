@@ -1,4 +1,4 @@
-"""Plugin author tooling: `python -m meshloom_plugin.dev check|run|pack <dir>` (MSHL-178, MSHL-208).
+"""Plugin author tooling: `python -m meshloom_plugin.dev check|run|pack <dir>`.
 
 Runs from a source checkout, next to `app/`, in the server's interpreter. Unlike
 the rest of this package it is not child code (the runner never imports it) and
@@ -390,7 +390,7 @@ def _await_response(
 
 
 def _init_params(manifest: Manifest) -> dict[str, Any]:
-    # Provisional until the supervisor (MSHL-179) fixes the real payload.
+    # Provisional until the supervisor fixes the real payload.
     return {
         "api": manifest.runtime.api,
         "instance_id": "dev-check",

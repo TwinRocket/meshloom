@@ -94,7 +94,7 @@ def _manifest_error(
     exc: PluginValidationError, message: str, default: str = "manifest_invalid"
 ) -> HTTPException:
     """400 ``manifest_invalid`` (``default``); ``lan_host_supervisor`` when a ``lan_hosts``
-    entry is on the Home Assistant supervisor network (add-on only, MSHL-350), so the UI can
+    entry is on the Home Assistant supervisor network (add-on only), so the UI can
     say why."""
     issues = _issues(exc.issues)
     code = (
@@ -716,7 +716,7 @@ async def put_pause(
     return _pause_view()
 
 
-# --- converted bots (MSHL-192) ----------------------------------------------------
+# --- converted bots ----------------------------------------------------
 
 
 class ConvertedBotsAck(BaseModel):
@@ -889,7 +889,7 @@ async def _install_locked(body: InstallRequest, details: dict[str, Any]) -> Plug
         archive_sha256 = prepared.archive_sha256 if body.kind != "bundled" else None
         repository = prepared.repository
     fresh = shared is None
-    # Data an uninstall kept for this plugin and source (MSHL-366): its secrets count as
+    # Data an uninstall kept for this plugin and source: its secrets count as
     # stored, and create() moves them and the KV to the new instance.
     kept = await PluginKeptDataRepository.find(body.plugin_id, body.kind, repository)
     stored = kept.secret_fields & secret_fields(schema) if kept is not None else frozenset()
@@ -1112,7 +1112,7 @@ async def _fetch_code(
 async def update_plugin(
     instance_id: str, body: UpdateRequest, actor: audit.RequestActor = audit.SYSTEM_ACTOR
 ) -> PluginInstanceView:
-    """Update a ``custom`` plugin to a newer release of its source (MSHL-197,
+    """Update a ``custom`` plugin to a newer release of its source (
     ``app/plugins/updates.py``): checked exactly like an install (409 ``store_offline``,
     400 ``archive_mismatch``, 400 ``consent_required`` when ``granted_permissions`` do
     not cover the new manifest, 409 ``incompatible``, 400 ``config_invalid``). The code

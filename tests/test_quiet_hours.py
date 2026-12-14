@@ -1,4 +1,4 @@
-"""Quiet hours (MSHL-124): window math, suppression, bypasses, counters and the digest.
+"""Quiet hours: window math, suppression, bypasses, counters and the digest.
 
 The window and the digest run on a fake wall clock (``Dispatcher(wall_clock=...)``) and a fixed
 host time zone; the dispatcher is driven by hand (``quiet_tick``), never by its 60 s loop.
@@ -215,7 +215,7 @@ async def test_one_update_per_event_and_no_text_stored(test_db):
             await dispatcher.emit(None, payload=_dm(n=n), targets=["email-1"])
     finally:
         await conn.set_trace_callback(None)
-    # The journal rows queue their own 24 h tallies (``stat:`` keys, MSHL-390): not counted here.
+    # The journal rows queue their own 24 h tallies (``stat:`` keys): not counted here.
     state = [s for s in statements if "notification_state" in s and "stat:" not in s]
     assert len(state) == 5 and all(s.startswith("UPDATE") for s in state)
     [(key, value)] = (await _counters(test_db)).items()
@@ -582,7 +582,7 @@ def test_backup_rules_keep_valid_quiet_hours_and_drop_bad():
     assert "quiet_hours" not in dropped and warnings == ["notification_rules_sanitized"]
 
 
-# -- channel_failed is urgent (MSHL-407) ----------------------------------------------
+# -- channel_failed is urgent ----------------------------------------------
 
 
 def _channel_failed() -> dict:

@@ -1,5 +1,5 @@
 # ruff: noqa: F811 (pytest fixtures imported from tests.test_plugins_api)
-"""The global plugin pause (MSHL-216): supervisor, persistence, health, API, audit.
+"""The global plugin pause: supervisor, persistence, health, API, audit.
 
 Real children (the bundled echo plugin) through the fixtures of
 ``tests/test_plugins_api.py``; the pause state of ``app/plugins/pause.py`` is
@@ -159,7 +159,7 @@ async def test_put_is_idempotent_and_audited_once(api, manager):
 
 
 async def test_a_start_in_flight_when_the_pause_lands_does_not_launch(api, manager, monkeypatch):
-    # MSHL-341: start() awaits the repository after its first pause check; a pause set
+    # Start() awaits the repository after its first pause check; a pause set
     # during that await must still win, since pause_all() only stops what is registered.
     created = await install(api, manager)
     iid = created["instance_id"]

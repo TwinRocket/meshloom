@@ -55,7 +55,7 @@ const draftOf = (s: OidcSettings): Draft => ({
 const linkable = (u: AuthUserRow) => u.provider === 'local' && u.role !== 'kiosk' && !u.disabled;
 
 /**
- * Administrator only: sign-in with an OpenID Connect provider the owner brings (MSHL-427,
+ * Administrator only: sign-in with an OpenID Connect provider the owner brings (
  * `/api/auth/oidc/*`). The provider form (the client secret is write-only), a test of the
  * saved provider, the redirect URIs to register there, and the links that let an external
  * identity sign in an existing account.

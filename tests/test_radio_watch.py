@@ -1,4 +1,4 @@
-"""Radio offline / online / app started notifications (MSHL-105), on a fake clock."""
+"""Radio offline / online / app started notifications, on a fake clock."""
 
 from dataclasses import dataclass
 

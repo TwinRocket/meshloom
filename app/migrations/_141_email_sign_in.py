@@ -1,4 +1,4 @@
-"""Migration 141: e-mail second factor and sign-in links (MSHL-426, ``app/auth/email_factor.py``).
+"""Migration 141: e-mail second factor and sign-in links (``app/auth/email_factor.py``).
 
 - ``email_sign_in``: one row (``id = 1``), the notification e-mail channel whose SMTP
   settings send the sign-in mails (Settings → Connection → E-mail sign-in). NULL

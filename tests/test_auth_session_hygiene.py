@@ -1,4 +1,4 @@
-"""Session hygiene (MSHL-57): revocation closes sockets, cap, purge, throttled last-seen."""
+"""Session hygiene: revocation closes sockets, cap, purge, throttled last-seen."""
 
 import asyncio
 import time

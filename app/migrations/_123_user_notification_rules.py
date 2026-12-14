@@ -1,4 +1,4 @@
-"""Migration 123: ``user_notification_rules``, one account's notification choices (MSHL-321).
+"""Migration 123: ``user_notification_rules``, one account's notification choices.
 
 ``app_settings.notification_rules`` stays the instance-wide document: it is now the admin
 defaults every account follows. A row here holds what one account changed for its own Web Push

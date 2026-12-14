@@ -1,4 +1,4 @@
-"""Migration 136: HTTP Basic auth removed, login-free on the LAN off (MSHL-100)."""
+"""Migration 136: HTTP Basic auth removed, login-free on the LAN off."""
 
 import json
 import logging

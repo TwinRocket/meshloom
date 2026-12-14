@@ -1,4 +1,4 @@
-"""Request body limit: no route buffers more than it needs (MSHL-461).
+"""Request body limit: no route buffers more than it needs.
 
 FastAPI reads a JSON body whole before validating it, and the public routes (login,
 setup) do so for anyone who can reach the port. So every request gets a cap:

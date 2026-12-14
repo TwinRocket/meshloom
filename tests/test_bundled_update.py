@@ -1,4 +1,4 @@
-"""Bundled plugins update in place at start (MSHL-337, ``app/plugins/bundled_update.py``)."""
+"""Bundled plugins update in place at start (``app/plugins/bundled_update.py``)."""
 
 import json
 import shutil
@@ -217,7 +217,7 @@ async def test_frozen_and_reinstall_rows_are_left_alone(env):
     assert (await PluginRepository.get(row["instance_id"]))["version"] == "1.0.0"
 
 
-# --- MSHL-345 ----------------------------------------------------------------------
+# --- Changed parameters of a permission ----------------------------------------
 
 READ = {"channels": "public", "direct": True, "outgoing": False}
 
@@ -351,7 +351,7 @@ async def test_failed_restore_keeps_the_old_tree_aside(env, monkeypatch):
     assert kept[0].is_dir()
 
 
-# --- MSHL-347 ----------------------------------------------------------------------
+# --- Swap and restore failures ------------------------------------------------
 
 
 def _bundled() -> installer.BundledPlugin:
@@ -496,7 +496,7 @@ async def test_startup_sweeps_the_staging_directory(env, monkeypatch):
     assert not (manager.plugins_root() / "_staging").exists()
 
 
-# --- the real Auto-responder: the schema that stops prefilling its rules (MSHL-472) ------
+# --- the real Auto-responder: the schema that stops prefilling its rules ------
 
 AUTO_RESPONDER = "meshloom.auto-responder"
 PREFILLED_RULES = ["keyword: hello => Hello {sender}!", "prefix: !ping => Pong!"]

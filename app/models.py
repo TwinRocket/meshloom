@@ -2507,7 +2507,7 @@ class BackupPushSubscription(BaseModel):
     label: str = ""
     language: str = "fr"
     # The owner's username (never the numeric id, which names someone else on another
-    # instance). Absent in files from before MSHL-320: the device goes to the first admin.
+    # instance). Absent in older files: the device goes to the first admin.
     owner: str | None = Field(default=None, max_length=256)
 
 
@@ -2751,7 +2751,7 @@ class BackupInspectResult(BaseModel):
     channels_kept_on_radio: bool = Field(
         default=False,
         description=(
-            "Whether the channels step's slots stay on the radio (MSHL-41): the file's "
+            "Whether the channels step's slots stay on the radio: the file's "
             "keep_channels_on_radio when it carries one (the channels step needs the "
             "Meshloom step, which restores it), else this Meshloom's. False: the next "
             "connect empties the pushed slots"
@@ -3463,7 +3463,7 @@ class ShareStatus(BaseModel):
     )
     community_enabled: bool = Field(
         description=(
-            "Community is on. Sharing needs it (MSHL-445): while it is off, turning sharing "
+            "Community is on. Sharing needs it: while it is off, turning sharing "
             "on answers 409 share_community_off and enabled is false"
         ),
     )

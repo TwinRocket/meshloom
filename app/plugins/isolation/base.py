@@ -42,7 +42,7 @@ class IsolationBackend:
         return self
 
     # Per-instance uid allocation (`per_instance_uid` only; `setuid` holds a host-wide
-    # lease per uid, `uid_lease`, MSHL-357).
+    # lease per uid, `uid_lease`).
 
     def uid_candidates(self) -> Sequence[int]:
         """The uids an instance may get, in the order to try them."""

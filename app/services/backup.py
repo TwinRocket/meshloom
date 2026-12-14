@@ -80,7 +80,7 @@ BACKUP_FORMAT_V2 = "meshloom-backup-v2"
 PRIVATE_KEY_WARNING = (
     "The radio private key is NOT in this file (Meshloom keeps it in memory only). "
     "The full backup in Settings > Database includes it. "
-    # MSHL-133: the HTTP header must stay ASCII.
+    # The HTTP header must stay ASCII.
     "The notification channel and integration secrets in this file are encrypted with "
     "secrets.key (in the data folder, not in this file): copy it with the database, or "
     "type those secrets again. MeshCore channel keys, the push (VAPID) private key and "
@@ -336,10 +336,10 @@ BACKUP_COVERAGE: dict[str, tuple[CoverageDecision, str]] = {
         "verified sign-in addresses name account ids: deleted by an accounts restore, each"
         " account verifies its address again",
     ),
-    # Notification channels (MSHL-108, MSHL-117): the ``notifications`` backup section
+    # Notification channels: the ``notifications`` backup section
     # (services/backup_notifications.py) holds the channels without their secrets and the
     # rules. The SQLite download carries the secrets, encrypted with ``secrets.key`` (not in
-    # the download, MSHL-133); ``notification_destinations`` stays in plain text.
+    # the download); ``notification_destinations`` stays in plain text.
     "app_settings.notification_rules": (
         "included",
         "notifications section (services/backup_notifications.py)",
@@ -1268,7 +1268,7 @@ async def _restore_push(
             auth=sub.auth,
             label=sub.label,
             language=sub.language,
-            # None: keeps the row's owner, else the first admin (the pre-MSHL-320 rule).
+            # None: keeps the row's owner, else the first admin (the rule for older files).
             user_id=owner_ids.get(_owner_key(sub.owner)),
         )
     if not settings_have_push_opt_in:
@@ -1301,7 +1301,7 @@ async def preview_push_owners(
     """The owner each restored push subscription ends up with, in file order: its file
     ``owner`` when an account of that username exists after the restore, else None (the
     first administrator). The accounts after the restore are the file's when its users
-    section would be written, else the current ones (MSHL-328). Read-only."""
+    section would be written, else the current ones. Read-only."""
     from app.services.backup_accounts import USERS_SECTION, restored_username_keys
 
     keys = restored_username_keys(sections.get(USERS_SECTION))
@@ -1316,13 +1316,13 @@ async def preview_push_owners(
 async def restore_push_owners(extra: MeshloomExtra) -> int:
     """Give each restored push subscription back to the account of the same username.
 
-    Runs after the sections (MSHL-320): the accounts restore replaces the users, so an
+    Runs after the sections: the accounts restore replaces the users, so an
     owner that exists only in the file's accounts is found only then. A subscription
     whose owner is absent from the file (older backup) or has no account here keeps
     what the restore gave it (the first administrator). Only when the file's push data
     was restored (``push_restore_applies``). Returns the number of rows reassigned.
 
-    Its own transaction, not the accounts section's (MSHL-328): every state committed in
+    Its own transaction, not the accounts section's: every state committed in
     between is safe. ``restore_users`` already gives each subscription back to the account
     of the same username in its transaction, so a failure here leaves a subscription with
     that account or the first administrator, never a deleted one; and this single UPDATE

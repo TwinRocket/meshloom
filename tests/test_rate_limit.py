@@ -1,4 +1,4 @@
-"""Notification limits (MSHL-125): token buckets, the daily quota, aggregation instead of
+"""Notification limits: token buckets, the daily quota, aggregation instead of
 drops, the global cap and the persisted dedup keys.
 
 Everything runs on a fake clock injected in the dispatcher (``clock``, ``sleep`` and
@@ -545,7 +545,7 @@ async def test_a_channel_edit_changes_its_limits_at_once():
     assert len(transport.singles) == 3
 
 
-# -- follow-ups of the #276 review (MSHL-310) -------------------------------------------
+# -- follow-ups of the #276 review -------------------------------------------
 
 
 @pytest.mark.asyncio

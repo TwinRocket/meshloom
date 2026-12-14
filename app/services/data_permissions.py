@@ -1,4 +1,4 @@
-"""Database file modes on a package install (MSHL-461).
+"""Database file modes on a package install.
 
 ``meshloom.service`` keeps the state directory at ``0750`` and runs with ``UMask=0027``,
 so whatever the server creates stays away from other local accounts. An install from

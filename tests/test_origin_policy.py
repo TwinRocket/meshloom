@@ -1,4 +1,4 @@
-"""One origin policy for CORS and the /api/ws upgrade (MSHL-274).
+"""One origin policy for CORS and the /api/ws upgrade.
 
 The same table of ``Origin`` headers runs through the policy itself, the CORS
 middleware (a preflight) and the WebSocket upgrade, against the same

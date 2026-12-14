@@ -36,7 +36,7 @@ from tests.share_fakes import Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 URL = "https://example.com/some/long/path"
@@ -563,9 +563,9 @@ def test_every_code_is_translated(lang):
     assert set(SHARE_ERRORS) - _INTERNAL_CODES - _UI_PENDING_CODES <= errors
 
 
-# Never reaches the UI: an id collision is retried with a new id and key (MSHL-255).
+# Never reaches the UI: an id collision is retried with a new id and key.
 _INTERNAL_CODES = {"share_id_taken"}
-# Encrypted-share codes (MSHL-255) whose UI strings come with the UI ticket MSHL-256;
+# Encrypted-share codes whose UI strings are not in the UI yet;
 # remove them from here when they land.
 _UI_PENDING_CODES = {"share_mode_not_allowed", "share_radio_key_unavailable", "share_undecryptable"}
 

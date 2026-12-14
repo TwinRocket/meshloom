@@ -1,5 +1,5 @@
 /**
- * Client-side preparation of a photo before `POST /api/share/files` (MSHL-245).
+ * Client-side preparation of a photo before `POST /api/share/files`.
  *
  * The browser decodes the image, scales it so its longest side is at most
  * `MAX_SIDE` and re-encodes it: that is what keeps the upload small on a mobile
@@ -15,7 +15,7 @@
  * Apart from a GIF, the source file itself never leaves, so the removed metadata needs no proof. A
  * re-encode can outgrow a small, well-compressed source (a canvas PNG is plain
  * 32-bit RGBA, without the source's palette): it is then encoded again, at a lower
- * quality or as an optimised PNG, and the smallest try goes (MSHL-474).
+ * quality or as an optimised PNG, and the smallest try goes.
  */
 
 import { loadOptional } from './chunkReload';

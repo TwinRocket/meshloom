@@ -1,4 +1,4 @@
-"""Migration 137: escalating ban durations (MSHL-434)."""
+"""Migration 137: escalating ban durations."""
 
 import aiosqlite
 import pytest

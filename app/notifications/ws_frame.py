@@ -1,4 +1,4 @@
-"""The ``notification_event`` WebSocket frame (MSHL-138), for the Feed.
+"""The ``notification_event`` WebSocket frame, for the Feed.
 
 The dispatcher (``dispatcher.py``) broadcasts one frame per catalogue event that matched
 at least one rule: an enabled channel is left once the rules, the mutes, the block lists
@@ -19,7 +19,7 @@ a ``CHAN`` message is in a Public or ``#`` channel. Who gets the frame is decide
 by ``app/websocket.py``: ``notify.*`` and ``plugin.*`` events reach admins only, and a direct conversation
 (``message.dm``, a ``PRIV`` conversation, a mention on a private-key channel) reaches only
 the sockets with ``read_private`` (never a kiosk). A channel message that names the radio is framed as
-``message.mention`` even when only Web Push gets the mention (MSHL-402), and the dispatcher
+``message.mention`` even when only Web Push gets the mention, and the dispatcher
 frames one message once (``message.*`` frames are deduplicated on ``(event, dedup_key)``
 over a bounded window, so a mention split across channels gives one frame). Every other
 event is framed each time it is routed, re-fires included: a consumer dedups by its own

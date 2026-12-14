@@ -1,4 +1,4 @@
-"""The 4.18.x media as transports, until their native transports land (MSHL-110).
+"""The 4.18.x media as transports, until their native transports land.
 
 ``legacy:email``, ``legacy:webhook`` and ``legacy:apprise`` still read their
 destination from ``app_settings.notification_destinations`` at send time, through

@@ -47,7 +47,7 @@ def cleanup_expired_acks() -> None:
 async def _observe_unstored_dm(contact: Contact | None, payload: dict, received_at: int) -> None:
     """A DM that is decoded but never stored (a repeater's reply, a CLI response) is still a
     sighting of a watched node, counted once per (sender, timestamp, text) across both ingest
-    paths (MSHL-408). A prefix-only sender has no full key and cannot be watched."""
+    paths. A prefix-only sender has no full key and cannot be watched."""
     if contact is None:
         return
     from app.notifications.watched_nodes import claim_unstored_dm, observe_sighting
@@ -89,7 +89,7 @@ async def on_contact_message(event: "Event") -> None:
     txt_type = payload.get("txt_type", 0)
     if txt_type == 1:
         logger.debug("Skipping CLI response from %s (txt_type=1)", payload.get("pubkey_prefix"))
-        # Not stored, but the node was heard (MSHL-408). Only a known contact can be watched.
+        # Not stored, but the node was heard. Only a known contact can be watched.
         prefix = payload.get("public_key") or payload.get("pubkey_prefix", "")
         if prefix:
             try:
@@ -168,7 +168,7 @@ async def on_contact_message(event: "Event") -> None:
         "DM from %s handled by event handler (fallback path)", context.conversation_key[:12]
     )
 
-    # Counted as a sighting like on the packet-processor path (MSHL-401). Only reached when this
+    # Counted as a sighting like on the packet-processor path. Only reached when this
     # path stored the message, so one DM never counts twice. A prefix-only sender has no full
     # key and cannot be watched.
     if context.contact is not None:

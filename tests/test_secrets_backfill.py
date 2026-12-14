@@ -1,4 +1,4 @@
-"""Startup backfill (MSHL-133): secrets left plain because migration 129 ran without a
+"""Startup backfill: secrets left plain because migration 129 ran without a
 key are encrypted at the next start that has one."""
 
 import json

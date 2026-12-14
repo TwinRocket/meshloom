@@ -1,6 +1,6 @@
 """Web Push subscription management endpoints.
 
-A subscription belongs to the account that subscribed it (MSHL-290, migration 118). Every
+A subscription belongs to the account that subscribed it (migration 118). Every
 account holding ``send`` lists, renames, tests and deletes its own devices only; another
 account's device answers 404, as if it did not exist. An administrator also lists every
 device (``GET /push/subscriptions?scope=all``, with the owner's username and the endpoint
@@ -356,7 +356,7 @@ async def test_push(subscription_id: str, request: Request) -> dict:
         raise HTTPException(status_code=422, detail=_coded("push_delivery_failed")) from None
 
 
-# ── My notification rules (MSHL-321, 362, 363) ───────────────────────────
+# ── My notification rules (362, 363) ───────────────────────────
 #
 # The admin defaults are ``/api/notifications/rules``. These routes are the caller's own
 # choices for its own devices (``app/notifications/user_rules.py``): per event, and per contact
@@ -531,8 +531,8 @@ async def resume_my_notifications(request: Request) -> dict:
 
 # ── Preferences (deprecated shims) ───────────────────────────────────────
 #
-# Removed in 5.2.0 (MSHL-111): the data is read and written through
-# /api/notifications/rules now. Until the producers read the rules (MSHL-112) these
+# Removed in 5.2.0: the data is read and written through
+# /api/notifications/rules now. Until the producers read the rules these
 # routes keep writing the 4.18.x columns that still drive delivery, and the repository
 # mirrors every write into the rules and the ``legacy:*`` channels
 # (``app/notifications/legacy_sync.py``). Channels other than ``builtin:push`` and the

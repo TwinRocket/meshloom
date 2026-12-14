@@ -2,7 +2,7 @@
 
 The fixture records what every transport renders for each existing
 notification event, in both languages, so the renderer can move without a
-change of output. It was generated from the pre-refactor code (MSHL-107);
+change of output. It was generated from the pre-refactor code;
 ``tests/test_notifications_golden.py`` imports ``build_golden`` and compares.
 Do not regenerate it to make a test pass: a diff is a behaviour change.
 

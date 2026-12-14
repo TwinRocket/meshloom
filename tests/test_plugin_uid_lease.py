@@ -1,4 +1,4 @@
-"""Host-wide leases of the per-instance uids at the `setuid` level (MSHL-357).
+"""Host-wide leases of the per-instance uids at the `setuid` level.
 
 Two Meshloom installs on one kernel share the uid space: each install's leases
 live in the shared temp dirs (here tmp dirs standing in for them), so another
@@ -115,7 +115,7 @@ def _no_space(monkeypatch, *names: str) -> None:
 
 
 def test_a_lease_that_cannot_be_written_fails_closed(domains, monkeypatch):
-    """MSHL-359: ENOSPC (or EACCES...) on a lease is a `UidLeaseError`, never a bare
+    """ENOSPC (or EACCES...) on a lease is a `UidLeaseError`, never a bare
     `OSError`; the leases already written for that uid are rolled back."""
     a = _leases(A, domains)
     create = UidLeases._create
@@ -145,7 +145,7 @@ def _lease_dir_entries(domains: list[Path]) -> list[str]:
 
 
 def test_a_lease_whose_temp_file_cannot_be_removed_leaves_nothing(domains, monkeypatch):
-    """MSHL-360 (a): the lease was linked, then removing its temp file failed. The
+    """The lease was linked, then removing its temp file failed. The
     call fails closed (I/O error) and removes the lease it linked, so the uid is
     not kept from other installs until a restart."""
     a = _leases(A, domains)
@@ -170,7 +170,7 @@ def test_a_lease_whose_temp_file_cannot_be_removed_leaves_nothing(domains, monke
 
 
 def test_a_lease_just_created_is_held_without_opening_it_again(domains, monkeypatch):
-    """MSHL-360 (a): the descriptor limit reached right after the link (EMFILE)
+    """The descriptor limit reached right after the link (EMFILE)
     cannot orphan the lease: the lease is locked through the temp file's own
     descriptor before it gets its name, and never opened again."""
     a = _leases(A, domains)
@@ -399,21 +399,21 @@ async def test_startup_takes_back_the_leases_of_kept_uids(test_db, leasing_setui
 async def test_a_full_temp_dir_refuses_the_start_cleanly(
     test_db, leasing_setuid, monkeypatch, tmp_path
 ):
-    """MSHL-359: ENOSPC on the lease makes the start fail with a host error (no
+    """ENOSPC on the lease makes the start fail with a host error (no
     bare `OSError`), and no uid row is left behind."""
     _no_space(monkeypatch)
     manager = PluginManager(plugins_root=tmp_path / "plugins")
     a = await _instance("a")
     with pytest.raises(PluginHostError) as exc:
         await manager._instance_backend(a)
-    assert exc.value.code == "uid_lease_io_error"  # MSHL-360: not another install's
+    assert exc.value.code == "uid_lease_io_error"  # Not another install's
     assert await PluginUidRepository.all() == {}
 
 
 async def test_startup_goes_on_past_a_lease_it_cannot_write(
     test_db, leasing_setuid, monkeypatch, tmp_path
 ):
-    """MSHL-359: one kept uid whose lease cannot be written (ENOSPC) is blocked and
+    """One kept uid whose lease cannot be written (ENOSPC) is blocked and
     named in health; the other uids are still leased and checked."""
     mine, other = leasing_setuid
     manager = PluginManager(plugins_root=tmp_path / "plugins")
@@ -437,7 +437,7 @@ async def test_startup_goes_on_past_a_lease_it_cannot_write(
 async def test_a_pick_lost_to_the_same_instance_gives_its_lease_back(
     test_db, leasing_setuid, monkeypatch, tmp_path
 ):
-    """MSHL-359: two concurrent first starts of one instance: the lease of the pick
+    """Two concurrent first starts of one instance: the lease of the pick
     that lost the race is removed, so no other install is kept from that uid."""
     import asyncio
 
@@ -486,7 +486,7 @@ def _failing_tx(monkeypatch, failures: int | None) -> list[int]:
 async def test_a_failed_allocation_gives_its_lease_back(
     test_db, leasing_setuid, monkeypatch, tmp_path
 ):
-    """MSHL-360 (b): the pick took its lease, then the transaction storing it
+    """The pick took its lease, then the transaction storing it
     failed: no row holds the uid, so its lease goes and another install may take it."""
     mine, other = leasing_setuid
     manager = PluginManager(plugins_root=tmp_path / "plugins")
@@ -504,7 +504,7 @@ async def test_a_failed_allocation_gives_its_lease_back(
 async def test_a_failed_allocation_keeps_the_lease_when_unsure(
     test_db, leasing_setuid, monkeypatch, tmp_path
 ):
-    """MSHL-360 (b), fail closed: the database still fails when the lease would be
+    """Fail closed: the database still fails when the lease would be
     given back, so it stays (no row is known not to hold the uid)."""
     mine, other = leasing_setuid
     manager = PluginManager(plugins_root=tmp_path / "plugins")
@@ -519,7 +519,7 @@ async def test_a_failed_allocation_keeps_the_lease_when_unsure(
 async def test_a_failed_allocation_never_frees_a_uid_another_row_holds(
     test_db, leasing_setuid, monkeypatch, tmp_path
 ):
-    """MSHL-360 (b): a concurrent allocation stored the same pick for another
+    """A concurrent allocation stored the same pick for another
     instance before this one failed: the lease is that row's and stays."""
     mine, other = leasing_setuid
     manager = PluginManager(plugins_root=tmp_path / "plugins")

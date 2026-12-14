@@ -1,5 +1,5 @@
 """The dispatcher's limits: token buckets, the daily quota, the global cap and the
-persisted dedup keys (MSHL-125).
+persisted dedup keys.
 
 Everything here is in process memory (one Meshloom process owns the radio and the
 database); only the dedup keys and the daily count survive a restart, through

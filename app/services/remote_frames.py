@@ -1,5 +1,5 @@
-"""Meshloom Remote relay frame codec, protocol v1 (meshloom-community
-``docs/contracts/remote-relay.md``, "Frames"; vectors copied in
+"""Meshloom Remote relay frame codec, protocol v1 (Remote relay
+part of the Community API contract, "Frames"; vectors copied in
 ``tests/fixtures/remote_frames_vectors.json``).
 
 Pure functions, stdlib only. A WebSocket binary message carries one or more frames,

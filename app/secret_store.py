@@ -1,6 +1,6 @@
 """Secrets at rest: one key file and AES-256-GCM for the third-party service secrets.
 
-Scope (MSHL-133): the write-only fields of the notification channels
+Scope: the write-only fields of the notification channels
 (``notification_channels.secrets``) and of the fanout configs (the keys of
 ``secret_fields.FANOUT_SECRET_KEYS`` inside ``fanout_configs.config``). The radio
 private key is not in the database at all; MeshCore channel keys, the VAPID
@@ -191,7 +191,7 @@ def probe_available() -> bool:
 
     Answers whether ``available()`` would succeed, without creating ``secrets.key``,
     its folder or a moved-aside copy, without changing the file mode and without
-    loading the key into memory (MSHL-405). Never logs. It mirrors ``_load``: a
+    loading the key into memory. Never logs. It mirrors ``_load``: a
     loaded key, a readable regular file of the right size, a readable file of the
     wrong size in a writable folder (moved aside, a new key made), or no file in a
     folder that can be made and written. The answer is a best effort (permission

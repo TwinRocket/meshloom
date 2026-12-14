@@ -3,7 +3,7 @@
     "access": {
       "pairing": {
         "title": "Appairer un appareil",
-        "help": "Appairez une application mobile comme meshenger en scannant un QR code. Le code ne sert qu'une fois et expire vite.",
+        "help": "Appairez une application mobile en scannant un QR code. Le code ne sert qu'une fois et expire vite.",
         "ingressNotice": "L'appareil ne peut pas s'appairer à travers Home Assistant : il joindra Meshloom à l'adresse du QR code.",
         "none": "Aucun code d'appairage en attente.",
         "add": "Appairer un appareil",
@@ -18,7 +18,7 @@
         "lifetimeMinutes_other": "{{count}} minutes",
         "create": "Afficher le QR code",
         "qrTitle": "Scanner pour appairer « {{label}} »",
-        "qrHelp": "Scannez ce QR code avec meshenger sur l'appareil. Il ne sera plus affiché.",
+        "qrHelp": "Scannez ce QR code avec l'application mobile sur l'appareil. Il ne sera plus affiché.",
         "secretWarning": "Ce QR code vaut un mot de passe : ne le partagez pas, et ne le scannez qu'avec votre propre appareil.",
         "qrAlt": "QR code pour appairer un appareil à Meshloom",
         "countdown": "Expire dans {{time}}",

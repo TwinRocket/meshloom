@@ -2,9 +2,9 @@
  * Shared golden vectors for the hashtag key and channel-hash byte (issue #51).
  *
  * Provenance: tests/fixtures/community_golden_vectors.json at the repo root is a
- * byte-for-byte copy of TwinRocket/meshloom-community
- * docs/contracts/vectors/golden.json on main (commit 18b046a, vectors version 1),
- * sha256 8e777e64aee4e5e250057419c0c4184537d04321de7d1b0e4408a90521279cbb.
+ * copy of the golden vectors of the Community API contract (vectors version 1),
+ * identical but for its `$comment`, sha256
+ * 7d7f86038635c23fba2c7848229729b830068b3d4270afbeab9f0cdc091fc2c8.
  * Never edit the copy to make a test pass: a failure is a divergence to report.
  *
  * The frontend has no packet-hash implementation (it shows the backend's
@@ -27,7 +27,7 @@ const VECTORS_PATH = join(
   'fixtures',
   'community_golden_vectors.json'
 );
-const VECTORS_SHA256 = '8e777e64aee4e5e250057419c0c4184537d04321de7d1b0e4408a90521279cbb';
+const VECTORS_SHA256 = '7d7f86038635c23fba2c7848229729b830068b3d4270afbeab9f0cdc091fc2c8';
 
 interface HashtagCase {
   id: string;

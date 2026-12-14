@@ -67,14 +67,14 @@ and the OpenAPI page (`/docs`), not a table here.
   credential check calls `log_auth_failure()` with a route and reason from
   `ROUTE_REASONS`, never a clear-text name; ingress never writes it. Through the
   relay the line is always `proxied=0` and `ip` is the frame's client only when it
-  is public (else `-`, nothing banned, MSHL-431).
+  is public (else `-`, nothing banned).
 - "Local client address" has one definition, `app/net/local_address.py`
   (`is_local`, `is_public`, `parse_address`, `network_is_local`; RFC 1918, loopback,
   link-local, ULA, CGNAT; documentation and reserved ranges are public): the login
   delays' `client_is_public`, the exposed first run and the trusted-network gate ask
   `is_local`; `AUTH_FAIL` `proxied` and the ban's exclusions ask `is_ban_exempt`
   (the same without `TAILNET_NETWORKS`, `100.64.0.0/10` and
-  `fd7a:115c:a1e0::/48`: a tailnet address is bannable, MSHL-434). Never `is_private`/`is_global`.
+  `fd7a:115c:a1e0::/48`: a tailnet address is bannable). Never `is_private`/`is_global`.
   `ratelimit.is_trusted_proxy(peer, proxies)` is the one "peer is a declared proxy" test.
 - `auth/totp.py` is the TOTP second factor (pyotp; replay refused through
   `users.totp_last_counter`; argon2id recovery codes, single use; in-memory pending
@@ -91,7 +91,7 @@ and the OpenAPI page (`/docs`), not a table here.
   conditionally. Routes `routers/auth_webauthn.py`; a passkey is also a second factor
   at `POST /api/auth/login/2fa` when TOTP is on. Details: `docs/dev/auth.md`, "Passkeys".
 - `auth/oidc.py` is sign-in with one OpenID Connect provider the admin configures in the UI
-  (MSHL-427; never an environment variable), on **joserfc** (its only dependency is
+  (never an environment variable), on **joserfc** (its only dependency is
   `cryptography`, already there; a pure-Python wheel, so nothing to build on armv7). Code flow
   with PKCE S256, state and nonce in memory bound to a cookie and the client; ID token
   verified with asymmetric algorithms only, exact `iss`, `aud`/`azp`, `exp`/`iat`, `nonce`;
@@ -102,7 +102,7 @@ and the OpenAPI page (`/docs`), not a table here.
   `repository/oidc.py`. Details: `docs/dev/auth.md`, "OpenID Connect".
 - `auth/email_factor.py` is the e-mail code (a second factor after the password: 6 digits,
   10 minutes, single use, five tries) and sign-in links (in place of the password: 15
-  minutes, single use, `#magic_link=` fragment), both opt-in per account (MSHL-426). No SMTP
+  minutes, single use, `#magic_link=` fragment), both opt-in per account. No SMTP
   of its own: the admin picks one native e-mail notification channel (`email_sign_in`) and
   `deliver()` sends through `notifications/transports/email.send_message(to=...)`; without
   a usable channel both answer 503 `auth_email_unavailable`. Codes, links and send counters
@@ -110,7 +110,7 @@ and the OpenAPI page (`/docs`), not a table here.
   `email_code`); OpenID Connect never asks for it. Routes `routers/auth_email.py` (included
   by `main.py`), storage `repository/email_factor.py`. Details: `docs/dev/auth.md`, "E-mail
   code and sign-in links".
-- `auth/pairing.py` is device pairing (MSHL-71; contract `docs/dev/device-pairing.md`):
+- `auth/pairing.py` is device pairing (contract `docs/dev/device-pairing.md`):
   an `admin` session creates a single-use `mlp_` code (SHA-256 at rest, at most
   10 minutes) whose QR payload carries the public, Remote and LAN addresses (the creator's
   address only when it is a private, link-local, ULA or `.local`/`.lan`/`.home.arpa` one:
@@ -131,11 +131,11 @@ and the OpenAPI page (`/docs`), not a table here.
   `auth_host_guard_would_lock_out` when the result would reject the current request).
   Both modes record the refused names; `meshloom-admin host-guard-observe` is the
   recovery path that needs no UI. Declaring the first public address switches the
-  mode to `enforce` (MSHL-437; not when the same PATCH sets the mode or enforcing
+  mode to `enforce` (not when the same PATCH sets the mode or enforcing
   would reject the current request; audited with `details.automatic`); without a
   public address the mode stays `observe`.
 - `middleware/https_required.py` (`HttpsRequiredMiddleware`, between the proxy-headers
-  middleware and the Host guard, MSHL-437): once a public address is declared, a
+  middleware and the Host guard): once a public address is declared, a
   plain `http`/`ws` request from a non-local client (`ip_ban.is_local` on the rewritten
   client) answers 403 `auth_https_required` (WebSocket: 1008), with a rate-limited
   warning. Relay, ingress and local clients pass; nothing is checked without a public
@@ -145,7 +145,7 @@ and the OpenAPI page (`/docs`), not a table here.
 - `middleware/security_headers.py` (`SecurityHeadersMiddleware`, inside the proxy-headers
   middleware): HSTS only over direct https (never ingress or relay: the relay owns it), `no-store` on
   `/api/auth`, `/api/remote` and the secret-carrying routes, `Permissions-Policy` (`docs/dev/auth.md`).
-- `middleware/body_limit.py` (`BodyLimitMiddleware`, just outside the auth gate, MSHL-461):
+- `middleware/body_limit.py` (`BodyLimitMiddleware`, just outside the auth gate):
   1 MiB per request by default, on `Content-Length` before reading and counted for a
   chunked body; 413 `request_too_large` with `Connection: close`. `SELF_LIMITED_ROUTES`
   (backup inspect and restore, share uploads) read in chunks and refuse with their own
@@ -164,8 +164,8 @@ and the OpenAPI page (`/docs`), not a table here.
   everything else (`client_ip()`, `request_is_secure()`, audit, sessions) reads
   the scope. `peer_address(scope)` keeps the TCP peer (the ingress check uses it).
   It also holds `auth_settings.addresses_identify_clients` in memory
-  (`addresses_identify_clients()`, read live by the login limiter, MSHL-424).
-  The built-in IP ban (`app/auth/ip_ban.py`, MSHL-422) is fed only by `fail_log`
+  (`addresses_identify_clients()`, read live by the login limiter).
+  The built-in IP ban (`app/auth/ip_ban.py`) is fed only by `fail_log`
   (same events and address as `AUTH_FAIL`, `proxied=0` and not ban-exempt only) and
   checked first in `AuthMiddleware`; thresholds are `auth_settings` columns
   (`apply()` on load and on `PATCH /auth/settings`), never env vars. `meshloom-admin`
@@ -173,7 +173,7 @@ and the OpenAPI page (`/docs`), not a table here.
   (a whitelisted address is cached 10 s) and treats the host's on-link global
   IPv6 prefixes (`/proc/net/if_inet6` /64 to /128, `/proc/net/ipv6_route` on-link
   routes, both failing safe) as local for the ban only. A repeat ban within 7 days
-  doubles, capped by `ip_ban_max_duration_minutes` (`ip_bans.strikes`, MSHL-434;
+  doubles, capped by `ip_ban_max_duration_minutes` (`ip_bans.strikes`;
   `docs/dev/auth.md`, "IP ban").
   **Launchers rule:** every uvicorn command line (the four launchers, the
   snake-oil compose, every documented command) carries `--no-proxy-headers`, so
@@ -185,7 +185,7 @@ and the OpenAPI page (`/docs`), not a table here.
   repeater and room routers.
 - `push/` is Web Push, separate from the fanout bus (`fanout/`, see `fanout/AGENTS.md`).
 - `app/data/iata_airports.json` is generated by `scripts/data/refresh_iata_airports.py`
-  from meshloom-community's snapshot: regenerate it, never edit it by hand.
+  from the Community airport snapshot: regenerate it, never edit it by hand.
 - `services/test_channel.py` (`#meshloom-testing`, radio self-test and
   `POST /tools/mesh-test`) stores no channel and no message.
 - `plugins/` is the plugin package format: manifest model, permission registry, config
@@ -194,14 +194,14 @@ and the OpenAPI page (`/docs`), not a table here.
   lists are `meshloom_plugin/policy.py`'s). The data model is `repository/plugins.py`
   (instances, KV, write-only secrets: only `config_for_init()` returns a secret in
   clear). Change the contract only through `scripts/build/export_plugin_contract.py`.
-  `plugins/bundled_update.py` (MSHL-337) updates the installed bundled instances in place
+  `plugins/bundled_update.py` updates the installed bundled instances in place
   at start, from `lifecycle.start()` before any child: newer packaged version only, config
   and data kept, added or changed permissions and a widened privacy declaration hold the
   instance (`review_permissions`), the rows of a plugin are written in one transaction
   (the old tree goes back if that fails; if that fails too, `PluginManager.code_matches`
   refuses to start the instance with `plugin_code_mismatch` until a later start writes
   the rows), a failure is logged and keeps the old version, nothing under the host lock.
-  `plugins/updates.py` (MSHL-197) updates installed `custom` instances from the release
+  `plugins/updates.py` updates installed `custom` instances from the release
   their repository's refresh cached: `available_updates()` (`GET /api/store/updates`,
   no egress), `update_plugin()` (`POST /api/plugins/{id}/update`: the install pipeline,
   every instance of the plugin together, config/secrets/KV kept, new permissions hold
@@ -215,13 +215,13 @@ and the OpenAPI page (`/docs`), not a table here.
   `needs_attention` when its kept attention is a hold).
   `installer.sweep_staging()` clears `<data>/plugins/_staging` leftovers at start, before
   the update, without following symlinks. `plugins/installer.py` is also the generic
-  install pipeline (MSHL-195: sources, fail-closed download gate, egress-guarded streaming
+  install pipeline (sources, fail-closed download gate, egress-guarded streaming
   download, size and sha256 checks before extraction, manifest equal to the source's entry,
   atomic move; `docs/dev/plugins.md`, "Installing").
   `plugins/launch.py` builds the launch contract of the plugin child, which runs
   the top-level package `meshloom_plugin/` (standard library only, next to `app/`;
   `docs/dev/plugins.md`, "Runner", and `docs/dev/plugins-security.md`).
-  `plugins/isolation/` is the OS boundary around each child (MSHL-180): one
+  `plugins/isolation/` is the OS boundary around each child: one
   backend per process, detected once and logged (`selection.py`: `setuid` as root
   with the `meshloom-plugin` account, or not root but holding `CAP_SETUID` and
   `CAP_SETGID` (docker-entrypoint.sh keeps exactly those two ambient under
@@ -233,14 +233,14 @@ and the OpenAPI page (`/docs`), not a table here.
   `plugins_disabled_source: "isolation"`). The account (uid/gid 10002 in the image) only opts into `setuid`: each instance runs under
   its own uid from 40000-49999 (`setuid.INSTANCE_UIDS`, table `plugin_uids`,
   `PluginUidRepository`; `PluginManager` allocates at start, purges and frees it
-  on delete, `reap_uids()` at startup; MSHL-339; the purge fails closed on a directory
-  the uid may enter but not list, then `owns_something` re-checks; MSHL-347; it restores owner
+  on delete, `reap_uids()` at startup; the purge fails closed on a directory
+  the uid may enter but not list, then `owns_something` re-checks; it restores owner
   rwx on the uid's own dirs before removing them and skips only `0711` work dirs of other plugin
-  uids, the account's uid read from passwd at runtime; MSHL-348/349; the dirs that block a
+  uids, the account's uid read from passwd at runtime; the dirs that block a
 purge go to health `plugins_purge_blocked`, admins only; host-wide leases in
-  `uid_lease.py`, MSHL-357: allocation, purge and startup take the uid's lease in each
+  `uid_lease.py`: allocation, purge and startup take the uid's lease in each
   shared temp dir, another install's lease skips the uid or blocks its purge, start
-  refused `uid_leased`, or `uid_lease_io_error` when the lease cannot be written (MSHL-360);
+  refused `uid_leased`, or `uid_lease_io_error` when the lease cannot be written;
   see docs/dev/plugins-security.md). bwrap binds only `<app_root>/meshloom_plugin`, never the app root (the
   source and Docker data dirs live under it). The child's own kernel guards
   (dropped capabilities, a seccomp filter refusing clone/fork/exec, unshare/setns, sockets,
@@ -261,7 +261,7 @@ purge go to health `plugins_purge_blocked`, admins only; host-wide leases in
   may ask and read is `plugins/capabilities/` (one module per capability, every
   method checked against the instance's effective permissions before any side
   effect, typed refusals; `notifications.send` goes through the notification dispatcher as
-  `plugin.notification`, MSHL-213) and `plugins/quotas.py` (per-instance send quotas in
+  `plugin.notification`) and `plugins/quotas.py` (per-instance send quotas in
   `plugin_send_quota`, the host-side send guards in `plugin_send_guard` and
   `plugin_send_limits` (`send_guard`), and `send_spacer`, the 2 s spacing of every automatic
   send); `docs/dev/plugins.md`, "Capabilities". Host lock:
@@ -301,7 +301,7 @@ purge go to health `plugins_purge_blocked`, admins only; host-wide leases in
   and no `owner`. `mint_share_jwt(binding, *, account_id=None)` is the share wrapper:
   `aud` `meshloom-share`, 110 s (the links-files contract allows 120), `jti`, `bh` =
   sha256 hex of the binding string, and `acct` when `account_id` is given. One token
-  per request, never cached. `share_account_id(user_id)` is that `acct` (MSHL-445):
+  per request, never cached. `share_account_id(user_id)` is that `acct`:
   HMAC-SHA256 of the local user id under a subkey of the share seed
   (`HMAC(seed, "meshloom/links-acct/v1")`), cut to 16 bytes, base64url (22
   characters, inside the contract's `[A-Za-z0-9_-]{1,64}`). Stable while the Links key
@@ -324,8 +324,8 @@ purge go to health `plugins_purge_blocked`, admins only; host-wide leases in
 
 ## Meshloom Remote (`services/remote.py`, `services/remote_passes.py`, `routers/remote.py`)
 
-Contracts: `meshloom-community/docs/contracts/remote-registration.md` and
-`remote-relay.md` (vectors copied in `tests/fixtures/remote_frames_vectors.json`).
+Contracts: the Remote registration and Remote relay parts of the Community API contract
+(vectors copied in `tests/fixtures/remote_frames_vectors.json`).
 Design and flows: `docs/dev/remote.md`.
 
 - **Opt-in and egress.** `remote_state.enabled` (off). Nothing leaves towards
@@ -337,7 +337,7 @@ Design and flows: `docs/dev/remote.md`.
   relay socket (`services/remote_relay.py`) connects only while Remote is on,
   Community is on and Remote is registered, to `wss://<RELAY_HOST>/v1/connect` only,
   without a system proxy.
-- **Community required** (MSHL-445). Remote runs on TwinRocket infrastructure: with
+- **Community required**. Remote runs on TwinRocket infrastructure: with
   Community off (`remote.community_on()`), `enable()` and every registry call answer 409
   `remote_community_off`, and the relay link stays down (`link_status` `community_off`).
   Turning Community off pauses an enabled Remote (state and devices kept, socket closed,
@@ -345,11 +345,11 @@ Design and flows: `docs/dev/remote.md`.
   turning it on resumes it. `GET /api/remote` reports `community_enabled`. Tests:
   `tests/test_community_required.py`, `TestRemoteNeedsCommunity` in
   `tests/test_community_off_no_egress.py`; `docs/dev/remote.md`, "Opt-in and egress".
-- **Attestation** (MSHL-445). `POST /v1/instances` carries `X-Meshloom-Attestation`,
+- **Attestation**. `POST /v1/instances` carries `X-Meshloom-Attestation`,
   the Community attestation of the Remote key (`services/community_attestation.py`,
   audience `remote`), on every registration (enable, rotate, re-registration after a
-  close `4003`). Without one it is still sent (the relay's grace for keys registered
-  before 2026-11-10); a relay that wants one gets the Community reason as the error
+  close `4003`). Without one it is still sent (the relay may accept it or refuse it);
+  a relay that wants one gets the Community reason as the error
   (`remote_radio_not_heard`, `remote_community_opted_out`, `remote_community_banned`,
   `remote_attestation_unavailable`), stored in `last_error` and translated in the UI. A
   refused one (`attestation_*`) is renewed once and the registration retried once, then,
@@ -377,8 +377,8 @@ Design and flows: `docs/dev/remote.md`.
   reaches the app. `via = relay` is set nowhere else; the auth gate, trusted networks,
   ingress, host guard and HSTS read it. Close codes, credits and batching:
   `docs/dev/remote.md`, "Relay client".
-- **Custom domain test.** `remote.check_custom_domain` (`POST /api/remote/domain/test`,
-  MSHL-428) sends one GET per scheme to the user's own domain, as a user-chosen destination
+- **Custom domain test.** `remote.check_custom_domain` (`POST /api/remote/domain/test`)
+  sends one GET per scheme to the user's own domain, as a user-chosen destination
   through the egress guard (private addresses refused), no redirect followed, and compares the
   `Location` host with the registered hostname. It needs Remote on and registered, and never
   reaches the relay (`docs/dev/remote.md`, "Custom domain test").
@@ -391,9 +391,9 @@ Design and flows: `docs/dev/remote.md`.
 
 ## Share service client (`services/share.py`)
 
-Contract: `meshloom-community/docs/contracts/links-files.md`. A distinct opt-in
+Contract: the links and files part of the Community API contract. A distinct opt-in
 from Community, with its own hosts and switch, never an exception to the
-Community guard, and it needs Community on (MSHL-445).
+Community guard, and it needs Community on.
 
 - **Community required.** `share_is_effective(settings, community_on=...)` is also false
   while Community is off (`share.community_on()`, the stored opt-in), so
@@ -410,7 +410,7 @@ Community guard, and it needs Community on (MSHL-445).
   recognised host, current and former; `is_share_host()`) are module constants
   read at call time; tests monkeypatch them. No environment variable.
 - **Opt-in.** `share_egress_state()` is None unless `app_settings.share_enabled` and
-  `app_settings.share_terms_version == SHARE_TERMS_VERSION` (MSHL-292: the owner's acceptance
+  `app_settings.share_terms_version == SHARE_TERMS_VERSION` (the owner's acceptance
   is recorded server-side, and raising the constant asks for a new one);
   `share_request()` checks it first and answers 403 `share_disabled` with no
   DNS lookup and no connection.
@@ -434,7 +434,7 @@ Community guard, and it needs Community on (MSHL-445).
   context variable; the routes `POST /api/share/links` and `/files` pass the
   principal's `user_id`) gets the `acct` claim; no principal, or any other request,
   sends none.
-- **Attestation** (MSHL-445). `POST /v1/links` and `POST /v1/files` also carry
+- **Attestation**. `POST /v1/links` and `POST /v1/files` also carry
   `X-Meshloom-Attestation`, the Community attestation of the Links key
   (`services/community_attestation.py`, audience `links`). `share_request` gets it after
   the opt-in and banned checks; without one the creation does not leave and answers
@@ -490,13 +490,13 @@ Community guard, and it needs Community on (MSHL-445).
     while open every call answers `share_unavailable` locally; then one trial
     decides. A contract 4xx closes it, and so does a JSON 503 `kill_switch` (a
     received status is authoritative: httpcore reads an answer sent before the
-    upload body was read, so an early kill switch is not a write failure).
+    upload body was read, so an early refusal is not a write failure).
 - **Functions.** `create_link`, `get_meta`, `fetch_object`, `read_object`,
   `report_object`, `list_mine`, `delete_object` (and `share_request` underneath), plus
   `share_upload.upload_file` and `share_upload.upload_encrypted`; `clear_object_cache`,
   `share_egress_state`, `_forget_object`, `share_upload._seal` and
   `share_secrets.upload_secret` are local (`_LOCAL` in the sweep).
-- **Own objects (MSHL-247).** `list_mine(limit, cursor)` is `GET /v1/mine` (binding
+- **Own objects.** `list_mine(limit, cursor)` is `GET /v1/mine` (binding
   `mine`, `banned_ok`); each entry is re-checked (`_mine_object`: an id outside the
   grammar is dropped, an unknown `blocked_category` becomes `other` and an active object
   carries none, a `content_type` outside `OBJECT_CONTENT_TYPES` becomes null) and a
@@ -509,7 +509,7 @@ Community guard, and it needs Community on (MSHL-445).
   tombstone before and after the disk cache read and around its store, and `get_meta`
   before its cache and after its fetch (never re-caching a deleted object's meta), so
   the next read answers 410 with no request, even when the disk delete failed or a read
-  raced it (MSHL-383, MSHL-387). `ShareCache.delete` writes a disk tombstone
+  raced it. `ShareCache.delete` writes a disk tombstone
   (`deleted:<id>`, expiring after `TTL_S`) before dropping the entry, so an entry whose
   drop failed is still never served (`get` drops it then) nor stored again after a
   restart; a failed tombstone write is logged and the drop still attempted; if both
@@ -521,7 +521,7 @@ Community guard, and it needs Community on (MSHL-445).
   `tests/test_share_off_no_egress.py` (the test finds them from `services/share.py`,
   `services/share_secrets.py` and `services/share_upload.py` and fails otherwise); `/api/share/*` routes are found from
   `app.routes` and swept too.
-- **Uploads (`services/share_upload.py`, MSHL-243, MSHL-375).** `upload_file`
+- **Uploads (`services/share_upload.py`).** `upload_file`
   (`POST /v1/files`, public mode) is in `SERVICE_CALLS`; its route is in the
   `/api/share/*` sweep and `tests/test_share_upload.py` asserts no request
   and no DNS lookup for every local refusal. The body is staged, never read whole into
@@ -547,7 +547,7 @@ Community guard, and it needs Community on (MSHL-445).
   through `share_request(body=StreamedBody(...))`; the answer must keep the id grammar,
   a share host, `url == https://<host>/<id>` and the sent size, else 502
   `share_unavailable`. The HA add-on keeps `share-tmp` out of backups.
-  **Encrypted mode (MSHL-255).** `upload_encrypted(staged, secret, name)` reads the
+  **Encrypted mode.** `upload_encrypted(staged, secret, name)` reads the
   checked image, then per attempt (at most `ENCRYPTED_ATTEMPTS`, 3): a fresh id from
   `new_share_id()` (`secrets.choice` over the base58 alphabet, 7 characters, never a
   reserved path such as `privacy`), `encrypt_envelope_async` under `secret_scope`, the
@@ -562,22 +562,22 @@ Community guard, and it needs Community on (MSHL-445).
   UTF-8 (strict), checks it as a plain name, then `share_crypto.sanitize_name`; the name
   only ever travels inside the envelope. `suggested_text(url, encrypted=True)` is
   `🔒 <url>`.
-- **Conversation secrets (`services/share_secrets.py`, MSHL-255).** Local only.
+- **Conversation secrets (`services/share_secrets.py`).** Local only.
   `upload_secret(type, conversation)` from the `X-Share-Conversation-Type` (`channel` or
-  `contact`) and `X-Share-Conversation-Id` headers (MSHL-378: the browser never sends a
+  `contact`) and `X-Share-Conversation-Id` headers (the browser never sends a
   channel key back). A channel is named by its opaque `Channel.share_conversation_id`
   (`app/share_conversation.py`: the first 24 hex of SHA-256 over
   `meshloom-share-conversation-v1\0` and the key bytes; a pydantic `computed_field` on
   every channel payload, never stored, null for a malformed key), resolved by scanning
   `ChannelRepository.get_all()` with `hmac.compare_digest`; a raw 32-hex key never
-  matches, and an id matching more than one channel (a duplicate key row) matches none
-  (MSHL-382). A contact is named by its public key. A private channel gives its 16-byte
+  matches, and an id matching more than one channel (a duplicate key row) matches none.
+  A contact is named by its public key. A private channel gives its 16-byte
   `Channel.key`; a contact gives the 32-byte X25519 shared secret
   (`decoder.derive_shared_secret` of the keystore private key and the contact key).
   Malformed or unknown is 400 `share_invalid_request`; the Public channel, a
   name-derived channel (`channel_key_is_name_derived`: the key is `SHA256(name)[:16]` or
   `SHA256("#"+name)[:16]`, `#` or not, so a channel created by name without a key and a
-  `#hashtag` renamed locally without its `#` both count, MSHL-385), a room (`CONTACT_TYPE_ROOM`: each
+  `#hashtag` renamed locally without its `#` both count), a room (`CONTACT_TYPE_ROOM`: each
   member has a different secret with it) or an unusable/low-order contact key is 422
   `share_mode_not_allowed`; a DM without the radio private key is 503
   `share_radio_key_unavailable` (public mode and private channels keep working; its own code
@@ -588,8 +588,8 @@ Community guard, and it needs Community on (MSHL-445).
   client; None makes the file `share_undecryptable`. A secret is never logged, returned
   or sent: `tests/test_share_encrypted.py` scans the service requests (raw bytes and
   hex), the log records, the access-log request lines and the answers.
-- **Encrypted envelope v1 (`services/share_crypto.py`, MSHL-254).** Pure crypto, no
-  egress; used by `share_upload.upload_encrypted` and `GET /api/share/{id}` (MSHL-255). Implements the contract's "Encrypted envelope
+- **Encrypted envelope v1 (`services/share_crypto.py`).** Pure crypto, no
+  egress; used by `share_upload.upload_encrypted` and `GET /api/share/{id}`. Implements the contract's "Encrypted envelope
   v1" with pycryptodome: `derive_file_key` (HKDF-SHA256, salt `meshloom-share-v1`, info
   = id), `encrypt_envelope` (fresh `secrets.token_bytes(12)` nonce per call, AES-256-GCM,
   AAD `MLF1 || id`), `decrypt_envelope` (single shot, `decrypt_and_verify` before any
@@ -605,11 +605,11 @@ Community guard, and it needs Community on (MSHL-445).
   `share.MAX_IMAGE_BYTES` / `share.MAX_ENVELOPE_BYTES` (pinned by
   `tests/test_share_crypto.py`). Vectors: `tests/test_share_vectors.py` runs the
   `envelope` section of `tests/fixtures/links_files_vectors.json` (same sha256 pin as
-  `tests/test_share_identity.py`); refresh the copy from meshloom-community in a
+  `tests/test_share_identity.py`); refresh the copy from the Community API contract in a
   `CONTRACTS:` commit, never edit it.
 - **Meta cache.** `get_meta` replays a good answer for `META_CACHE_S` (10 min,
   256 ids), after the opt-in check; turning sharing off clears it.
-- **Objects (`read_object`, MSHL-244).** Opt-in check first (off answers
+- **Objects (`read_object`).** Opt-in check first (off answers
   `share_disabled` even for a cached object), then the disk cache
   (`services/share_cache.py`, a thin `diskcache` wrapper: `<data dir>/share-cache/`
   next to `MESHCORE_DATABASE_PATH`, mode 0700, created on first use; 200 MiB
@@ -646,7 +646,7 @@ Community guard, and it needs Community on (MSHL-445).
   public file; for an encrypted one the route fetches and decrypts it with the secret
   of `message_id`'s conversation: true with the decrypted `content_type`, `name` and
   `size`, false with those null when that fails or there is no message, null when the
-  object cannot be fetched now); always `Cache-Control: no-store`, MSHL-382), `GET /{id}` (`read`; the object bytes:
+  object cannot be fetched now); always `Cache-Control: no-store`), `GET /{id}` (`read`; the object bytes:
   bad id 400 `share_invalid_id` with no request, then off `share_disabled`;
   headers `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
   'none'; sandbox`, `Cache-Control: private, max-age=3600` (a public object),
@@ -659,15 +659,15 @@ Community guard, and it needs Community on (MSHL-445).
   `Cache-Control: no-store` (plaintext never reaches the browser's disk cache) and the
   sanitised name in `filename*=UTF-8''...` (percent-encoded), its extension forced to
   the checked type by `_served_name` (`x.html` on a PNG/HTML polyglot is served
-  `x.png`; `jpg`/`jpeg` and any case are kept; the meta `name` is the same; MSHL-378;
-  the stem is shortened so the name stays within `share_crypto.NAME_MAX`, MSHL-382)), `POST /cache/clear` (`admin`, answers `{freed_bytes}`, works with
-  sharing off, no egress), `GET /mine` (`send`; MSHL-247; query `limit` 1..200,
+  `x.png`; `jpg`/`jpeg` and any case are kept; the meta `name` is the same;
+  the stem is shortened so the name stays within `share_crypto.NAME_MAX`)), `POST /cache/clear` (`admin`, answers `{freed_bytes}`, works with
+  sharing off, no egress), `GET /mine` (`send`; query `limit` 1..200,
   default 100, and `cursor` only, anything else 400 `share_invalid_request`; off
   `share_disabled`; answers `ShareMineResponse` with `Cache-Control: no-store`),
   `DELETE /{id}` (`send` + `refuse_cross_site`; off `share_disabled`, bad id
   `share_invalid_id`, then `share.delete_object`; 204; tests `tests/test_share_mine.py`,
   which also prove a viewer, a kiosk and an anonymous caller can neither list nor
-  delete), `POST /{id}/report` (`send`; MSHL-246; body
+  delete), `POST /{id}/report` (`send`; body
   `ShareReportRequest` `{reason, details?}`, `extra=forbid`, the contract's 8 reasons,
   details up to 2000, else 422 with no request; then off `share_disabled`, bad id
   `share_invalid_id`, then `share.report_object` (JWT bound to `id\nreason`, so the
@@ -688,14 +688,14 @@ Community guard, and it needs Community on (MSHL-445).
   `message_id` (anything else or a repeat is 400 `share_invalid_request`); when
   given, the message must exist and contain the id (else 404 `share_not_found`)
   and a non-channel message needs `read_private` (a kiosk gets 403 `share_role_forbidden`,
-  checked in the router before any cache read or egress; MSHL-248). Every write route depends on
+  checked in the router before any cache read or egress). Every write route depends on
   `refuse_cross_site`: 403 `share_cross_site` when `Sec-Fetch-Site` is
   anything but `same-origin` or `none` (`same-site` included: without the
   Public Suffix List every `<slug>.meshloom.link` instance is the same site; a
   missing header passes. Defence in depth: the auth gate already refuses unsafe
   cross-origin requests that are not bearer-token ones). Tests:
   `tests/test_share_routes.py`.
-- **Roles and audit (MSHL-248).** Member+ routes (`send`: `POST /links`, `POST /files`,
+- **Roles and audit.** Member+ routes (`send`: `POST /links`, `POST /files`,
   `GET /mine`, `DELETE /{id}`, `/{id}/report`; member, admin); `/cache/clear` and the share settings
   (`PATCH /api/settings`) are `admin`; status and the two reads are `read` (every role,
   kiosk limited to channel messages as above). Audit rows (`app/auth/audit.py`), actor
@@ -715,13 +715,13 @@ Community guard, and it needs Community on (MSHL-445).
   retries, no secret in requests, logs, access log, answers or cache). Fakes: `tests/share_fakes.py`. User docs:
   `docs/user/{en,fr}/deep/share.md` (what it says about egress, bans, photo
   sizes and types, quotas, retention and the encrypted-mode limits must follow this
-  section; its numbers are the constants above and the service defaults in
-  `src/settings.ts` of TwinRocket/meshloom-links). `messages.md`, `trust.md`,
+  section; its numbers are the constants above and the meshl.ink service
+  defaults). `messages.md`, `trust.md`,
   `deep/security.md` and `deep/install-paths.md` repeat parts of it.
 
 ## Store egress (`plugins/store_egress.py`)
 
-The Store's own egress class (MSHL-194): distinct from Community and from the share
+The Store's own egress class: distinct from Community and from the share
 service, with its own switch, `app_settings.store_online` (in `AppSettings`, on by
 default, `PATCH /api/settings`). Community on or off changes nothing here.
 
@@ -738,7 +738,7 @@ default, `PATCH /api/settings`). Community on or off changes nothing here.
   is refused with `egress_userinfo`, also before any lookup. A caller's `allowed_hosts` is
   intersected with `STORE_ALLOWLIST` (it can narrow, never widen). Installer and refresh
   code call it and never open their own client: `installer.download_archive` goes through
-  it, and `app/main.py` wires `set_download_gate(store_egress_allowed)` (MSHL-366).
+  it, and `app/main.py` wires `set_download_gate(store_egress_allowed)`.
 - **Turning it off cuts at once.** `AppSettingsRepository.update` calls
   `note_store_online_changed()`: off bumps a generation, cancels the requests in flight
   (they raise `StoreOffline`) and stops the refresh loop; a switch from off to on starts
@@ -757,9 +757,9 @@ default, `PATCH /api/settings`). Community on or off changes nothing here.
   switch and installed-instance gates, never the gap nor `last_refresh_at`, and an
   evaluator must not fetch on its own (it reads the cache; applying an update goes
   through the usual install pipeline). The lock is created lazily (`_lock()`).
-  Registered: `custom_repos.refresh_repositories` (MSHL-196) as a refresher,
-  `updates.auto_update` (MSHL-197/393, registered by `lifecycle.start()`) as an evaluator.
-- **Custom repositories** (`plugins/custom_repos.py`, MSHL-196, `docs/dev/plugins.md`,
+  Registered: `custom_repos.refresh_repositories` as a refresher,
+  `updates.auto_update` (registered by `lifecycle.start()`) as an evaluator.
+- **Custom repositories** (`plugins/custom_repos.py`, `docs/dev/plugins.md`,
   "Custom repositories"): GitHub `owner/name` read through `store_fetch` with
   `CUSTOM_REPO_HOSTS` (the GitHub hosts only), the `releases/latest` redirect never
   followed, assets capped; the `custom` installer resolver and the refresher are wired by
@@ -770,7 +770,7 @@ default, `PATCH /api/settings`). Community on or off changes nothing here.
   switch, `hosts` (read from `STORE_ALLOWLIST`, so it cannot drift from what the client
   reaches), what is sent (IP address, User-Agent), the cadence, what is missed while off
   (updates only: online revocation alerts do not exist in 5.0.0) and the last refresh.
-- **Backups.** `store_online` is an ordinary setting since MSHL-456 (`V1_SETTING_COLUMNS`):
+- **Backups.** `store_online` is an ordinary setting (`V1_SETTING_COLUMNS`):
   exported, kept in a database copy, and a restore applies only an off (`_restore_settings`:
   every default export says on, which must not undo a later off).
 - Tests: `tests/test_store_egress.py` (nothing leaves by default with nothing installed,
@@ -852,43 +852,43 @@ run as root).
   `radio_scheduled_reboot_time` (`'04:00'`), both in `V1_SETTING_COLUMNS`.
 - Migration 146 drops `auth_settings.setup_code_hash`: there is no installation code any more
   (`app/auth/first_run.py`).
-- Migration 145 (MSHL-459) adds `channel_slot_clears_pending` (keys of deleted channels
+- Migration 145 adds `channel_slot_clears_pending` (keys of deleted channels
   still on a radio slot); `IF NOT EXISTS`, no `SCHEMA_TABLES` change. Excluded from the JSON
   backup, emptied in a database copy (`SNAPSHOT_EMPTIED_TABLES`).
 - Migration 144 sets `share_preview_policy` to `always`, the new default, where it holds
   `private`, sharing is off and the share terms were never accepted (`share_terms_version = 0`); any other keeps its value. The column
   default from migration 102 stays `private` (SQLite cannot change it), which is harmless:
   the singleton row exists before the migrations run.
-- Migration 142 (MSHL-445) adds `community_attestations` (one row per audience,
+- Migration 142 adds `community_attestations` (one row per audience,
   `links` or `remote`: the last Community attestation of that instance key, CHECK on the
   audience); `IF NOT EXISTS`, no `SCHEMA_TABLES` change. `patched_database()` patches
   `app.repository.community_attestations`. Excluded from the JSON backup, emptied in a
   database copy (`SNAPSHOT_EMPTIED_TABLES`) and by every restore.
-- Migration 141 (MSHL-426) adds `email_sign_in` (one row, `id = 1`: the SMTP profile's
+- Migration 141 adds `email_sign_in` (one row, `id = 1`: the SMTP profile's
   channel id) and `user_email_factor` (an account's verified address and its two opt-in
   flags, `ON DELETE CASCADE`); `IF NOT EXISTS`, no `SCHEMA_TABLES` change.
   `patched_database()` patches `app.repository.email_factor`. Both tables are excluded from
   the JSON backup; an accounts restore deletes `user_email_factor`.
-- Migration 140 (MSHL-427) adds `oidc_provider` (one row, `id = 1`; `client_secret` sealed
+- Migration 140 adds `oidc_provider` (one row, `id = 1`; `client_secret` sealed
   by `secret_store`) and `oidc_links` (an identity of the provider's issuer, by subject or
   e-mail, to a `users` row, `ON DELETE CASCADE`, plus `idx_oidc_links_user`); `IF NOT EXISTS`,
   no `SCHEMA_TABLES` change. `patched_database()` patches `app.repository.oidc`. Both tables
   are excluded from the JSON backup; the SQLite snapshot nulls `client_secret`.
-- Migration 138 (MSHL-79) adds `app_settings.remote_instance_seed` and the
+- Migration 138 adds `app_settings.remote_instance_seed` and the
   `remote_state` (one row), `remote_devices` and `remote_enroll_tokens` tables (`IF NOT
   EXISTS`, plus `idx_remote_devices_user`); no `SCHEMA_TABLES` change.
   `patched_database()` patches `app.repository.remote`.
-- Migration 137 (MSHL-434) adds `auth_settings.ip_ban_max_duration_minutes` (1440)
+- Migration 137 adds `auth_settings.ip_ban_max_duration_minutes` (1440)
   and `ip_bans.strikes` (1), each only when its table exists; no `SCHEMA_TABLES` change.
-- Migration 135 (MSHL-422) adds the four `auth_settings.ip_ban_*` columns and the
+- Migration 135 adds the four `auth_settings.ip_ban_*` columns and the
   `ip_bans` and `ip_ban_whitelist` tables (`IF NOT EXISTS`, safe on any database);
   no `SCHEMA_TABLES` change. `patched_database()` patches `app.repository.ip_ban`.
-- Migration 134 (MSHL-424) adds `auth_settings.addresses_identify_clients` (off); no
+- Migration 134 adds `auth_settings.addresses_identify_clients` (off); no
   `SCHEMA_TABLES` change, like the other columns added after 101.
-- Migration 133 (MSHL-163) adds `raw_packets.payload_type` and its index but does not backfill:
+- Migration 133 adds `raw_packets.payload_type` and its index but does not backfill:
   the lifespan runs `backfill_payload_types` in the background (batched, resumable); the
   history route uses the index only once no row is NULL (`docs/dev/database.md`, `raw_packets`).
-- Migration 124 (MSHL-365) rewrites Slack preset channels from `token_a`/`token_b`/`token_c` to one
+- Migration 124 rewrites Slack preset channels from `token_a`/`token_b`/`token_c` to one
   `webhook` secret (`tests/test_migrations/test_migration_124.py`).
 - Migration 102 adds the share settings to `app_settings` (`share_enabled`,
   `share_shorten_mode`, `share_preview_policy`, `share_instance_seed`). Fresh databases get
@@ -908,10 +908,10 @@ run as root).
   `share_enabled` as the stored choice (the settings toggle edits it, and it stays true after a
   terms bump) and adds the computed, unstored `share_effective` (`share_enabled` and current
   terms: what `share_egress_state()` uses), excluded from backups like the consent. No `/api/share/status`
-  contract exists in `meshloom-community/docs/contracts` (checked): no `CONTRACTS:` commit.
+  contract exists in the Community API contract (checked): no `CONTRACTS:` commit.
 - Migration 103 adds the plugin tables (`plugins`, `plugin_kv`, `plugin_secrets`, DDL
   also in `SCHEMA_TABLES`, compared by `tests/test_migrations/test_migration_103.py`)
-  and `app_settings.store_online` (Store switch, on since migration 143; in `AppSettings` since MSHL-194,
+  and `app_settings.store_online` (Store switch, on since migration 143; in `AppSettings`,
   see "Store egress"; travels with backups). Additive: bots in `fanout_configs`
   were untouched until migration 122 converted them. One `plugin_id` can have several instances, each
   with its own config, scope, permissions, quotas, KV and secrets; plugin secrets are
@@ -919,7 +919,7 @@ run as root).
   names only in the JSON `plugins` section, `services/backup_plugins.py`); `plugin_kv`
   is never exported. Rules: `docs/dev/plugins.md`, "Data model", and
   `docs/dev/backup.md`, "Plugins".
-- Migration 125 adds `plugin_kept_data` (MSHL-366: the owner of the KV rows and secrets an
+- Migration 125 adds `plugin_kept_data` (the owner of the KV rows and secrets an
   uninstall with "keep data" left, so a reinstall from the same source takes them back and
   the hourly cleanup deletes them after 90 days; DDL also in `SCHEMA_TABLES`, compared by
   `tests/test_migrations/test_migration_125.py`). It records the orphans of earlier
@@ -972,7 +972,7 @@ run as root).
 - Migration 119 adds `auth_settings.device_cookie_key` (the HMAC key of the known-device
   cookies, NULL until first use; cleared in the database download; `docs/dev/auth.md`,
   "Known devices").
-- Migration 129 (MSHL-133) encrypts in place the non-empty `notification_channels.secrets`
+- Migration 129 encrypts in place the non-empty `notification_channels.secrets`
   values and the fanout secret keys (frozen copy of `FANOUT_SECRET_KEYS`); idempotent, skips
   `v1:` tokens, changes nothing without a key (`tests/test_migrations/test_migration_129.py`).
   It delegates to `services/secrets_backfill.encrypt_plain_secrets`, which `Database.connect()`
@@ -1020,11 +1020,11 @@ run as root).
   file whose fanout configs hold a secret, whose 4.18.x notification destinations give a
   `legacy:*` channel a secret, or whose `notifications` section matches a channel with a
   stored secret, is refused with 503
-  `backup_secret_store_unavailable` before any step runs, so nothing is half applied
-  (MSHL-397). The flat v1 merge refuses the same way (`check_v1_secret_store`), and
-  `POST /backup/inspect` reports it ahead as `secret_store_unavailable` (MSHL-398) through the
+  `backup_secret_store_unavailable` before any step runs, so nothing is half applied.
+  The flat v1 merge refuses the same way (`check_v1_secret_store`), and
+  `POST /backup/inspect` reports it ahead as `secret_store_unavailable` through the
   read-only `secret_store.probe_available()`, which never creates the key file nor changes
-  its mode (MSHL-405). Reads, and saves
+  its mode. Reads, and saves
   without a secret, still work.
 - Backups: the SQLite download carries ciphertext without the key (the
   `X-Private-Key-Warning` header says so); the JSON backup exports plain values as
@@ -1235,7 +1235,7 @@ run as root).
   `CMD_SET_CHANNEL` frame), never `mc.commands.set_channel`: the library replaces the secret
   of any `#` name by the hash of the name, which breaks a private channel named `#x`.
   `set_channel` remains for emptying a slot (empty name, zero secret).
-- `keep_channels_on_radio` (MSHL-41, `app_settings`, off by default, migration 139).
+- `keep_channels_on_radio` (`app_settings`, off by default, migration 139).
   Off: `sync_and_offload_channels()` copies every slot into the DB and empties it
   at each connect. On: it copies them without clearing (`on_radio=True`) and seeds
   the send cache with each slot; `RadioManager.plan_channel_send_slot()` reuses a
@@ -1333,9 +1333,9 @@ run as root).
   0x1D/0x0E in, plus `secret_scope()` literals), a redacting formatter on the
   app's handlers (tracebacks included; it also escapes CR, LF and every other control
   character in the message, its arguments and exception texts, so untrusted text can
-  never forge a log line such as `AUTH_FAIL`, MSHL-432, and caps every line at
+  never forge a log line such as `AUTH_FAIL`, and caps every line at
   `MAX_LINE_BYTES`, 8 KiB, so journald (48 KiB) or Docker (16 KiB) never split it
-  into a forged entry, MSHL-435: new handlers go through
+  into a forged entry: new handlers go through
   `install_redacting_formatter()`; `setup_logging()` also routes warnings,
   uncaught exceptions, thread exceptions and unraisable ones through logging with
   `install_uncaught_handlers()`, so no raw text reaches standard error), `bleak`/`dbus_fast` clamped to INFO
@@ -1455,7 +1455,7 @@ writes that rule out on its own and takes the same `now`.
   the export), so it never writes a file the restore cannot open. KDF calls run
   one at a time in a worker thread.
 - **Identity.** `decide_identity_restore(gate, bound, live, backup,
-  has_history)` is the one table (TR-1 plan C.4, `tests/test_backup_identity_decision.py`):
+  has_history)` is the one decision table (every combination is pinned in `tests/test_backup_identity_decision.py`):
   inspect, the synchronous 409s and the job all use it. The job decides once
   outside the `lifecycle_transition` and enters it only for an import, a wipe
   or a bind (entering it closes ingest, and only post-connect setup opens it
@@ -1538,7 +1538,7 @@ writes that rule out on its own and takes the same `now`.
   the file's proxy setting, `bot_names` (they become extensions) and `push_targets` (label,
   endpoint host and `owner` of each push subscription the restore would write, per
   `push_restore_applies`; `owner` is the username it goes to, or null for the first
-  administrator, `preview_push_owners`, MSHL-328): integrations, the proxy and push subscriptions come
+  administrator, `preview_push_owners`): integrations, the proxy and push subscriptions come
   back as in the file and start at once, so the summary names them.
 - **Restore body.** `POST /settings/backup/restore` reads a raw dict: no
   `backup` key is the v1 flat request (synchronous); a `backup` key starts the
@@ -1569,7 +1569,7 @@ floor, never the percentage alone, and do not remove the floor.
   decrypted from a DM goes to the others without its decryption, `contact`
   frames lose `last_contacted`/`last_read_at` (as on REST) and a
   `message_acked` reaches them only for a channel message
-  (`audience="read"`). A `notification_event` (MSHL-138, the Feed's typed
+  (`audience="read"`). A `notification_event` (the Feed's typed
   notification frame, `app/notifications/ws_frame.py`) goes through the same
   filter: one about a DM, a `PRIV` conversation, a conversation key without
   type `CHAN`, or a mention on a channel with its own key (`conversation_open`
@@ -1583,7 +1583,7 @@ floor, never the percentage alone, and do not remove the floor.
   and port (missing port = the scheme's default) differ from both `Host` and
   the first `X-Forwarded-Host`, and that is not in the allowlist
   (`origin_policy.websocket_origin_allowed()`), is closed with 1008, which uvicorn sends as an
-  HTTP 403 (no frame). No `Origin` is accepted (scripts, meshenger);
+  HTTP 403 (no frame). No `Origin` is accepted (scripts, phone apps);
   `Origin: null` is refused. Trusting `X-Forwarded-Host` is safe against
   CSWSH because a browser page cannot set it; DNS rebinding is the `Host`
   guard's job, not this one. The scheme is not compared (a TLS
@@ -1622,8 +1622,8 @@ floor, never the percentage alone, and do not remove the floor.
 
 ## Community client
 
-Mechanics and constants: `docs/dev/community-client.md`. Contracts:
-`meshloom-community/docs/contracts/` (`identity.md`).
+Mechanics and constants: `docs/dev/community-client.md`. Contracts: the identity
+part of the Community API contract.
 
 - **Fixed addresses.** `DEFAULT_BROKER_HOST` / `DEFAULT_API_BASE` are read at call
   time by `get_community_effective()` (tests monkeypatch them; never import them by
@@ -1634,7 +1634,7 @@ Mechanics and constants: `docs/dev/community-client.md`. Contracts:
   a position**. `community_enrolled_state()` (on, waiting or not) is reserved to
   `FanoutManager.sync_system_modules()`, the Stats publisher and the
   `PUT /v1/me/iata` binds.
-- **Attestations** (`services/community_attestation.py`, MSHL-445). The only caller of
+- **Attestations** (`services/community_attestation.py`). The only caller of
   `POST /v1/me/attestations`, through `stats_request` (so the egress guard applies; no
   `iata` claim needed, `_path_requires_iata`). One token per audience (`links`,
   `remote`) for that service's instance key, cached in `community_attestations` with its
@@ -1671,11 +1671,11 @@ Mechanics and constants: `docs/dev/community-client.md`. Contracts:
   the privacy tests (`key_derived`, the share encryption refusal) use the broader
   `channel_key_is_name_derived`. Plugins' `is_public_channel` and the notification
   body rule still use `is_public_hashtag_channel`.
-- **`Channel.key_derived`** (MSHL-246): a pydantic `computed_field` on the `Channel`
-  model, `channel_key_is_name_derived(name, key)` (MSHL-385: `SHA256(name)` or
+- **`Channel.key_derived`**: a pydantic `computed_field` on the `Channel`
+  model, `channel_key_is_name_derived(name, key)` (`SHA256(name)` or
   `SHA256("#"+name)`, so a renamed hashtag channel stays derived), so every channel payload (REST and WS)
   carries it and input ignores it; never stored. `Channel.share_conversation_id`
-  (MSHL-378) follows the same pattern (see "Conversation secrets"). The Public channel is `false` (its
+  follows the same pattern (see "Conversation secrets"). The Public channel is `false` (its
   key is not name-derived): the frontend treats it apart (`isPublicChannelKey`).
   Tests: `tests/test_channel_key_derived.py`.
 - **Parsing.** An unknown `position_precision` parses as `null`, so a successful
@@ -1784,7 +1784,7 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
   the same rules (`app/fanout/AGENTS.md`, "Secrets").
 - Any change of `notification_destinations` (`AppSettingsRepository.update`,
   so a restore too) pushes `notify.destination_changed` to every administrator's subscription
-  (`notify_destination_changed`; `ADMIN_ONLY_EVENTS`, MSHL-399): the proof of modification,
+  (`notify_destination_changed`; `ADMIN_ONLY_EVENTS`): the proof of modification,
   not configurable.
 - **Apprise medium** (`app/notifications/apprise_medium.py`, `send_apprise_alert`
   in `app/notify.py`). URLs checked at save (`_check_webhook_destination` in
@@ -1837,9 +1837,9 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
 ## Web Push (`app/push/`)
 
 VAPID subject (`push/vapid.py`, `get_vapid_claims`): the usable `app_settings.vapid_subject`,
-else `https://<remote_state.hostname>` while Remote is on and registered (MSHL-446; derived and
+else `https://<remote_state.hostname>` while Remote is on and registered (derived and
 cached, refreshed by a `services/remote.add_change_listener` callback installed by
-`ensure_vapid_keys`, never written to `app_settings`; the MSHL-428 custom domain is not stored,
+`ensure_vapid_keys`, never written to `app_settings`; the custom domain under test is not stored,
 so it is never used), else `DEFAULT_VAPID_SUBJECT`; Apple rejects `.local`. `GET /push/preferences`
 reports `vapid_subject_effective` and `vapid_subject_source` (`stored`/`remote`/`default`) for
 the Settings line under the field. Subscriptions depend on the keys only, not on the subject. Which events reach Web Push is the notification rules' decision
@@ -1847,7 +1847,7 @@ the Settings line under the field. Subscriptions depend on the keys only, not on
 deprecated adapter kept for one release; `frontend/src/utils/notificationPolicy.ts` mirrors it
 over the same fixture, `pushPolicy.ts` only re-exports it for one release). `PushManager` only sends
 (`dispatch_event`) and keeps the subscriptions healthy. Each subscription has an owner
-(`user_id`, migration 118, FK `ON DELETE CASCADE`; MSHL-290): the routes in `app/routers/push.py`
+(`user_id`, migration 118, FK `ON DELETE CASCADE`): the routes in `app/routers/push.py`
 scope list, PATCH, DELETE and test to the caller's own rows (another account's answers 404);
 an admin also gets `GET /subscriptions?scope=all` (endpoint reduced to its origin, keys blanked,
 `owner_username`) and may DELETE any row, never PATCH or test one. Subscribing upserts by
@@ -1859,13 +1859,13 @@ explicitly (no reliance on the cascade alone). Sends go to `PushSubscriptionRepo
 `send` in `ROLE_PERMISSIONS` (kiosk and viewer own nothing deliverable; a token acts for its
 user). `dispatch_event` still renders a message's text only for a device whose owner may read
 it (`user_rules.may_read_message`, otherwise a generic FR/EN notice), and keeps admin notices,
-keyword alerts and watched nodes to administrators' devices (MSHL-399, MSHL-400). The rules are the admin defaults, and each account may override them for its own
-devices (`user_notification_rules`, migration 123, MSHL-321; `app/notifications/AGENTS.md`,
+keyword alerts and watched nodes to administrators' devices. The rules are the admin defaults, and each account may override them for its own
+devices (`user_notification_rules`, migration 123; `app/notifications/AGENTS.md`,
 "Per-account rules"; routes `GET/PATCH/DELETE /push/my-rules` and `PUT/DELETE /push/my-pause`,
-`send`; MSHL-361/362/363 add the grouped summaries, conversation exceptions and pause). `restore_users` unowns rows before replacing the accounts
+`send`; they also hold the grouped summaries, conversation exceptions and pause). `restore_users` unowns rows before replacing the accounts
 so the cascade keeps them, then gives each back to the account of the same `username_key`
 (unowned when none). The full backup carries each subscription's owner by username
-(`BackupPushSubscription.owner`, MSHL-320, never the id); `_restore_push` and, after the
+(`BackupPushSubscription.owner`, never the id); `_restore_push` and, after the
 sections, `restore_push_owners` match it to an account here; no match, or an older file
 without it, keeps the first-admin fallback. A push service
 answering 403, 404 or 410 deletes the subscription. Every endpoint passes the

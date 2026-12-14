@@ -1,9 +1,9 @@
 """The plugin child's seccomp filter and capability drop (`meshloom_plugin.seccomp`).
 
 The filter is the guard that refuses task creation and exec to a child running as
-root, which `RLIMIT_NPROC` does not bind (MSHL-323), every socket (loopback and
-the radio proxy included, MSHL-415) and the pidfd/ptrace paths to other
-processes (MSHL-417) and the kernel attack surface no plugin needs (io_uring,
+root, which `RLIMIT_NPROC` does not bind, every socket (loopback and
+the radio proxy included) and the pidfd/ptrace paths to other
+processes and the kernel attack surface no plugin needs (io_uring,
 userfaultfd, bpf, perf_event_open, keys, the mount API); the bwrap level's own filter is checked here as a program. The probes below install it
 exactly as the runner does (`_libc_prctl`, `PR_SET_NO_NEW_PRIVS`, then `apply`) in
 a fresh interpreter and try every way out; the root CI job runs them as root.
@@ -63,7 +63,7 @@ PROBE = textwrap.dedent(
     if hasattr(os, "unshare"):
         attempt("unshare", lambda: os.unshare(os.CLONE_NEWUSER))
         attempt("setns", lambda: os.setns(0, 0))
-    # No socket at all (MSHL-415): no hook here, so this is what a plugin past its
+    # No socket at all: no hook here, so this is what a plugin past its
     # hooks gets. Nothing listens on the port: unfiltered, connect is ECONNREFUSED.
     import socket
     def loopback():
@@ -73,7 +73,7 @@ PROBE = textwrap.dedent(
     attempt("socket_inet6", lambda: socket.socket(socket.AF_INET6).close())
     attempt("socket_unix", lambda: socket.socket(socket.AF_UNIX).close())
     attempt("socketpair", lambda: [end.close() for end in socket.socketpair()])
-    # No other process through a pidfd (MSHL-417): no audit event there either.
+    # No other process through a pidfd: no audit event there either.
     attempt("pidfd_open", lambda: os.close(os.pidfd_open(os.getppid())))
     # Kernel attack surface (KERNEL_SURFACE): an io_uring ring would open and
     # connect sockets with no socket syscall. Raw syscalls with arguments the
@@ -125,7 +125,7 @@ def test_native_abi_follows_the_interpreter_not_the_kernel() -> None:
 # Home Assistant add-on amd64, aarch64, armv7), as (uname machine, pointer size).
 # Outside root an unknown architecture runs without the filter (`required` is
 # false): the child still has RLIMIT_NPROC 0 and no capability left. A shipped one
-# must never be in that case (MSHL-339).
+# must never be in that case.
 SHIPPED_ARCHES = {
     "amd64": [("x86_64", 8)],
     "arm64": [("aarch64", 8)],
@@ -189,7 +189,7 @@ def test_runner_filter_denies_the_kernel_surface_too() -> None:
 
 def test_bwrap_filter_is_the_runner_list_but_execve() -> None:
     # bwrap installs its filter right before it executes the interpreter: execve
-    # must pass; everything else the runner refuses stays refused (MSHL-413).
+    # must pass; everything else the runner refuses stays refused.
     assert "execve" not in seccomp.BWRAP_DENIED
     assert seccomp.RUNNER_DENIED - {"execve"} == seccomp.BWRAP_DENIED
     assert {"io_uring_setup", "bpf", "userfaultfd", "keyctl", "mount", "ptrace"} <= (
@@ -265,7 +265,7 @@ def test_child_cannot_fork_exec_or_thread_once_filtered() -> None:
         assert out[name] == "EPERM", (name, out)
     assert out["thread"].startswith("RuntimeError"), out
     if hasattr(os, "unshare"):
-        # No new namespace and no joining one (MSHL-212); unfiltered, setns(0, 0)
+        # No new namespace and no joining one; unfiltered, setns(0, 0)
         # answers EINVAL and unshare(CLONE_NEWUSER) usually succeeds.
         assert out["unshare"] == "EPERM", out
         assert out["setns"] == "EPERM", out

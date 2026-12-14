@@ -1,4 +1,4 @@
-"""Watched nodes: ``contact.node_seen`` / ``contact.node_back`` (MSHL-129)."""
+"""Watched nodes: ``contact.node_seen`` / ``contact.node_back``."""
 
 from __future__ import annotations
 
@@ -329,7 +329,7 @@ async def _advert(key, at):
 
 
 async def test_the_advert_path_passes_last_seen_read_before_the_upsert(clock, emitted, monkeypatch):
-    """MSHL-401: with no stored sighting, the contact's ``last_seen`` as it was BEFORE the
+    """With no stored sighting, the contact's ``last_seen`` as it was BEFORE the
     advert upserted it decides "back"; read after the upsert it would be the advert's own time
     and the silence would always be zero."""
     from app.models import ContactUpsert
@@ -347,8 +347,8 @@ async def test_the_advert_path_passes_last_seen_read_before_the_upsert(clock, em
 
 
 async def test_a_fallback_direct_message_counts_as_a_sighting(clock, emitted, test_db):
-    """MSHL-401: a DM stored by the CONTACT_MSG_RECV fallback is a sighting, as on the
-    packet-processor path; a duplicate is not (a CLI response is, MSHL-408)."""
+    """A DM stored by the CONTACT_MSG_RECV fallback is a sighting, as on the
+    packet-processor path; a duplicate is not (a CLI response is)."""
     from unittest.mock import patch
 
     from app.event_handlers import on_contact_message
@@ -447,7 +447,7 @@ async def _watched_contact(type_: int):
 
 
 async def test_a_packet_path_direct_message_counts_once_per_stored_message(clock, emitted, test_db):
-    """MSHL-408: the packet-processor path records a sighting for the stored DM only, not for each
+    """The packet-processor path records a sighting for the stored DM only, not for each
     duplicate reception heard via another repeater (same semantics as the fallback path)."""
     await _watched_contact(1)
     assert await _packet_dm(T0, b"dm-reception-1") is not None
@@ -463,7 +463,7 @@ async def test_a_packet_path_direct_message_counts_once_per_stored_message(clock
 
 
 async def test_an_outgoing_echo_is_not_a_sighting(clock, emitted, test_db):
-    """MSHL-408: our own DM heard back (outgoing) says nothing about the node."""
+    """Our own DM heard back (outgoing) says nothing about the node."""
     await _watched_contact(1)
     assert await _packet_dm(T0, b"echo-1", outgoing=True) is not None
     assert emitted == []
@@ -474,7 +474,7 @@ async def test_an_outgoing_echo_is_not_a_sighting(clock, emitted, test_db):
 async def test_a_decoded_but_unstored_dm_counts_once_on_the_packet_path(
     clock, emitted, test_db, kind
 ):
-    """MSHL-408: a watched repeater's reply or a CLI response is never stored but the node was
+    """A watched repeater's reply or a CLI response is never stored but the node was
     heard; several receptions of it count once."""
     await _watched_contact(2 if kind == "repeater" else 1)
     flags = 4 if kind == "cli" else 0
@@ -511,7 +511,7 @@ async def test_an_unstored_dm_seen_on_both_paths_counts_once(clock, emitted, tes
 
 
 def test_claim_unstored_dm_is_bounded_and_evicts_the_oldest():
-    """MSHL-408: the memory of unstored DMs never exceeds its bound; the oldest key goes first."""
+    """The memory of unstored DMs never exceeds its bound; the oldest key goes first."""
     wn._UNSTORED_SEEN.clear()
     cap = wn._UNSTORED_SEEN_MAX
     for i in range(cap + 10):

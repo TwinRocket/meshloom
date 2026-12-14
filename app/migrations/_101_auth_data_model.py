@@ -75,8 +75,8 @@ async def migrate(conn: aiosqlite.Connection) -> None:
     """Add the local accounts data model: ``users``, ``sessions``, ``auth_audit``
     and the single-row ``auth_settings``.
 
-    Nothing reads them yet (no login, no middleware): the auth core (Access
-    ticket T2) builds on them. Schema and repository: ``docs/dev/auth.md``. Every statement
+    Nothing reads them yet (no login, no middleware): the auth core
+    builds on them. Schema and repository: ``docs/dev/auth.md``. Every statement
     is ``IF NOT EXISTS`` / ``OR IGNORE``, because ``SCHEMA_TABLES`` already
     creates the tables before migrations run.
     """

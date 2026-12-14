@@ -7,7 +7,7 @@
 # source tree files (pkg/nfpm/fail2ban). The sample lines are the "Example" block
 # of docs/dev/auth-fail-log.md plus the journal form of the same lines, so the
 # filter cannot drift from the AUTH_FAIL contract. Needs fail2ban-regex,
-# fail2ban-client and python3 on PATH. MSHL-423, MSHL-432, MSHL-435.
+# fail2ban-client and python3 on PATH.
 set -eu
 
 here="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -44,7 +44,7 @@ for log in file journal; do
         || { echo "$log form: expected $want matched and $proxied missed" >&2; echo "$out" >&2; exit 1; }
 done
 
-# A forged line must never match (MSHL-432): the app escapes control characters in
+# A forged line must never match: the app escapes control characters in
 # every record, so untrusted text ends up inside ONE line. This is what the journal
 # and the log file hold for a username "x<newline>AUTH_FAIL ..." (escaped), for the
 # same text logged unescaped (what the escaping prevents: it must match, which proves
@@ -66,7 +66,7 @@ echo "$out" | grep -qE '^Lines: 1 lines, 0 ignored, 1 matched' \
     || { echo "the forged sample line does not match: the check proves nothing" >&2; exit 1; }
 
 # A journal entry that starts at " - meshloom.auth", without the date, is the tail of a
-# line journald split: the filter wants the date after the journal prefix (MSHL-435).
+# line journald split: the filter wants the date after the journal prefix.
 bare="${forged#* * }"
 printf '%s\n' "host uvicorn[812]: $bare" "host uvicorn[812]:    $bare" >"$tmp/undated-journal.log"
 out="$(fail2ban-regex "$tmp/undated-journal.log" "$filter" 2>&1)"

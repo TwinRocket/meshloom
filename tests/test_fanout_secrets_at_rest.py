@@ -1,4 +1,4 @@
-"""Fanout secrets at rest (MSHL-133): sealed in ``fanout_configs.config``, opened on read,
+"""Fanout secrets at rest: sealed in ``fanout_configs.config``, opened on read,
 and a module whose secret the key cannot open stays stopped with ``secret_unreadable``."""
 
 import json

@@ -1603,7 +1603,7 @@ export interface StoreStatus {
 export interface ShareStatus {
   /** Sharing is actually on: consent, current terms and Community on. */
   enabled: boolean;
-  /** Community is on. Sharing needs it (MSHL-445): off, sharing cannot be turned on and pauses. */
+  /** Community is on. Sharing needs it: off, sharing cannot be turned on and pauses. */
   community_enabled: boolean;
   host: string;
   hosts: string[];
@@ -1617,7 +1617,7 @@ export interface ShareStatus {
 }
 
 /**
- * Terms-acceptance fields of `GET /api/share/status` and `PATCH /api/settings` (MSHL-292).
+ * Terms-acceptance fields of `GET /api/share/status` and `PATCH /api/settings`.
  * The backend (`ShareStatus`, `AppSettingsUpdate`) is the source of truth.
  *
  * The terms version is a server-side constant: the consent dialog never sends it, only
@@ -1744,7 +1744,7 @@ export interface AppSettings {
   force_channel_slot_reconfigure?: boolean;
   load_with_autoevict?: boolean;
   auto_clock_wraparound?: boolean;
-  /** Keep the channels in the radio's slots (Settings → Radio → Messaging, MSHL-41). */
+  /** Keep the channels in the radio's slots (Settings → Radio → Messaging). */
   keep_channels_on_radio?: boolean;
   /** CORS allowlist (Settings → Local Configuration → Allowed origins). Empty: same-origin only. */
   auth_allowed_origins?: string[];
@@ -1761,7 +1761,7 @@ export interface AppSettings {
   radio_scheduled_reboot_time?: string;
   /** Consent to the link and file sharing service. Off by default; never restored from a backup. */
   share_enabled?: boolean;
-  /** Store egress consent (MSHL-194): off by default, never restored from a backup. */
+  /** Store egress consent: off by default, never restored from a backup. */
   store_online?: boolean;
   /** Computed: `share_enabled` and the accepted terms are current. Read-only, not stored. */
   share_effective?: boolean;
@@ -1818,7 +1818,7 @@ export interface AppSettingsUpdate {
   radio_scheduled_reboot_enabled?: boolean;
   radio_scheduled_reboot_time?: string;
   share_enabled?: boolean;
-  /** Store egress consent (MSHL-194): off by default, never restored from a backup. */
+  /** Store egress consent: off by default, never restored from a backup. */
   store_online?: boolean;
   share_shorten_mode?: ShareShortenMode;
   share_preview_policy?: SharePreviewPolicy;
@@ -2344,7 +2344,7 @@ export interface PushSubscriptionInfo {
   created_at: number;
   last_success_at: number | null;
   failure_count: number;
-  /** The caller's own device (MSHL-290); another account's only in the admin listing. */
+  /** The caller's own device; another account's only in the admin listing. */
   mine?: boolean;
   owner_username?: string | null;
 }
@@ -2413,7 +2413,7 @@ export interface PushPreferences {
   overrides: Record<string, boolean | ConversationMediaOverride>;
   /** The subject typed in Settings (may be empty). */
   vapid_subject: string;
-  /** The subject Web Push signs with now (MSHL-446). */
+  /** The subject Web Push signs with now. */
   vapid_subject_effective: string;
   vapid_subject_source: 'stored' | 'remote' | 'default';
 }

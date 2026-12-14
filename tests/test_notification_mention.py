@@ -1,4 +1,4 @@
-"""``message.mention``: the matcher, the rules and the producer (MSHL-121)."""
+"""``message.mention``: the matcher, the rules and the producer."""
 
 from __future__ import annotations
 

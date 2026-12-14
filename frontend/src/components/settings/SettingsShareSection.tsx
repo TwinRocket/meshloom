@@ -315,7 +315,7 @@ export function SettingsShareSection({
   // The terms live on the service: while it does not answer they cannot be read, so
   // sharing cannot be turned on (turning it off stays possible).
   const blockedByService = status.unreachable && !status.enabled;
-  // Sharing runs on TwinRocket infrastructure, so it needs Community (MSHL-445): off,
+  // Sharing runs on TwinRocket infrastructure, so it needs Community: off,
   // sharing is paused and cannot be turned on; the stored choice is kept.
   const blockedByCommunity = status.community_enabled === false;
 

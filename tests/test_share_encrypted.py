@@ -1,4 +1,4 @@
-"""Encrypted share files (MSHL-255): upload, download, meta, and no secret anywhere.
+"""Encrypted share files: upload, download, meta, and no secret anywhere.
 
 A fake share service stores the envelopes it receives and serves them back, so
 every test is a real round trip through ``POST /api/share/files`` and
@@ -34,7 +34,7 @@ from tests.share_fakes import Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 _RealAsyncClient = httpx.AsyncClient
@@ -51,7 +51,7 @@ RADIO_PRIVATE_KEY = bytes(range(64))
 CONTACT_KEY = derive_public_key(bytes(range(64, 128))).hex()
 DM_SECRET = derive_shared_secret(RADIO_PRIVATE_KEY, bytes.fromhex(CONTACT_KEY))
 SECRETS = (bytes.fromhex(CHANNEL_KEY), DM_SECRET, RADIO_PRIVATE_KEY[:32])
-# What the browser names a channel by: never its key (MSHL-378).
+# What the browser names a channel by: never its key.
 CHANNEL_ID = channel_conversation_id(CHANNEL_KEY)
 
 
@@ -263,7 +263,7 @@ class TestRoundTrip:
         )
         assert image.headers["x-content-type-options"] == "nosniff"
         assert image.headers["content-security-policy"] == "default-src 'none'; sandbox"
-        # Decrypted plaintext never lands in a cache (MSHL-378).
+        # Decrypted plaintext never lands in a cache.
         assert image.headers["cache-control"] == "no-store"
         meta = await client.get(f"/api/share/{share_id}/meta?message_id={message_id}")
         assert meta.status_code == 200
@@ -361,7 +361,7 @@ class TestRefusedConversations:
         [
             ("Public", PUBLIC_CHANNEL_KEY),
             ("#test", hashlib.sha256(b"#test").digest()[:16].hex().upper()),
-            # MSHL-385: '#test' renamed locally without its '#' keeps a public key.
+            # '#test' renamed locally without its '#' keeps a public key.
             ("test", hashlib.sha256(b"#test").digest()[:16].hex().upper()),
             ("#test", hashlib.sha256(b"##test").digest()[:16].hex().upper()),
             # A channel created by name without a key: SHA256(name), no '#'.
@@ -492,7 +492,7 @@ def test_new_share_ids_follow_the_grammar_and_skip_reserved_paths(monkeypatch):
 
 
 class TestHardening:
-    """MSHL-378: forced extension, no-store, no key from the browser, scoped secret."""
+    """Forced extension, no-store, no key from the browser, scoped secret."""
 
     @pytest.mark.parametrize(
         ("name", "content_type", "served"),

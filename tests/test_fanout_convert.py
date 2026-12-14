@@ -1,4 +1,4 @@
-"""Fanout Apprise rows converted into notification channels (MSHL-134,
+"""Fanout Apprise rows converted into notification channels (
 ``app/notifications/fanout_convert.py``): the scope as rules, the templates, idempotence,
 the disabled row, duplicate detection, and URLs that never leave the secret store."""
 
@@ -305,7 +305,7 @@ async def test_backup_round_trips_the_converted_row(test_db, client):
 @pytest.mark.parametrize("urls", [JSON_URL, TELEGRAM, f"{JSON_URL}\n{TELEGRAM}"])
 async def test_convert_response_has_no_config_and_no_url(test_db, client, monkeypatch, urls):
     # Generated ids are random hex, which can contain a short secret part such as the chat
-    # id ``1001`` (MSHL-433): fix them to digit-free values so the no-leak scan is exact and
+    # id ``1001``: fix them to digit-free values so the no-leak scan is exact and
     # needs no exemption.
     monkeypatch.setattr(
         "app.notifications.fanout_convert.uuid",
@@ -499,7 +499,7 @@ async def _interrupted(monkeypatch):
 async def test_the_duplicate_prompt_deletes_the_pending_channel_of_a_marked_row(
     test_db, client, monkeypatch
 ):
-    """MSHL-403: attaching a still-marked row elsewhere leaves no orphan channel, no secret."""
+    """Attaching a still-marked row elsewhere leaves no orphan channel, no secret."""
     from app.repository.notification_channels import strip_channel_from_rules
 
     row, pending = await _interrupted(monkeypatch)
@@ -624,7 +624,7 @@ async def test_a_retry_after_the_pending_channel_is_deleted_attaches_the_row(
 async def test_an_edit_racing_the_pending_deletion_never_lands_on_a_deleted_channel(
     test_db, client, monkeypatch
 ):
-    """MSHL-411: the checks and the delete are one transaction. An edit sent while the checks
+    """The checks and the delete are one transaction. An edit sent while the checks
     run waits for it and then finds the channel gone, never "saved, then deleted"."""
     import asyncio
 

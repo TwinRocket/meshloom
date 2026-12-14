@@ -786,14 +786,14 @@ class PluginUidRepository:
         thread, outside the write transaction. The pick is then inserted only if
         no row took it meanwhile; otherwise the search goes on past it.
 
-        ``is_free`` may also take something for the pick (its host-wide lease,
-        MSHL-357). When the race is lost because a concurrent call stored another
+        ``is_free`` may also take something for the pick (its host-wide
+        lease). When the race is lost because a concurrent call stored another
         uid for this instance, ``release`` gives the pick back, inside the write
-        transaction so no other allocation can insert it in between (MSHL-359).
+        transaction so no other allocation can insert it in between.
         A pick another instance stored keeps what was taken: it is that row's now.
         A pick whose transaction fails (a database error, a cancellation) gives
         it back too, once a new write transaction shows no row holds it; when
-        that check cannot run either, the lease stays (fail closed, MSHL-360)."""
+        that check cannot run either, the lease stays (fail closed)."""
         stored = await PluginUidRepository.get(instance_id)
         if stored is not None:
             return stored

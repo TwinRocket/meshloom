@@ -17,7 +17,7 @@ it against the code.
   `egress_too_many_redirects`, `egress_request_too_large`,
   `egress_response_too_large` (see "Fixed-host callers"), and `egress_userinfo` (a
   URL with a user name or password: raised by `store_fetch` on the first URL and by
-  `follow_checked_redirects` on any redirect target, MSHL-366).
+  `follow_checked_redirects` on any redirect target).
   `egress_detail(code)` builds the coded HTTP detail (never a host, an IP or the URL).
   `EgressBlocked.always_refused` is true for a refusal no opt-in can lift:
   every `egress_scheme` from the URL check, and a metadata or documentation
@@ -138,27 +138,27 @@ For a caller that talks to a known set of hosts (the Store client, the plugin
     `header_filter(name, value)` may drop more, never restore one.
 - `lan_hosts=HostAllowlist` (on `validate_destination` and
   `follow_checked_redirects`; the plugin `http` capability's declared LAN
-  devices, MSHL-282): a host in that list may use `http` or `https` whatever
+  devices): a host in that list may use `http` or `https` whatever
   `schemes` says, and every resolved address must pass `check_lan_addresses`
   (`is_lan_address`: `10/8`, `172.16/12`, `192.168/16`, `100.64/10` (CGNAT,
   Tailscale), `fc00::/7`, tested as written, so mapped and transition forms are
   not LAN; never a metadata address). Anything else raises `egress_lan_address`,
   metadata and documentation `egress_private_address`; an address of the
   Meshloom host itself (`is_self_address`: bind probe, plus the default gateways
-  inside a bridged container, MSHL-330; with host networking only the Home Assistant
-  supervisor gateway, MSHL-336; host networking needs the engine's interfaces and
+  inside a bridged container; with host networking only the Home Assistant
+  supervisor gateway; host networking needs the engine's interfaces and
   default routes through interfaces that are their own link, so Docker-in-Docker
-  stays bridged, MSHL-340) raises `egress_self_address`. In the Home Assistant
+  stays bridged) raises `egress_self_address`. In the Home Assistant
   add-on only (`MESHLOOM_INSTALL_KIND=addon`, declared by `meshloom/run.py`,
   never inferred from addresses, so a deb/Docker/source install whose LAN is
   numbered from `172.30.32.0/23` is unaffected), any address of the supervisor
   network (`172.30.32.0/23`, `fd0c:ac1e:2100::/48`: the Supervisor, the other
   add-ons; `is_supervisor_network_address`, mapped spellings unwrapped) raises
-  `egress_supervisor_address` (MSHL-350). A host in neither
+  `egress_supervisor_address`. A host in neither
   list raises `egress_host_not_allowed` before the scheme check and the lookup.
   `follow_checked_redirects(..., lan_verify_tls=False)` turns the certificate
   check off only on the hops that reach a `lan_hosts` host (self-signed LAN
-  device, MSHL-331). Without `lan_hosts` nothing changes.
+  device). Without `lan_hosts` nothing changes.
 - The existing consumers below keep `validate_destination` plus
   `pinned_async_client` and never follow redirects; they did not change.
 
@@ -214,8 +214,8 @@ For a caller that talks to a known set of hosts (the Store client, the plugin
   and `release-assets.githubusercontent.com`, and `store.meshloom.app`), HTTPS only,
   unless `app_settings.store_online` (on by default) is off; `StoreOffline` then, before any lookup.
   It refuses a URL with user info (`egress_userinfo`) and narrows a caller's
-  `allowed_hosts` to `STORE_ALLOWLIST`. Plugin archive downloads use it (MSHL-366), and
-  so do the custom repository lookups (`app/plugins/custom_repos.py`, MSHL-196: GitHub
+  `allowed_hosts` to `STORE_ALLOWLIST`. Plugin archive downloads use it, and
+  so do the custom repository lookups (`app/plugins/custom_repos.py`: GitHub
   hosts only, `store.meshloom.app` excluded).
 - The plugin `http` capability (the
   plugin's declared hosts, plus its declared `lan_hosts`, 10 s, 1 MB response, 256 KB body, redirects
@@ -283,7 +283,7 @@ Tests: `tests/test_egress_guard.py`, `tests/test_egress_guard_checked_fetch.py`
 (allowlist, redirect chains, caps, headers), `tests/test_apprise_urls.py`,
 `tests/test_push_send_egress.py` (Web Push: TLS SNI to the pinned IP, lazy deletion).
 
-## Local client addresses (`local_address.py`, MSHL-431)
+## Local client addresses (`local_address.py`)
 
 Inbound only: whether a request's client is local (this host or the household
 network) or public. Not an egress question: destinations go through the guard
@@ -303,7 +303,7 @@ above, and `pairing.is_lan_host`, `backup.endpoint_looks_private` and
   verbatim, so trimming would turn `127.0.0.1%x` local. `is_local()` /
   `is_public()` take text or an address object, and anything that is not an
   address is public (fail closed); `network_is_local()` for a rule's CIDR.
-- `is_ban_exempt()` (MSHL-434): `is_local()` minus `TAILNET_NETWORKS`
+- `is_ban_exempt()`: `is_local()` minus `TAILNET_NETWORKS`
   (`100.64.0.0/10` and Tailscale's IPv6 `fd7a:115c:a1e0::/48`, inside
   `fc00::/7`). A tailnet address is a client: it can be banned and an
   `AUTH_FAIL` line from such a peer is never `proxied=1`.

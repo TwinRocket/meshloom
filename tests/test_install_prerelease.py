@@ -1,4 +1,4 @@
-"""The installer served by get.meshloom.app/next (MSHL-466).
+"""The installer served by get.meshloom.app/next.
 
 Runs the functions of scripts/setup/install.sh for real, with `as_root` replaced by a
 plain call. The stable path is checked against its literal output.

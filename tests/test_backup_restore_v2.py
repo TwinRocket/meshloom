@@ -1342,7 +1342,7 @@ async def test_an_open_network_round_trips_through_a_backup(backup_db, setup_stu
     assert entry["open_network_ssid"] == "Cafe"
 
 
-# -- keep channels on the radio (MSHL-41) --------------------------------------
+# -- keep channels on the radio --------------------------------------
 
 
 @pytest.mark.asyncio

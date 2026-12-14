@@ -1,4 +1,4 @@
-"""OS isolation of the plugin children (MSHL-180): `bwrap`, `setuid` or `none`.
+"""OS isolation of the plugin children: `bwrap`, `setuid` or `none`.
 
 `current()` detects the backend once per process (`selection.py`, with the table);
 `startup(data_dir)` applies what the selected level needs before the first child

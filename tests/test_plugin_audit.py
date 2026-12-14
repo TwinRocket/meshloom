@@ -1,5 +1,5 @@
 # ruff: noqa: F811 (pytest fixtures imported from tests.test_plugins_api)
-"""Plugin writes in the auth audit log (MSHL-215).
+"""Plugin writes in the auth audit log.
 
 Each write records the actor, ``plugin:<instance_id>``, the plugin id and the names
 of the changed fields: never a config value, a secret or the plugin source.

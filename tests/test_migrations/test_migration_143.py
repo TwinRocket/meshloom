@@ -1,4 +1,4 @@
-"""Migration 143: the Store is online by default (MSHL-456)."""
+"""Migration 143: the Store is online by default."""
 
 import aiosqlite
 import pytest

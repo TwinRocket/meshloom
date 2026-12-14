@@ -33,7 +33,7 @@ function prefs(partial: Partial<PushPreferences>): PushPreferences {
   };
 }
 
-describe('PushDevicesBlock, VAPID subject in use (MSHL-446)', () => {
+describe('PushDevicesBlock, VAPID subject in use', () => {
   it('names the Meshloom Remote address when the field is empty and Remote is on', async () => {
     await i18n.changeLanguage('en');
     state.preferences = prefs({

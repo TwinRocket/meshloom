@@ -3009,7 +3009,7 @@ class TestHistoricalChannelDecryptIntegration:
 
 
 class TestHistoricalDecryptionWithoutTheKey:
-    """MSHL-471: the reason follows the real cause, and adverts cannot flood the toasts."""
+    """The reason follows the real cause, and adverts cannot flood the toasts."""
 
     @pytest.fixture(autouse=True)
     def behind_proxy(self):

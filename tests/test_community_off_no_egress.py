@@ -5,7 +5,7 @@ Recorders replace ``httpx.AsyncClient``, ``websockets.connect`` and
 ``/api/community``, ``/api/directory``, ``/api/tools``, ``/api/channels``,
 ``/api/settings``, ``/api/updates``, ``/api/store``, ``/api/plugins``,
 ``/api/share`` (``POST /api/share/files`` and ``/{id}/report`` included) and
-``/api/remote`` (``POST /api/remote/enable`` included: Remote needs Community, MSHL-445)
+``/api/remote`` (``POST /api/remote/enable`` included: Remote needs Community)
 is called (found dynamically from
 ``app.routes``), plus the hashtag catalogue and the update check, whose route
 ``/v1/meshloom/latest`` is the one Community route allowed. Any other request to
@@ -24,15 +24,15 @@ connection carries only the empty retained payload. Nothing else connects,
 and nothing at all once it succeeded or gave up. ``TestOrphanedStatusAtStartup``
 uses the same clear for a topic left behind while the app was stopped.
 
-``TestStoreEgressIsSeparate``: the Store (MSHL-194) is its own egress class. With
+``TestStoreEgressIsSeparate``: the Store is its own egress class. With
 Community off and ``store_online`` on, exactly ``store.meshloom.app`` (plus the GitHub
 hosts of the Store allowlist) may be reached, through ``store_fetch``; every other
 ``*.meshloom.app`` host is refused by the Store allowlist before any lookup. With
 ``store_online`` off, nothing goes there. The recorder reads the ``Host`` header, so a
 request sent through a pinned client (connected to the IP) is still seen by name.
 
-``TestRemoteNeedsCommunity``: Meshloom Remote (MSHL-87) runs on TwinRocket
-infrastructure and needs Community on (MSHL-445). With Community off and Remote on and
+``TestRemoteNeedsCommunity``: Meshloom Remote runs on TwinRocket
+infrastructure and needs Community on. With Community off and Remote on and
 registered, the relay socket never opens (link status ``community_off``) and nothing
 reaches a Community host or ``*.meshloom.link``.
 
@@ -487,7 +487,7 @@ class TestCommunityOffNoEgress:
         assert ("GET", "/api/share/mine") in routes
         assert ("DELETE", "/api/share/{share_id}") in routes
         assert ("POST", "/api/remote/rotate") in routes
-        # Remote needs Community (MSHL-445): its opt-in is refused, so it is swept too.
+        # Remote needs Community: its opt-in is refused, so it is swept too.
         assert ("POST", "/api/remote/enable") in routes
         assert len(routes) >= 50
         # Left out on purpose: the IATA suggestion (TestIataSuggestion).
@@ -1776,8 +1776,8 @@ class TestWaitingForPosition:
                 if (method, template) == ("PUT", "/api/community/me/iata"):
                     continue  # a bind: allowed while waiting (test below)
                 if (method, template) == ("POST", "/api/remote/enable"):
-                    # Remote's own opt-in, allowed once Community is on, waiting or not
-                    # (MSHL-445); it reaches the relay only (tests/test_remote_off_no_egress.py).
+                    # Remote's own opt-in, allowed once Community is on, waiting or not;
+                    # it reaches the relay only (tests/test_remote_off_no_egress.py).
                     continue
                 path = re.sub(r"\{(\w+)\}", lambda m: _PATH_PARAMS[m.group(1)], template)
                 response = await client.request(
@@ -2781,7 +2781,7 @@ class TestStoreEgressIsSeparate:
 
 class TestRemoteNeedsCommunity:
     """Community off, Remote on and registered: the relay socket never opens and nothing
-    leaves (MSHL-445). Remote off with Community on is in
+    leaves. Remote off with Community on is in
     ``tests/test_remote_off_no_egress.py``."""
 
     @pytest.mark.asyncio
@@ -2822,7 +2822,7 @@ class TestRemoteNeedsCommunity:
         self, test_db, egress, cleanup_community, monkeypatch
     ):
         """The Community opt-in drives the relay socket: on connects, off closes it and
-        keeps the registration (MSHL-445)."""
+        keeps the registration."""
         from app.main import app
         from app.repository.remote import RemoteRepository
         from app.services import remote, remote_relay

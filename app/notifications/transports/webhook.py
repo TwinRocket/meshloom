@@ -1,6 +1,6 @@
 """The webhook transport: a signed JSON body (v1 or v2) to a URL pinned to a validated IP.
 
-The channel's ``body_type`` picks the body (MSHL-137): ``v1`` for a channel stored by
+The channel's ``body_type`` picks the body: ``v1`` for a channel stored by
 4.18.x (read-time default, ``ChannelType.stored_defaults``), ``v2`` for a new one.
 
 v1:

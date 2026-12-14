@@ -40,7 +40,7 @@ CHANNEL_CHANGED_EVENT = "notify.channel_changed"
 CHANNEL_FAILED_EVENT = "notify.channel_failed"
 # The periodic "still running" message of a channel with a heartbeat (``heartbeat.py``).
 HEARTBEAT_EVENT = "notify.heartbeat"
-# A plugin's ``notifications.send`` (MSHL-213, ``app/plugins/capabilities/notifications.py``).
+# A plugin's ``notifications.send`` (``app/plugins/capabilities/notifications.py``).
 PLUGIN_NOTIFICATION_EVENT = "plugin.notification"
 
 
@@ -711,7 +711,7 @@ def build_push_payload(data: dict, language: str = "fr") -> str:
 
 # A Web Push payload must stay under 4096 bytes once encrypted (RFC 8291 aes128gcm: 86 bytes of
 # header, a 16-byte tag and a padding delimiter; push services refuse more). A message push
-# (MSHL-400) clips its title and body to a readable length in characters, then
+# clips its title and body to a readable length in characters, then
 # `_fit_push_payload` shortens the body (then the title) until the JSON as sent fits
 # `PUSH_PAYLOAD_MAX_BYTES`, whatever the script or the emojis: `json.dumps` escapes every
 # non-ASCII character, so one counts 6 bytes ("é") to 12 ("😀"), not one.
@@ -765,7 +765,7 @@ def _fit_push_payload(payload: dict[str, str]) -> str:
 
 def _redacted_push_payload(data: Mapping[str, Any], lang: str) -> str:
     """The push of a message its recipient may not read in the app (``user_rules.
-    redact_message``, MSHL-400): a generic notice, no text, sender, conversation or keyword."""
+    redact_message``): a generic notice, no text, sender, conversation or keyword."""
     keyword = bool(data.get("keyword_id"))
     if lang == "en":
         title = "Keyword alert" if keyword else "New message"
@@ -779,7 +779,7 @@ def _redacted_push_payload(data: Mapping[str, Any], lang: str) -> str:
 def message_body_text(text: object, lang: str, sender_name: object = "") -> str:
     """A message text as a notification shows it: a share link becomes its summary.
 
-    The one call site of ``share_text_summary`` (MSHL-250): push, the e-mail lines,
+    The one call site of ``share_text_summary``: push, the e-mail lines,
     the Apprise text and the ntfy body all go through it, so none shows a bare URL
     or a ``#fragment``. Offline: nothing is fetched. A channel message is stored
     as ``"Name: body"``: the prefix is split off (the known ``sender_name``, else

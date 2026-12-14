@@ -1,4 +1,4 @@
-"""The heartbeat of a notification channel (MSHL-131): proof that Meshloom is still running.
+"""The heartbeat of a notification channel: proof that Meshloom is still running.
 
 ``radio.offline`` only fires while Meshloom runs: a power cut, a host reboot or a stopped
 container produce nothing. A channel with ``heartbeat_interval_s`` > 0 (0 = off, the default;
@@ -23,7 +23,7 @@ no quota, no dedup, no retry (the next beat is the retry). A success is counted
 (``notification_counters``), never journaled; a failure writes no
 ``notification_deliveries`` row either.
 
-**The MSHL-130 auto-pause.** A message heartbeat goes to the channel's own destination, so
+**The auto-pause.** A message heartbeat goes to the channel's own destination, so
 it shares its fate: a failure counts towards ``notify.channel_failed`` and the auto-pause
 like any send, a success resets the failures (and lifts a pause), and no heartbeat is sent
 while the auto-pause holds (``probe_tick`` owns the recovery). A ping goes to another
@@ -242,7 +242,7 @@ class HeartbeatManager:
                 logger.warning("heartbeat ping of channel %s: %s", channel.id, result.error_code)
             return result
         if channel.paused_until is not None and channel.paused_until > int(self._d._wall()):
-            return None  # auto-paused (MSHL-130): ``probe_tick`` owns the recovery
+            return None  # auto-paused: ``probe_tick`` owns the recovery
         transport = self._d._transport_for(channel)
         if transport is None:
             return None

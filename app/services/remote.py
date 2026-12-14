@@ -1,6 +1,6 @@
 """Meshloom Remote on the instance: opt-in, registration, devices, enrolment, access
-requests (docs/dev/remote.md; contracts in meshloom-community ``docs/contracts/``
-``remote-registration.md`` and ``remote-relay.md``).
+requests (docs/dev/remote.md; contracts: the Remote
+registration and Remote relay parts of the Community API contract).
 
 Remote is an account-less relay (TLS ends at Cloudflare, so the relay can read the
 traffic it passes): no TwinRocket account, no portal, no pairing. The instance
@@ -10,7 +10,7 @@ passes this instance signs (``app/services/remote_passes.py``).
 
 - **Opt-in and egress.** ``remote_state.enabled`` (off by default). Every registry
   request checks it first and answers 409 ``remote_disabled`` without any connection.
-- **Community required** (MSHL-445). Remote runs on TwinRocket infrastructure, so it
+- **Community required**. Remote runs on TwinRocket infrastructure, so it
   needs Community on (``meshloom_community.community_enabled()``): ``enable()`` and
   every registry request answer 409 ``remote_community_off`` while Community is off,
   and the relay client stays disconnected. Turning Community off pauses Remote: the
@@ -18,7 +18,7 @@ passes this instance signs (``app/services/remote_passes.py``).
   the pending access requests are dropped; turning Community on again resumes it.
   Requests go through the egress guard to exactly ``RELAY_HOST`` (HTTPS, no redirect,
   answer capped), each with a fresh instance JWT (``mint_remote_jwt``).
-- **Attestation** (MSHL-445). ``POST /v1/instances`` carries ``X-Meshloom-Attestation``,
+- **Attestation**. ``POST /v1/instances`` carries ``X-Meshloom-Attestation``,
   the Community attestation of the Remote key (``app/services/community_attestation.py``,
   audience ``remote``), on every registration: enable, rotation and the relay client's
   re-registration after a close ``4003``. Without one it is still sent (the relay's grace
@@ -48,7 +48,7 @@ passes this instance signs (``app/services/remote_passes.py``).
   ``x-meshloom-pass``. Change listeners (``add_change_listener``) tell it to connect or
   disconnect.
 
-- **Custom domain.** ``check_custom_domain()`` (MSHL-428) is the "Test" button of a
+- **Custom domain.** ``check_custom_domain()`` is the "Test" button of a
   personal domain that redirects (URL redirect, no CNAME) to ``<slug>.meshloom.link``:
   one GET, no redirect followed, to the user's domain through the egress guard (a
   user-chosen destination, so private addresses are refused), HTTPS then HTTP. The route
@@ -150,7 +150,7 @@ REVOKED_MAX = 1024
 USER_AGENT_MAX = 256
 LABEL_MAX = 64
 
-# meshloom-remote src/alertEmail.ts (MAX_EMAIL_CHARS, EMAIL): the confirmation mail does
+# The Remote service's own address limits: the confirmation mail does
 # the real check, this only spares the relay a call.
 ALERT_EMAIL_MAX = 254
 _ALERT_EMAIL_RE = re.compile(
@@ -193,7 +193,7 @@ REMOTE_ERRORS: dict[str, tuple[int, str]] = {
     "remote_alert_email_invalid": (400, "This is not a valid e-mail address"),
     "remote_alert_email_frozen": (403, "This address cannot be changed for now"),
     "remote_alert_email_paused": (503, "Alert e-mails cannot be changed right now"),
-    # Community attestation of the Remote key (MSHL-445, services/community_attestation.py).
+    # Community attestation of the Remote key (services/community_attestation.py).
     "remote_radio_not_heard": (
         403,
         "No other station heard this radio recently: let it send an advert, then try again",
@@ -631,7 +631,7 @@ register_on_restore("remote", _reset_after_restore)
 
 
 async def community_on() -> bool:
-    """Community is on: Remote may reach the relay (MSHL-445)."""
+    """Community is on: Remote may reach the relay."""
     from app.services.meshloom_community import community_enabled
 
     return await community_enabled()

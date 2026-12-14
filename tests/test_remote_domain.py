@@ -1,4 +1,4 @@
-"""Custom domain test of Meshloom Remote (MSHL-428): a personal domain that URL-redirects
+"""Custom domain test of Meshloom Remote: a personal domain that URL-redirects
 to ``<slug>.meshloom.link``.
 
 The probe goes to the user's domain through the egress guard (DNS table and

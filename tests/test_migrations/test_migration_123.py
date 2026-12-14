@@ -1,4 +1,4 @@
-"""Migration 123: ``user_notification_rules`` (MSHL-321)."""
+"""Migration 123: ``user_notification_rules``."""
 
 import json
 import sqlite3

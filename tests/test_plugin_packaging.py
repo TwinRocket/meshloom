@@ -1,4 +1,4 @@
-"""`meshloom_plugin/` ships wherever `app/` ships (MSHL-176).
+"""`meshloom_plugin/` ships wherever `app/` ships.
 
 The plugin child runs `meshloom_plugin.runner` from the app root
 (`app/plugins/launch.py`), so every artefact that copies `app/` must copy the
@@ -123,7 +123,7 @@ def test_runner_package_uses_only_the_standard_library() -> None:
             assert top in allowed, f"{path.name} imports {top}"
 
 
-# --- OS isolation (MSHL-180) -------------------------------------------------------
+# --- OS isolation -------------------------------------------------------
 
 
 def test_image_creates_the_plugin_account() -> None:

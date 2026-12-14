@@ -11,8 +11,7 @@ refuse it and misreads what changed. So ``Database.connect`` calls
   refused and the database stays as it was. A refused start is fixed by freeing
   space; a migrated database without a copy has no way back.
 
-The file names are a contract with the return to stable in ``install.sh``
-(MSHL-466)::
+The file names are a contract with the return to stable in ``install.sh``::
 
     <db>.schema<source schema>.before-<version doing the upgrade>.db
     <db>.schema<source schema>.before-<version doing the upgrade>.secrets.key

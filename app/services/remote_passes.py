@@ -1,5 +1,6 @@
-"""Meshloom Remote device passes and access codes (contract: meshloom-community
-``docs/contracts/remote-relay.md``, "Edge lock"; vectors ``remote-frames.json``).
+"""Meshloom Remote device passes and access codes (contract: Remote relay
+part of the Community API contract, "Edge lock"; vectors
+``tests/fixtures/remote_frames_vectors.json``).
 
 A pass is ``b64url(header).b64url(payload).signature``: the header is exactly
 ``{"alg":"Ed25519","typ":"mlpass"}``, the signature is Ed25519 over

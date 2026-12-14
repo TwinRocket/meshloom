@@ -1,7 +1,7 @@
 """The offline airport list: IATA code -> position and type, no request ever.
 
 Loaded from ``app/data/iata_airports.json``, a copy of the snapshot
-meshloom-community uses (OurAirports + OpenTravelData, plus its metropolitan
+Meshloom Community uses (OurAirports + OpenTravelData, plus its metropolitan
 area codes), rebuilt by ``scripts/data/refresh_iata_airports.py``.
 
 - ``airport_position(code)`` places a code (the Live regions, the location

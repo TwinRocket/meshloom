@@ -1,4 +1,4 @@
-"""The global plugin pause (MSHL-216): the incident switch of Settings > Extensions.
+"""The global plugin pause: the incident switch of Settings > Extensions.
 
 One persisted state (`app_settings.plugins_paused*`, migration 120) and the
 in-memory copy the supervisor reads (`plugin_manager.paused`). While paused:
@@ -10,7 +10,7 @@ in-memory copy the supervisor reads (`plugin_manager.paused`). While paused:
 - the bots converted by the 5.0.0 switch are local plugins, held like any other.
 
 Resume starts exactly the enabled instances again, staggered. If the persisted
-state cannot be read at boot, the pause fails closed (MSHL-341): plugins
+state cannot be read at boot, the pause fails closed: plugins
 are held as if paused, `unreadable` is set (health `plugins_pause_unreadable`)
 and an admin's resume, or pause, writes the state again. The host lock
 (`MESHCORE_DISABLE_PLUGINS`) is separate and takes precedence in health; this

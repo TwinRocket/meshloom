@@ -1,5 +1,5 @@
 {
-  "$comment": "Links & Files shared vectors. Source of truth: TwinRocket/meshloom-community docs/contracts/vectors/links-files.json, rules in docs/contracts/links-files.md. Copies (Meshloom backend, links Worker) carry the sha256 of this file and are refreshed, never edited. The key pair is a public TEST key: never use it outside tests.",
+  "$comment": "Links & Files shared vectors, copied from the Community API contract (links-files.md). Refreshed, never edited. This copy differs from the contract's file only by this comment, which drops private paths; the tests pin the sha256 of this copy. The key pair is a public TEST key: never use it outside tests.",
   "version": 1,
   "share_host": "meshl.ink",
   "share_hosts": [

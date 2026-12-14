@@ -14,7 +14,7 @@ def test_load_config_needs_the_url(monkeypatch):
     monkeypatch.setenv(bench.ENV_URL, "http://bench.test:8010/api/")
     config = bench.load_config()
     assert config == bench.BenchConfig(
-        base_url="http://bench.test:8010", channel="#meshloom-next-test"
+        base_url="http://bench.test:8010", channel="#meshloom-bench-test"
     )
     assert config.ws_url == "ws://bench.test:8010/api/ws"
 

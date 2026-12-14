@@ -1,5 +1,5 @@
 """Trusted proxies (app/middleware/proxy_headers.py): the one interpreter of
-``X-Forwarded-For`` and ``X-Forwarded-Proto`` (MSHL-63)."""
+``X-Forwarded-For`` and ``X-Forwarded-Proto``."""
 
 import subprocess
 from pathlib import Path

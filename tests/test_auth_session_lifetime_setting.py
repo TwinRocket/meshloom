@@ -1,4 +1,4 @@
-"""The session lifetime an admin sets through ``PATCH /api/auth/settings`` (MSHL-318)."""
+"""The session lifetime an admin sets through ``PATCH /api/auth/settings``."""
 
 from __future__ import annotations
 

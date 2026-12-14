@@ -44,7 +44,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('PushDevicesBlock, other accounts (MSHL-290)', () => {
+describe('PushDevicesBlock, other accounts', () => {
   it('lists the other accounts devices for an admin and removes one', async () => {
     const list = vi
       .spyOn(api, 'getPushSubscriptions')

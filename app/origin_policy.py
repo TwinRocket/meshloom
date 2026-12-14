@@ -171,7 +171,7 @@ def websocket_origin_allowed(headers: Mapping[str, str]) -> bool:
     """Whether a WebSocket upgrade may be accepted: no ``Origin``, same-origin, or listed.
 
     Browsers always send ``Origin`` on an upgrade; scripts and native clients
-    (meshenger) send none and keep working. ``Origin: null`` is refused.
+    (phone apps) send none and keep working. ``Origin: null`` is refused.
     """
     raw = headers.get("origin")
     if raw is None:

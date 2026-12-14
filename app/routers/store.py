@@ -4,7 +4,7 @@ The switch itself is ``store_online`` in ``PATCH /api/settings``; every Store
 request goes through ``app.plugins.store_egress`` (``store_fetch``).
 
 - ``GET /store/status``: whether the Store is on and what it may reach. No egress.
-- ``GET /store/repositories``: the custom GitHub repositories (MSHL-196) with the
+- ``GET /store/repositories``: the custom GitHub repositories with the
   catalogue entry of each one's last good release (tier ``custom``, ``signed: false``,
   the warning) and the instances installed from it, each with its ``auto_update`` switch
   and, when that release updates it, the same ``hold`` / ``auto_hold`` /
@@ -25,10 +25,10 @@ request goes through ``app.plugins.store_egress`` (``store_fetch``).
   ``MIN_REFRESH_GAP_S`` (10 min) or the Store is off (no installed instance needed, so a
   newly added repository can be browsed): ``ran`` is then false and the cached releases stand.
 - ``GET /store/updates?lang=``: the installed plugins with a newer compatible release
-  cached by their source (MSHL-197, ``app/plugins/updates.py``), with the changelog in
+  cached by their source (``app/plugins/updates.py``), with the changelog in
   ``lang`` when the source has one, the permission and config schema diffs, the
   hold each instance would get and why auto-update would leave it for a manual update
-  (``auto_hold``, MSHL-393). No egress.
+  (``auto_hold``). No egress.
 
 Installing from a repository is ``POST /api/plugins/install`` with ``kind: custom``
 and ``repository``; updating is ``POST /api/plugins/{instance_id}/update``.

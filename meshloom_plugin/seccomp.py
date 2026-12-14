@@ -9,22 +9,22 @@ filter cannot be removed, dropped capabilities do not come back under
 task or runs a program: `clone`, `clone3`, `fork`, `vfork`, `execve`,
 `execveat`, plus `unshare` and `setns` (no new namespace, a user namespace
 included, and no joining one: Python 3.12+ exposes `os.unshare` and `os.setns`,
-which raise no audit event; MSHL-212). It is the
+which raise no audit event). It is the
 guard that holds where `RLIMIT_NPROC` does not: the kernel exempts root from
 that limit, so a child running as root (levels `none` and `bwrap` started by a
 root server) could otherwise rebuild `_posixsubprocess` from its spec, or start
-a thread (3.11 emitted no thread-start audit event), past the audit hook (MSHL-323). Threads are refused too: the
+a thread (3.11 emitted no thread-start audit event), past the audit hook. Threads are refused too: the
 runner never starts one (its event loop is single-threaded, its self-pipe an
 `os.pipe`) and `RLIMIT_NPROC` 0 already refuses them at every non-root level.
 Allowing `clone(CLONE_THREAD)` only would also be fragile: `clone3` carries its
 flags behind a user pointer seccomp cannot read. It also refuses every socket
-(`socket`, `socketpair`, and `socketcall` on i386, MSHL-415): the child talks to
+(`socket`, `socketpair`, and `socketcall` on i386): the child talks to
 the server over pipes and reaches the network only through the server's `http`
 capability, so no IP socket (loopback and the radio proxy included, at the
 `setuid` level where no network namespace exists) nor Unix socket (abstract
 ones have no permission check) is ever needed; `_socket.socketpair` raises no
-audit event. And the paths to another process that raise no audit event either
-(MSHL-417): `pidfd_open`, `pidfd_send_signal`, `pidfd_getfd` (`os.kill` is
+audit event. And the paths to another process that raise no audit event either:
+`pidfd_open`, `pidfd_send_signal`, `pidfd_getfd` (`os.kill` is
 audited, `signal.pidfd_send_signal` is not), `ptrace`, `process_vm_readv` and
 `process_vm_writev` (what `sys.remote_exec`, 3.14, rests on). Last, the
 kernel attack surface no plugin needs (`KERNEL_SURFACE`): `io_uring_*` (an
@@ -42,7 +42,7 @@ filter: the caller decides whether that is fatal (it is when the child runs as
 root, where nothing else holds, and at the `setuid` level, where the socket
 refusal is the only loopback guard).
 
-**The bwrap filter** (`BWRAP_DENIED`, MSHL-413) is a second, independent
+**The bwrap filter** (`BWRAP_DENIED`) is a second, independent
 program the `bwrap` level hands to bubblewrap (`--seccomp FD`,
 `app/plugins/isolation/bwrap.py`): bwrap installs it right before it executes
 the interpreter, so it binds the interpreter's start-up too, and it stays when

@@ -1,7 +1,7 @@
 """Repository for fanout_configs table.
 
 The secret keys of each type (``secret_fields.FANOUT_SECRET_KEYS``) are stored
-encrypted inside ``config`` (``app.secret_store``, MSHL-133): sealed on every
+encrypted inside ``config`` (``app.secret_store``): sealed on every
 write, opened on every read. A value the key cannot open is left out of the
 config and named in ``secret_unreadable``; the manager does not start such a
 module. A write that does not name that key keeps the stored token, so the

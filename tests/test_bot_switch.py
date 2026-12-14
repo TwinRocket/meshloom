@@ -1,4 +1,4 @@
-"""The 5.0.0 switch (MSHL-192): bots are local plugins, the bot runtime is gone.
+"""The 5.0.0 switch: bots are local plugins, the bot runtime is gone.
 
 The retired fanout routes, the conversion notice of ``/api/health`` and its
 acknowledgement, the compat layout a converted bot runs from, the review gate before

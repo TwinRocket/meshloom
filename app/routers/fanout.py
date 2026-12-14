@@ -529,7 +529,7 @@ def _bot_retired() -> HTTPException:
 async def create_fanout_config(body: FanoutConfigCreate, response: Response) -> dict:
     """Create a new fanout config. ``type: "bot"`` answers 410 ``bot_type_retired``.
 
-    ``type: "apprise"`` is deprecated (MSHL-134, removed in 5.2.0): still accepted, with a
+    ``type: "apprise"`` is deprecated (removed in 5.2.0): still accepted, with a
     ``Deprecation: true`` header; notification channels replace it."""
     if body.type == "bot":
         raise _bot_retired()
@@ -624,7 +624,7 @@ async def update_fanout_config(
 
     unreadable = existing.get("secret_unreadable") or []
     if unreadable and not _sends_unreadable_secrets(body.config, unreadable):
-        # A stored secret the key cannot open (MSHL-133): the config cannot be checked
+        # A stored secret the key cannot open: the config cannot be checked
         # without it. An edit that leaves the config as it is (name, switch, scope) is
         # saved; the module stays stopped with ``secret_unreadable`` until the secret is
         # typed again. Changing other settings needs the secret too: 409.
@@ -651,7 +651,7 @@ async def update_fanout_config(
         raise HTTPException(status_code=400, detail=exc.detail()) from None
     normalized_config = _validate_and_normalize_config(existing["type"], config_to_validate)
     _carry_grandfathered_flag(existing["type"], normalized_config, existing["config"])
-    # A converted (or converting) row stays marked (MSHL-134) whatever config an edit sends.
+    # A converted (or converting) row stays marked whatever config an edit sends.
     for key in CONVERSION_KEYS:
         if existing["config"].get(key):
             normalized_config[key] = existing["config"][key]
@@ -687,7 +687,7 @@ class ConvertBody(BaseModel):
 async def convert_to_notification_channel(
     config_id: str, request: Request, body: ConvertBody | None = None
 ) -> dict:
-    """Convert a fanout Apprise row into a notification channel (MSHL-134,
+    """Convert a fanout Apprise row into a notification channel (
     ``app/notifications/fanout_convert.py``). Idempotent. The response carries the channel
     and the row by id, name, type and state only (no ``config``, so no URL, secret or
     redacted URL), ``already_converted`` and ``notes``."""

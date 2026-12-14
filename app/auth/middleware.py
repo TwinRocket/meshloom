@@ -1,7 +1,7 @@
 """The auth gate: resolves a principal for every HTTP request and WebSocket upgrade.
 
 Replaces the 4.x ``BasicAuthMiddleware``; ``Authorization: Basic`` is no
-longer a credential at all (MSHL-100): it is ignored like any unknown scheme,
+longer a credential at all: it is ignored like any unknown scheme,
 never checked (no argon2id work), and a 401 never carries a
 ``WWW-Authenticate`` challenge. For each ``http`` and ``websocket`` scope it:
 
@@ -282,7 +282,7 @@ async def resolve(scope: Scope, headers: Headers, via: Via, secure: bool) -> _Re
                 log_auth_failure(scope, "bearer", "invalid_token")
             result.principal = principal
             return result
-        # Any other scheme (``Basic`` since MSHL-100) is ignored: never
+        # Any other scheme (``Basic`` included) is ignored: never
         # checked, so it costs no argon2id work and signs nobody in.
     if via == "ingress":
         # No cookie under ingress: the Home Assistant origin is shared by every add-on.
@@ -312,7 +312,7 @@ async def _resolve_trusted_network(
 
     Only for a direct LAN request: a relayed request (``via=relay``, from the
     scope's ``state["via"]``) never reaches ``resolve_trusted_user``, whatever
-    its peer (the relay's local end is loopback or a LAN address, MSHL-431).
+    its peer (the relay's local end is loopback or a LAN address).
     ``rule_blocker`` refuses it too (``via``): two independent checks."""
     if via != "lan":
         return result

@@ -61,7 +61,7 @@ feed view reads `useFeedRows()`, no ancestor of `MessageList` may subscribe
   (no RSSI/SNR, `observation_id` dropped: one row per packet), skips a database `id` a live row
   already holds, and only fills the room left under `FEED_CONTROL_MAX`, so it never evicts a live row.
   `snapshot.controlHistory` carries `truncated` / `scanned` (the scan-limit hint: the server only
-  reports `truncated` while some stored packet has no `payload_type` yet, MSHL-163; once the
+  reports `truncated` while some stored packet has no `payload_type` yet; once the
   column is populated the index serves the filter, `truncated` stays false and the hint
   never shows; `max_scan` is then ignored), the `after_id`
   cursor of the **Load earlier control packets** button (`'more'`) and `exhausted`. A 403 ends it
@@ -267,7 +267,7 @@ nowSec)`, the only place that decides whether a row shows: REST rows and WebSock
   all of `app/notifications/events.py` `EVENT_IDS`; `FEED_ONLY_EVENT_IDS` = `contact.renamed`, which
   Notifications does not have), with their delays. `tests/test_feed_event_ids.py` fails when
   an id leaves the catalogue or `GET /api/notifications/events` stops serving it. **Two sources, one
-  memory** (MSHL-166): `noteNotificationEvent` (`onNotificationEvent`) reads the `notification_event`
+  memory**: `noteNotificationEvent` (`onNotificationEvent`) reads the `notification_event`
   frame for those four ids only and ignores every other id and any `PRIV` frame, so it can never
   make a row from a conversation whatever the role (the server already filters the frame per
   socket); the client reducers below stay for what the dispatcher does not frame (an event no
@@ -387,7 +387,7 @@ purpose.
   outside a provider, so tests of other components need no provider). Auth types
   live in `auth/types.ts`, not `types.ts`.
 - **Meshloom Remote login challenge.** A 403 `relay_login_challenge` (the relay's own JSON
-  `{"detail","code"}`, meshloom-community `remote-relay.md` § Login challenge) on an
+  `{"detail","code"}`, Remote relay contract, "Login challenge") on an
   `AUTH_FORM_PATHS` call keeps its code in `ApiError.detail` (translated form error
   `errors.relay_login_challenge`, slice `aa`) and sends the browser to `/_meshloom/challenge`
   (`openRelayLoginChallenge`); the relay's Turnstile page comes back to `/` once solved.
@@ -419,7 +419,7 @@ purpose.
   Settings → Users & Access → `AccessPasskeysPanel` lists, adds (password, plus a code when
   TOTP is on; that a recovery code is spent even if the prompt is abandoned is in the user docs,
   `docs/user/{en,fr}/deep/access.md`, not in the panel) and removes (password) passkeys. i18n slice `bq`.
-- **OpenID Connect.** `auth/oidc.ts` (MSHL-427). `LoginForm` shows "Sign in with {{name}}"
+- **OpenID Connect.** `auth/oidc.ts`. `LoginForm` shows "Sign in with {{name}}"
   when `methods.oidc` is true (`oidc_label`, else `auth.oidc.defaultLabel`); `LoginPage` passes
   it and `ReloginDialog` does not. The button is a navigation (`startOidcSignIn`:
   `./api/auth/oidc/start?remember=&base=`, `base` = `appBase()`, the app's own address with its
@@ -429,7 +429,7 @@ purpose.
   StrictMode double render and removes it from the address bar with `replaceState`.
   `getOidcSettings`/`patchOidcSettings` send `base` too, so the listed redirect URIs keep the
   subpath. Contract: `docs/dev/auth.md`, "OpenID Connect".
-- **E-mail code and sign-in links.** MSHL-426. `SecondFactorStep` takes `email` in the
+- **E-mail code and sign-in links.** `SecondFactorStep` takes `email` in the
   challenge's methods: "Send me a code" (`api.sendLoginEmailCode`, the masked `email_hint` above it), sent at once when
   e-mail is the only factor, a resend countdown from `resend_in`, then `authLogin2fa` with
   `method: 'email'`. `LoginForm` shows "E-mail me a sign-in link" when `methods.magic_link` is
@@ -468,18 +468,18 @@ purpose.
   `SettingsModal`) is in `ACCOUNT_SETTINGS_SECTIONS` because its profile and sessions
   panels use `own_account` routes; its users and Home Assistant default role panels render for `isAdmin` only. The
   `connection` section (Connection: `components/settings/SettingsConnectionSection.tsx`,
-  lazy-loaded from `SettingsModal`, not in `ACCOUNT_SETTINGS_SECTIONS`, so admin only, MSHL-427)
+  lazy-loaded from `SettingsModal`, not in `ACCOUNT_SETTINGS_SECTIONS`, so admin only)
   groups the sign-in rules in Radix tabs (`CONNECTION_TABS`, testids `connection-tab-<id>`;
   then `email`) under the Access security notice banner:
   `local` holds the session lifetime (`AccessSessionLifetimePanel`, `session_lifetime_days`, 1 to 365,
   strings `settings.access.sessionLifetime.*` in slice `az`) and the client addresses panel
-  (`AccessClientAddressesPanel`, `addresses_identify_clients`, MSHL-424: shown on a
+  (`AccessClientAddressesPanel`, `addresses_identify_clients`: shown on a
   `shared_address_install` or when already on; suggests it when `client_public` and no
   trusted proxy; strings `settings.access.clientAddresses.*` in slice `clientaddresses`;
   test `src/test/accessClientAddressesPanel.test.tsx`); `lan` the trusted networks
   (`AccessTrustedNetworksPanel`, below); `bans` the IP ban panel
-  (`AccessIpBanPanel`, MSHL-422: `ip_ban_*` settings with `IP_BAN_BOUNDS` mirroring the
-  server's, the longest ban of an escalation included (MSHL-434), the running bans with Unban, the whitelist; `GET/DELETE /auth/bans`,
+  (`AccessIpBanPanel`: `ip_ban_*` settings with `IP_BAN_BOUNDS` mirroring the
+  server's, the longest ban of an escalation included, the running bans with Unban, the whitelist; `GET/DELETE /auth/bans`,
   `POST/DELETE /auth/ban-whitelist`; strings `settings.access.ipBan.*` and the
   `errors.auth_ip_banned`/`auth_ban_*` codes in slice `ipban`; test
   `src/test/accessIpBanPanel.test.tsx`); `oidc` the OpenID Connect provider
@@ -534,7 +534,7 @@ purpose.
   server answers `methods.passkey === false` to a passkey-capable browser on a secure page
   (`passkeyUnavailableHere`). Entry chunk: passkey wrappers and strings stay in it (the login
   page needs them at once); only the library and the Settings panel are lazy.
-- **Not done on purpose.** No capabilities (the permission registry is a later ticket).
+- **Not done on purpose.** No capabilities (the permission registry comes later).
 - Strings: slice `aa` (`auth.*`, plus the error codes slice `x` lacks), slice `ai`
   (`auth.ingress.*`, `errors.auth_ingress_only`).
   Tests: `src/test/auth.test.tsx`.
@@ -552,7 +552,7 @@ revoke-all is `own_account`, and those five (and the custom domain test) are sho
 
 - **Never local.** The section shows one actionable line (`settings.remote.about.secure`: turn
   on 2FA) and a "Learn more" link to the user docs page `deep/remote` (`userDocsUrl`,
-  `utils/userDocsUrl.ts`), which says what the relay sees; the UI does not repeat it (MSHL-449). In
+  `utils/userDocsUrl.ts`), which says what the relay sees; the UI does not repeat it. In
   code a relayed request is never the local network (`request_via()` is `relay`): through the relay
   (`via === 'relay'`) the enrolment button is replaced by the LAN-only notice (the server answers
   403 `remote_lan_only`).
@@ -567,7 +567,7 @@ revoke-all is `own_account`, and those five (and the custom domain test) are sho
   a request is in flight (a new one would discard its answer), unless it has hung for 30 s
   (`REMOTE_STATUS_STUCK_MS`), and the 3 s refresh pauses while the tab is hidden. An action's
   `reload` always asks again: its answer is the newer one.
-- **Community required** (MSHL-445). With `community_enabled: false` the badge is
+- **Community required**. With `community_enabled: false` the badge is
   `needs_community` (Remote off: no enable button) or `community_off` (Remote on, paused), and
   the action is a button that opens the Community section (`onOpenSection('community')`). The
   Community leave dialog (`CommunityLeaveDialog`) says in its short intro that Remote and
@@ -578,7 +578,7 @@ revoke-all is `own_account`, and those five (and the custom domain test) are sho
   on success. A failed read shows no state and leaves the field usable; an action that succeeds cancels a read
   still running. Its header says the relay keeps it (`storedOn="relay"`). Strings:
   `settings.remote.alertEmail.*`, slice `remote`.
-- **Quota** (`quota_exceeded`, MSHL-467): its own link state and badge, from the relay's close reason.
+- **Quota** (`quota_exceeded`): its own link state and badge, from the relay's close reason.
 - **Custom domain** (`RemoteDomainPanel`, admin, registered): the domain input and the "Test"
   button (`POST /api/remote/domain/test`). The result and its reasons are
   `settings.remote.domain.result.<result>` / `.reason.<code>`; the host a domain redirects to is
@@ -651,7 +651,7 @@ form strings, `settings.extensions.local.*`). Tests: `src/test/pluginsSection.te
   `config_invalid` answer (`params.issues`: code and path) becomes field errors. The form
   remounts on `updated_at`. `attention.fields` flag the required fields still empty and the drawer's
   **Go to the settings** button (`focusConfigForm`) focuses the first one.
-- **Settings an update reset** (MSHL-393): `droppedFields()` (`pluginsShared.ts`) reads the
+- **Settings an update reset**: `droppedFields()` (`pluginsShared.ts`) reads the
   `config_dropped` notice (`attention.fields`, the instance keeps running) or a held instance's
   `attention.config_dropped`; `InstanceBadges` shows a *Settings reset* badge and the drawer a
   notice with the field names and **Go to the settings**. The server clears the notice on the next
@@ -665,7 +665,7 @@ form strings, `settings.extensions.local.*`). Tests: `src/test/pluginsSection.te
   unsaved) and **Test with a message** (`POST /test`; the page states nothing reached the radio;
   needs the instance enabled and the `message` hook).
 
-### Store and Updates tabs (`components/settings/extensions/`, MSHL-198)
+### Store and Updates tabs (`components/settings/extensions/`)
 
 Settings → Extensions → **Store** (`StoreTab`) and **Updates** (`UpdatesTab`), admin-only (the
 routes are; a member gets a notice and no request).
@@ -772,13 +772,13 @@ focus, a tap or when the preview policy lets a shared image load, never on a pla
 enable checkbox, and the shorten-mode and preview-policy radios. Enabling always
 opens the consent dialog (`ShareConsentDialog`): one sentence
 (`settings.share.consent.intro`) with a "Learn more" link to the user docs page `deep/share` (`userDocsUrl`, which says what leaves, to
-whom and for how long; the dialog does not repeat it, MSHL-449) and a required
+whom and for how long; the dialog does not repeat it) and a required
 checkbox (`settings.share.consent.accept`) linking the share service's own `/terms` and `/privacy` pages (host from
 `status.host`, never hardcoded; `?lang=`); `PATCH /api/settings`
 `{share_enabled: true}` is sent only on confirm, and cancelling, closing or an
 unticked box leaves it off. Turning it off needs no consent. The status comes from
 `stores/shareStatusStore.ts` (`useShareStatus()`, `loadShareStatus()`; module
-store, refreshed after every settings change; a request aborts after 10 s and sets `error`, which the composer's File tab shows as a message with a Try again button, disabled and labelled Checking while that retry is in flight). A failing request sets `error` only if no status was stored while it was in flight (`version` counter): a newer answer wins. `community_enabled: false` (sharing needs Community, MSHL-445; `enabled` is then false) keeps the enable checkbox disabled with `settings.share.communityOff` and, when the modal passes `onOpenSection`, a button to the Community section; the 409 `share_community_off` is in slice `ah`. `unreachable: true` (the share client's breaker is open, known locally) keeps the
+store, refreshed after every settings change; a request aborts after 10 s and sets `error`, which the composer's File tab shows as a message with a Try again button, disabled and labelled Checking while that retry is in flight). A failing request sets `error` only if no status was stored while it was in flight (`version` counter): a newer answer wins. `community_enabled: false` (sharing needs Community; `enabled` is then false) keeps the enable checkbox disabled with `settings.share.communityOff` and, when the modal passes `onOpenSection`, a button to the Community section; the 409 `share_community_off` is in slice `ah`. `unreachable: true` (the share client's breaker is open, known locally) keeps the
 enable checkbox disabled with an explanation, and the confirm button too, since the
 terms live on the service and could not be read; turning off stays possible.
 `dm_encryption_available: false`
@@ -787,7 +787,7 @@ unavailable. Below the radios (admin): `ShareCacheControl` clears the local obje
 cache and shows the freed size, then "My uploads". The section is in
 `MEMBER_SETTINGS_SECTIONS` (`auth/capabilities.ts`): a member sees only "My uploads",
 never the settings or the cache; a viewer or kiosk cannot open it. "My uploads"
-(`ShareUploadsList.tsx`, MSHL-247) renders only while sharing is on (off, a notice
+(`ShareUploadsList.tsx`) renders only while sharing is on (off, a notice
 says why there is no list, and nothing is requested): kind, type or host, size,
 expiry, status; a blocked row is greyed, names its category
 (`sharePayload.report.reasons.*`) and links the service's `/legal` page on
@@ -817,7 +817,7 @@ limit leaves the rewritten text with an Undo toast. Shortening never happens in
 rewritten: share-host URLs, `g:`/`m:`/`r:` payloads. Tests:
 `src/test/messageInputShorten.test.tsx`, `shareShortenUtils.test.ts`.
 
-**Composer File tab (MSHL-245).** `ComposerAttachPicker` tab `file` (Paperclip) mounts
+**Composer File tab.** `ComposerAttachPicker` tab `file` (Paperclip) mounts
 `components/ComposerFileTab.tsx`. Off (`useShareStatus().enabled` false): only the consent entry
 point, which opens the exported `ShareConsentDialog` and sends
 `{share_enabled: true, share_terms_accepted: true}`. On: a `react-dropzone` zone (`accept` =
@@ -832,9 +832,9 @@ HEIC and other types are refused with a coded message (`chat.fileTab.error.*`, n
 rules are pure (`fitWithin`, `classifySource`, `chooseOutputType`, `encodeWithin`). The upload is `api.uploadShareFile`
 (XHR, raw body, `X-Share-Mode: public`, progress, `AbortSignal`; `encrypted: {type, id}` switches to
 `X-Share-Mode: encrypted` with `X-Share-Conversation-Type` / `X-Share-Conversation-Id`, where a channel's
-id is its `share_conversation_id`, never its key (MSHL-378), and `name` adds `X-Share-Name` (percent-encoded,
+id is its `share_conversation_id`, never its key, and `name` adds `X-Share-Name` (percent-encoded,
 sealed in the envelope; `utils/shareMode.ts` `shareFileName` drops control characters, `/`, `\\`, `.`/`..` and cuts
-at 255); failures are the usual `ApiError`, shown as `errors.share_*` toasts). Mode (MSHL-256): `MessageInput`
+at 255); failures are the usual `ApiError`, shown as `errors.share_*` toasts). Mode: `MessageInput`
 `shareTarget` (built in `ConversationPane` from `utils/channelClass.ts`: `channelShareTarget`, `contactShareTarget`)
 classes the conversation `public` | `hashtag_derived` | `private` | `dm` | `room`; only `private` and `dm` are
 `encryptable` (an unknown `key_derived` counts as derived; a room server is refused by the backend). An
@@ -848,14 +848,14 @@ prefix and the normal send path apply; the uploaded result is kept if the send f
 upload again. The caption is judged with `utils/fileCaption.ts` against the composer's limit minus the
 reply prefix, estimated before the upload (link on `status.host`) and checked again with the real link; over
 budget is refused, never truncated. Strings: slice `sf` (`chat.fileTab.*`). Tests:
-`composerFileTab.test.tsx`, `imageDownscale.test.ts`, `fileCaption.test.ts`. User docs: MSHL-248 (T25).
+`composerFileTab.test.tsx`, `imageDownscale.test.ts`, `fileCaption.test.ts`. User docs: `docs/user/{en,fr}/deep/share.md`.
 
 ### i18n
 
 - `src/i18n/index.ts` loads only the active language, as one file:
   `src/i18n/bundle.{en,fr}.ts` import the base and every slice together, eagerly. Never make a
   slice its own lazy import: that was 88 requests at once, and the Remote relay refuses a
-  request beyond 64 open (MSHL-470, see "Cold load budget"). i18next `fallbackLng` is
+  request beyond 64 open (see "Cold load budget"). i18next `fallbackLng` is
   `false` (the `FALLBACK_LOCALE` constant is not a runtime fallback), so `en` and
   `fr` must have exactly the same keys; `src/test/i18nParity.test.ts` enforces it.
 - Strings live in `locales/{en,fr}.json` plus `locales/slices/*.{en,fr}.json`,
@@ -874,7 +874,7 @@ budget is refused, never truncated. Strings: slice `sf` (`chat.fileTab.*`). Test
 ### Cold load budget
 
 Through Meshloom Remote one instance has 64 open streams, API calls and the WebSocket included,
-and a request beyond them gets 503 `relay_busy` (`remote-relay.md`; the relay does not queue).
+and a request beyond them gets 503 `relay_busy` (Remote relay contract; the relay does not queue).
 `npm run check:cold-load` (CI, `scripts/quality/all_quality.sh`) reads the build and fails above
 32 files for the entry or one file per language. It does not see the API burst or lazy chunks.
 
@@ -897,7 +897,7 @@ A refusal that still happens must not end on an error screen:
 
 ### UI copy
 
-Owner rule (MSHL-447 to MSHL-450): the interface says what a beginner needs and
+Owner rule : the interface says what a beginner needs and
 nothing more. Facts for the curious go to the user docs (`docs/user/{en,fr}/`,
 technical and operational) or to the terms and privacy policy (legal). Apply it to
 every new or edited string:
@@ -936,7 +936,7 @@ every new or edited string:
   never edited by hand, checked in CI); `KnownWsEventsMatchServer` fails `tsc`
   until `KnownWsEvent` covers exactly those types. The server only sends a
   client the events its role may receive.
-- `notification_event` (MSHL-138, `NotificationEventFrame`): one frame per
+- `notification_event` (`NotificationEventFrame`): one frame per
   notification catalogue event that matched a rule, typed data, no rendered text
   (fixtures `notification_event_*`). `useWebSocket` hands it to `onNotificationEvent`,
   which feeds the Feed's event rows (`utils/feedEvents.ts`, "Event source").
@@ -1060,7 +1060,7 @@ key}`); they are not `Message.conversation_key`.
   when sharing is off. `utils/messagePreview.ts` previews from the text alone:
   `📷 <link>` is `📷 Image`, `🔒 <link>[#fragment]` is `🔒 Encrypted file`
   (`messagePreview.shareImage`/`shareEncrypted`), a bare link `🔗 caption`; never the URL.
-- Shared images (MSHL-246): `components/message/SharePayload.tsx` (re-exported by
+- Shared images: `components/message/SharePayload.tsx` (re-exported by
   `richPayloads.tsx`), rendered by `MessageBody` after the text (the anchor stays).
   Only the composer's form is an image: `📷 <service link>[ caption]` or, encrypted,
   `🔒 <service link>[ caption]`, optionally behind `@[Name] ` (`utils/sharePayload.ts`
@@ -1085,11 +1085,11 @@ key}`); they are not `Message.conversation_key`.
   the same URL in a new tab, over 8 MiB (`SHARE_INLINE_MAX_BYTES`, meta `size`) a
   Download card; a 410 meta (`ShareMetaEntry` `missing` with `gone`) shows
   `sharePayload.gone`; any other failure, a link object, a non-public file or an
-  image `onError` draws nothing (the raw link stays). Encrypted files (MSHL-256): a `🔒`
+  image `onError` draws nothing (the raw link stays). Encrypted files: a `🔒`
   body asks the meta with `?message_id=` and caches it per `(id, message)`
   (`shareMetaKey`; a `📷` body keeps the id alone, shared with the anchor's hover, and when
   that meta says `mode: encrypted` and the card has a message, it is asked again with the
-  message id and shown like a `🔒` one, MSHL-384). An
+  message id and shown like a `🔒` one). An
   encrypted file with `decryptable: true` is shown like a public one under a lock badge
   (`share-payload-lock`: decrypted name in a `<bdi>`, type label); `decryptable: false`
   shows `sharePayload.encryptedElsewhere`; unknown (`null`), a failed meta or a failed
@@ -1196,14 +1196,14 @@ from `label_key`/`help_key`, then `settings.notifications.types.<type>.<field>.l
 renders no field itself. `AddChannelDialog` is pick, settings (the **Test** calls
 `POST /channels/test` before any save) and "What to receive here?" (`receivePatch` in
 `notificationsShared.ts` adds the new id to the events of the preset through `PATCH /rules`).
-A preset entry (`preset: true`, MSHL-116 and MSHL-132: Telegram, Gotify, Home Assistant, Pushover, Matrix, Signal, Slack, Mattermost, Rocket.Chat, SMS Free Mobile, SMS SFR; data in `app/notifications/presets.py`) is created as `{type: base_type ?? 'apprise', preset: <id>}`; its texts are in slice `cl` (`settings.notifications.types.<id>.name|description|<field>.options`, `notifications.presets.<id>.about|fields|help`, referenced by the schema's `label_key`/`help_key`), `ChannelForm` shows the entry's `help_key` paragraph and `wiki_url` link above the form, `TYPE_ICONS` gives the icon (one per preset), and a type with `include_message_text_locked` (SMS) shows the text-policy select disabled with a note (MSHL-365).
+A preset entry (`preset: true`: Telegram, Gotify, Home Assistant, Pushover, Matrix, Signal, Slack, Mattermost, Rocket.Chat, SMS Free Mobile, SMS SFR; data in `app/notifications/presets.py`) is created as `{type: base_type ?? 'apprise', preset: <id>}`; its texts are in slice `cl` (`settings.notifications.types.<id>.name|description|<field>.options`, `notifications.presets.<id>.about|fields|help`, referenced by the schema's `label_key`/`help_key`), `ChannelForm` shows the entry's `help_key` paragraph and `wiki_url` link above the form, `TYPE_ICONS` gives the icon (one per preset), and a type with `include_message_text_locked` (SMS) shows the text-policy select disabled with a note.
 The server answers `409 legacy_managed` for the `legacy:*` channels' config/deletion and legacy event rows
-(kept by MSHL-112): a `legacy:*` card's Edit opens `LegacyDestinationForm` (the 4.18.x forms, saving
+(kept on purpose): a `legacy:*` card's Edit opens `LegacyDestinationForm` (the 4.18.x forms, saving
 `notification_destinations` through `PATCH /api/settings`, remove = empty it), never the generic edit
 dialog or Delete; `AddChannelDialog` disables a type a `legacy:<type>` channel owns. Secrets are
 write-only (`secret_fields`, `********`): never prefilled. Tests: `src/test/notificationsChannels.test.tsx`.
 
-Limits, journal and cap (MSHL-126, slice `qn`): `ChannelForm` has an **Advanced** `<details>` with
+Limits, journal and cap (slice `qn`): `ChannelForm` has an **Advanced** `<details>` with
 `rate_per_min/hour/day` (empty = null = type default, shown from `default_limits`) and
 `quiet_hours_exempt`; `advancedBody(draft)` adds them to the create and edit bodies. Each card has
 a **Delivery log** button opening `DeliveryLogSheet` (`GET /notifications/deliveries?channel=&limit=50`:
@@ -1214,14 +1214,14 @@ exact `totals` of the response, with a row count only as a fallback for a server
 read hides the line). A test checks every backend event name has an EN and FR label.
 `health.notifications_capped` reaches the panel through `NotificationStatusProvider`'s `capped`
 prop (`useNotificationsCapped`) and shows a banner. `health.notifications_failing` arrives the same
-way (`failing`, `useNotificationsFailing`, MSHL-130): when it flips the panel reloads the channels,
+way (`failing`, `useNotificationsFailing`): when it flips the panel reloads the channels,
 and `FailingChannelsBanner` lists the ones `channelAttention()` (`notificationsShared.ts`) flags
 (`secret_unreadable`, then an enabled channel with status `paused`, then `failure_count >= 3`),
 with **Test** and **Resume** (`api.resumeNotificationChannel`; not offered for an unreadable
 secret); `ChannelList` shows the same state as a badge. Tests: `notificationsQuietHours.test.tsx`,
 `notificationsDeliveries.test.tsx`, `notificationsFailingBanner.test.tsx`.
 
-Heartbeat (MSHL-131, slice `notifheartbeat`): on a type with `heartbeat: true` in `/types`, the **Advanced**
+Heartbeat (slice `notifheartbeat`): on a type with `heartbeat: true` in `/types`, the **Advanced**
 `<details>` also renders `HeartbeatFields` (interval select: off, 5 min, 15 min, 1 h, 6 h, 24 h, plus a
 stored custom value; when on, the write-only ping URL with a "saved" placeholder when the channel's
 `heartbeat_url` is `********`, a "remove" box, and the GET/POST method). `heartbeatBody(entry, draft)`
@@ -1229,7 +1229,7 @@ stored custom value; when on, the write-only ping URL with a "saved" placeholder
 `heartbeat_url` (`""` removes it) to the create and edit bodies; a type without heartbeat sends none.
 Test: `notificationsHeartbeat.test.tsx`.
 
-Digest mode (MSHL-136, slice `notifdigest`): the **Advanced** `<details>` of every channel type renders
+Digest mode (slice `notifdigest`): the **Advanced** `<details>` of every channel type renders
 `DigestField` (interval select: off, 5 min, 15 min, 30 min, 1 h, 6 h, 24 h, plus a stored custom value) bound to
 `ChannelDraft.digest_interval_s`, sent by `advancedBody` in the create and edit bodies. Test:
 `notificationsDigest.test.tsx`.

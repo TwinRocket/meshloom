@@ -2,7 +2,7 @@
 
 Reads never return a secret: ``Channel`` carries ``secret_fields_set`` (names only).
 ``get_for_send`` is the one reader of the secret values, for the dispatcher. The values
-are stored encrypted (``app.secret_store``, MSHL-133): ``encode_secrets`` on every write,
+are stored encrypted (``app.secret_store``): ``encode_secrets`` on every write,
 ``decode_secrets`` on every read; a value the key cannot open makes the channel read as
 off with ``last_error = "secret_unreadable"`` until the secret is typed again. The public
 channels are cached in memory; every write invalidates the cache, so the next
@@ -67,7 +67,7 @@ _orphans_logged: set[str] = set()
 def invalidate_cache() -> None:
     global _cache
     _cache = None
-    # The per-account overrides are notification state too (MSHL-321): one reset for both.
+    # The per-account overrides are notification state too: one reset for both.
     from app.repository import user_notification_rules
 
     user_notification_rules.invalidate_cache()
@@ -297,7 +297,7 @@ def _check_text_policy(entry: ChannelType, wanted: str | None) -> None:
 
 
 def _check_heartbeat(entry: ChannelType, interval: int, url: str) -> None:
-    """A heartbeat only on the types that carry one (``heartbeat_supported``, MSHL-131)."""
+    """A heartbeat only on the types that carry one (``heartbeat_supported``)."""
     preset = entry.id if entry.preset is not None else None
     if (interval or url) and not heartbeat_supported(entry.row_type, preset):
         raise ChannelError("heartbeat_unsupported")
@@ -328,7 +328,7 @@ async def _delete_in_conn(conn: aiosqlite.Connection, channel_id: str) -> None:
     await conn.execute(
         "DELETE FROM notification_state WHERE key = ?", (PENDING_SECRETS + channel_id,)
     )
-    # the auto-pause step of a channel that kept failing (MSHL-130)
+    # the auto-pause step of a channel that kept failing
     await conn.execute("DELETE FROM notification_state WHERE key = ?", (autopause_key(channel_id),))
     # quiet-hours and pause counters (``quiet_hours.py``), also per account
     async with conn.execute(
@@ -512,7 +512,7 @@ class NotificationChannelRepository:
 
         public = dict(current.config)
         secrets = dict(stored_secrets)
-        # The heartbeat URL (MSHL-131) shares the secrets column but not the config model.
+        # The heartbeat URL shares the secrets column but not the config model.
         old_url = secrets.pop(HEARTBEAT_URL_KEY, "")
         config_changed = False
         if patch.config is not None:
@@ -552,7 +552,7 @@ class NotificationChannelRepository:
             else patch.heartbeat_interval_s
         )
         _check_heartbeat(entry, interval, new_url)
-        # A stored secret the key cannot open (MSHL-133) counts as present while the config
+        # A stored secret the key cannot open counts as present while the config
         # is not edited: a PATCH of the name, the switch, the limits... is saved and the
         # channel keeps reading as off (``secret_unreadable``) until the config is saved
         # again with its secrets, or the matching secrets.key comes back.
@@ -566,7 +566,7 @@ class NotificationChannelRepository:
         pending = await _pending_secrets(channel_id)
         still_pending: list[str] = []
         if pending:
-            # A restored channel waits for the secrets the backup left out (MSHL-117): it stays
+            # A restored channel waits for the secrets the backup left out: it stays
             # off until each is typed again or cleared on purpose (sent as "").
             cleared = {
                 k for k, v in (patch.config or {}).items() if k in entry.secret_fields and v == ""

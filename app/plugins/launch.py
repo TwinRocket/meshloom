@@ -9,7 +9,7 @@ directory and `PYTHONPATH` from `sys.path`, so the child cannot use
 `-S` also skips `site`: no site-packages on the path and no `.pth` file
 executed before the runner freezes the process. The parameters arrive as one
 JSON line on stdin; stdin and stdout then carry the JSON-RPC stream, stderr is
-the plugin's log. The supervisor (MSHL-179) owns the process; this module
+the plugin's log. The supervisor owns the process; this module
 builds everything it passes to `subprocess.Popen`, cwd included: the child's
 cwd is its only writable place, and the runner refuses to start unless that cwd
 is the `work_dir` named in its parameters (docs/dev/plugins.md, "Runner").

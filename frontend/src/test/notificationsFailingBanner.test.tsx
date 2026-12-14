@@ -145,7 +145,7 @@ afterEach(() => {
   toastMocks.success.mockClear();
 });
 
-describe('failing channels banner (MSHL-130)', () => {
+describe('failing channels banner', () => {
   const FAILING = channel({ id: 'ntfy-failing', name: 'Phone', failure_count: 4 });
   const PAUSED = channel({
     id: 'ntfy-paused',

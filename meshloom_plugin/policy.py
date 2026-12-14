@@ -119,7 +119,7 @@ DEFAULT_LIMITS = {
 
 MAX_CONCURRENT_HANDLERS = 8
 
-# Isolation levels the supervisor may announce (MSHL-180); the child refuses others.
+# Isolation levels the supervisor may announce; the child refuses others.
 ISOLATION_LEVELS = ("none", "setuid", "bwrap")
 
 

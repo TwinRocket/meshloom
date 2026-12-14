@@ -113,7 +113,7 @@ class PairRequest(BaseModel):
 
     code: SecretStr = Field(max_length=pairing.MAX_CODE_LENGTH)
     device_name: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
-    # Opaque to the instance: stored with the pairing for meshenger E2.
+    # Opaque to the instance: stored with the pairing for a phone app.
     extensions: dict[str, Any] | None = None
 
     @field_validator("device_name")

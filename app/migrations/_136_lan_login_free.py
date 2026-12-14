@@ -1,4 +1,4 @@
-"""Migration 136: HTTP Basic auth removed, "login-free on the local network" (MSHL-100).
+"""Migration 136: HTTP Basic auth removed, "login-free on the local network".
 
 - ``auth_settings.lan_login_free`` (off): the master switch of the trusted
   network rules (``app/auth/providers/trusted_network.py``). It is added off on

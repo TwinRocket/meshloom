@@ -1,4 +1,4 @@
-"""``/api/auth/bans`` and ``/api/auth/ban-whitelist``: the built-in ban (MSHL-422).
+"""``/api/auth/bans`` and ``/api/auth/ban-whitelist``: the built-in ban.
 
 Included by ``app/routers/auth.py``. Rules in ``app/auth/ip_ban.py``; the same
 actions exist in ``meshloom-admin`` (``list-bans``, ``unban``, ``whitelist``)

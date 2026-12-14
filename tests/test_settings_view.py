@@ -1,4 +1,4 @@
-"""``GET /api/settings/view``: the allowlisted settings slice every role may read (MSHL-299)."""
+"""``GET /api/settings/view``: the allowlisted settings slice every role may read."""
 
 import pytest
 

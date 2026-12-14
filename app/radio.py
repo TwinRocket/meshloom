@@ -429,7 +429,7 @@ class RadioManager:
             return 1
 
     def keep_channels_on_radio(self) -> bool:
-        """Whether the channel slots are kept on the radio (MSHL-41, off by default)."""
+        """Whether the channel slots are kept on the radio (off by default)."""
         return radio_workarounds.current().keep_channels_on_radio
 
     def get_scratch_channel_slot(self) -> int:

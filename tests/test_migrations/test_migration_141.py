@@ -1,4 +1,4 @@
-"""Migration 141: e-mail sign-in settings and per-account e-mail factor (MSHL-426)."""
+"""Migration 141: e-mail sign-in settings and per-account e-mail factor."""
 
 import aiosqlite
 import pytest

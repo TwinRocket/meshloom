@@ -1,4 +1,4 @@
-"""``GET /api/share/mine`` and ``DELETE /api/share/{id}`` (MSHL-247): roles, egress, eviction."""
+"""``GET /api/share/mine`` and ``DELETE /api/share/{id}``: roles, egress, eviction."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from tests.share_fakes import Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 _RealAsyncClient = httpx.AsyncClient

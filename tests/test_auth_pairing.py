@@ -1,4 +1,4 @@
-"""Device pairing (MSHL-71): codes, the QR payload, redemption for a device token,
+"""Device pairing: codes, the QR payload, redemption for a device token,
 single use, expiry, revocation, ingress refusal, login delays, audit, and the
 contract document checked against the routes."""
 
@@ -242,7 +242,7 @@ async def test_the_pending_code_cap():
 async def test_a_code_works_once_for_a_token_with_exactly_its_scopes_and_its_creator():
     await AuthSettingsRepository.update(public_urls=["https://mesh.example.org"])
     member, body = await _pairing(["read", "send"], username="nadia")
-    response = await _pair(body["code"], extensions={"meshenger": {"v": 1, "key": "AAAA"}})
+    response = await _pair(body["code"], extensions={"phone_app": {"v": 1, "key": "AAAA"}})
     assert response.status_code == 201, response.text
     paired = response.json()
     assert paired["scopes"] == ["read", "send"]
@@ -257,7 +257,7 @@ async def test_a_code_works_once_for_a_token_with_exactly_its_scopes_and_its_cre
     stored = await PairingCodeRepository.get(body["id"])
     assert stored is not None and stored.used_at is not None
     assert stored.token_id == row.id and stored.device_name == "Pixel 8"
-    assert stored.extensions == {"meshenger": {"v": 1, "key": "AAAA"}}
+    assert stored.extensions == {"phone_app": {"v": 1, "key": "AAAA"}}
 
     # The device token works on HTTP and on the WebSocket upgrade, within its scopes.
     async with make_client(client=DEVICE) as device:
@@ -502,7 +502,7 @@ def test_the_contract_names_every_route_and_error_code_of_the_implementation():
 
 def test_the_contract_is_versioned_and_states_the_payload_version():
     text = CONTRACT.read_text(encoding="utf-8")
-    assert "**Contract version 1** (MSHL-71)" in text
+    assert "**Contract version 1**" in text
     assert f"payload version `v: {pairing.PAYLOAD_VERSION}`" in text
 
 

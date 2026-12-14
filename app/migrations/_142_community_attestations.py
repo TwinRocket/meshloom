@@ -1,9 +1,9 @@
-"""Migration 142: cached Community attestations of the instance keys (MSHL-445).
+"""Migration 142: cached Community attestations of the instance keys.
 
 ``community_attestations``: one row per audience (``links``, ``remote``), the last
 attestation Community issued for that service's instance key
-(``app/services/community_attestation.py``, contract
-``meshloom-community/docs/contracts/attestation.md``). Kept so a restart does not
+(``app/services/community_attestation.py``, contract:
+the Community API contract, attestation). Kept so a restart does not
 ask Community again while the token is still valid. Never in a backup, emptied in a
 database copy and on every restore (the restore rotates the instance keys anyway).
 

@@ -28,7 +28,7 @@ Rules (``docs/dev/auth.md``, "Second factor"):
   taken out of the table while a code is checked (two concurrent requests
   cannot both use it) and put back only after a wrong code. Any change to the
   account (``updated_at``) voids the token. A restart forgets them all (sign in
-  again). A password step for an account with the e-mail code on (MSHL-426,
+  again). A password step for an account with the e-mail code on (
   ``app/auth/email_factor.py``) may also be answered by a code sent by mail
   (``PendingLogin.email_code``); sending one extends the token to the code's 10
   minutes.

@@ -1,4 +1,4 @@
-"""Text-only share summary for push and e-mail (MSHL-250)."""
+"""Text-only share summary for push and e-mail."""
 
 import json
 import socket

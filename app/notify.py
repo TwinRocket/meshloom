@@ -197,7 +197,7 @@ def notify_destination_changed(
     before: NotificationDestinations, after: NotificationDestinations
 ) -> None:
     """Proof of modification: a change of any destination pushes a notification
-    to the administrators' Web Push subscriptions only (MSHL-399). Not configurable;
+    to the administrators' Web Push subscriptions only. Not configurable;
     never raises."""
     kinds = destination_kinds_changed(before, after)
     if not kinds:

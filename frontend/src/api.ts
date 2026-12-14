@@ -379,14 +379,14 @@ const AUTH_FORM_PATHS = new Set([
   // The passkey sign-in answers its own 401 (a wrong assertion, an expired pending login).
   '/auth/webauthn/login/options',
   '/auth/webauthn/login/verify',
-  // The e-mail code and sign-in links answer their own 401 (MSHL-426).
+  // The e-mail code and sign-in links answer their own 401.
   '/auth/login/2fa/email',
   '/auth/magic-link',
   '/auth/magic-link/verify',
 ]);
 
 /**
- * Meshloom Remote's login challenge (meshloom-community `remote-relay.md` § Login challenge): after
+ * Meshloom Remote's login challenge (Remote relay part of the Community API contract, § Login challenge): after
  * repeated failed sign-ins through the relay, it answers the login itself with 403
  * `relay_login_challenge` (relay JSON `{"detail","code"}`) and serves a Turnstile page on
  * `/_meshloom/challenge` of the same host, which comes back to `/` once solved.
@@ -603,7 +603,7 @@ export const api = {
       method: 'DELETE',
       body: JSON.stringify({ password }),
     }),
-  /** E-mail code and sign-in links (MSHL-426). `lang` is the language of the mail. */
+  /** E-mail code and sign-in links. `lang` is the language of the mail. */
   sendLoginEmailCode: (pending_token: string, lang: string) =>
     fetchJson<EmailCodeSent>('/auth/login/2fa/email', {
       method: 'POST',
@@ -1412,7 +1412,7 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(update),
     }),
-  /** MSHL-134: a fanout Apprise row becomes a notification channel (or joins `channelId`). */
+  /** A fanout Apprise row becomes a notification channel (or joins `channelId`). */
   convertFanoutToChannel: (id: string, channelId?: string) =>
     fetchJson<FanoutConversion>(
       `/fanout/${encodeURIComponent(id)}/convert-to-notification-channel`,

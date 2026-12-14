@@ -46,7 +46,7 @@ const LINK_BADGES: Record<RemoteLinkStatus, Omit<RemoteBadge, 'id'>> = {
   update_required: { tone: 'danger', action: 'update' },
   // The whole service is frozen (maintenance, capacity): retried in 5 to 15 min.
   relay_paused: { tone: 'warn', action: null },
-  // Remote is on but Community is off (MSHL-445): paused until Community is on again.
+  // Remote is on but Community is off: paused until Community is on again.
   community_off: { tone: 'warn', action: 'community' },
 };
 
@@ -55,7 +55,7 @@ export function isRemoteLinkStatus(value: string | null): value is RemoteLinkSta
 }
 
 export function remoteBadge(status: RemoteStatus): RemoteBadge {
-  // Remote needs Community (MSHL-445): off, it cannot be turned on, and an enabled
+  // Remote needs Community: off, it cannot be turned on, and an enabled
   // Remote is paused whatever its registration.
   if (status.community_enabled === false) {
     if (status.state === 'disabled') {

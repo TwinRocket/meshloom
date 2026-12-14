@@ -1,7 +1,7 @@
 """Generate (or check) the JSON Schema of the webhook body v2, and print its examples.
 
 ``docs/user/en/deep/notifications-webhook.schema.json`` is ``webhook_v2.schema_text()``;
-``tests/test_webhook_v2.py`` fails when it drifts from the models (MSHL-137).
+``tests/test_webhook_v2.py`` fails when it drifts from the models.
 
     uv run python scripts/dev/gen_webhook_schema.py [--check]
     uv run python scripts/dev/gen_webhook_schema.py --examples en|fr

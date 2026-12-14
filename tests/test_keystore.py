@@ -190,7 +190,7 @@ def _refusing_mc(device_query: AsyncMock) -> MagicMock:
 
 
 class TestWhyTheKeyIsMissing:
-    """MSHL-471: the proxy announces itself in DEVICE_INFO; nothing else is guessed."""
+    """The proxy announces itself in DEVICE_INFO; nothing else is guessed."""
 
     @pytest.mark.asyncio
     async def test_a_meshloom_proxy_is_named_and_the_firmware_is_not_blamed(self, caplog):
@@ -253,7 +253,7 @@ class TestWhyTheKeyIsMissing:
 
 
 class TestMissingKeyNotice:
-    """MSHL-471: what runs on every advert says it once per connection and cause."""
+    """What runs on every advert says it once per connection and cause."""
 
     def test_once_per_topic(self):
         from app.keystore import first_missing_key_notice

@@ -1,4 +1,4 @@
-"""Quiet hours (MSHL-124): the window, the suppressed-event counters and the digest.
+"""Quiet hours: the window, the suppressed-event counters and the digest.
 
 ``rules.quiet_hours`` = ``{enabled, start, end, weekdays, digest_at_end}`` lives in
 ``app_settings.notification_rules``. The window is the auto-update one
@@ -31,7 +31,7 @@ DIGEST_EVENT = "quiet_digest"
 COUNTER_PREFIX = "quiet:"
 # Same key shape, for what the global pause held (the "while you were paused" digest).
 PAUSE_PREFIX = "pause:"
-# Same key shape again, for what a channel in digest mode (``digest_interval_s``, MSHL-136) holds
+# Same key shape again, for what a channel in digest mode (``digest_interval_s``) holds
 # until its next summary. ``DIGEST_DUE_PREFIX`` rows (``digest_due:<channel>``) hold the epoch of
 # that summary; they do not start with ``digest:``, so a counter sweep never takes them.
 DIGEST_PREFIX = "digest:"
@@ -94,7 +94,7 @@ def quiet_hours_of(rules: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def digestible(name: str) -> bool:
-    """Whether a channel in digest mode folds ``name`` into its summary (MSHL-136).
+    """Whether a channel in digest mode folds ``name`` into its summary.
 
     Counted: ``message.dm``, ``message.channel`` and ``contact.first_seen`` (the bulk events of a
     busy channel). Never counted, sent at once as usual: a mention, a keyword hit and a watched

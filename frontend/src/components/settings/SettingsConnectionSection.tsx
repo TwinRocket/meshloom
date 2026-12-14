@@ -16,7 +16,7 @@ import {
 
 /**
  * The tabs of Settings → Connection, in order. A new way to sign in or a new sign-in
- * policy adds its tab here; `email` (MSHL-426) is the SMTP profile of the e-mail code
+ * policy adds its tab here; `email` is the SMTP profile of the e-mail code
  * and the sign-in links.
  */
 export const CONNECTION_TABS = ['local', 'lan', 'bans', 'oidc', 'email'] as const;
@@ -26,8 +26,8 @@ export type ConnectionTab = (typeof CONNECTION_TABS)[number];
  * Settings → Connection (administrator only): how people sign in. It groups the panels
  * that were in Users & Access, unchanged (the session lifetime and the client addresses
  * of the local sign-in, login-free on the local network, the IP ban), the OpenID
- * Connect provider (MSHL-427) and the e-mail channel of the e-mail code and sign-in
- * links (MSHL-426). The Access security notice is shown above the tabs.
+ * Connect provider and the e-mail channel of the e-mail code and sign-in
+ * links. The Access security notice is shown above the tabs.
  */
 export function SettingsConnectionSection({ className }: { className?: string }) {
   const { t } = useTranslation();

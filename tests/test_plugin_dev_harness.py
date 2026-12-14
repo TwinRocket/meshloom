@@ -1,4 +1,4 @@
-"""`python -m meshloom_plugin.dev run --replay` and `pack` (MSHL-208, Store T27)."""
+"""`python -m meshloom_plugin.dev run --replay` and `pack` (Store T27)."""
 
 # ruff: noqa: F811  (the fixtures of the custom repository tests are imported by name)
 

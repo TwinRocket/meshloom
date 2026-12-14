@@ -1,4 +1,4 @@
-"""The copy made before migrating, and the refusals at startup (MSHL-460)."""
+"""The copy made before migrating, and the refusals at startup."""
 
 import asyncio
 import hashlib

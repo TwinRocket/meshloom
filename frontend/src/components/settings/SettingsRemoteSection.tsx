@@ -59,7 +59,7 @@ type Confirm = 'disable' | 'unregister' | 'rotate' | null;
  * browser with a QR code shown here on the local network, or approves an access
  * request by typing the code the new device shows. On screen: one actionable line
  * (turn on 2FA) and a link to docs/user/<lang>/deep/remote.md, which says what the
- * relay sees (MSHL-449: the details live in the docs and the terms, not in the UI).
+ * relay sees (the details live in the docs and the terms, not in the UI).
  *
  * Every account role but the kiosk opens it (`ACCOUNT_SETTINGS_SECTIONS`): enable,
  * disable, unregister, rotate and revoke-all are shown to administrators only, the

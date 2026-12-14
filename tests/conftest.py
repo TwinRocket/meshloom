@@ -152,7 +152,7 @@ async def test_db():
 async def community_on(test_db):
     """Community turned on in the database (no join, no connection).
 
-    Meshloom Remote and Links & Files need Community on (MSHL-445): tests that
+    Meshloom Remote and Links & Files need Community on: tests that
     exercise them with egress allowed use this. It writes the stored opt-in only;
     the Community publisher and Live are not started.
     """
@@ -240,8 +240,8 @@ def _reset_remote_domain_test_limiter():
 
 @pytest.fixture(autouse=True)
 def _fake_community_attestation(monkeypatch):
-    """Links creations and Remote registrations carry a Community attestation
-    (MSHL-445). Tests never ask Community for one: ``attestation_for`` and
+    """Links creations and Remote registrations carry a Community attestation.
+    Tests never ask Community for one: ``attestation_for`` and
     ``renew_after_rejection`` answer ``FAKE_ATTESTATION`` here
     (``tests/attestation_fakes.py``). The tests of the attestation client put the real
     functions back (``tests/test_community_attestation.py``)."""

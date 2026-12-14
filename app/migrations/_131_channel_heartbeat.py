@@ -1,4 +1,4 @@
-"""Migration 131: per-channel heartbeat (MSHL-131).
+"""Migration 131: per-channel heartbeat.
 
 ``notification_channels.heartbeat_interval_s`` (0, the default, is off; otherwise
 300..86400 s) and ``heartbeat_method`` (``GET`` or ``POST``, used by the optional ping

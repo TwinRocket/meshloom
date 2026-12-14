@@ -1,8 +1,8 @@
-"""Store egress: the one gate in front of every request made for the Store (MSHL-194).
+"""Store egress: the one gate in front of every request made for the Store.
 
 The Store is a separate egress class, not Community: it never goes through
-``community_egress_state()``. Its switch is ``app_settings.store_online``, on by default
-(MSHL-456), an ordinary setting that travels with backups so a choice to turn it off is
+``community_egress_state()``. Its switch is ``app_settings.store_online``, on by default,
+an ordinary setting that travels with backups so a choice to turn it off is
 not lost. On with nothing installed and no repository listed, nothing is ever sent: the
 background refresh skips its ticks and the Store tab only reads the database.
 
@@ -29,12 +29,11 @@ background refresh skips its ticks and the Store tab only reads the database.
   6 h). Turning it off stops it before its next tick. A
   restore (JSON or SQLite snapshot) re-reads the switch (``on_restore`` hook). The
   refresh work itself (update checks, revocations) registers with
-  ``register_store_refresher`` (custom repositories: ``custom_repos.refresh_repositories``,
-  MSHL-196); each refresher sends through ``store_fetch``. The manual Refresh button
+  ``register_store_refresher`` (custom repositories: ``custom_repos.refresh_repositories``); each refresher sends through ``store_fetch``. The manual Refresh button
   (``run_store_refresh(manual=True)``) runs even with nothing installed, still gated by
   the switch and the 10 min gap.
 - Between two refreshes the same loop runs the evaluators every ``EVALUATE_INTERVAL_S``
-  (1 h; MSHL-393), under the same conditions (switch on, an online instance): steps
+  (1 h), under the same conditions (switch on, an online instance): steps
   registered with ``register_store_evaluator`` that read only what the last refresh
   cached and make no request of their own (``updates.auto_update``: a short update
   window is not missed). They also run right after each refresh tick. An evaluation

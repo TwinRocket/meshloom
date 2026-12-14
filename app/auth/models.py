@@ -27,7 +27,7 @@ MIN_AUDIT_RETENTION_DAYS = 1
 MAX_AUDIT_RETENTION_DAYS = 36500
 
 # ``auth_settings.session_lifetime_days`` bounds (30 by default), editable by an admin
-# through ``PATCH /api/auth/settings`` (MSHL-318).
+# through ``PATCH /api/auth/settings``.
 MIN_SESSION_LIFETIME_DAYS = 1
 MAX_SESSION_LIFETIME_DAYS = 365
 
@@ -110,7 +110,7 @@ class PairingCode(BaseModel):
     used_at: int | None = None
     revoked_at: int | None = None
     # Set by a successful redemption: the device token, its name, and the
-    # ``extensions`` object the device sent (opaque, for meshenger E2).
+    # ``extensions`` object the device sent (opaque, for a phone app).
     token_id: str | None = None
     device_name: str | None = None
     extensions: dict[str, Any] | None = None
@@ -155,13 +155,13 @@ class AuthSettings(BaseModel):
     # Admins with a password and no second factor reach only the enrolment
     # routes until they enrol (``app/auth/totp.py``). Off by default (Q16).
     require_2fa_for_admins: bool = False
-    # Login-free on the local network (MSHL-100): the master switch of the
+    # Login-free on the local network: the master switch of the
     # trusted network rules (``app/auth/providers/trusted_network.py``). Off by default.
     lan_login_free: bool = False
     # The TCP peer is the client on a Docker install without a trusted proxy: the
     # per-address login rules apply there too (``app/auth/ratelimit.py``). Off by default.
     addresses_identify_clients: bool = False
-    # The built-in per-address ban (``app/auth/ip_ban.py``, MSHL-422).
+    # The built-in per-address ban (``app/auth/ip_ban.py``).
     ip_ban_enabled: bool = True
     ip_ban_max_failures: int = Field(
         default=10, ge=MIN_IP_BAN_MAX_FAILURES, le=MAX_IP_BAN_MAX_FAILURES
@@ -172,7 +172,7 @@ class AuthSettings(BaseModel):
     ip_ban_duration_minutes: int = Field(
         default=60, ge=MIN_IP_BAN_MINUTES, le=MAX_IP_BAN_DURATION_MINUTES
     )
-    # A repeated ban doubles, up to this (MSHL-434). At or below the duration:
+    # A repeated ban doubles, up to this. At or below the duration:
     # no escalation.
     ip_ban_max_duration_minutes: int = Field(
         default=1440, ge=MIN_IP_BAN_MINUTES, le=MAX_IP_BAN_DURATION_MINUTES

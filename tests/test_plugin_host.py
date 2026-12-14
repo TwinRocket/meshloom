@@ -220,7 +220,7 @@ def pid_gone(pid: int) -> bool:
 def tmp_path(tmp_path: Path):
     """Where the selected level is setuid (root, or CAP_SETUID and CAP_SETGID), the
     plugin uid cannot traverse pytest's 0700 base temp dir: the runner would refuse
-    `plugin_dir` (MSHL-324). Those get a traversable directory instead."""
+    `plugin_dir`. Those get a traversable directory instead."""
     if "setuid" not in available_backends():
         yield tmp_path
         return
@@ -356,7 +356,7 @@ async def test_a_child_killed_from_outside_restarts_with_backoff(manager, tmp_pa
     pid = instance.pid
     assert pid is not None
 
-    # Through the backend: a non-root server holds no CAP_KILL (MSHL-339).
+    # Through the backend: a non-root server holds no CAP_KILL.
     instance.backend.signal_group(pid, signal.SIGKILL, wait=True)
     await wait_until(lambda: instance.status == "error", what="error")
     assert instance.last_error == "killed: killed by SIGKILL"

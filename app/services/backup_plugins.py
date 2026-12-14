@@ -160,7 +160,7 @@ class _Dropped(Exception):
 
 class _DroppedSupervisor(_Dropped):
     """Dropped because a ``lan_hosts`` entry is on the Home Assistant supervisor network
-    (add-on only, MSHL-350): the warning says why."""
+    (add-on only): the warning says why."""
 
 
 def _warning_id(value: object) -> str:

@@ -1,4 +1,4 @@
-"""Block lists and channel mute in the rules engine, and in the Apprise fanout (MSHL-113).
+"""Block lists and channel mute in the rules engine, and in the Apprise fanout.
 
 The engine cuts a blocked sender's and a muted channel's ``message.*`` events for every
 notification channel; the Apprise fanout (outside the engine) makes the same decision through

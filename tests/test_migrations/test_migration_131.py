@@ -1,4 +1,4 @@
-"""Migration 131: per-channel heartbeat columns (MSHL-131)."""
+"""Migration 131: per-channel heartbeat columns."""
 
 import aiosqlite
 import pytest

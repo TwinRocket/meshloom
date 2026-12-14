@@ -3,7 +3,7 @@
     "access": {
       "pairing": {
         "title": "Pair a device",
-        "help": "Pair a phone app such as meshenger by scanning a QR code. The code works once and expires quickly.",
+        "help": "Pair a phone app by scanning a QR code. The code works once and expires quickly.",
         "ingressNotice": "The device cannot pair through Home Assistant: it will reach Meshloom at the address in the QR code.",
         "none": "No pairing code waiting.",
         "add": "Pair a device",
@@ -18,7 +18,7 @@
         "lifetimeMinutes_other": "{{count}} minutes",
         "create": "Show the QR code",
         "qrTitle": "Scan to pair “{{label}}”",
-        "qrHelp": "Scan this QR code with meshenger on the device. It will not be shown again.",
+        "qrHelp": "Scan this QR code with the phone app on the device. It will not be shown again.",
         "secretWarning": "This QR code works like a password: do not share it, and scan it only with your own device.",
         "qrAlt": "QR code to pair a device with Meshloom",
         "countdown": "Expires in {{time}}",

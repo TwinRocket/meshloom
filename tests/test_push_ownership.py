@@ -1,4 +1,4 @@
-"""Push subscriptions belong to an account (MSHL-290, migration 118)."""
+"""Push subscriptions belong to an account (migration 118)."""
 
 import pytest
 

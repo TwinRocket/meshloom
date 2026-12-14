@@ -107,7 +107,7 @@ jobs:
           deb="$(ls dist/meshloom_*_amd64.deb | head -n 1)"
           dpkg-deb -c "$deb" | grep -E -- '^-rwxr-xr-x .* \./usr/lib/meshloom/meshloom-kiosk$'
 
-      # The fail2ban filter and jail (MSHL-423): shipped as kept config files,
+      # The fail2ban filter and jail: shipped as kept config files,
       # jail disabled, fail2ban only suggested, and the real fail2ban-regex
       # matches the AUTH_FAIL contract's example lines (docs/dev/auth-fail-log.md)
       # and skips proxied=1, on the files as unpacked from the .deb.

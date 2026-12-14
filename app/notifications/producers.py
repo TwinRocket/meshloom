@@ -113,7 +113,7 @@ async def _emit_message(data: Mapping[str, Any]) -> None:
         blocked=blocked,
     )
     # Web Push is per account: who already gets the message by push is the audience, passed on
-    # so a keyword alert skips those administrators (MSHL-400), not the whole channel.
+    # so a keyword alert skips those administrators, not the whole channel.
     receiving = {c for c in (*candidates, *mentioned) if c != BUILTIN_PUSH_ID}
     if not (muted or blocked):
         await _emit_keywords(
@@ -161,8 +161,8 @@ async def _emit_keywords(
 
     Only on the rule's channels that do not already receive this message (``receiving``: the
     channels of ``message.dm`` / ``message.channel`` / ``message.mention`` for it, so no channel
-    gets it twice; a digest-mode channel is not counted as receiving it, MSHL-136). Web Push
-    (``builtin:push`` in a rule, MSHL-400) reaches the administrators' devices only, minus those
+    gets it twice; a digest-mode channel is not counted as receiving it). Web Push
+    (``builtin:push`` in a rule) reaches the administrators' devices only, minus those
     ``push_already`` (the message's own push audience) reaches. The caller skips muted
     conversations and blocked senders; the dispatcher
     applies the pauses. A rule fires once per message (dedup key per rule and message) and
@@ -172,7 +172,7 @@ async def _emit_keywords(
         hits = keywords_mod.matching_rules(rules, payload)
         if not hits:
             return
-        # A channel in digest mode only counts the message in its summary (MSHL-136), so it
+        # A channel in digest mode only counts the message in its summary, so it
         # does not "already receive" it: the keyword alert still reaches it at once. The
         # message stays counted once in the summary; the alert itself is never counted. Read
         # only here, so a message with no keyword hit costs no lookup.
@@ -278,7 +278,7 @@ async def emit_oss_update(current: str, latest: str) -> bool:
 async def emit_plugin_notification(
     *, instance_id: str, plugin_id: str, label: str, title: str, body: str, level: str
 ) -> int:
-    """``plugin.notification`` for a plugin's ``notifications.send`` (MSHL-213,
+    """``plugin.notification`` for a plugin's ``notifications.send`` (
     ``app/plugins/capabilities/notifications.py``). The rules matrix picks the channels like
     for any event (none until the user ticks some); returns how many channels it was queued
     for (0 when none is ticked, enabled or unpaused). Never raises."""

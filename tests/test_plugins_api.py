@@ -284,8 +284,8 @@ async def test_install_unknown_bundled_plugin_is_404(api, manager):
 
 
 async def test_install_of_a_kind_without_a_source_is_unavailable(api, manager):
-    """No resolver registered for ``store`` or ``custom`` (MSHL-195; ``custom`` is
-    registered by the app lifespan since MSHL-196, removed here): nothing to download
+    """No resolver registered for ``store`` or ``custom`` (``custom`` is
+    registered by the app lifespan removed here): nothing to download
     from, nothing installed. Unknown kinds stay a validation error."""
     from app.plugins.installer import register_resolver
 
@@ -1071,7 +1071,7 @@ SUPERVISOR_HTTP = {"http": {"hosts": ["api.example.org"], "lan_hosts": ["172.30.
 
 
 async def test_create_local_names_the_supervisor_network_in_the_addon(api, manager, monkeypatch):
-    """MSHL-354: the install error says why, in the add-on only; elsewhere it is accepted."""
+    """The install error says why, in the add-on only; elsewhere it is accepted."""
     body = {"label": "Sup", "hooks": ["message"], "permissions": SUPERVISOR_HTTP}
     monkeypatch.setenv("MESHLOOM_INSTALL_KIND", "addon")
     refused = await api.post("/api/plugins", json=body)
@@ -1090,7 +1090,7 @@ async def test_create_local_names_the_supervisor_network_in_the_addon(api, manag
 async def test_view_flags_a_dropped_supervisor_permission_to_admins(
     api, manager, monkeypatch, caplog
 ):
-    """MSHL-354: a stored manifest that lists a supervisor address loses the whole http
+    """A stored manifest that lists a supervisor address loses the whole http
     permission (public hosts too) in the add-on; the admin sees a notice and the log a
     warning without the host."""
     import logging
@@ -1119,7 +1119,7 @@ async def test_view_flags_a_dropped_supervisor_permission_to_admins(
 async def test_view_hides_the_supervisor_notice_from_non_admins(
     api, manager, monkeypatch, sign_in_as
 ):
-    """MSHL-355: ``permission_dropped_supervisor`` is for administrators only."""
+    """``permission_dropped_supervisor`` is for administrators only."""
     monkeypatch.setenv("MESHLOOM_INSTALL_KIND", "package")
     created = await api.post(
         "/api/plugins",
@@ -1139,7 +1139,7 @@ async def test_view_hides_the_supervisor_notice_from_non_admins(
     [("lan_host_supervisor", "lan_host_supervisor"), ("lan_host_invalid", "package_invalid")],
 )
 async def test_bundled_install_names_the_supervisor_network(api, manager, monkeypatch, issue, code):
-    """MSHL-355: a bundled package refused for a supervisor-network ``lan_hosts`` entry says
+    """A bundled package refused for a supervisor-network ``lan_hosts`` entry says
     so; any other package problem stays ``package_invalid``. Nothing is installed."""
     from app.plugins.errors import PluginIssue, PluginValidationError
 

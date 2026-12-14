@@ -3,7 +3,7 @@
 The SDK (`meshloom_plugin.sdk.Message.from_params`) reads the fields of the
 4.18.x bots' call, plus `conversation_key`, `is_public_channel` and
 `received_at` (docs/dev/plugins.md, "SDK"). The derivation is the bots' one
-(the in-app bot runtime was removed by the 5.0.0 switch, MSHL-192).
+(the in-app bot runtime was removed by the 5.0.0 switch).
 """
 
 from typing import Any

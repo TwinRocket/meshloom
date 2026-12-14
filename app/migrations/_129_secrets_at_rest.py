@@ -1,4 +1,4 @@
-"""Migration 129: encrypt the stored third-party secrets (MSHL-133).
+"""Migration 129: encrypt the stored third-party secrets.
 
 Encrypts in place, with ``app.secret_store`` (AES-256-GCM, the ``secrets.key``
 file next to the database, created at startup before the migrations):

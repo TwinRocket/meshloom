@@ -306,7 +306,7 @@ async def community_enabled() -> bool:
     """The stored Community opt-in (waiting for a position counts as on).
 
     The gate of every feature backed by TwinRocket infrastructure outside
-    Community itself (MSHL-445): Meshloom Remote (``app/services/remote.py``,
+    Community itself: Meshloom Remote (``app/services/remote.py``,
     ``remote_relay.py``) and Links & Files (``app/services/share.py``) need it.
     """
     return (await get_community_effective()).enabled
@@ -579,7 +579,7 @@ async def _update_community_locked(
             topic_moved = await _run_to_completion(_move_status_topic(before, status_retired))
     state = await get_community_effective()
     if state.enabled != before.enabled:
-        # Remote and Links follow the Community opt-in (MSHL-445).
+        # Remote and Links follow the Community opt-in.
         await _notify_enabled_change()
     if opting_out:
         return state

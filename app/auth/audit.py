@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 SECONDS_PER_DAY = 86400
 
-# The vocabulary. Names marked "later" are reserved for the tickets that add
+# The vocabulary. Names marked "later" are reserved for the changes that add
 # their feature, so the viewer and its translations know them from the start.
 AuditAction = Literal[
     # Sign-in and sessions
@@ -62,14 +62,14 @@ AuditAction = Literal[
     "totp.recovery_regenerated",
     "passkey.added",
     "passkey.removed",
-    # The e-mail code and sign-in links (`app/routers/auth_email.py`, MSHL-426), target
+    # The e-mail code and sign-in links (`app/routers/auth_email.py`), target
     # `user:<id>`: an address verified, the opt-ins changed, the address forgotten.
     "email_factor.verified",
     "email_factor.changed",
     "email_factor.removed",
     # Code that runs on the instance: the plugins (`app/routers/plugins.py`, target
     # `plugin:<instance_id>`). The `bot.*`/`bots.*` actions are no longer written since
-    # 5.0.0 (bots are plugins, MSHL-192); kept so 4.18 rows still read.
+    # 5.0.0 (bots are plugins); kept so 4.18 rows still read.
     "bot.created",
     "bot.changed",
     "bot.deleted",
@@ -99,15 +99,15 @@ AuditAction = Literal[
     "share.disabled",
     "share.object_deleted",
     "share.report_sent",
-    # The built-in ban (`app/auth/ip_ban.py`, MSHL-422), target `ip:<key or network>`.
+    # The built-in ban (`app/auth/ip_ban.py`), target `ip:<key or network>`.
     "ip.banned",
     "ip.unbanned",
     "ip.whitelisted",
     "ip.unwhitelisted",
-    # OpenID Connect sign-in (`app/routers/auth_oidc.py`, MSHL-427), target `user:<id>`.
+    # OpenID Connect sign-in (`app/routers/auth_oidc.py`), target `user:<id>`.
     "oidc.linked",
     "oidc.unlinked",
-    # Meshloom Remote (`app/services/remote.py`, MSHL-79). `remote.linked` is the
+    # Meshloom Remote (`app/services/remote.py`). `remote.linked` is the
     # registration, `remote.unlinked` its deletion; device targets are `device:<id>`.
     "remote.linked",
     "remote.enabled",

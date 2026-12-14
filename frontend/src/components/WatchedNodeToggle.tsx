@@ -14,7 +14,7 @@ import {
 import { Checkbox } from './ui/checkbox';
 
 /**
- * "Notify when heard" in the contact sheet (MSHL-129, administrators): the node's adverts and
+ * "Notify when heard" in the contact sheet (administrators): the node's adverts and
  * direct messages notify the chosen channels (`contact.node_seen`, and `contact.node_back`
  * after a long silence). Reads and writes the shared notification cache; the cooldown and the
  * silence threshold are edited in Settings > Notifications.

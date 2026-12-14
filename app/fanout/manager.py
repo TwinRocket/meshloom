@@ -235,7 +235,7 @@ class FanoutManager:
         unreadable = cfg.get("secret_unreadable")
         if unreadable:
             # The secrets key cannot open a stored secret (database moved without its
-            # secrets.key, MSHL-133): the module stays stopped until it is typed again.
+            # secrets.key): the module stays stopped until it is typed again.
             logger.warning(
                 "Fanout module %s not started: %d stored secret(s) cannot be decrypted",
                 config_id,

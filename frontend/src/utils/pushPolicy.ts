@@ -1,2 +1,2 @@
-/** Renamed `notificationPolicy.ts` (MSHL-120); this re-export goes after one release. */
+/** Renamed `notificationPolicy.ts`; this re-export goes after one release. */
 export * from './notificationPolicy';

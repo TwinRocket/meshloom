@@ -1,6 +1,6 @@
 """Migration 120: the global plugin pause (``app_settings.plugins_paused*``).
 
-The incident switch of Settings > Extensions (MSHL-216): ``plugins_paused``
+The incident switch of Settings > Extensions: ``plugins_paused``
 (0/1), ``plugins_paused_at`` (unix seconds) and ``plugins_paused_by`` (the
 username of the admin who paused). Read at boot by ``app/plugins/pause.py``
 so a pause survives a restart. Not in ``AppSettings``: only

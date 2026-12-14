@@ -1,5 +1,5 @@
 """A full restore that would have to encrypt a secret without a usable ``secrets.key``
-is refused before anything is written (MSHL-397), instead of failing with
+is refused before anything is written, instead of failing with
 ``secret_store_unavailable`` halfway through the Meshloom step."""
 
 from __future__ import annotations
@@ -200,7 +200,7 @@ async def test_restore_needs_secret_store(backup_db, fanout, steps, expected):
 
 async def _plain_kept_channel(db) -> None:
     """``ntfy-0f0f0f0f`` (the channel of the v2 fixture) with its topic stored in plain
-    text, as a build before MSHL-133 wrote it: the restore keeps it and encrypts it again."""
+    text, as an older build wrote it: the restore keeps it and encrypts it again."""
     from app.notifications.channels import ChannelCreate
     from app.repository.notification_channels import NotificationChannelRepository, invalidate_cache
 
@@ -235,7 +235,7 @@ async def _refused(client, db, backup: dict) -> None:
 async def test_4_18_destinations_without_a_key_refuse_the_whole_restore(
     backup_db, client, public_dns, no_key
 ):
-    """Before MSHL-397 the job ended ``done``: settings applied, the ``legacy:*`` channels
+    """Earlier builds ended the job ``done``: settings applied, the ``legacy:*`` channels
     never created (``sync_destinations`` swallowed the 503)."""
     await _refused(client, backup_db, V1_4_18)
 
@@ -244,7 +244,7 @@ async def test_4_18_destinations_without_a_key_refuse_the_whole_restore(
 async def test_a_kept_channel_secret_without_a_key_refuses_the_whole_restore(
     backup_db, client, public_dns, tmp_path, monkeypatch
 ):
-    """Before MSHL-397 the notifications section failed and rolled back while the contacts
+    """In earlier builds the notifications section failed and rolled back while the contacts
     and settings were already applied."""
     await _plain_kept_channel(backup_db)  # with the key: the channel API encrypts on create
     key_path = secret_store.key_path
@@ -291,14 +291,14 @@ async def test_with_a_key_the_kept_channel_secret_is_encrypted(backup_db, client
     assert secret_store.is_encrypted(json.loads(row[0])["topic"])
 
 
-# --- MSHL-398: the flat v1 merge, the inspection, a matched channel without a secret ---
+# --- The flat v1 merge, the inspection, a matched channel without a secret ---
 
 
 @pytest.mark.asyncio
 async def test_v1_flat_restore_with_destination_secrets_and_no_key_is_refused(
     backup_db, client, public_dns, no_key
 ):
-    """The flat v1 merge (scripts) runs the same check: before MSHL-398 it applied the
+    """The flat v1 merge (scripts) runs the same check: earlier builds applied the
     contacts, channels and settings, and the ``legacy:*`` channels silently went missing."""
     before = await _fingerprint(backup_db)
     response = await client.post("/api/settings/backup/restore", json={"confirm": True, **V1_4_18})
@@ -365,7 +365,7 @@ async def test_inspection_with_a_usable_key_reports_nothing(backup_db, client, p
 async def test_inspection_never_creates_the_key_file(
     backup_db, client, public_dns, tmp_path, monkeypatch
 ):
-    """MSHL-405: the inspection writes nothing, ``secrets.key`` included."""
+    """The inspection writes nothing, ``secrets.key`` included."""
     key_path = secret_store.key_path
     path = tmp_path / "fresh" / secret_store.KEY_FILENAME
     monkeypatch.setattr(secret_store, "key_path", lambda: path)

@@ -1,6 +1,6 @@
 """Repository for push_subscriptions table.
 
-Every subscription belongs to an account (``user_id``, migration 118, MSHL-290): the routes
+Every subscription belongs to an account (``user_id``, migration 118): the routes
 list and manage the caller's own devices, and a push reaches a device only while its owner
 is enabled and still holds ``send`` (``deliverable``). An unowned row (subscribed before the
 first account existed, or left by an accounts restore) counts as the first administrator's,

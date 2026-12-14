@@ -13,7 +13,7 @@ Every restore regenerates it through the ``on_restore`` hook registered below.
 Tokens use the Community wire format (``_generate_jwt_token`` in
 ``app/fanout/community_mqtt.py``, signed here with PyNaCl instead of the
 expanded radio key). A share creation token may carry ``acct``, the pseudonymous id
-of the local account behind it (``share_account_id``, MSHL-445). The Remote key also
+of the local account behind it (``share_account_id``). The Remote key also
 signs the device passes of the edge lock (``sign_with_instance_key``; the pass format
 and its rules are in ``app/services/remote_passes.py``). Never log a token or a pass either.
 """

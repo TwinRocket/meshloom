@@ -1,10 +1,10 @@
-"""A channel that keeps failing (MSHL-130): the ``notify.channel_failed`` notice and the
+"""A channel that keeps failing: the ``notify.channel_failed`` notice and the
 auto-pause with its backoff. The dispatcher calls these; ``app/push/manager.py`` calls
 ``announce_push_removed`` when it removes a browser's subscription (unsubscribed by its push
 service, refused for good by the egress guard, or ``MAX_CONSECUTIVE_FAILURES`` failures).
 
 - After ``FAILED_EVENT_AFTER`` consecutive failures, ``notify.channel_failed`` goes to
-  ``builtin:push`` (administrators' devices only, MSHL-399) and every other enabled channel,
+  ``builtin:push`` (administrators' devices only) and every other enabled channel,
   never to the failing one. At most once
   per channel per day: the ``channel_failed:<id>`` row of ``notification_state`` (it expires
   after a day) survives a restart.
@@ -35,7 +35,7 @@ ANNOUNCE_PREFIX = "channel_failed:"
 AUTOPAUSE_PREFIX = "autopause:"
 # The errors of the notice sent when a browser's subscription is removed: its push service
 # dropped it, it failed ``MAX_CONSECUTIVE_FAILURES`` times in a row, or the egress guard
-# refuses its endpoint for good (MSHL-399).
+# refuses its endpoint for good.
 PUSH_UNSUBSCRIBED = "push_unsubscribed"
 PUSH_EVICTED = "push_evicted"
 PUSH_REFUSED = "push_refused"

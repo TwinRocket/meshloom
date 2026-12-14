@@ -1,4 +1,4 @@
-"""Per-channel digest mode (MSHL-136): counts, interval boundary, bypasses, restart safety.
+"""Per-channel digest mode: counts, interval boundary, bypasses, restart safety.
 
 Driven on a fake wall clock (``Dispatcher(wall_clock=...)``) and by hand (``digest_tick``), never
 by the 60 s loop. The quiet-hours counters and renderer are reused (``test_quiet_hours.py``).
@@ -548,7 +548,7 @@ async def test_a_keyword_alert_reaches_a_digest_channel_at_once_and_is_not_count
 async def test_a_keyword_hit_on_a_mentioned_digest_channel_does_not_alert_twice(
     test_db, monkeypatch
 ):
-    """MSHL-404: a digest channel that gets the mention already receives the message at once,
+    """A digest channel that gets the mention already receives the message at once,
     so the keyword rule must not send a second immediate alert for it."""
     from app.notifications import producers
     from app.repository.notification_channels import NotificationChannelRepository as Repo

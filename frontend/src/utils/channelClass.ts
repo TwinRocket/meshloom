@@ -3,7 +3,7 @@ import type { Channel } from '../types';
 import { isPublicChannelKey } from './publicChannel';
 
 /**
- * What a conversation is for file sharing (MSHL-256).
+ * What a conversation is for file sharing.
  *
  * - `public`: the Public channel, whose key everyone knows.
  * - `hashtag_derived`: a channel whose key is computed from its name, `#` or not

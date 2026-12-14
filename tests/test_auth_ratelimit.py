@@ -196,7 +196,7 @@ async def test_docker_with_a_trusted_proxy_keys_the_forwarded_client(kind):
 
 @pytest.mark.parametrize("kind", ["compose", "container"])
 async def test_docker_with_addresses_identifying_clients_applies_the_ip_rule(kind):
-    """MSHL-424: the owner states that the peer address is the client's own."""
+    """The owner states that the peer address is the client's own."""
     clock = FakeClock()
     limiter = LoginLimiter(
         clock=clock,

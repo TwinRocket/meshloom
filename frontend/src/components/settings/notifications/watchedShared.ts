@@ -3,7 +3,7 @@ import type { NotificationWatchedNode } from '../../../notifications/types';
 export const WATCHED_MAX_NODES = 50;
 export const WATCHED_DEFAULT_COOLDOWN_S = 3600;
 export const WATCHED_DEFAULT_SILENCE_S = 86_400;
-/** One notification per advert is never wanted: the server refuses less (MSHL-401). */
+/** One notification per advert is never wanted: the server refuses less. */
 export const WATCHED_MIN_COOLDOWN_S = 60;
 export const WATCHED_MAX_COOLDOWN_S = 30 * 86_400;
 export const WATCHED_MIN_SILENCE_S = 60;

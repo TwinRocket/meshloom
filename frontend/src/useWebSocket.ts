@@ -260,7 +260,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
             invalidateConversationNotifications();
             break;
           case 'notification_event':
-            // The Feed's event rows (`utils/feedEvents.ts`, MSHL-166).
+            // The Feed's event rows (`utils/feedEvents.ts`).
             handlers.onNotificationEvent?.(msg.data as NotificationEventFrame);
             break;
           case 'plugin_status':

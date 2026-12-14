@@ -1,4 +1,4 @@
-"""The OpenID Connect provider settings and account links (migration 140, MSHL-427).
+"""The OpenID Connect provider settings and account links (migration 140).
 
 Rules in ``app/auth/oidc.py`` and ``docs/dev/auth.md``, "OpenID Connect".
 
