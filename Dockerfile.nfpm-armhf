@@ -7,7 +7,8 @@ ARG UV_VERSION=0.6.17
 # Rust for cbor2 6.x (py_webauthn): a Rust extension with no armv7 wheel and no
 # pure-Python fallback. Trixie's rustc (1.85) is too old for it (let chains, stable
 # in 1.88), so rustup, pinned to the version cbor2's README names, installer pinned
-# by sha256. This stage is never shipped: the final image copies /opt/meshloom only.
+# by sha256. This stage is never shipped: the final image copies /opt/meshloom and
+# the empty /smoke-passed marker only.
 FROM arm32v7/debian:trixie-slim@sha256:e958ee9cb97626ef502ff94a6325e2aeb303366fc2208e7ceb830bc48066b8f4 AS toolchain
 
 ARG UV_VERSION
@@ -73,6 +74,8 @@ RUN chmod +x scripts/build/build_nfpm_packages.sh \
 # (the "# ARCH:armhf" lines of pkg/nfpm/nfpm.yaml.tmpl): a compiled extension that
 # needs a library missing from Depends fails the build here, not on a Pi. The tree
 # is bind-mounted read-only, so nothing this import writes can reach the package.
+# cbor2 is imported only where the tree has it: tags before 5.0 do not, and a
+# rebuild of one uses this recipe from the default branch.
 FROM arm32v7/debian:trixie-slim@sha256:e958ee9cb97626ef502ff94a6325e2aeb303366fc2208e7ceb830bc48066b8f4 AS smoke
 
 RUN apt-get update \
@@ -81,7 +84,9 @@ RUN apt-get update \
 RUN --mount=type=bind,from=tree,source=/opt/meshloom,target=/opt/meshloom \
     cd /opt/meshloom \
     && PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -c \
-        "import cbor2._cbor2, cryptography.hazmat.bindings._rust, nacl.bindings, uvloop, app.main" \
+        "import importlib, importlib.util as u; \
+[importlib.import_module(m) for m in (['cbor2._cbor2'] if u.find_spec('cbor2') else []) \
++ ['cryptography.hazmat.bindings._rust', 'nacl.bindings', 'uvloop', 'app.main']]" \
     && touch /smoke-passed
 
 FROM scratch

@@ -274,12 +274,14 @@ if [ "${MESHLOOM_REQUIRE_SIGNED:-0}" = "1" ]; then
 fi
 
 # Keeps the template lines marked "# ARCH:$1" and drops those marked "# ARCH:!$1",
-# then the reverse for every other marker, and strips the markers.
+# then the reverse for every other marker, and strips the markers. A marker ends
+# the line (trailing blanks allowed); tests/test_nfpm_arch_depends.py refuses one
+# anywhere else.
 filter_arch_lines() {
     sed -E \
-        -e "/ # ARCH:!$1\$/d" \
-        -e "/ # ARCH:[a-z0-9]+\$/{/ # ARCH:$1\$/!d}" \
-        -e "s/ # ARCH:!?[a-z0-9]+\$//"
+        -e "/ # ARCH:!$1[[:space:]]*\$/d" \
+        -e "/ # ARCH:[a-z0-9]+[[:space:]]*\$/{/ # ARCH:$1[[:space:]]*\$/!d}" \
+        -e "s/ # ARCH:!?[a-z0-9]+[[:space:]]*\$//"
 }
 
 CFG="$(mktemp)"
