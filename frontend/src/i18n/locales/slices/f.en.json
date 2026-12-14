@@ -184,7 +184,7 @@
     "entity": "room server",
     "loginMethodPassword": "password",
     "loginMethodExisting": "existing-access",
-    "alphaWarning": "Room server access is experimental and in public alpha. Please report any issues on <github>GitHub</github>.",
+    "feedback": "Room server access is new. Report a problem on <github>GitHub</github>.",
     "loginDescription": "Sign in with the room password, or as a guest.",
     "passwordPlaceholder": "Room server password...",
     "loginGuest": "Login with Existing Access / Guest",

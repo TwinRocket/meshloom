@@ -184,7 +184,7 @@
     "entity": "serveur de salon",
     "loginMethodPassword": "mot de passe",
     "loginMethodExisting": "accès existant",
-    "alphaWarning": "L’accès aux serveurs de salon est expérimental et en alpha publique. Signalez tout problème sur <github>GitHub</github>.",
+    "feedback": "L’accès aux serveurs de salon est récent. Signalez un problème sur <github>GitHub</github>.",
     "loginDescription": "Connectez-vous avec le mot de passe du salon, ou en invité.",
     "passwordPlaceholder": "Mot de passe du serveur de salon…",
     "loginGuest": "Connexion accès existant / invité",
