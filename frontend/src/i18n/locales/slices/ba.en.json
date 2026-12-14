@@ -53,6 +53,7 @@
           "pairing.used": "Pairing code used",
           "totp.enrolled": "Two-factor code enrolled",
           "totp.disabled": "Two-factor code disabled",
+          "totp.recovery_regenerated": "Recovery codes regenerated",
           "passkey.added": "Passkey added",
           "passkey.removed": "Passkey removed",
           "email_factor.verified": "E-mail sign-in address verified",
@@ -103,7 +104,8 @@
           "failure": "Failed",
           "refused": "Refused",
           "delayed": "Delayed",
-          "error": "Server error"
+          "error": "Server error",
+          "pending": "Second factor pending"
         },
         "via": {
           "lan": "Local network",

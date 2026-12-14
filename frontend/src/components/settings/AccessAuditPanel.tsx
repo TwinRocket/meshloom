@@ -370,7 +370,9 @@ function OutcomeBadge({ outcome }: { outcome: string }) {
       ? 'bg-primary/15 text-primary'
       : outcome === 'failure' || outcome === 'error'
         ? 'bg-destructive/15 text-destructive'
-        : 'bg-warning/15 text-warning';
+        : outcome === 'pending'
+          ? 'bg-muted text-muted-foreground'
+          : 'bg-warning/15 text-warning';
   return (
     <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] ${tone}`}>
       {isKnownAuditOutcome(outcome) ? t(`settings.access.audit.outcomes.${outcome}`) : outcome}

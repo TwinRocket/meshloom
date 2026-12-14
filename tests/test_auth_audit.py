@@ -1,7 +1,9 @@
 """The audit log (app/auth/audit.py): one row per event, the API, the purge, no secret."""
 
 import json
+import re
 import time
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -292,6 +294,17 @@ def test_vocabulary_covers_the_ticket_events():
     ):
         assert action in audit.AUDIT_ACTIONS
     assert "delayed" in audit.AUDIT_OUTCOMES
+
+
+def test_the_audit_viewer_knows_every_action_and_outcome():
+    """The viewer (`frontend/src/components/settings/auditShared.ts`) labels and filters
+    only the names it lists; anything else shows as its raw key."""
+    source = (
+        Path(__file__).resolve().parents[1] / "frontend/src/components/settings/auditShared.ts"
+    ).read_text(encoding="utf-8")
+    listed = set(re.findall(r"'([a-z_.]+)'", source))
+    assert [a for a in audit.AUDIT_ACTIONS if a not in listed] == []
+    assert [o for o in audit.AUDIT_OUTCOMES if o not in listed] == []
 
 
 @pytest.mark.real_auth
