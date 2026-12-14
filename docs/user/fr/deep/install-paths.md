@@ -212,7 +212,8 @@ Revenez à la **4.18.3**, la dernière 4.18. Avant de démarrer la 4.18, désact
 
    ```bash
    cp -p meshcore.db.schema95.before-*.db meshcore.db &&
-     rm -f meshcore.db-wal meshcore.db-shm meshcore.db.migration-in-progress
+     rm -f meshcore.db-wal meshcore.db-shm meshcore.db.migration-in-progress \
+       meshcore.db.copy-in-progress.lock
    ```
 
    Le numéro dans le nom est le schéma de la version à laquelle vous revenez : `schema95` pour la 4.18.3, `schema87` si vous revenez à la 4.18.0, 4.18.1 ou 4.18.2. Si plusieurs copies correspondent, ou aucune, la commande échoue et la base reste telle quelle : listez les copies avec `ls meshcore.db.schema*` et nommez celle que vous voulez.

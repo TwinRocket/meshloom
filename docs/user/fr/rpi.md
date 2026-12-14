@@ -7,7 +7,7 @@ order: 2.5
 
 L’image publiée est un Raspberry Pi OS Lite 64 bits avec Meshloom déjà installé. Le premier démarrage n’a pas besoin d’Internet.
 
-## Quel Pi ?
+## Choisir le Pi
 
 | Votre carte | Comment installer |
 |---|---|
