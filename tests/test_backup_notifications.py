@@ -1,5 +1,5 @@
 """The ``notifications`` backup section and the restore of 4.18.x notification settings
-(MSHL-117, ``services/backup_notifications.py``).
+(``services/backup_notifications.py``).
 
 Two files kept as fixtures: a 4.18.2 export (``meshloom-backup-v1``) whose destinations and
 preferences were filled in, and a full backup (``meshloom-backup-v2``) with a notifications section.
@@ -748,7 +748,7 @@ def test_restored_keyword_rules_go_through_the_api_checks():
             {**good, "id": "a"},  # duplicate id
             {**good, "id": "b", "pattern": "x" * 65},
             {**good, "id": "c", "match": "regex"},
-            {**good, "id": "d", "channels": ["builtin:push"]},  # accepted since MSHL-400
+            {**good, "id": "d", "channels": ["builtin:push"]},  # accepted for keyword rules
             {"channels": ["x"], "text": "no pattern"},
         ]
         + [{**good, "id": f"z{i}"} for i in range(30)]
@@ -769,7 +769,7 @@ async def test_watched_nodes_are_restored_through_the_api_checks_and_capped_at_5
     nodes[1]["public_key"] = nodes[0]["public_key"].upper()  # a duplicate, case aside
     nodes[2]["silence_s"] = 1  # refused by the API
     nodes[3]["channels"] = "x"  # refused (not a list)
-    nodes[6]["channels"] = ["builtin:push"]  # accepted since MSHL-400
+    nodes[6]["channels"] = ["builtin:push"]  # accepted for watched nodes
     del nodes[5]["cooldown_s"]  # absent: the 3600 s default, not the minimum
     nodes[4]["cooldown_s"] = 0  # a legacy row: restored with the 60 s minimum, not dropped
     section = BackupSection(data={"channels": [], "rules": {"watched_nodes": nodes}})

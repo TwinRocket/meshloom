@@ -7,7 +7,7 @@ for ``PushManager.subscribe()``.
 The JWT ``sub`` (``get_vapid_claims``) is, in order: the subject typed in Settings →
 Notifications (``app_settings.vapid_subject``) when py-vapid accepts it; else, while
 Meshloom Remote is on and registered, the Remote address ``https://<slug>.meshloom.link``
-(MSHL-446, derived from ``remote_state``, never written to ``app_settings``); else
+(derived from ``remote_state``, never written to ``app_settings``); else
 ``DEFAULT_VAPID_SUBJECT``. The Remote part is cached here and refreshed by a Remote change
 listener (enable, disable, register, rotate, unregister, restore). Changing the subject
 does not touch subscriptions: they depend on the VAPID keys only.
@@ -107,7 +107,7 @@ def set_cached_vapid_subject(subject: str) -> None:
 def remote_vapid_subject(enabled: bool, hostname: str) -> str:
     """``https://<hostname>`` while Remote is on and registered, else ''.
 
-    The custom domain of MSHL-428 is only tested, never stored, so the registry
+    The Remote custom domain is only tested, never stored, so the registry
     hostname (``<slug>.meshloom.link``) is the one address the instance knows.
     """
     host = (hostname or "").strip().lower()

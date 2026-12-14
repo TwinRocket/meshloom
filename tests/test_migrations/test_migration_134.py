@@ -1,4 +1,4 @@
-"""Migration 134: ``auth_settings.addresses_identify_clients`` (MSHL-424)."""
+"""Migration 134: ``auth_settings.addresses_identify_clients``."""
 
 import aiosqlite
 import pytest

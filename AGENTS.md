@@ -3,7 +3,7 @@
 A FastAPI backend drives one MeshCore radio (serial, TCP or BLE, through the
 pinned `meshcore` library), stores everything in SQLite and serves a React
 frontend, a REST API under `/api` and a WebSocket at `/api/ws`. It can talk to
-Meshloom Community (`TwinRocket/meshloom-community`).
+Meshloom Community (the hosted service at `api.meshloom.app`).
 
 This file is the entry point for every coding agent. Area files, read only when
 you work there:
@@ -24,7 +24,7 @@ Developer reference, `docs/dev/`:
 - `ble-pairing.md`: BLE pairing through BlueZ.
 - `feed.md`: the Feed's performance budget and the guards (query plans, store load test, row memoisation).
 - `auth-fail-log.md`: the `AUTH_FAIL` log line (one per refused credential), the contract log watchers and the ban follow.
-- `device-pairing.md`: device pairing codes and the QR payload, the contract meshenger follows.
+- `device-pairing.md`: device pairing codes and the QR payload, the contract a pairing phone app follows.
 - `remote.md`: Meshloom Remote on the instance (identity, registration, device passes, enrolment, access requests, revocation, the relay link interface).
 - `radio-bench.md`: the opt-in live-radio suite.
 - `plugins.md`, `plugins-security.md`, `plugins/`: the plugin system and its isolation.
@@ -41,13 +41,15 @@ User docs: `docs/user/` (en, fr). Environment variables for users:
   check the `AGENTS.md` files, READMEs, `CONTRIBUTING.md`, `docs/dev/`, `docs/user/`
   (both languages; the website publishes it), the shared contracts and header
   comments, fix them in the same PR, and list the docs checked or updated in the PR body.
-- **Contracts shared with meshloom-community.** The source of truth is that
-  repository's `docs/contracts/`. Meshloom holds copies, such as
-  `tests/fixtures/community_golden_vectors.json`, a byte-for-byte copy of
-  `docs/contracts/vectors/golden.json` pinned by sha256 in
-  `tests/test_community_golden_vectors.py`. Change a contract, or its copy here,
-  in a dedicated commit prefixed `CONTRACTS:` and call it out in the PR description.
+- **Contracts shared with Meshloom Community.** The source of truth is the
+  Community API contract. Meshloom holds copies, such as
+  `tests/fixtures/community_golden_vectors.json`, a byte-for-byte copy of the
+  contract's golden vectors pinned by sha256 in
+  `tests/test_community_golden_vectors.py`. Change a contract, or its copy here, in a dedicated commit prefixed `CONTRACTS:` and call it out in the PR description.
   Refresh copies, never edit them to make a test pass.
+- **No tracker keys in this public repo.** No issue keys of the private tracker, no
+  maintainers' hosts, LAN addresses or test stack, no private repository names, no task
+  or decision ids of private planning documents: say the reason in plain words (`tests/test_no_private_refs.py` fails otherwise).
 - **Out of scope until explicitly launched.** Do not start these, and do not "fix"
   them on the side:
   - Plugins: the marketplace (Store, in progress). The plugin host, bundled and local extensions are in, and the bots' `exec` is gone (`docs/dev/plugins.md`, `docs/dev/plugins-security.md`); custom repositories (GitHub `owner/name`, tier `custom`, unsigned) are in; the index Store and updates from a store are not started.
@@ -117,7 +119,7 @@ tests/radio_bench/    opt-in live-radio suite (marker `radio`), docs/dev/radio-b
   `share_request()` in `app/services/share.py` (`share_egress_state()`, then the
   egress guard with `SHARE_HOST` as the only allowed host), never a separate path;
   `tests/test_share_off_no_egress.py` sweeps it (`app/AGENTS.md`).
-- **Features on TwinRocket infrastructure need Community** (MSHL-445). Meshloom Remote
+- **Features on TwinRocket infrastructure need Community**. Meshloom Remote
   and Links & Files refuse to turn on while Community is off (409 `remote_community_off`,
   `share_community_off`) and pause, settings kept, when it is turned off
   (`meshloom_community.add_enabled_change_listener`). The live map and the observer

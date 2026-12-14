@@ -59,9 +59,9 @@ router = APIRouter(
 
 # Events whose proof of modification reaches ``builtin:push`` whatever the rules say.
 LOCKED_PUSH_EVENTS = frozenset({"notify.channel_changed", "notify.destination_changed"})
-# Not rule targets: the test button, and the failing-channel notice (MSHL-130), which
-# goes to Web Push and every other enabled channel whatever the rules say, and the heartbeat
-# (MSHL-131), set per channel (``heartbeat_interval_s``).
+# Not rule targets: the test button, and the failing-channel notice, which
+# goes to Web Push and every other enabled channel whatever the rules say, and the heartbeat,
+# set per channel (``heartbeat_interval_s``).
 # ``message.keyword`` and ``contact.node_seen`` / ``contact.node_back`` are driven by the keyword
 # rules (``rules.keywords``) and the watched nodes (``rules.watched_nodes``), not the matrix.
 NOT_CONFIGURABLE = frozenset(
@@ -151,7 +151,7 @@ class ChannelOut(BaseModel):
 
 
 class FanoutDuplicate(BaseModel):
-    """An active fanout Apprise row that sends where a new channel sends (MSHL-134)."""
+    """An active fanout Apprise row that sends where a new channel sends."""
 
     id: str
     name: str
@@ -343,14 +343,14 @@ async def create_channel(body: ChannelCreate, request: Request) -> ChannelCreate
 
 
 async def _reconcile_heartbeats(restart: str | None = None) -> None:
-    """Start, restart or stop the channels' heartbeat loops after a change (MSHL-131)."""
+    """Start, restart or stop the channels' heartbeat loops after a change."""
     from app.notifications.dispatcher import notification_dispatcher
 
     await notification_dispatcher().heartbeats.reconcile(restart)
 
 
 def _requester_id(request: Request) -> int:
-    """The account that pressed **Test**: a Web Push test reaches its devices only (MSHL-407)."""
+    """The account that pressed **Test**: a Web Push test reaches its devices only."""
     principal = get_principal(request)
     if principal is None:  # the router's ``admin`` declaration already refused it
         raise forbidden("admin")
@@ -432,7 +432,7 @@ class TemplatePreviewOut(BaseModel):
 
 @router.post("/channels/preview-template")
 async def preview_template(body: TemplatePreviewIn) -> TemplatePreviewOut:
-    """Render the templates on a sample direct and channel message (MSHL-127): the renderer
+    """Render the templates on a sample direct and channel message: the renderer
     a send goes through, with the text policy and the Markdown escaping. Nothing is stored
     or sent. An empty template shows the default body; a refused one is 400
     ``template_invalid``/``template_too_long``."""
@@ -539,7 +539,7 @@ async def test_saved_channel(channel_id: str, *, requester_id: int | None) -> Te
         raise fail("channel_missing", 404)
     channel, secrets = found
     if channel.secret_unreadable:
-        # The secrets key cannot open a stored secret (MSHL-133): type it again first.
+        # The secrets key cannot open a stored secret: type it again first.
         raise fail("secret_unreadable", 409, fields=channel.secret_unreadable)
     if not await api_support.take_test_slot(channel_id):
         raise fail(
@@ -550,7 +550,7 @@ async def test_saved_channel(channel_id: str, *, requester_id: int | None) -> Te
 
 @router.post("/channels/{channel_id}/resume")
 async def resume_channel(channel_id: str) -> ChannelOut:
-    """Resume a channel the dispatcher paused after repeated failures (MSHL-130): the pause,
+    """Resume a channel the dispatcher paused after repeated failures: the pause,
     its backoff step and the failure count are cleared. Harmless on a running channel."""
     from app.notifications.dispatcher import notification_dispatcher
 

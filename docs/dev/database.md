@@ -31,7 +31,7 @@ database's mode. On a package install, `meshloom.service` sets `StateDirectoryMo
 and `UMask=0027`; `pkg/nfpm/postinstall.sh` closes the directory of an existing install (root
 does not walk it: the `meshloom` user could plant links there), and
 `app/services/data_permissions.py` removes the other-account bits from the database, its
-companions and `<db>.*` copies at startup, as `meshloom`, before the first connection (MSHL-461).
+companions and `<db>.*` copies at startup, as `meshloom`, before the first connection.
 At the plugin `setuid` level the model is `app/plugins/isolation/permissions.py`. Docker and
 source installs keep the umask they run with: `data/` belongs to whoever runs them.
 
@@ -110,7 +110,7 @@ reboot, host local `HH:MM` (migration 147);
 `notification_language`: `auto`, `fr` or `en`, the language of e-mail and Apprise
 notifications (migration 111, `app/notifications/AGENTS.md`);
 `notification_rules`: the JSON rules of the notification channels (migration 113, written by
-the import and, from the dispatcher ticket, by the rules API; outside `AppSettings` for now;
+the import and by the rules API; outside `AppSettings` for now;
 shape in `app/notifications/AGENTS.md`);
 `share_enabled`, `share_shorten_mode`, `share_preview_policy`: link and file sharing
 (migration 102; migration 144 moves the previews to the default `always` where sharing is off and the terms were never accepted; `GET /api/settings` also returns the computed `share_effective`, true only while
@@ -120,7 +120,7 @@ terms accepted in the consent dialog (0 = never; the current one is `SHARE_TERMS
 from backups and reset to 0 in a database copy; `share_instance_seed`: the sharing identity seed (`services/instance_identity.py`), outside `AppSettings`,
 never exported by a backup; `remote_instance_seed` (migration 138): the Meshloom Remote identity
 seed, same rules (the rest of the Remote state is in `remote_state`); `store_online`: the Store egress switch, migration 103, on by default since migration 143
-(every existing row set to 1), in `AppSettings` since MSHL-194 (`app/plugins/store_egress.py`), exported, kept in a database copy, and a restore applies only an off; `plugins_paused`, `plugins_paused_at`, `plugins_paused_by`: the global plugin
+(every existing row set to 1), in `AppSettings` (`app/plugins/store_egress.py`), exported, kept in a database copy, and a restore applies only an off; `plugins_paused`, `plugins_paused_at`, `plugins_paused_by`: the global plugin
 pause, its Unix time and the user name of who set it (migration 120, `app/plugins/pause.py`,
 written only by `PUT /api/plugins/pause`, outside `AppSettings`, excluded from backups).
 Most columns were added by migrations (`ALTER TABLE ... ADD COLUMN`). Read and
@@ -190,7 +190,7 @@ the user, and wiped on identity change.
 
 Every received packet, kept so it can be decrypted later: `timestamp`, `data`
 (BLOB), `payload_hash` (BLOB, unique), `payload_type` (INTEGER: the header's payload type, `-1`
-when the header does not parse, NULL while not classified; migration 133, MSHL-163), `message_id`
+when the header does not parse, NULL while not classified; migration 133), `message_id`
 (FK to `messages`, `ON DELETE SET NULL`). Written by `RawPacketRepository` (`raw_packets.py`) in
 `packet_processor.py`. Retention: opt-in `raw_packet_retention_days` prunes
 undecrypted rows (`message_id IS NULL`) older than that in batches; decrypted
@@ -256,7 +256,7 @@ reused), `type` (immutable: `web_push`, `email`, `webhook`, `apprise`), `preset`
 `created_at`, `last_ok_at`, `last_error`, `failure_count`, `paused_until`,
 `template_dm`, `template_channel` (migration 130), `heartbeat_interval_s` (0 = off, else 300..86400)
 and `heartbeat_method` (`GET`/`POST`) (migration 131; the optional ping URL is the `heartbeat_url`
-key of `secrets`, not a column) and `digest_interval_s` (0 = off, else 300..86400; migration 132, MSHL-136).
+key of `secrets`, not a column) and `digest_interval_s` (0 = off, else 300..86400; migration 132).
 `NotificationChannelRepository` (`notification_channels.py`).
 
 ### `notification_deliveries`
@@ -275,11 +275,11 @@ Successful sends per channel and hour: PK `(channel_id, hour)`, `sent`. Written 
 Small state with an expiry: PK `key`, `value`, `expires_at`. Keys: `dedup:<channel>:<dedup_key>`
 and `dedup:urgent:<channel>:<dedup_key>` (the dispatcher's persisted dedup, 24 h, written in
 batches), the pending secrets of a restored channel, and the quiet-hours counters
-`quiet:<channel>[@<account>]:<event>:<conversation>` and, for what the global pause held (MSHL-368),
-`pause:...` of the same shape, `digest:<channel>[@<account>]:<event>:<conversation>` for a channel in digest mode and its `digest_due:<channel>` row (epoch of the next summary) (MSHL-136) (no expiry: the digest takes and deletes them, MSHL-124; `builtin:push@<user id>` or `@d` count per wanted account). Expired rows are
+`quiet:<channel>[@<account>]:<event>:<conversation>` and, for what the global pause held,
+`pause:...` of the same shape, `digest:<channel>[@<account>]:<event>:<conversation>` for a channel in digest mode and its `digest_due:<channel>` row (epoch of the next summary) (no expiry: the digest takes and deletes them; `builtin:push@<user id>` or `@d` count per wanted account). Expired rows are
 pruned hourly by the dispatcher.
 
-The delivery cards' exact 24 h figures (MSHL-390) are keys `stat:<status>:<epoch hour>:<channel>`
+The delivery cards' exact 24 h figures are keys `stat:<status>:<epoch hour>:<channel>`
 for `suppressed_quiet` and `aggregated`, incremented in the transaction that inserts the journal
 rows and expiring 25 h after their hour (`NotificationJournalRepository.window_totals`).
 
@@ -289,8 +289,8 @@ Web Push subscriptions: PK `id`, `endpoint` (unique), `p256dh`, `auth`, `label`,
 `language`, `created_at`, `last_success_at`, `failure_count`, `user_id` (migration 118,
 FK `users(id)` `ON DELETE CASCADE`: the owning account; deleting it deletes its devices,
 while an accounts restore unowns them first and then gives each back to the account of
-the same username, `restore_users`; the full backup carries the owner's username,
-MSHL-320). Migration 118 gave the existing rows to the first administrator
+the same username, `restore_users`; the full backup carries the owner's username).
+Migration 118 gave the existing rows to the first administrator
 (lowest id, an enabled one first); a row left unowned (no account yet, or after an accounts
 restore) counts as that administrator's when read (`_OWNER_SQL`, no write);
 `UserRepository.delete` deletes the account's rows explicitly too.
@@ -299,10 +299,10 @@ A subscription is deleted once `failure_count` reaches 15 consecutive failures.
 
 ### `user_notification_rules`
 
-One account's notification choices for its own Web Push devices (migration 123, MSHL-321):
+One account's notification choices for its own Web Push devices (migration 123):
 PK `user_id` (FK `users(id)` `ON DELETE CASCADE`), `rules` (JSON, `{"version": 1, "events":
 {id: bool}, "contact_types": {kind: bool}, "conversations": {state_key: bool}, "pause":
-{"until": int | null}}`, `app/notifications/user_rules.py`; the last two keys, MSHL-362 and 363,
+{"until": int | null}}`, `app/notifications/user_rules.py`; the last two keys,
 need no migration), `updated_at`.
 An account with no row follows `app_settings.notification_rules`, which are the admin defaults;
 migration 123 writes no row, so an upgrade changes nothing. `UserNotificationRulesRepository`
@@ -358,7 +358,7 @@ belong to), `label`, `scopes` (JSON list, within the creator's role), `urls`
 most 10 minutes after creation), `used_at` (NULL until spent; a code works
 once), `revoked_at`, `token_id` (FK `api_tokens(id)`, `SET NULL`: the device
 token it gave), `device_name`, `extensions` (the opaque JSON object the device
-sent, for meshenger E2). At most 10 pending per user. The hourly housekeeping
+sent, for linked keys). At most 10 pending per user. The hourly housekeeping
 deletes rows that hold no token and can no longer give one. Never in the JSON
 backup; emptied in the database download. `PairingCodeRepository` (`auth.py`).
 
@@ -408,7 +408,7 @@ rotate-device-key`, cleared in the SQLite download), `addresses_identify_clients
 apply only when it is on, `docs/dev/auth.md`, "Login delays"), and the IP ban
 settings of migration 135: `ip_ban_enabled` (1), `ip_ban_max_failures` (10, 3 to
 1000), `ip_ban_window_minutes` (10, 1 to 1440), `ip_ban_duration_minutes` (60, 1
-to 43200), and `ip_ban_max_duration_minutes` (migration 137, MSHL-434: 1440, 1 to
+to 43200), and `ip_ban_max_duration_minutes` (migration 137: 1440, 1 to
 43200, the cap of an escalating ban) (`docs/dev/auth.md`, "IP ban"). The CORS list stays `app_settings.auth_allowed_origins`.
 `AuthSettingsRepository` (`auth.py`).
 
@@ -417,7 +417,7 @@ to 43200), and `ip_ban_max_duration_minutes` (migration 137, MSHL-434: 1440, 1 t
 Addresses banned after repeated failed sign-ins (migration 135, `app/auth/ip_ban.py`,
 `docs/dev/auth.md`, "IP ban"): PK `address` (an IPv4 address or an IPv6 /64 such
 as `2001:db8:1:2::/64`), `banned_at`, `expires_at` (epoch seconds), `failures`,
-`route`, `strikes` (migration 137, MSHL-434: how many bans in a row, 1 for a first
+`route`, `strikes` (migration 137: how many bans in a row, 1 for a first
 one; it doubles the next ban's length). An expired row is ignored by the gate and
 the listing but kept 7 days (`STRIKE_MEMORY_S`) for its strikes, then purged on
 the next ban; the table holds at most 10,000 rows (oldest expiry dropped first). `IpBanRepository` (`ip_ban.py`).
@@ -432,7 +432,7 @@ from Settings > Access, `/api/auth/ban-whitelist` and `meshloom-admin whitelist`
 
 ### `oidc_provider`
 
-The OpenID Connect provider of Settings → Connection (migration 140, MSHL-427,
+The OpenID Connect provider of Settings → Connection (migration 140,
 `app/auth/oidc.py`, `docs/dev/auth.md`, "OpenID Connect"), one row (`id = 1`):
 `enabled` (0 by default), `preset` (`generic`, `google`, `discord`, `keycloak`: the
 form's prefill, no behaviour), `label` (the login button, at most 64 characters),
@@ -457,7 +457,7 @@ the two is set. Index `idx_oidc_links_user`. At most 1000 rows.
 
 ### `email_sign_in`
 
-The SMTP profile of the e-mail code and sign-in links (migration 141, MSHL-426,
+The SMTP profile of the e-mail code and sign-in links (migration 141,
 `app/auth/email_factor.py`, `docs/dev/auth.md`, "E-mail code and sign-in links"), one
 row (`id = 1`): `channel_id` (the `notification_channels` id of a native `email`
 channel, at most 64 characters; NULL: none, both features refused), `updated_at`. No
@@ -503,7 +503,7 @@ emptied in a database copy and by every restore.
 
 ### `community_attestations`
 
-The last Community attestation of each instance key (migration 142, MSHL-445,
+The last Community attestation of each instance key (migration 142,
 `app/services/community_attestation.py`, `docs/dev/community-client.md`, "Attestations"): PK
 `audience` (`links` or `remote`, CHECK), `instance_key` (the attested Links or Remote key,
 64 uppercase hex; a row of another key is never sent), `token` (the attestation, at most
@@ -514,8 +514,8 @@ backups, emptied in a database copy and by every restore.
 
 ### `channel_slot_clears_pending`
 
-Keys of deleted channels whose radio slots are not known to be empty yet (migration 145,
-MSHL-459). PK `key`. Written in the transaction that deletes the channel and dropped once the
+Keys of deleted channels whose radio slots are not known to be empty yet (migration 145).
+PK `key`. Written in the transaction that deletes the channel and dropped once the
 slots are emptied. Otherwise (radio away or silent, a slot not read or cleared, an interruption)
 the next connect sync (`radio_sync.sync_and_offload_channels`) empties such a slot without
 adopting the channel, unless the channel was added back since, and drops the row once every
@@ -550,7 +550,7 @@ download. `PluginRepository` (`plugins.py`).
 
 ### `plugin_kept_data`
 
-Owners of the data an uninstall with "keep data" left behind (migration 125, MSHL-366):
+Owners of the data an uninstall with "keep data" left behind (migration 125):
 PK `instance_id` (the uninstalled instance), `plugin_id`, `kind`, `repository` (NULL for
 bundled), `kept_at` (Unix seconds). A reinstall of the same `plugin_id` + `kind` +
 `repository` (never `local`) takes the `plugin_kv` rows and the secrets whose field is
@@ -563,14 +563,14 @@ download. `PluginKeptDataRepository` (`plugins.py`).
 
 ### `store_repositories`
 
-Custom GitHub repositories of the Store (migration 126, MSHL-196): PK `repository`
+Custom GitHub repositories of the Store (migration 126): PK `repository`
 (lowercase `owner/name`), `display_name` (the case GitHub gives), `added_at`,
 `checked_at` (Unix seconds of the last check), `last_error` (error code of the last
 check, NULL when it succeeded), and the last good release: `tag`, `plugin_id`,
 `version`, `manifest` (JSON), `archive_sha256`, `archive_size`, and `config_schema`
-(the archive's `config.schema.json` as JSON or NULL, migration 127, MSHL-197: the
+(the archive's `config.schema.json` as JSON or NULL, migration 127: the
 update list diffs it without a download; NULL for a release cached before 127), and
-`readme` (the archive's README files as JSON `{lang: text}` or NULL, migration 128, MSHL-198: the
+`readme` (the archive's README files as JSON `{lang: text}` or NULL, migration 128: the
 Store page shows it before the install; NULL for a release cached before 128). A
 failed check keeps the last good release. Written only by `app/plugins/custom_repos.py` (add, refresh, remove);
 removing a row never touches installed instances. Excluded from the JSON backup, kept in
@@ -586,7 +586,7 @@ instance. `PluginSendQuotaRepository` (`plugins.py`), rules in `app/plugins/quot
 
 ### `fanout_configs_bots_archive`
 
-The 4.18.x bots, copied by migration 122 (MSHL-192) from `fanout_configs` before they were
+The 4.18.x bots, copied by migration 122 from `fanout_configs` before they were
 converted into local `plugins` rows and deleted from `fanout_configs`: the same columns
 (`id`, `type`, `name`, `enabled`, `config`, `scope`, `sort_order`, `created_at`). Nothing
 reads it; it exists to recover a conversion and is purged in 5.2.0. Excluded from every
@@ -594,13 +594,13 @@ backup and from `/api/debug`.
 
 ### `plugin_uids`
 
-The uid of each plugin instance under the `setuid` isolation level (migration 121,
-MSHL-339): PK `instance_id`, `uid` (UNIQUE, CHECK `> 0`, from 40000-49999), `allocated_at`
+The uid of each plugin instance under the `setuid` isolation level (migration 121):
+PK `instance_id`, `uid` (UNIQUE, CHECK `> 0`, from 40000-49999), `allocated_at`
 (Unix seconds). No foreign key: a row outlives its instance until the files its uid left
 in the shared temporary directories are purged, then it is deleted
 (`PluginUidRepository`, `app/plugins/host.py`). Host state: excluded from every backup. The
-same uid is also leased host-wide in the shared temp dirs (`app/plugins/isolation/uid_lease.py`,
-MSHL-357), keyed by `<data dir>/plugin-install-id`.
+same uid is also leased host-wide in the shared temp dirs (`app/plugins/isolation/uid_lease.py`),
+keyed by `<data dir>/plugin-install-id`.
 
 ### `plugin_send_guard`
 

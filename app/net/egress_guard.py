@@ -151,7 +151,7 @@ _METADATA_HOSTS = frozenset({"metadata.google.internal"})
 
 # What a declared LAN host (`lan_hosts`) must resolve to: the home and office network
 # ranges and 100.64.0.0/10, where a VPN such as Tailscale numbers the user's own
-# devices (MSHL-331); nothing else (no loopback, link-local, transition form or public IP).
+# devices; nothing else (no loopback, link-local, transition form or public IP).
 _LAN_V4 = tuple(
     ipaddress.IPv4Network(n)
     for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10")
@@ -361,7 +361,7 @@ def _own_link(iface: str, sys_net: str, depth: int = 0) -> bool:
     """True when ``iface`` is its own link (``iflink == ifindex`` in sysfs): a physical
     NIC, a bridge, Wi-Fi, a WireGuard tunnel. Also true for a VLAN or macvlan stacked
     on such a link in this namespace: the kernel lists its parent as a ``lower_<name>``
-    entry only when the parent lives in the same namespace (MSHL-340). A bridged
+    entry only when the parent lives in the same namespace. A bridged
     container's ``eth0`` is a veth (or a macvlan) whose link is its peer or parent in
     another namespace, with no ``lower_`` entry: False. Unreadable: False."""
     if not iface or "/" in iface or iface in (".", "..") or depth > 3:
@@ -428,7 +428,7 @@ def _gateway_is_host(ip: IPAddress) -> bool:
 
 
 def is_self_address(ip: IPAddress) -> bool:
-    """True when ``ip`` reaches the machine Meshloom runs on (MSHL-330): an address of
+    """True when ``ip`` reaches the machine Meshloom runs on: an address of
     one of its interfaces (its LAN address, a Docker bridge such as 172.17.0.1, a
     Tailscale address...), or, inside a container, the default gateway, which is the
     Docker or Home Assistant host (not with ``network_mode: host``, where it is the LAN
@@ -455,7 +455,7 @@ def is_supervisor_network_address(ip: IPAddress) -> bool:
     """True, in the Home Assistant add-on only, for an address of the supervisor network
     (``172.30.32.0/23``, ``fd0c:ac1e:2100::/48``; an IPv4-mapped spelling is unwrapped):
     the Supervisor, the other add-ons and the host's gateway are never a plugin's LAN
-    device there (MSHL-350)."""
+    device there."""
     ip = _unmapped(ip)
     if isinstance(ip, ipaddress.IPv4Address):
         inside = ip in _HASSIO_NET
@@ -470,7 +470,7 @@ def check_lan_addresses(ips: Iterable[IPAddress]) -> None:
     (DNS rebinding) at the Internet; one address of the Meshloom host itself refuses it
     too (``egress_self_address``), whatever the name or literal, and so does, in the
     Home Assistant add-on, one address of the supervisor network
-    (``egress_supervisor_address``, MSHL-350)."""
+    (``egress_supervisor_address``)."""
     for ip in ips:
         if is_metadata_address(ip) or is_documentation_address(ip):
             raise EgressBlocked("egress_private_address", always_refused=True)
@@ -630,7 +630,7 @@ async def validate_destination(
 
     With ``allowed_hosts``, a host outside the list is refused before the DNS
     lookup. ``lan_hosts`` are the declared devices of the user's network
-    (plugin ``lan_hosts``, MSHL-282): a URL matching one is accepted over http
+    (plugin ``lan_hosts``): a URL matching one is accepted over http
     or https whatever ``schemes`` says, skips ``allowed_hosts`` and
     ``allow_private_network``, and every address it resolves to must pass
     ``check_lan_addresses`` (``egress_lan_address`` otherwise). Raises
@@ -892,7 +892,7 @@ async def follow_checked_redirects(
     (``egress_userinfo``). When a hop leaves the origin, only
     ``CROSS_ORIGIN_HEADERS`` and the names in ``cross_origin_headers`` follow
     it. ``lan_verify_tls=False`` skips the certificate check on the hops to a
-    ``lan_hosts`` device only (a self-signed device, MSHL-331); every other hop
+    ``lan_hosts`` device only (a self-signed device); every other hop
     keeps ``verify_tls``. Raises ``EgressBlocked``, ``httpx`` transport errors or
     ``TimeoutError``.
     """
@@ -955,7 +955,7 @@ async def follow_checked_redirects(
             except Exception:
                 raise EgressBlocked("egress_scheme") from None
             if next_url.userinfo:
-                # A server never gets to make us send credentials (MSHL-366).
+                # A server never gets to make us send credentials.
                 raise EgressBlocked("egress_userinfo", permanent=True)
             if (status == 303 and method != "HEAD") or (status in (301, 302) and method == "POST"):
                 method, content = "GET", None

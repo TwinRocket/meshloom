@@ -1,4 +1,4 @@
-"""Passkeys (Access T52): ``app/auth/webauthn.py``, ``app/routers/auth_webauthn.py``,
+"""Passkeys: ``app/auth/webauthn.py``, ``app/routers/auth_webauthn.py``,
 the passkey second factor of ``POST /api/auth/login/2fa``."""
 
 from __future__ import annotations

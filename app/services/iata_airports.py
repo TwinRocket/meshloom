@@ -1,7 +1,7 @@
 """The offline airport list: IATA code -> position and type, no request ever.
 
 Loaded from ``app/data/iata_airports.json``, a copy of the snapshot
-meshloom-community uses (OurAirports + OpenTravelData, plus its metropolitan
+Meshloom Community uses (OurAirports + OpenTravelData, plus its metropolitan
 area codes), rebuilt by ``scripts/data/refresh_iata_airports.py``.
 
 - ``airport_position(code)`` places a code (the Live regions, the location
@@ -27,10 +27,10 @@ from typing import NamedTuple
 logger = logging.getLogger(__name__)
 
 AIRPORTS_FILE = Path(__file__).resolve().parent.parent / "data" / "iata_airports.json"
-# Community's PLACEHOLDER_IATAS (api/iata.py). AAA is also a real airport of the snapshot.
+# Community's placeholder codes. AAA is also a real airport of the snapshot.
 PLACEHOLDER_IATAS = frozenset({"XXX", "LOC", "AAA"})
 METRO_AREA = "metro_area"
-# Community's NOT_SUGGESTED_KINDS (api/iata_suggest.py).
+# The kinds Community never suggests.
 NOT_SUGGESTED_KINDS = frozenset({"heliport", "seaplane_base", METRO_AREA})
 _EARTH_RADIUS_KM = 6371.0
 

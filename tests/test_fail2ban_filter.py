@@ -1,4 +1,4 @@
-"""The shipped fail2ban filter and jail stay tied to the AUTH_FAIL contract (MSHL-423).
+"""The shipped fail2ban filter and jail stay tied to the AUTH_FAIL contract.
 
 ``fail2ban-regex`` itself runs in CI (``scripts/test/fail2ban_filter.sh``, workflow
 ``nfpm.yml``, on the unpacked .deb). This test needs no fail2ban: it turns the
@@ -52,7 +52,7 @@ def test_failregex_is_the_contract_regex_behind_a_journal_prefix_or_a_cut_date()
     tail = contract[len("^" + date + " ") :].replace(r"(?P<host>\S+)", "<ADDR>")
     # The whole regex, anchors included: the contract's fields, order and proxied=0
     # ending, behind the journal prefix and the date, or (a log file, date cut off)
-    # at most the one space before the dash; nothing else (MSHL-435).
+    # at most the one space before the dash; nothing else.
     prefix = r"\S+ \S+?(?:\[\d+\])?: "
     assert _failregex() == "^(?:" + prefix + date + " | ?)" + tail
 

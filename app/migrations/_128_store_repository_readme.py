@@ -1,4 +1,4 @@
-"""Migration 128: ``store_repositories.readme`` (MSHL-198).
+"""Migration 128: ``store_repositories.readme``.
 
 The README files of the cached release (``{lang: text}`` as JSON, read from the checked
 archive; NULL when the archive was not read or the release was cached before this

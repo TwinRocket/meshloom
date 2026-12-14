@@ -1,8 +1,8 @@
-"""Per-account notification rules for Web Push (MSHL-321).
+"""Per-account notification rules for Web Push.
 
 ``app_settings.notification_rules`` is the admin defaults: it chooses the channels of every
 event for the whole instance. Web Push is the one channel whose recipients are accounts (each
-device belongs to one, MSHL-290), so an account may change for its own devices whether an
+device belongs to one), so an account may change for its own devices whether an
 event reaches them. Every other channel is an instance destination the admin owns and keeps
 following the defaults.
 
@@ -13,14 +13,14 @@ the account, ``false`` takes it off and wins over everything, the admin's conver
 exceptions included. A ``true`` still goes through the admin's conversation exceptions, mutes,
 block lists and pauses, which belong to the instance.
 
-``conversations`` (MSHL-362) is the account's own exception for one conversation
+``conversations`` is the account's own exception for one conversation
 (``channel-<key>`` or ``contact-<pubkey>``, the key of ``rules.py``): it is more specific than an
 event choice, so it wins over it, both ways. ``false`` keeps every ``message.*`` event of that
 conversation (mentions included) away from the account's devices; ``true`` lists
 ``builtin:push`` on it as an admin exception would (a muted conversation or a blocked sender
 still cuts it, unless the event is ``always_deliver``).
 
-``pause`` (MSHL-363) holds every event for the account's devices until ``until`` (epoch
+``pause`` holds every event for the account's devices until ``until`` (epoch
 seconds, ``None`` until the account resumes), except urgent, ``always_deliver`` and locked events, like
 the instance pause. It never touches the other accounts nor an instance channel. The functions are
 pure over the rules; the dispatcher reads the stored overrides (``UserNotificationRulesRepository``)
@@ -44,7 +44,7 @@ CONTACT_KINDS: dict[int, str] = {1: "companion", 2: "repeater", 4: "sensor"}
 CONTACT_KIND_NAMES = tuple(CONTACT_KINDS.values())
 # Events no account can switch off: the proof of a change to the notification destinations
 # (``notify.channel_changed``, ``notify.destination_changed``), the notice of a failing channel
-# (``notify.channel_failed``), the heartbeat of a channel (``notify.heartbeat``, MSHL-131),
+# (``notify.channel_failed``), the heartbeat of a channel (``notify.heartbeat``),
 # and the test button.
 LOCKED_EVENTS = frozenset(
     {
@@ -55,8 +55,8 @@ LOCKED_EVENTS = frozenset(
         "notify.test",
     }
 )
-# Operational notices about the instance's notification setup (MSHL-399), and the heartbeat
-# of a channel (MSHL-407): on Web Push they reach only the devices of administrators, as
+# Operational notices about the instance's notification setup, and the heartbeat
+# of a channel: on Web Push they reach only the devices of administrators, as
 # ``/api/health`` keeps channel health for them and the ``notification_event`` frame of a
 # ``notify.*`` event reaches admin sockets only. Fail closed: a device whose owner's role is
 # unknown never gets one. ``notify.test`` on Web Push goes to the requester's devices only
@@ -69,13 +69,13 @@ ADMIN_ONLY_EVENTS = frozenset(
         "notify.heartbeat",
     }
 )
-# Events of an instance-wide rule the admin manages in ``app_settings.notification_rules``
-# (MSHL-400): keyword rules (``keywords.py``) and watched nodes (``watched_nodes.py``). No
+# Events of an instance-wide rule the admin manages in ``app_settings.notification_rules``:
+# keyword rules (``keywords.py``) and watched nodes (``watched_nodes.py``). No
 # account owns them, so on Web Push they reach the administrators' devices only, as the admin
 # who configured them; an account's own pause and conversation exception still apply to its
 # devices. Fail closed like ``ADMIN_ONLY_EVENTS``: no administrator device, or owners unreadable,
 # means no Web Push at all.
-# ``plugin.notification`` (MSHL-213) belongs here too: a plugin is installed and granted by an
+# ``plugin.notification`` belongs here too: a plugin is installed and granted by an
 # administrator, and its text may quote what it reads (a direct message included).
 INSTANCE_RULE_EVENTS = frozenset(
     {"message.keyword", "contact.node_seen", "contact.node_back", "plugin.notification"}
@@ -287,7 +287,7 @@ def admin_audience(admin_ids: Iterable[int], payload: Mapping[str, Any]) -> Push
 
 def admin_push_payload(data: Mapping[str, Any]) -> bool:
     """Whether a legacy push payload belongs to an ``ADMIN_PUSH_EVENTS`` event (what
-    ``PushManager.dispatch_event`` checks again per device, MSHL-399 / MSHL-400)."""
+    ``PushManager.dispatch_event`` checks again per device)."""
     event = data.get("event")
     return (
         event in ADMIN_ONLY_EVENTS
@@ -312,7 +312,7 @@ def instance_rule_audience(
     already: PushAudience | None = None,
     now: float | None = None,
 ) -> PushAudience | None:
-    """The Web Push audience of an ``INSTANCE_RULE_EVENTS`` event (MSHL-400): ``payload`` for
+    """The Web Push audience of an ``INSTANCE_RULE_EVENTS`` event: ``payload`` for
     each administrator, minus an administrator whose own pause holds it (the event is never
     urgent), whose conversation exception is ``false`` for that conversation (a keyword alert
     is a ``message.*`` event), or who already gets the message itself (``already``: the
@@ -343,13 +343,13 @@ def may_read_message(role: object, data: Mapping[str, Any]) -> bool:
 
 def redact_message(data: Mapping[str, Any]) -> dict[str, Any]:
     """A ``message`` push payload with nothing of the message left (text, sender, channel
-    name, keyword): ``build_push_payload`` then shows a generic FR/EN notice (MSHL-400)."""
+    name, keyword): ``build_push_payload`` then shows a generic FR/EN notice."""
     kept = ("event", "type", "conversation_key", "keyword_id", "mention")
     return {**{k: data[k] for k in kept if k in data}, "redacted": True}
 
 
 def requester_audience(user_id: int, payload: Mapping[str, Any]) -> PushAudience:
-    """The audience of a ``notify.test`` on Web Push (MSHL-407): ``payload`` for the devices
+    """The audience of a ``notify.test`` on Web Push: ``payload`` for the devices
     of the account that pressed **Test**, nothing for anyone else."""
     return PushAudience(default=None, per_user={user_id: payload})
 

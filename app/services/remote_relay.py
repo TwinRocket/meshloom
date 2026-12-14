@@ -1,9 +1,9 @@
 """Meshloom Remote relay client: the instance's one outbound WebSocket to its relay
-(docs/dev/remote.md, "Relay client"; contract meshloom-community
-``docs/contracts/remote-relay.md``).
+(docs/dev/remote.md, "Relay client"; contract: the Remote
+relay part of the Community API contract).
 
 - **Egress.** Nothing connects unless ``remote_state.enabled``, Community is on
-  (``remote.community_on()``, MSHL-445; ``link_status`` is ``community_off`` otherwise)
+  (``remote.community_on()``; ``link_status`` is ``community_off`` otherwise)
   and the instance is registered (a slug). The only destination is
   ``wss://<RELAY_HOST>/v1/connect`` (``connect_url``), with a fresh instance JWT per
   attempt (``mint_remote_jwt``) and ``X-Meshloom-Relay-Protocol: 1``. No system proxy.
@@ -116,7 +116,7 @@ CONTROL_PER_MINUTE_MAX = 120
 CONTROL_WINDOW_S = 61.0
 CONTROL_WAITERS_MAX = CONTROL_PER_MINUTE_MAX
 
-# link_status values (GET /api/remote), for the settings UI (MSHL-82).
+# link_status values (GET /api/remote), for the settings UI.
 CONNECTING = "connecting"
 CONNECTED = "connected"
 RECONNECTING = "reconnecting"
@@ -127,7 +127,7 @@ REPLACED = "replaced"
 BANNED = "banned"
 UPDATE_REQUIRED = "update_required"
 RELAY_PAUSED = "relay_paused"
-# Remote is on but Community is off (MSHL-445): nothing connects until it is on again.
+# Remote is on but Community is off: nothing connects until it is on again.
 COMMUNITY_OFF = "community_off"
 LINK_STATES = (
     CONNECTING,

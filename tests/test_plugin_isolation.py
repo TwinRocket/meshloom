@@ -1,4 +1,4 @@
-"""OS isolation of the plugin child (`app/plugins/isolation/`, MSHL-180).
+"""OS isolation of the plugin child (`app/plugins/isolation/`).
 
 The selection table runs everywhere with every probe monkeypatched. The
 integration tests run a program with no runner and no hook (what a plugin gets
@@ -51,7 +51,7 @@ def _getpwnam(entry: pwd.struct_passwd | None):
     return lookup
 
 
-# --- selection (cadrage §4.3) ----------------------------------------------------
+# --- selection ----------------------------------------------------
 
 
 # `CapEff` of root in a default Docker container.
@@ -217,7 +217,7 @@ def test_none_is_reported_as_hooks_only_and_warned_once(monkeypatch, caplog) -> 
     ],
 )
 def test_none_names_its_real_cause(platform, bwrap, reason, hint, caplog) -> None:
-    """G2: bwrap installed but refused (Ubuntu 24.04 AppArmor) still logged "Install bubblewrap"."""
+    """Bwrap installed but refused (Ubuntu 24.04 AppArmor) still logged "Install bubblewrap"."""
     chosen = selection.detect(
         platform=platform,
         geteuid=lambda: 998,
@@ -450,7 +450,7 @@ def test_file_permissions_model(tmp_path: Path) -> None:
 
 
 def test_the_update_trigger_is_left_alone(tmp_path: Path) -> None:
-    """G2: chmod of a 4.18 `request-update` fired the compose helper's PathChanged=."""
+    """Chmod of a 4.18 `request-update` fired the compose helper's PathChanged=."""
     data = tmp_path / "data"
     data.mkdir()
     trigger = data / "request-update"
@@ -518,8 +518,8 @@ print(json.dumps(out))
 @pytest.mark.skipif(not LINUX, reason="bubblewrap is Linux only")
 def test_bwrap_box_has_its_own_filter_and_no_nested_user_namespace(tmp_path: Path) -> None:
     """A program with no runner (what a runner bypass leaves) still meets the bwrap
-    filter (MSHL-413); without that filter, `--disable-userns` alone makes the
-    kernel refuse a nested user namespace (MSHL-414: ENOSPC, the limit is 0)."""
+    filter; without that filter, `--disable-userns` alone makes the
+    kernel refuse a nested user namespace (ENOSPC, the limit is 0)."""
     backend = _backend("bwrap")
     if backend.seccomp_program is None:
         pytest.skip("no seccomp table for this architecture")
@@ -623,7 +623,7 @@ def test_sigkill_of_the_group_leaves_no_process(level: str) -> None:
     backend = _backend(level)
     if isinstance(backend, BwrapBackend):
         # The forks below are what a plugin past both seccomp filters could do: the
-        # box's own filter refuses them (MSHL-413), so this box goes without it.
+        # box's own filter refuses them, so this box goes without it.
         backend = BwrapBackend(
             backend.bwrap, disable_userns=backend.disable_userns, seccomp_filter=False
         )
@@ -634,7 +634,7 @@ def test_sigkill_of_the_group_leaves_no_process(level: str) -> None:
     # down. Without a pid namespace a new session would outlive the group kill
     # (docs/dev/plugins-security.md, "OS isolation"), so the other levels stay in it.
     # Each fork drops a marker once it is set up: the tree is read only after both,
-    # never in the middle of a fork (MSHL-301).
+    # never in the middle of a fork.
     setsid = "    os.setsid()\n" if level == "bwrap" else ""
     # A non-root server cannot list the setuid work dir (0711, made by the plugin
     # uid): the markers then go in a sticky directory both can use.
@@ -734,7 +734,7 @@ def test_setuid_opens_plugin_dirs_created_after_startup(tmp_path: Path) -> None:
     assert _mode(code) == 0o755 and _mode(code / "plugin.py") == 0o644
 
 
-# --- per-instance uids, the kill and purge helpers (MSHL-339) ----------------------
+# --- per-instance uids, the kill and purge helpers ----------------------
 
 
 def test_instance_uids_skip_accounts_groups_root_and_the_server(monkeypatch) -> None:
@@ -861,7 +861,7 @@ def test_owns_sysv_ipc_reads_owner_and_creator(tmp_path: Path) -> None:
 
 
 def test_owns_sysv_ipc_fails_closed_when_the_tables_are_unreadable(tmp_path: Path) -> None:
-    """MSHL-349: an unreadable table must not let the uid go (a segment it owns
+    """An unreadable table must not let the uid go (a segment it owns
     would reach the next instance), whatever /proc looks like (absent, or
     /proc/sysvipc masked by an empty tmpfs); only a kind the kernel lacks is
     skipped."""
@@ -885,7 +885,7 @@ def test_purge_asks_the_helper_for_every_depth_and_sysv_ipc(monkeypatch) -> None
     calls: list[tuple[str, ...]] = []
     backend = SetuidBackend(40010, 40010)
     monkeypatch.setattr(backend, "_helper", lambda op, *args: calls.append((op, *args)))
-    # The account's uid as this machine has it, not the image's default (MSHL-349).
+    # The account's uid as this machine has it, not the image's default.
     monkeypatch.setattr(setuid_module, "account_uid", lambda *_a: 12345)
     backend.purge([])
     assert calls == [
@@ -921,7 +921,7 @@ def _completed(returncode: int, stderr: str) -> subprocess.CompletedProcess:
 
 
 def test_a_purge_blocked_by_unlistable_dirs_names_them(monkeypatch) -> None:
-    """MSHL-349: the directories that blocked the purge reach health."""
+    """The directories that blocked the purge reach health."""
     from app.plugins.isolation import setuid as setuid_module
 
     stderr = "/tmp/a: not listable\n/tmp/b: [Errno 13] denied\n/tmp/c\\nx: not listable\n"
@@ -946,7 +946,7 @@ def test_a_purge_blocked_by_unlistable_dirs_names_them(monkeypatch) -> None:
 
 
 def test_a_crashing_purge_helper_reports_the_exception_not_the_header(monkeypatch) -> None:
-    """MSHL-352: a traceback is summed up by its last lines, escaped, still failing."""
+    """A traceback is summed up by its last lines, escaped, still failing."""
     from app.plugins.isolation import setuid as setuid_module
 
     stderr = (
@@ -967,7 +967,7 @@ def test_a_crashing_purge_helper_reports_the_exception_not_the_header(monkeypatc
 
 
 def test_a_crashing_purge_helper_message_falls_back_and_is_capped(monkeypatch) -> None:
-    """MSHL-353: no exception line -> last stderr line or exit code; long lines capped."""
+    """No exception line -> last stderr line or exit code; long lines capped."""
     from app.plugins.isolation import setuid as setuid_module
 
     def fail(stderr: str) -> str:
@@ -990,7 +990,7 @@ def test_a_crashing_purge_helper_message_falls_back_and_is_capped(monkeypatch) -
 
 
 def test_a_real_exception_group_crash_is_escaped_and_summed_up(monkeypatch) -> None:
-    """MSHL-353: real ExceptionGroup stderr (boxed, indented) is escaped and capped."""
+    """Real ExceptionGroup stderr (boxed, indented) is escaped and capped."""
     import subprocess
     import sys
 
@@ -1064,7 +1064,7 @@ def test_purge_blocked_paths_are_capped(monkeypatch) -> None:
 
 
 def test_purge_fails_when_the_server_still_sees_something(monkeypatch) -> None:
-    """MSHL-347: the helper's word is not enough; the server checks again."""
+    """The helper's word is not enough; the server checks again."""
     from app.plugins.isolation import setuid as setuid_module
 
     backend = SetuidBackend(40010, 40010)
@@ -1106,11 +1106,11 @@ def _worker_count() -> int:
 def _free_instance_uids(count: int) -> list[int]:
     from app.plugins.isolation.setuid import INSTANCE_UIDS, uid_is_free
 
-    # MSHL-356: pytest-xdist runs these tests in parallel workers of one container, and
+    # Pytest-xdist runs these tests in parallel workers of one container, and
     # a purge removes every System V object and file the uid owns, so two workers
     # sharing a uid destroy each other's fixtures. Each worker gets its own block,
-    # never wrapped around onto another's (MSHL-358), whatever the worker count
-    # (MSHL-359: fixed-size blocks, so `-n auto` works on any number of cores).
+    # never wrapped around onto another's, whatever the worker count
+    # (fixed-size blocks, so `-n auto` works on any number of cores).
     workers = _worker_count()
     number = os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw")
     worker = int(number) if number.isdigit() else 0
@@ -1131,7 +1131,7 @@ def _uid_outside_the_blocks(*, avoid: int) -> int:
 
 
 def test_worker_uid_blocks_never_overlap(monkeypatch) -> None:
-    """MSHL-359: any worker count up to the cap gets disjoint blocks, all above the
+    """Any worker count up to the cap gets disjoint blocks, all above the
     uids `_uid_outside_the_blocks` picks from."""
     from app.plugins.isolation import setuid as setuid_mod
 
@@ -1233,7 +1233,7 @@ def test_purge_removes_only_what_the_instance_uid_left() -> None:
 
 @pytest.mark.skipif(not LINUX, reason="the dedicated uid is Linux only")
 def test_purge_reaches_deep_leftovers_and_sysv_ipc() -> None:
-    """MSHL-344: a file deep in a directory someone else owns (like /tmp/.X11-unix)
+    """A file deep in a directory someone else owns (like /tmp/.X11-unix)
     and a System V shared memory segment are gone after the purge."""
     base = _backend("setuid")
     (mine,) = (base.for_uid(uid) for uid in _free_instance_uids(1))
@@ -1294,7 +1294,7 @@ def _run_as(backend, plugin_dir: Path, code: str, *args: str) -> None:
 
 @pytest.mark.skipif(not LINUX, reason="the dedicated uid is Linux only")
 def test_purge_fails_closed_on_a_directory_it_may_write_but_not_list() -> None:
-    """MSHL-347: a 0733 directory of another uid hides what the instance uid put
+    """A 0733 directory of another uid hides what the instance uid put
     there from its own purge: the purge fails and the uid stays taken."""
     from app.plugins.isolation.setuid import owns_something
 
@@ -1357,7 +1357,7 @@ def test_purge_skips_other_work_dirs_and_dirs_it_cannot_enter() -> None:
 
 @pytest.mark.skipif(not LINUX, reason="the dedicated uid is Linux only")
 def test_purge_and_rmtree_remove_dirs_the_uid_made_unlistable() -> None:
-    """MSHL-348: a plugin leaving its own directories 0300 or 0000 (its work dir or
+    """A plugin leaving its own directories 0300 or 0000 (its work dir or
     anything in the temp dirs) does not keep its uid forever: the helper gives the
     owner rwx back first, without following a symlink."""
     base = _backend("setuid")
@@ -1404,7 +1404,7 @@ def test_purge_and_rmtree_remove_dirs_the_uid_made_unlistable() -> None:
 
 @pytest.mark.skipif(not LINUX, reason="the dedicated uid is Linux only")
 def test_purge_skips_a_work_dir_only_when_a_plugin_uid_owns_it() -> None:
-    """MSHL-348: a 0711 `meshloom-plugin-*` directory of a uid outside the plugin
+    """A 0711 `meshloom-plugin-*` directory of a uid outside the plugin
     uids (one that could hide files for the instance) fails the purge, as does one
     whose name mkdtemp would not make."""
     from app.plugins.isolation.setuid import INSTANCE_UIDS, account_uid, uid_is_free
@@ -1443,7 +1443,7 @@ def test_purge_skips_a_work_dir_only_when_a_plugin_uid_owns_it() -> None:
 
 @pytest.mark.skipif(not LINUX, reason="the dedicated uid is Linux only")
 def test_the_account_uid_comes_from_the_passwd_entry(monkeypatch) -> None:
-    """MSHL-349: an image built with another PLUGIN_UID. The skipped work dirs are
+    """An image built with another PLUGIN_UID. The skipped work dirs are
     those of the account's real uid, not of the image's default 10002."""
     from app.plugins.isolation import setuid as setuid_module
 
@@ -1495,7 +1495,7 @@ def _helper_directly(source: str, *args: str) -> subprocess.CompletedProcess:
 
 @pytest.mark.skipif(not LINUX, reason="the helper is Linux only")
 def test_without_proc_the_purge_fails_on_sysv_ipc(monkeypatch, tmp_path: Path) -> None:
-    """MSHL-349: without /proc, or with /proc/sysvipc masked by an empty directory,
+    """Without /proc, or with /proc/sysvipc masked by an empty directory,
     the helper cannot list the System V IPC objects the uid owns; the purge fails
     (uid kept) instead of skipping them (the kernel has them: IPC_INFO)."""
     from app.plugins.isolation import setuid as setuid_module
@@ -1547,7 +1547,7 @@ def test_without_proc_the_purge_fails_on_sysv_ipc(monkeypatch, tmp_path: Path) -
     not LINUX or os.geteuid() == 0, reason="the helper is Linux only; root lists all"
 )
 def test_other_helper_errors_cannot_forge_a_blocking_path(tmp_path: Path) -> None:
-    """MSHL-349: every path the helper prints is escaped, so a name holding a line
+    """Every path the helper prints is escaped, so a name holding a line
     break cannot add a fake "not listable" line to the admin banner."""
     from app.plugins.isolation import setuid as setuid_module
 
@@ -1568,7 +1568,7 @@ def test_other_helper_errors_cannot_forge_a_blocking_path(tmp_path: Path) -> Non
     not LINUX or os.geteuid() == 0, reason="the helper is Linux only; root lists all"
 )
 def test_blocking_paths_keep_printable_characters(tmp_path: Path) -> None:
-    """MSHL-349: a blocking path keeps accents (shown as is in the UI) and escapes
+    """A blocking path keeps accents (shown as is in the UI) and escapes
     control characters, so it stays one line."""
     from app.plugins.isolation import setuid as setuid_module
 
@@ -1588,7 +1588,7 @@ def test_blocking_paths_keep_printable_characters(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(not LINUX, reason="the helper is Linux only")
 def test_without_proc_a_locked_dir_fails_the_removal_clearly(monkeypatch) -> None:
-    """MSHL-349: with no /proc the helper cannot chmod through an O_PATH descriptor;
+    """With no /proc the helper cannot chmod through an O_PATH descriptor;
     the removal fails (fail closed) and says why, instead of NotImplementedError."""
     from app.plugins.isolation import setuid as setuid_module
 

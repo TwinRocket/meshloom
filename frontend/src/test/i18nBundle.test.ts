@@ -21,7 +21,7 @@ function leaves(tree: Tree, prefix = '', out = new Map<string, unknown>()) {
 }
 
 describe('language bundle', () => {
-  // One file per language (MSHL-470) must still hold every slice, later slices winning.
+  // One file per language must still hold every slice, later slices winning.
   it.each(['en', 'fr'] as const)('holds every slice of %s, over the base', async (language) => {
     await i18nReady;
     await i18n.loadLanguages(language);

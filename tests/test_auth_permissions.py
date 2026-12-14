@@ -408,7 +408,7 @@ class TestWebSocketDelivery:
             await manager.disconnect(ws)
 
     async def test_kiosk_never_gets_a_dm_notification_event(self):
-        """MSHL-138: the notification_event frame goes through the same
+        """The notification_event frame goes through the same
         per-socket DM filter as the message frames."""
         manager = WebSocketManager()
         kiosk, viewer, admin = await self._connect(manager, "kiosk", "viewer", "admin")
@@ -469,7 +469,7 @@ class TestWebSocketDelivery:
             await manager.disconnect(ws)
 
     async def test_the_feed_frames_reach_a_kiosk_without_any_dm(self):
-        """MSHL-166: the documented frames of the Feed's four ids reach every role, a
+        """The documented frames of the Feed's four ids reach every role, a
         PRIV-derived frame never reaches a kiosk."""
         from pathlib import Path
 

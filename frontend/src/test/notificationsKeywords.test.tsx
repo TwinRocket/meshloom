@@ -166,7 +166,7 @@ describe('KeywordRulesCard', () => {
     });
     expect(save).toBeDisabled(); // a chosen scope needs a conversation
     fireEvent.click(within(dialog).getByRole('checkbox', { name: '#ops' }));
-    // Web Push is offered (administrators' devices only, MSHL-400).
+    // Web Push is offered (administrators' devices only).
     expect(within(dialog).getByRole('button', { name: 'Web Push' })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Phone' }));
     expect(save).toBeEnabled();

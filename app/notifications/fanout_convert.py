@@ -1,6 +1,6 @@
-"""Fanout Apprise rows as notification channels (MSHL-134).
+"""Fanout Apprise rows as notification channels.
 
-The fanout Apprise type is deprecated in 5.0.0 (removed in 5.2.0, T34). Nothing changes at
+The fanout Apprise type is deprecated in 5.0.0 (removed in 5.2.0). Nothing changes at
 upgrade: a user converts each row by hand (``POST /api/fanout/{id}/convert-to-notification-channel``).
 
 **Conversion.** ``convert_fanout_row`` creates a channel through the one creation path
@@ -13,7 +13,7 @@ that reproduce the row's scope, then disables the row and stores ``config.conver
 - ``markdown_format`` becomes ``config.format``; ``preserve_identity`` (on by default) is
   baked into the stored Discord URLs (``avatar=no``), as the fanout module sent them.
 - ``body_format_dm`` / ``body_format_channel`` become ``template_dm`` / ``template_channel``
-  (MSHL-127) when set; one the template checks refuse (over 500 characters) is dropped and
+  when set; one the template checks refuse (over 500 characters) is dropped and
   named in ``notes``. Empty formats keep the channel's default body.
 - The scope becomes rules (``scope_to_rules``): ``"all"`` lists the channel on ``message.dm``
   and ``message.channel``; a list of keys becomes ``true`` conversation exceptions; an
@@ -32,7 +32,7 @@ that reproduce the row's scope, then disables the row and stores ``config.conver
   an interrupted conversion left under ``converting_to`` (unless it is the ``into`` channel)
   is deleted first, with its secrets and rules, while it is untouched: same settings and
   secrets as the conversion writes, no other fanout row marked with it, no rule but the
-  conversion's own (MSHL-403), checked in the deleting transaction (MSHL-411).
+  conversion's own, checked in the deleting transaction.
   Otherwise it is kept and ``notes`` carries
   ``pending_channel_kept``; either way the row loses the mark.
 
@@ -368,8 +368,8 @@ def _secrets_digest(values: dict[str, str]) -> bytes:
 
 async def _drop_pending_channel(row: dict[str, Any], channel_id: str, notes: list[str]) -> None:
     """The channel an interrupted conversion created (``CONVERTING_TO``), when the duplicate
-    prompt attaches the row elsewhere (MSHL-403): deleted while untouched
-    (``_pending_untouched``, checked in the deleting transaction, MSHL-411), else kept with
+    prompt attaches the row elsewhere: deleted while untouched
+    (``_pending_untouched``, checked in the deleting transaction), else kept with
     the note ``pending_channel_kept``. The row keeps the mark until ``_disable_row``, so a
     retry finds the channel gone and deletes nothing. Any other error propagates."""
     from app.repository.notification_channels import NotificationChannelRepository

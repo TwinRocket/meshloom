@@ -1,4 +1,4 @@
-"""The ``users`` section of the full backup (Access T65, ``services/backup_accounts.py``)."""
+"""The ``users`` section of the full backup (``services/backup_accounts.py``)."""
 
 from __future__ import annotations
 

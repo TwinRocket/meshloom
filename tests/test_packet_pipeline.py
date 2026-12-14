@@ -1794,7 +1794,7 @@ class TestRepeaterMessageFiltering:
 
 
 class TestProcessDirectMessageDispatch:
-    """T1: Test _process_direct_message dispatch logic.
+    """Test _process_direct_message dispatch logic.
 
     This tests the internal function that determines direction (incoming vs outgoing),
     looks up candidate contacts by first-byte hash, and attempts DM decryption.
@@ -2076,7 +2076,7 @@ class TestProcessDirectMessageDispatch:
 
 
 class TestProcessRawPacketIntegration:
-    """T2: Test process_raw_packet dispatching to sub-processors.
+    """Test process_raw_packet dispatching to sub-processors.
 
     Verifies that the main entry point correctly routes packets by payload type,
     always broadcasts raw_packet events, and returns the expected result structure.
@@ -2392,7 +2392,7 @@ class TestProcessRawPacketIntegration:
 
 
 class TestRunHistoricalDmDecryption:
-    """T3: Test run_historical_dm_decryption background task.
+    """Test run_historical_dm_decryption background task.
 
     Verifies iteration over undecrypted packets, decryption attempts,
     message creation, and notification broadcasting.
@@ -3009,7 +3009,7 @@ class TestHistoricalChannelDecryptIntegration:
 
 
 class TestHistoricalDecryptionWithoutTheKey:
-    """MSHL-471: the reason follows the real cause, and adverts cannot flood the toasts."""
+    """The reason follows the real cause, and adverts cannot flood the toasts."""
 
     @pytest.fixture(autouse=True)
     def behind_proxy(self):

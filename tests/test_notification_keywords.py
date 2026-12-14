@@ -1,4 +1,4 @@
-"""``message.keyword``: the matcher, the validation, the producer and the API (MSHL-128)."""
+"""``message.keyword``: the matcher, the validation, the producer and the API."""
 
 from __future__ import annotations
 

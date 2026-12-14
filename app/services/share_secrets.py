@@ -1,7 +1,7 @@
-"""Conversation secrets of encrypted share files (MSHL-255). Local only, no egress.
+"""Conversation secrets of encrypted share files. Local only, no egress.
 
 The key of an encrypted file derives from the secret of the MeshCore conversation
-it is shared in (meshloom-community docs/contracts/links-files.md, "Encrypted
+it is shared in (the Community API contract, links-files.md, "Encrypted
 envelope v1", "Which conversations"):
 
 - a private channel: its 16-byte key (``Channel.key``);
@@ -18,7 +18,7 @@ all-zero DM secret (low-order contact key) is refused before any key derivation.
 No secret is supplied by the client either. An upload names a channel by its
 ``conversation_id`` (``Channel.share_conversation_id``: a truncated, domain
 separated SHA-256 of the key, which cannot be turned back into it) and a contact
-by its public key; ``upload_secret`` resolves the secret here (MSHL-378). On the
+by its public key; ``upload_secret`` resolves the secret here. On the
 read side ``message_secret`` resolves it from the message row (``type``,
 ``conversation_key``) named by ``message_id``.
 

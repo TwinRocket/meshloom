@@ -34,7 +34,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('MyNotificationRules (MSHL-321)', () => {
+describe('MyNotificationRules', () => {
   it('shows the default of each row and saves a choice', async () => {
     vi.spyOn(api, 'getMyPushRules').mockResolvedValue(rules());
     const patch = vi.spyOn(api, 'patchMyPushRules').mockResolvedValue(

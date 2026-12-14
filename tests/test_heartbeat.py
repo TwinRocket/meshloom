@@ -1,4 +1,4 @@
-"""Per-channel heartbeat (MSHL-131): the ``notify.heartbeat`` message every interval, the
+"""Per-channel heartbeat: the ``notify.heartbeat`` message every interval, the
 healthchecks-style ping URL through the egress guard, the exemptions, the loops' lifecycle,
 the auto-pause interaction and the backup round trip. Fake clock and fake sleep throughout."""
 

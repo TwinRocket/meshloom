@@ -7,7 +7,7 @@ import type { AppSettings } from '../types';
 
 const settings = (keep: boolean) => ({ keep_channels_on_radio: keep }) as unknown as AppSettings;
 
-describe('KeepChannelsPanel (MSHL-41)', () => {
+describe('KeepChannelsPanel', () => {
   it('is off by default and saves the setting when toggled', async () => {
     const onSave = vi.fn(async () => {});
     render(

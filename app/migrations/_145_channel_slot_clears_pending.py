@@ -1,4 +1,4 @@
-"""Migration 145: deleted channels still waiting for their radio slot to be emptied (MSHL-459).
+"""Migration 145: deleted channels still waiting for their radio slot to be emptied.
 
 ``channel_slot_clears_pending``: the key of a channel deleted whose slots are not
 known to be empty yet. Written with the delete, dropped once the slots are emptied;

@@ -1,4 +1,4 @@
-"""Community tokens are byte-identical after the instance identity refactor (MSHL-230).
+"""Community tokens are byte-identical after the instance identity refactor.
 
 The expected tokens were minted by ``_generate_jwt_token`` before it gained the
 ``sign``/``lifetime``/``extra_claims``/``owner``/``client`` keywords, for a fixed

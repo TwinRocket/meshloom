@@ -1,4 +1,4 @@
-"""First-run setup (app/auth/first_run.py, POST /api/auth/setup); no Basic import (MSHL-100).
+"""First-run setup (app/auth/first_run.py, POST /api/auth/setup); no Basic import.
 
 The 4.x Basic gate, the public IP literal ``Host`` and the health version while setup
 is pending are in ``tests/test_first_run_hardening.py``."""
@@ -106,7 +106,7 @@ async def test_setup_applies_the_password_policy():
 
 
 async def test_retired_basic_variables_import_nothing_and_only_warn(caplog, monkeypatch):
-    """MSHL-100: no account comes from MESHCORE_BASIC_AUTH_*, and the header signs nobody in."""
+    """No account comes from MESHCORE_BASIC_AUTH_*, and the header signs nobody in."""
     from app.services.legacy_env_settings import warn_about_retired_env
 
     monkeypatch.setenv("MESHCORE_BASIC_AUTH_USERNAME", "mesh")
@@ -212,7 +212,7 @@ async def test_setup_through_ingress_is_refused_as_ingress(monkeypatch):
     assert await UserRepository.list_all() == []
 
 
-# --- Exposed first run (MSHL-424) --------------------------------------------------
+# --- Exposed first run --------------------------------------------------
 
 
 @pytest.fixture(autouse=True)
@@ -318,7 +318,7 @@ async def test_a_relayed_request_is_exposed_even_from_loopback():
     "client", ["127.0.0.1%x", "10.0.0.1%eth0", " 10.0.0.1", "::ffff:127.0.0.1%x"]
 )
 async def test_a_client_that_is_not_exactly_a_local_address_is_exposed(client):
-    """MSHL-431: a trusted proxy's X-Forwarded-For lands in scope["client"] verbatim."""
+    """A trusted proxy's X-Forwarded-For lands in scope["client"] verbatim."""
     scope = {
         "type": "http",
         "auth_via": "lan",

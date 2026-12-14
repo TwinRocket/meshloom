@@ -39,7 +39,7 @@ export interface ChannelDeletedPayload {
 
 /**
  * A notification catalogue event that matched at least one rule
- * (`app/notifications/ws_frame.py`, MSHL-138): typed `data` (the webhook v2 `data`, message
+ * (`app/notifications/ws_frame.py`): typed `data` (the webhook v2 `data`, message
  * text kept), never rendered text. The server filters it per socket: `notify.*` events reach
  * admins only, and a direct conversation (`message.dm`, a `PRIV` conversation, a mention on a
  * private-key channel) never reaches a session without `read_private` (kiosk). A message

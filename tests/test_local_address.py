@@ -1,4 +1,4 @@
-"""What counts as a local client address (MSHL-431): ``app/net/local_address.py``."""
+"""What counts as a local client address: ``app/net/local_address.py``."""
 
 from __future__ import annotations
 
@@ -18,13 +18,13 @@ LOCAL = [
     ("172.31.255.254", "RFC 1918 172.16/12, top"),
     ("192.168.1.10", "RFC 1918 192.168/16"),
     ("169.254.1.1", "link-local"),
-    ("100.64.0.1", "CGNAT, bottom (MSHL-434)"),
+    ("100.64.0.1", "CGNAT, bottom"),
     ("100.127.255.254", "CGNAT, top"),
     # IPv6
     ("::1", "loopback"),
     ("fd00::5", "ULA fd00::/8"),
     ("fc00::1", "ULA fc00::/8"),
-    ("fd7a:115c:a1e0::1", "Tailscale IPv6 (MSHL-434)"),
+    ("fd7a:115c:a1e0::1", "Tailscale IPv6"),
     ("fe80::1", "link-local"),
     ("febf::1", "link-local, top of fe80::/10"),
     # Spellings

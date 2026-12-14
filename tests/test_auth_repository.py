@@ -433,7 +433,7 @@ async def test_settings_writes_fail_loudly_without_the_row(test_db):
 
 @pytest.mark.asyncio
 async def test_the_first_ingress_admin_and_its_grant_share_one_transaction(test_db):
-    """MSHL-300: the insert and ``ingress_admin_granted`` commit together, so a
+    """The insert and ``ingress_admin_granted`` commit together, so a
     failure between them can never leave an ingress admin without the flag."""
     from app.repository.auth import AuthSettingsMissingError
 

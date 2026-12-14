@@ -184,7 +184,7 @@ def _add_common_error_responses(openapi_schema: dict[str, Any]) -> None:
 
 
 # How a client authenticates (``docs/dev/auth.md``): an API or device token in
-# ``Authorization: Bearer`` (scripts, meshenger; never in a query string), or the
+# ``Authorization: Bearer`` (scripts, phone apps; never in a query string), or the
 # browser's session cookie.
 SECURITY_SCHEMES: dict[str, dict[str, Any]] = {
     "bearerToken": {

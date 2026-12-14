@@ -1,4 +1,4 @@
-"""Web Push at send time through the egress guard (MSHL-67).
+"""Web Push at send time through the egress guard.
 
 A fake resolver answers the push host, a local TLS push server records what it
 receives: delivery reaches the validated IP with the original SNI and ``Host``,

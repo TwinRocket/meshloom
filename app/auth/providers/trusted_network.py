@@ -1,7 +1,7 @@
 """Login-free on the local network: a listed CIDR signs in as a chosen user (docs/dev/auth.md).
 
 Home Assistant's ``trusted_networks``, closed whenever a proxy is in the loop.
-The master switch is ``auth_settings.lan_login_free`` (MSHL-100), off by
+The master switch is ``auth_settings.lan_login_free``, off by
 default and off after the upgrade (migration 136): while it is off no rule
 applies at all. The rules are ``auth_settings.trusted_networks`` (``[{cidr,
 user_id}]``), empty by default; both are set with ``GET/PATCH
@@ -16,7 +16,7 @@ anything unexpected also refuses, fail closed):
 - the request did not come through the relay or Home Assistant ingress
   (``via`` is ``lan``);
 - it carries no ``Authorization`` header (a Bearer token that did not check,
-  or ``Basic``, which is never a credential since MSHL-100, gets its 401;
+  or ``Basic``, which is never a credential, gets its 401;
   checked in ``resolve_trusted_user``, not ``rule_blocker``, which the kiosk
   launcher's own checks reuse);
 - the TCP peer (``peer_address``, before any trusted-proxy rewrite) is not a
@@ -364,7 +364,7 @@ async def resolve_trusted_user(
         return None
     if headers.get("authorization") is not None:
         # A Bearer token that did not check, or Basic (never a credential since
-        # MSHL-100), gets its 401: a header is never ignored into a sign-in.
+        # included), gets its 401: a header is never ignored into a sign-in.
         return None
     peer = local_address.parse_address(proxy_headers.peer_address(scope))
     if peer is None:
@@ -386,7 +386,7 @@ async def resolve_trusted_user(
     if user is None or user.disabled or user.must_change_password:
         return None
     if user.role == "admin":
-        # Never an administrator without a login (MSHL-100): the settings refuse such a
+        # Never an administrator without a login: the settings refuse such a
         # rule, and an account promoted after its rule was saved stops matching here.
         return None
     await _audit_login(str(peer), user, rule)

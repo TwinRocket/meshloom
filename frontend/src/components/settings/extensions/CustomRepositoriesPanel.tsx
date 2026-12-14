@@ -23,7 +23,7 @@ const REPOSITORY_RE =
   /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
 
 /**
- * Store tab, custom repositories (MSHL-196): a GitHub `owner/name` whose latest release
+ * Store tab, custom repositories: a GitHub `owner/name` whose latest release
  * carries `manifest.json`, `plugin.zip` and `plugin.zip.sha256`. Listing makes no request
  * to GitHub; adding one and installing need the Store online (the server refuses
  * otherwise). The warning is the UI's own i18n copy: unsigned, sha256 is an integrity

@@ -1,4 +1,4 @@
-"""API and device tokens (MSHL-69): creation, scopes, Bearer on HTTP and on the
+"""API and device tokens: creation, scopes, Bearer on HTTP and on the
 WebSocket upgrade, revocation, expiry, ingress refusal, audit."""
 
 import asyncio
@@ -139,7 +139,7 @@ async def test_a_viewer_cannot_hold_tokens():
 
 
 def test_only_member_and_admin_hold_tokens():
-    # ``kiosk`` signs in with a host-made token (T60), never through the API.
+    # ``kiosk`` signs in with a host-made token, never through the API.
     assert frozenset({"admin", "member"}) == token_provider.TOKEN_ROLES
 
 

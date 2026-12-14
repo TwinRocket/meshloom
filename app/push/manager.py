@@ -1,14 +1,14 @@
 """Web Push transport: sends one payload to every deliverable subscription.
 
 A subscription is deliverable while its owner is enabled and holds ``send``
-(``PushSubscriptionRepository.deliverable``, MSHL-290).
+(``PushSubscriptionRepository.deliverable``).
 
 Which events reach Web Push is decided by the notification rules and the dispatcher
 (``app/notifications``); this manager only sends (``dispatch_event``) and keeps the
 subscriptions healthy. A subscription its push service drops (403/404/410), whose endpoint the
 egress guard refuses for good, or that failed ``MAX_CONSECUTIVE_FAILURES`` times in a row is
 removed and announced to the administrators with ``notify.channel_failed``
-(``app/notifications/failures.py``, MSHL-130 / MSHL-399).
+(``app/notifications/failures.py``).
 """
 
 from __future__ import annotations
@@ -132,16 +132,16 @@ class PushManager:
     async def dispatch_event(self, data: dict, audience: PushAudience | None = None) -> PushOutcome:
         """Send a push payload to every deliverable subscription. Not a WebSocket event.
 
-        An ``ADMIN_ONLY_EVENTS`` notice (MSHL-399), a keyword alert or a watched-node sighting
-        (``INSTANCE_RULE_EVENTS``, MSHL-400) reaches administrators' devices only, whatever the
+        An ``ADMIN_ONLY_EVENTS`` notice, a keyword alert or a watched-node sighting
+        (``INSTANCE_RULE_EVENTS``) reaches administrators' devices only, whatever the
         caller passed: a device whose owner's role is unknown is skipped.
 
-        With ``audience`` (MSHL-321) each device gets the payload its owner's rules give it
+        With ``audience`` each device gets the payload its owner's rules give it
         (``app/notifications/user_rules.py``), and a device whose owner wants none is skipped.
 
         A message payload is shown only to a device whose owner may read that message in the
         app (``may_read_message``); another device gets a generic notice without the text, the
-        sender or the conversation name (MSHL-400).
+        sender or the conversation name.
         """
         admin_only = admin_push_payload(data)
 
@@ -232,7 +232,7 @@ class PushManager:
         if removed:
             # A push service dropped the browser (403/404/410), the egress guard refused its
             # endpoint for good, or it failed MAX_CONSECUTIVE_FAILURES times in a row: tell the
-            # admins once a day per browser (``notify.channel_failed``, MSHL-130 / MSHL-399).
+            # admins once a day per browser (``notify.channel_failed``).
             from app.notifications.failures import announce_push_removed
 
             names = labels or {}

@@ -26,7 +26,7 @@ router = APIRouter(tags=["health"])
 # Below this permission `health` (REST and WebSocket) carries no error text:
 # the fanout, notification, radio proxy and plugin `last_error` (raw exception
 # text, hosts, ports) and the plugins' `send_guard` are emptied, the statuses
-# stay (MSHL-64: fanout and plugin status are admin-only).
+# stay (fanout and plugin status are admin-only).
 HEALTH_DETAIL_PERMISSION: Permission = "admin"
 
 
@@ -148,9 +148,9 @@ class HealthResponse(BaseModel):
     # The global notification cap (rules ``limits.global_per_hour``) is reached.
     notifications_capped: bool = False
     # A notification channel keeps failing, is auto-paused, or holds a secret the secrets
-    # key cannot open (MSHL-130): the settings banner lists them.
+    # key cannot open: the settings banner lists them.
     notifications_failing: bool = False
-    # Deprecated since 5.0.0 (bots are plugins, MSHL-192): mirrors the plugin system,
+    # Deprecated since 5.0.0 (bots are plugins): mirrors the plugin system,
     # "paused" for the global pause, "env" for any other hold. Removed in 5.2.0.
     bots_disabled: bool = False
     bots_disabled_source: Literal["env", "paused"] | None = None

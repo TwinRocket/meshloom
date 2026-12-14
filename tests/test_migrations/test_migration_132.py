@@ -1,4 +1,4 @@
-"""Migration 132: per-channel digest interval (MSHL-136)."""
+"""Migration 132: per-channel digest interval."""
 
 import aiosqlite
 import pytest

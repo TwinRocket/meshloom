@@ -1,4 +1,4 @@
-"""Meshloom Remote on the instance (MSHL-79): registration against a fake registry,
+"""Meshloom Remote on the instance: registration against a fake registry,
 QR enrolment and access requests against a fake relay and edge, revocation, rotation,
 restore, the host guard and the ``/api/remote`` routes.
 
@@ -32,7 +32,7 @@ from tests.share_fakes import PUBLIC_IP, Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 _RealAsyncClient = httpx.AsyncClient

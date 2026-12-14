@@ -31,7 +31,7 @@ PASS_THROUGH = {
 # on so Meshloom copies it into its database once (app/services/legacy_env_settings.py)
 # and never reads it again. ``vapid_subject`` now lives in Settings → Notifications.
 # Remove it here and from config.yaml in the next release. The ``basic_auth_*``
-# options are gone (MSHL-100): Home Assistant's own sign-in identifies ingress
+# options are gone: Home Assistant's own sign-in identifies ingress
 # users (app/auth/providers/ingress.py), and the Supervisor drops the old values.
 RETIRED_PASS_THROUGH = {
     "vapid_subject": "MESHCORE_VAPID_SUBJECT",

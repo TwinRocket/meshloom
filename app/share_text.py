@@ -1,4 +1,4 @@
-"""Text-only summary of a share message, for push and e-mail bodies (MSHL-250).
+"""Text-only summary of a share message, for push and e-mail bodies.
 
 A message the composer wrote as ``📷 <link>``, ``🔒 <link>`` or ``<link> caption``
 (``<link>`` a service link such as ``https://meshl.ink/AbCdEfG``, behind an optional

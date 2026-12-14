@@ -1,4 +1,4 @@
-"""The notification dispatcher (MSHL-109): queues and workers per channel, the minimal
+"""The notification dispatcher: queues and workers per channel, the minimal
 limiter, the retry policy, the journal and counters, the channel status in health, the
 shutdown and the legacy adapter.
 
@@ -568,8 +568,8 @@ async def test_deliveries_never_hold_message_text_and_successes_are_counters(tes
         async with conn.execute(
             "SELECT channel_id, SUM(sent) FROM notification_counters GROUP BY channel_id"
         ) as cursor:
-            # The third failure also sends notify.channel_failed to the others (MSHL-130); not
-            # to Web Push here: no administrator owns a device (MSHL-399).
+            # The third failure also sends notify.channel_failed to the others; not
+            # to Web Push here: no administrator owns a device.
             assert sorted(tuple(r) for r in await cursor.fetchall()) == [("webhook-ok", 4)]
     ok = await Channels.get("webhook-ok")
     assert ok is not None and ok.last_ok_at is not None
@@ -819,7 +819,7 @@ async def test_web_push_with_every_subscription_failing_is_an_error(test_db, mon
     assert (await WebPushTransport().send(channel, None, Delivery("app.started"), {})).ok
 
 
-# -- notification_event WebSocket frame (MSHL-138) -------------------------------
+# -- notification_event WebSocket frame -------------------------------
 
 
 def _capture_frames(monkeypatch) -> list[tuple[str, dict]]:
@@ -975,7 +975,7 @@ async def test_a_mention_on_a_private_key_channel_never_reaches_a_kiosk(test_db,
         await manager.disconnect(ws)
 
 
-# -- the mention's frame and one frame per event (MSHL-402) -----------------------
+# -- the mention's frame and one frame per event -----------------------
 
 
 def _channel_message(key: str = "8B3387E9C5CDEA6AC9E5EDBAA115CD72") -> dict:
@@ -1124,7 +1124,7 @@ async def test_a_message_emitted_again_sends_one_frame_within_the_window(test_db
 async def test_a_web_push_mention_on_a_private_key_channel_never_reaches_a_kiosk(
     test_db, monkeypatch
 ):
-    """Before MSHL-402 a mention only Web Push took left as a ``message.channel`` frame, which
+    """Earlier, a mention only Web Push took left as a ``message.channel`` frame, which
     the per-socket filter lets a kiosk read; as a mention it stays with ``read_private``."""
     from app.auth.ws_events import WsEvent
     from app.websocket import _reveals_direct_message

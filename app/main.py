@@ -335,13 +335,13 @@ async def lifespan(app: FastAPI):
     start_hashtag_catalogue_polling()
     start_stale_contact_purge()
     start_scheduled_reboot()
-    # The Store refresh loop runs unless store_online is off (MSHL-194), and plugin
-    # archives are downloaded only then (MSHL-366: the installer's gate is the switch).
+    # The Store refresh loop runs unless store_online is off, and plugin
+    # archives are downloaded only then (the installer's gate is the switch).
     from app.plugins.installer import set_download_gate
     from app.plugins.store_egress import start_store_refresh, store_egress_allowed
 
     set_download_gate(store_egress_allowed)
-    # Custom GitHub repositories (MSHL-196): the `custom` resolver and the refresher.
+    # Custom GitHub repositories: the `custom` resolver and the refresher.
     from app.plugins import custom_repos
 
     custom_repos.register()
@@ -360,7 +360,7 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("Failed to resume the pending Community status clear")
 
-    # The global plugin pause (MSHL-216) holds plugins and bots: read it first.
+    # The global plugin pause holds plugins and bots: read it first.
     from app.plugins import pause as plugin_pause
 
     await plugin_pause.load()
@@ -607,7 +607,7 @@ async def radio_disconnected_handler(request: Request, exc: RadioDisconnectedErr
 
 @app.exception_handler(SecretStoreUnavailable)
 async def secret_store_unavailable_handler(request: Request, exc: SecretStoreUnavailable):
-    """503 when a secret would be saved without a usable ``secrets.key`` (MSHL-133).
+    """503 when a secret would be saved without a usable ``secrets.key``.
 
     Fails closed: the write is refused and rolled back, a secret is never stored plain.
     """

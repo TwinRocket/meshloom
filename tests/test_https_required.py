@@ -158,7 +158,7 @@ async def test_relayed_requests_are_never_refused():
 
 
 async def test_the_relay_scope_is_https(monkeypatch):
-    """The scope the relay client builds (MSHL-87) passes on its own, tag or not."""
+    """The scope the relay client builds passes on its own, tag or not."""
     from app.services import remote_relay
 
     _declare(mode="enforce")

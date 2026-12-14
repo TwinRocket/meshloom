@@ -13,7 +13,7 @@ import { toast } from '../ui/sonner';
 import { SettingsGroup, SettingsGroupHeader } from './settingsPrimitives';
 
 /**
- * Users & Access → E-mail sign-in, the caller's own (MSHL-426): verify an address with a
+ * Users & Access → E-mail sign-in, the caller's own: verify an address with a
  * code sent to it, then opt in to an e-mail code after the password and to sign-in links.
  * Every change takes the current password; turning one on also takes a TOTP or recovery
  * code when TOTP is on (the server asks, 403 `auth_2fa_required`). The mails go through

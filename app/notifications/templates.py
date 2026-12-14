@@ -1,4 +1,4 @@
-"""Per-channel message templates (MSHL-127).
+"""Per-channel message templates.
 
 A channel of a text-body type (a generic Apprise channel or a preset, ntfy, Discord) may
 carry ``template_dm`` and ``template_channel``: the body of a direct message and of a

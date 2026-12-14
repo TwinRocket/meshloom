@@ -1,5 +1,5 @@
 """Repository for the custom Store repositories (``store_repositories``, migrations 126,
-127 and 128, MSHL-196/MSHL-197/MSHL-198). Rules and the GitHub lookup: ``app/plugins/custom_repos.py``.
+127 and 128). Rules and the GitHub lookup: ``app/plugins/custom_repos.py``.
 
 One row per GitHub repository (PK: lowercase ``owner/name``) with the last good release
 read from it. A failed check sets ``last_error`` and keeps that release. Removing a row

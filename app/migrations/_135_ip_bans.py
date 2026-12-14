@@ -1,4 +1,4 @@
-"""Migration 135: the built-in per-address ban (MSHL-422, ``app/auth/ip_ban.py``).
+"""Migration 135: the built-in per-address ban (``app/auth/ip_ban.py``).
 
 - ``auth_settings``: ``ip_ban_enabled`` (on), ``ip_ban_max_failures`` (10),
   ``ip_ban_window_minutes`` (10), ``ip_ban_duration_minutes`` (60). Added only

@@ -1,4 +1,4 @@
-"""Migration 139: keep the channels on the radio (MSHL-41).
+"""Migration 139: keep the channels on the radio.
 
 ``app_settings.keep_channels_on_radio`` (``INTEGER DEFAULT 0``): Settings → Radio
 → Channels on the radio. Off keeps the historical behaviour (the connect sync

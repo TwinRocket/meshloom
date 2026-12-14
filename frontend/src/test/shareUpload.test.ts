@@ -1,5 +1,5 @@
 /**
- * `api.uploadShareFile` headers (MSHL-378): an encrypted upload names its
+ * `api.uploadShareFile` headers: an encrypted upload names its
  * conversation by an opaque id, never by a channel key.
  */
 

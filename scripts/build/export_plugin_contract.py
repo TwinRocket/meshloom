@@ -252,7 +252,7 @@ FAILING: list[tuple[str, str, Mutation, list[tuple[str, str]]]] = [
     (
         "http-lan-host-also-public",
         "third_party",
-        # The two lists cannot overlap any more (MSHL-330): a public name is refused
+        # The two lists cannot overlap any more: a public name is refused
         # in lan_hosts before the overlap check.
         _perm("http", {"hosts": ["nas.example.com"], "lan_hosts": ["nas.example.com:8080"]}),
         [("lan_host_public_name", "permissions.http.lan_hosts.0")],
@@ -484,7 +484,7 @@ for _label, _host, _code in [
     ("port-zero", "printer.local:0", "lan_host_invalid"),
     ("port-too-big", "printer.local:65536", "lan_host_invalid"),
     ("uppercase-name", "Printer.local", "lan_host_invalid"),
-    # A public DNS name: its owner would choose the LAN address reached (MSHL-330).
+    # A public DNS name: its owner would choose the LAN address reached.
     ("public-name", "nas.example.com", "lan_host_public_name"),
     ("public-name-with-port", "x.evil.com:8080", "lan_host_public_name"),
     ("public-name-local-label", "printer.local.example.com", "lan_host_public_name"),

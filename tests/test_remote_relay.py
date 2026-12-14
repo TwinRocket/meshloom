@@ -1,4 +1,4 @@
-"""The Meshloom Remote relay client against an in-process fake relay (MSHL-87).
+"""The Meshloom Remote relay client against an in-process fake relay.
 
 ``tests/remote_relay_fakes.py`` runs the relay side of ``remote-relay.md`` v1 on a
 local ``websockets`` server; the client's ``connect_url`` points at it. Covered: the
@@ -11,7 +11,7 @@ budget (32 per message, 120 a minute across reconnects). ``TestRealApp`` sends
 through the real app: no trusted network or login-free LAN whatever the frame's
 ``client_ip``, a ``__Host-`` session cookie at login, ``GET /api/auth/session`` with
 ``via = relay``, ``X-Forwarded-Host`` ignored, login delays and audit rows keyed by the
-visitor's address (also on a Docker install), and no HSTS from the instance (MSHL-84).
+visitor's address (also on a Docker install), and no HSTS from the instance.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from tests.share_fakes import PUBLIC_IP, Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 class EchoApp:
@@ -490,7 +490,7 @@ class TestCloseCodes:
         assert len(env.fake.attempts) == 1 and env.client.running()
 
     async def test_4004_quota_exceeded_is_told_apart(self, env):
-        # meshloom-remote closes a quota pause with this reason at connect and live.
+        # The relay closes a quota pause with this reason at connect and live.
         await self._run(env, [(4004, "quota_exceeded")])
         await _until(lambda: remote.link_status() == "quota_exceeded")
         await asyncio.sleep(0.1)

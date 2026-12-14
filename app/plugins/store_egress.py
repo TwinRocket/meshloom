@@ -1,14 +1,14 @@
-"""Store egress: the one gate in front of every request made for the Store (MSHL-194).
+"""Store egress: the one gate in front of every request made for the Store.
 
 The Store is a separate egress class, not Community: it never goes through
-``community_egress_state()``. Its switch is ``app_settings.store_online``, on by default
-(MSHL-456), an ordinary setting that travels with backups so a choice to turn it off is
+``community_egress_state()``. Its switch is ``app_settings.store_online``, on by default,
+an ordinary setting that travels with backups so a choice to turn it off is
 not lost. On with nothing installed and no repository listed, nothing is ever sent: the
 background refresh skips its ticks and the Store tab only reads the database.
 
 - ``store_egress_allowed()`` is the switch check. Off: nothing leaves for the Store
-  (custom GitHub repositories in M2a, the signed index on ``store.meshloom.app`` in
-  M2b); installed plugins keep working.
+  (custom GitHub repositories, and later the signed index on
+  ``store.meshloom.app``); installed plugins keep working.
 - ``store_fetch(method, url, ...)`` is the only way to send a Store request. It
   raises ``StoreOffline`` (code ``store_offline``) before any DNS lookup when the
   switch is off, else sends through the shared egress guard
@@ -29,12 +29,11 @@ background refresh skips its ticks and the Store tab only reads the database.
   6 h). Turning it off stops it before its next tick. A
   restore (JSON or SQLite snapshot) re-reads the switch (``on_restore`` hook). The
   refresh work itself (update checks, revocations) registers with
-  ``register_store_refresher`` (custom repositories: ``custom_repos.refresh_repositories``,
-  MSHL-196); each refresher sends through ``store_fetch``. The manual Refresh button
+  ``register_store_refresher`` (custom repositories: ``custom_repos.refresh_repositories``); each refresher sends through ``store_fetch``. The manual Refresh button
   (``run_store_refresh(manual=True)``) runs even with nothing installed, still gated by
   the switch and the 10 min gap.
 - Between two refreshes the same loop runs the evaluators every ``EVALUATE_INTERVAL_S``
-  (1 h; MSHL-393), under the same conditions (switch on, an online instance): steps
+  (1 h), under the same conditions (switch on, an online instance): steps
   registered with ``register_store_evaluator`` that read only what the last refresh
   cached and make no request of their own (``updates.auto_update``: a short update
   window is not missed). They also run right after each refresh tick. An evaluation
@@ -65,13 +64,13 @@ from app.version_info import get_app_build_info
 
 logger = logging.getLogger(__name__)
 
-# Custom GitHub repositories (M2a): the site and the exact release-asset redirect hosts.
+# Custom GitHub repositories: the site and the exact release-asset redirect hosts.
 STORE_GITHUB_HOSTS: tuple[str, ...] = (
     "github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
 )
-# The signed index and its mirrored archives (M2b): the one *.meshloom.app host the
+# The signed index and its mirrored archives (not live yet): the one *.meshloom.app host the
 # Store may reach, and only while store_online is on.
 STORE_INDEX_HOST = "store.meshloom.app"
 STORE_HOSTS: tuple[str, ...] = (*STORE_GITHUB_HOSTS, STORE_INDEX_HOST)

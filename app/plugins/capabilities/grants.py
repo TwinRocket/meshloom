@@ -46,7 +46,7 @@ SUPERVISOR_DROP = "lan_host_supervisor"
 def dropped_for_supervisor(manifest: Mapping[str, Any] | None) -> list[str]:
     """The permissions of the stored manifest that no longer validate because they list
     an address of the Home Assistant supervisor network (``lan_host_supervisor``,
-    MSHL-350, add-on only). The drop stays (fail closed): this only makes it visible.
+    add-on only). The drop stays (fail closed): this only makes it visible.
     Names only, never the host values."""
     declared = (manifest or {}).get("permissions")
     if not isinstance(declared, Mapping):

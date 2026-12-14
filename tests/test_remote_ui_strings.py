@@ -1,4 +1,4 @@
-"""Settings → Remote access translates every Remote error code and link state (MSHL-82).
+"""Settings → Remote access translates every Remote error code and link state.
 
 The UI shows ``errors.<code>`` for a coded error and ``settings.remote.badge.<state>`` /
 ``settings.remote.badgeHelp.<state>`` for a ``link_status``. A code or state added on

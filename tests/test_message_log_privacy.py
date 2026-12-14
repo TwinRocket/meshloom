@@ -1,4 +1,4 @@
-"""Logs at the default level carry no message text and no private channel name (MSHL-459).
+"""Logs at the default level carry no message text and no private channel name.
 
 They end up in bug reports through the GET /api/debug snapshot.
 """

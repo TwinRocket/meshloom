@@ -28,7 +28,7 @@ import {
 } from './watchedShared';
 
 /**
- * Settings > Notifications, Watched nodes (MSHL-129): the nodes that notify when they are heard
+ * Settings > Notifications, Watched nodes: the nodes that notify when they are heard
  * (`contact.node_seen`) or come back after a silence (`contact.node_back`). A node is added from
  * its contact sheet; this list edits the channels, the cooldown and the silence threshold, and
  * removes. The list is saved whole (`PATCH /rules`, `watched_nodes`).

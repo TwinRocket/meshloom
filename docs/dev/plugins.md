@@ -3,14 +3,12 @@
 Status (5.0.0): **format, validators, data model, child runtime, SDK, supervisor,
 capability API v1 with the global send budgets and loop guards, OS isolation,
 `http.fetch`, the REST API, bundled and local plugins with the Settings → Extensions
-UI, the global pause, and the conversion of the 4.18 bots** (MSHL-175 to MSHL-192,
-MSHL-216, MSHL-337, MSHL-339; isolation: `docs/dev/plugins-security.md`, "OS
+UI, the global pause, and the conversion of the 4.18 bots** (isolation: `docs/dev/plugins-security.md`, "OS
 isolation"). The server starts one supervised child per enabled instance, isolated by
 the OS, and answers its requests (see "Capabilities"). Custom repositories (GitHub
-`owner/name`, tier `custom`, MSHL-196) are in: see "Custom repositories", and so are
-updates of installed `custom` instances (MSHL-197, MSHL-393, see "Updates"). The Store
-switch `app_settings.store_online` (on by default since MSHL-456) and its egress gate exist since
-MSHL-194 (see "Sources and egress class" below). Not in 5.0.0: the index Store and
+`owner/name`, tier `custom`) are in: see "Custom repositories", and so are
+updates of installed `custom` instances (see "Updates"). The Store
+switch `app_settings.store_online` (on by default) and its egress gate exist (see "Sources and egress class" below). Not in 5.0.0: the index Store and
 updates of `store` instances, and Windows (no plugins). Two bundled packages ship ("Bundled
 plugins"). Like every doc here, this
 file may be wrong: the code in `app/plugins/` and `meshloom_plugin/` wins.
@@ -38,7 +36,7 @@ Code map:
 | `app/plugins/config_schema.py` | `check_config_schema()` (keyword subset pre-check, then the `jsonschema` metaschema), `validate_config_values()` |
 | `app/plugins/package.py` | `validate_package()` (nothing is extracted), `extract_package()` (validates first, files 0644, directories 0755; on any failure the destination is emptied again, so no partial tree stays) |
 | `app/plugins/scripts.py` | UTS #39 mixed-script check for names, on embedded Unicode tables |
-| `app/plugins/licenses.py` | `ACCEPTED_LICENSES`, the one SPDX list (decision Q13; also for `vendor/`) |
+| `app/plugins/licenses.py` | `ACCEPTED_LICENSES`, the one SPDX list (also for `vendor/`) |
 | `app/plugins/errors.py` | `PluginValidationError` carrying `PluginIssue(code, path, message)` |
 | `app/data/plugin_icons.json` | closed icon list (lucide names); `frontend/src/test/pluginIcons.test.ts` checks every name exists in `lucide-react` |
 
@@ -104,14 +102,14 @@ the golden vectors.
 | `messages.read` | `channels` `public` (default) or `all`; `direct`, `outgoing` (booleans, default false) |
 | `messages.send` | `targets` `reply` (default), `scope`, `any`; `per_hour` 1 to 60; `per_day` 1 to 500 |
 | `raw_packets.read`, `contacts.read`, `channels.read`, `telemetry.read`, `storage`, `timer` | none (`{}`) |
-| `notifications.send` | `per_hour` 1 to 30, `per_day` 1 to 100 (both optional: 10 and 50 by default). No destination: the user's rules matrix picks the channels (MSHL-213) |
-| `http` | at least one of `hosts` and `lan_hosts` (`http_hosts_required`), no entry in both lists and no duplicate (`lan_host_overlap`, `host_duplicate`; `lan_host_overlap` is defence in depth: the per-host validators already refuse any name valid in both lists, so no golden vector can reach it, `tests/test_plugin_manifest.py` calls the check directly). `hosts`: up to 20 exact lowercase hostnames or **public** IP literals (classified with the egress guard's range tables in `app/net/egress_guard.py`, never `ipaddress.is_global`); never a wildcard, a range, a URL or a port. A hostname's last label starts with a letter (so `127.1`, `2130706433` and `0x7f.1` are refused); an IP literal is canonical (no scope id, lowercase IPv6, not IPv4-mapped), and every range the guard refuses is refused (`host_private_ip`: private, loopback, link-local, multicast, NAT64 or 6to4 around a private IPv4, `169.254.169.254`, documentation ranges). Names `localhost`, `*.localhost`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal` and single-label hosts are refused too (`host_private_name`). `meshloom.app` and its subdomains are refused unless the id is `meshloom.*`. `lan_hosts`: up to 10 devices on the user's network, each `host` or `host:port` (`[v6]:port` for IPv6: `fd00::1:80` is a full IPv6 address without a port, write `[fd00::1]:80`): a lowercase **local** name (a single label, or ending in `.local`, `.lan`, `.home.arpa` or `.internal`; any other dotted name is a public DNS name whose owner picks the address, refused with `lan_host_public_name`) or a canonical IP literal in a LAN range (`10/8`, `172.16/12`, `192.168/16`, CGNAT/Tailscale `100.64/10`, `fc00::/7`); never a wildcard or range (`host_wildcard`, `host_range`), `localhost`/`*.localhost`, a metadata name or a non-LAN literal (`lan_host_not_lan`; link-local stays refused), in the Home Assistant add-on only never a literal of the supervisor network `172.30.32.0/23` or `fd0c:ac1e:2100::/48` (`lan_host_supervisor`, MSHL-350; the add-on is the declared `MESHLOOM_INSTALL_KIND=addon`, so no golden vector carries it), never a bad port, scope id or uppercase (`lan_host_invalid`). Without a port only the scheme's default port is allowed |
+| `notifications.send` | `per_hour` 1 to 30, `per_day` 1 to 100 (both optional: 10 and 50 by default). No destination: the user's rules matrix picks the channels |
+| `http` | at least one of `hosts` and `lan_hosts` (`http_hosts_required`), no entry in both lists and no duplicate (`lan_host_overlap`, `host_duplicate`; `lan_host_overlap` is defence in depth: the per-host validators already refuse any name valid in both lists, so no golden vector can reach it, `tests/test_plugin_manifest.py` calls the check directly). `hosts`: up to 20 exact lowercase hostnames or **public** IP literals (classified with the egress guard's range tables in `app/net/egress_guard.py`, never `ipaddress.is_global`); never a wildcard, a range, a URL or a port. A hostname's last label starts with a letter (so `127.1`, `2130706433` and `0x7f.1` are refused); an IP literal is canonical (no scope id, lowercase IPv6, not IPv4-mapped), and every range the guard refuses is refused (`host_private_ip`: private, loopback, link-local, multicast, NAT64 or 6to4 around a private IPv4, `169.254.169.254`, documentation ranges). Names `localhost`, `*.localhost`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal` and single-label hosts are refused too (`host_private_name`). `meshloom.app` and its subdomains are refused unless the id is `meshloom.*`. `lan_hosts`: up to 10 devices on the user's network, each `host` or `host:port` (`[v6]:port` for IPv6: `fd00::1:80` is a full IPv6 address without a port, write `[fd00::1]:80`): a lowercase **local** name (a single label, or ending in `.local`, `.lan`, `.home.arpa` or `.internal`; any other dotted name is a public DNS name whose owner picks the address, refused with `lan_host_public_name`) or a canonical IP literal in a LAN range (`10/8`, `172.16/12`, `192.168/16`, CGNAT/Tailscale `100.64/10`, `fc00::/7`); never a wildcard or range (`host_wildcard`, `host_range`), `localhost`/`*.localhost`, a metadata name or a non-LAN literal (`lan_host_not_lan`; link-local stays refused), in the Home Assistant add-on only never a literal of the supervisor network `172.30.32.0/23` or `fd0c:ac1e:2100::/48` (`lan_host_supervisor`; the add-on is the declared `MESHLOOM_INSTALL_KIND=addon`, so no golden vector carries it), never a bad port, scope id or uppercase (`lan_host_invalid`). Without a port only the scheme's default port is allowed |
 
 Reserved and refused with `permission_reserved`: `feed.post`,
 `ui.panel`, `channels.manage`, `contacts.manage`. Any other name is `extra_forbidden`.
 
-`hosts` stays public-only; a device on the LAN is reachable only through `lan_hosts`
-(MSHL-282), which the consent lists by name, one line per device.
+`hosts` stays public-only; a device on the LAN is reachable only through `lan_hosts`,
+which the consent lists by name, one line per device.
 
 ### Config schema
 
@@ -150,8 +148,7 @@ Checked from the central directory and bounded reads, before any extraction:
   exists; READMEs, i18n files and the config schema respect their size caps and parse.
 
 Structural failures stop at the first problem; manifest and config-schema problems
-list every issue. Not checked yet: the licences of files under `vendor/` (index CI,
-T16), Python syntax of the entry.
+list every issue. Not checked yet: the licences of files under `vendor/` (index CI), Python syntax of the entry.
 
 ### Error codes
 
@@ -169,7 +166,7 @@ manifest can produce.
 
 Migration 103 adds three tables (columns in `docs/dev/database.md`) and
 `app_settings.store_online` (the Store egress switch, on since migration 143; in `AppSettings` and
-`PATCH /api/settings` since MSHL-194, read by `app/plugins/store_egress.py`). It was additive; migration 122 (MSHL-192) then converted the bots of
+`PATCH /api/settings`, read by `app/plugins/store_egress.py`). It was additive; migration 122 then converted the bots of
 `fanout_configs` into local instances (see "Legacy bots"), so no release has bots without
 a runtime.
 
@@ -194,9 +191,9 @@ can be installed several times ("Weather for #paris", "Weather for #lyon"):
 `app/repository/plugins.py`: `PluginRepository` (CRUD, an in-memory copy of the rows
 like `repository/fanout.py`) and `PluginKvRepository` (`get`, `set`, `delete`, `keys`,
 `usage_bytes`, values stored as JSON). `delete(instance_id, keep_data=True)` keeps the
-KV rows and the secrets ("uninstall, keep data"; MSHL-195), under the deleted instance id,
+KV rows and the secrets ("uninstall, keep data"), under the deleted instance id,
 and records their owner in `plugin_kept_data` (`plugin_id`, `kind`, `repository`, `kept_at`;
-nothing is recorded when the instance had no data). MSHL-366: an install of the same
+nothing is recorded when the instance had no data). An install of the same
 `plugin_id` + `kind` + `repository` (never `local`, whose code the user writes) takes the
 latest kept data back inside the `create` transaction (`PluginKeptDataRepository.find`,
 `create(kept=...)`): the KV rows move to the new instance id, the secrets whose field is
@@ -239,7 +236,7 @@ and never sits in `plugins.config`. They follow the write-only pattern of
   that became secret into `plugin_secrets` and deletes the stored secrets the new
   schema no longer declares.
 - At rest: in clear for now, like the repeater passwords. Once the Notifications
-  key file and its helper (`app/secret_store.py`, Notifications T32, AES-256-GCM)
+  key file and its helper (`app/secret_store.py`, AES-256-GCM)
   exist, the repository encrypts through that helper, never a cipher of its own.
 - Never exported: no JSON backup section carries them (`BACKUP_COVERAGE` marks
   `plugin_secrets` excluded), and the SQLite download empties the table
@@ -253,7 +250,7 @@ and never sits in `plugins.config`. They follow the write-only pattern of
 (nothing is imported or run) and returns an `AttentionReport`: `reasons`
 (`code`, `line`, `detail`, `informative`), `http_hosts` and `truncated`, plus
 `lan_hosts` and `lan_truncated` (LAN suggestions, below). Reused by
-the switch (T9) and `dev check` (T4d, "Checking a plugin"). The reasons are a review aid, not an
+the switch and `dev check` ("Checking a plugin"). The reasons are a review aid, not an
 exhaustive list of what the sandbox refuses.
 
 It never raises on any `str`, so one hostile bot cannot abort a batch scan: a
@@ -274,8 +271,8 @@ uses an explicit stack, never recursion. Each of these is the only reason then.
 | `global_statement` | the names | yes |
 | `syntax_error`, `source_too_large`, `too_complex` | none (the only reason then) | no |
 
-The import allowlist and denylist are those of `meshloom_plugin/policy.py`
-(MSHL-176), imported, so the scan and the runner cannot drift. A
+The import allowlist and denylist are those of `meshloom_plugin/policy.py`,
+imported, so the scan and the runner cannot drift. A
 local source has no `vendor/`, so any other module is flagged. Relative imports
 (the plugin's own package) are allowed.
 
@@ -287,7 +284,7 @@ Extraction is bounded and linear: at most `MAX_URL_SCAN_BYTES` (256 KiB) of lite
 text searched and `MAX_URL_MATCHES` (1000) URLs examined, stopping at 20 hosts;
 `truncated` is true when a bound cut the search, so more hosts may exist.
 
-`lan_hosts` (MSHL-342) are `LanHostSuggestion`s (`host`, `line`, `service_port`) from
+`lan_hosts` are `LanHostSuggestion`s (`host`, `line`, `service_port`) from
 the `http://` and `https://` literals whose authority `check_lan_host` accepts: the
 entry as `lan_hosts` stores it (`name`, `name:port`, an IP, `[v6]:port`), lowercased,
 userinfo (`user:pass@`) dropped, the scheme's default port dropped (an entry without
@@ -335,7 +332,7 @@ not shipped to the child). `check` runs, in order, and reports every finding:
    20 s for `plugin.init`, 30 s for the event. An error answer, a runner start
    error (`entry_load_failed`...), a timeout or a plugin that exits is an error;
    the tail of the plugin's stderr is printed on failure. The `plugin.init`
-   payload is provisional until the supervisor (MSHL-179) fixes it.
+   payload is provisional until the supervisor fixes it.
 
 Exit status 0 passed, 1 failed, 2 usage (a path that is not a directory included). `--json` prints `{ok, plugin, errors,
 warnings, dry_run: {isolation, ran, calls, stderr}}` (`isolation` is always `"none (development only)"`; the text output says so too; `informative` is set on informative findings). Importing `meshloom_plugin.dev` imports
@@ -344,7 +341,7 @@ for that reason); `tests/test_plugin_dev_check.py` asserts it and feeds every
 invalid manifest vector through `check`. `tests/plugin_dev/echo/` is the reference
 valid plugin.
 
-### Harness: `run --replay` and `pack` (MSHL-208, Store T27)
+### Harness: `run --replay` and `pack`
 
 ```bash
 uv run python -m meshloom_plugin.dev run path/to/plugin --replay fixture.json [--json] [--origin ...]
@@ -478,7 +475,7 @@ the cwd, the script directory and `PYTHONPATH` from `sys.path`, so
 `python -m meshloom_plugin.runner` cannot work. The fixed bootstrap sets
 `sys.path = [app_root] + stdlib` (site-packages entries filtered out) and runs
 `runpy.run_module("meshloom_plugin.runner", run_name="__main__")`. `-S` (not in the
-cadrage's first draft) skips `site` too: no site-packages on the path and no
+first design) skips `site` too: no site-packages on the path and no
 `.pth` file executed before the runner freezes the process. `<python>` is
 `sys.executable`. The supervisor creates the instance's private work directory
 with the isolation backend's `prepare_work_dir()` (`launch.prepare_work_dir()`:
@@ -663,7 +660,7 @@ permissions and quotas and answers a typed error, raised as
 | `await self.set_status(summary)` | `status.set {summary}` | |
 | `await self.notify(title, body="", level="info")` | `notifications.send {title, body?, level}` | returns the number of channels it was queued for (0 when the user ticked none) |
 
-What the supervisor (MSHL-179) must provide, as the SDK uses it:
+What the supervisor must provide, as the SDK uses it:
 
 - `plugin.init` params: `api` (int), `instance` (object), `config` (object, secret
   values included), `lang`, `granted` (the effective permission names), `limits`
@@ -696,7 +693,7 @@ What the supervisor (MSHL-179) must provide, as the SDK uses it:
   waiting for event results). `call_sync` blocks the child's loop until the answer
   arrives; a server that handles one child message at a time behind a pending event
   would stall that child until the call times out.
-- **`http.fetch` timeout.** The server clamps `timeout` to at most 10 s (cadrage §4.3)
+- **`http.fetch` timeout.** The server clamps `timeout` to at most 10 s 
   whatever the child sends: it must stay below the 25 s `call_sync` timeout and the 30 s
   event deadline. The shim and the SDK pass the value through unchanged.
 - **`http.fetch` answers.** `HttpResponse.truncated` is true when the server cut the
@@ -713,10 +710,10 @@ What the supervisor (MSHL-179) must provide, as the SDK uses it:
   control characters six times. `fetch_params` (the SDK and the shim) checks the
   encoded line and raises `HostError` with `data.code` `http_body_too_large`
   (`params.limit`, `params.encoded_limit`) before anything is sent.
-- Refusals carry `error.data.code` (`permission_denied`, `host_not_allowed` (T7),
+- Refusals carry `error.data.code` (`permission_denied`, `host_not_allowed`,
   `quota_exceeded`, `target_not_allowed`, `target_unknown`, `region_unknown`,
   `message_too_long`, `send_failed`, `invalid_params`, plus `https_required` and
-  `fetch_failed` (T7); "Capabilities", "Error codes"). `http_body_too_large` comes from
+  `fetch_failed`; "Capabilities", "Error codes"). `http_body_too_large` comes from
   the SDK itself, never from the server.
 
 Tests: `tests/test_plugin_sdk.py` (the test is the server, over a real child).
@@ -735,11 +732,11 @@ along with the rest of `meshloom_plugin/` by the Dockerfile and the packages. A 
 version and replaces `<data>/plugins/<id>/` for another (the old tree is moved aside
 until the swap succeeds, so a failure keeps it; if putting it back fails too, it stays in
 `_staging/previous-<hex>`). At start, before the bundled update, `installer.sweep_staging()`
-(MSHL-347) clears `<data>/plugins/_staging/`: it never follows a symlink (a symlinked
+clears `<data>/plugins/_staging/`: it never follows a symlink (a symlinked
 `_staging` is left alone, a symlinked entry is unlinked), deletes the leftovers of a crashed
 install, and deletes a `previous-*` tree only when its manifest names a valid plugin id
 whose tree is in place; otherwise it keeps it and logs a warning. `app/plugins/bundled_update.py`
-(MSHL-337) re-installs the instances after a Meshloom upgrade: `lifecycle.start()` calls
+re-installs the instances after a Meshloom upgrade: `lifecycle.start()` calls
 `update_bundled()` before `load_from_db()`, so no child runs during the swap. For each
 `kind = bundled` row whose packaged version is newer (PEP 440) it installs the code once
 per plugin (`swap_bundled`, old tree kept aside), then rewrites `version`, `manifest` and
@@ -799,7 +796,7 @@ two-host simulation.
   below them, and the two-host simulation in the tests shows two auto-responders
   answering each other stop within a few messages.
 
-## Installing (`app/plugins/installer.py`, MSHL-195)
+## Installing (`app/plugins/installer.py`)
 
 One pipeline for every installed kind: `prepare_install(source, plugins_root, plugin_id=)`
 then `PreparedInstall.commit()` (or `discard()`).
@@ -811,15 +808,15 @@ then `PreparedInstall.commit()` (or `discard()`).
   archive_url, expected_sha256, allowed_hosts, expected_size?, repository?)` downloads.
   `custom` and `store` sources come from resolvers, `register_resolver(kind,
   resolver(plugin_id, version, repository))`. `custom` is registered at startup by
-  `app/plugins/custom_repos.py` (MSHL-196, see "Custom repositories"); `store` has none
-  yet (the index Store, M3), so `POST /install` with it answers 404
+  `app/plugins/custom_repos.py` (see "Custom repositories"); `store` has none
+  yet (the index Store), so `POST /install` with it answers 404
   `plugin_source_unavailable`.
 - **Download gate.** A remote source is fetched only when `downloads_allowed()` is true:
   `set_download_gate(async callable)`, fail closed (no gate, or a gate that raises, means
   409 `store_offline`, and no request leaves). `app/main.py` wires
-  `set_download_gate(store_egress_allowed)` at startup (MSHL-366), so the gate is the
-  Store switch (`store_online`, MSHL-194).
-- **Download.** Through `store_fetch` (`app/plugins/store_egress.py`, MSHL-366), which
+  `set_download_gate(store_egress_allowed)` at startup, so the gate is the
+  Store switch (`store_online`).
+- **Download.** Through `store_fetch` (`app/plugins/store_egress.py`), which
   checks the switch again (409 `store_offline`) and cancels the download when the Store
   is turned off mid-way (also 409 `store_offline`), then `follow_checked_redirects`
   (`app/net/egress_guard.py`): https only, no user info in the URL (`egress_userinfo`),
@@ -855,7 +852,7 @@ then `PreparedInstall.commit()` (or `discard()`).
   follows a symlink); a row restored without its code (`attention.type = reinstall`) does
   not count.
 - **Reinstall.** `POST /plugins/{id}/reinstall` brings back the code of a non-local
-  instance restored from a backup without it (`attention.type = reinstall`, T12): same
+  instance restored from a backup without it (`attention.type = reinstall`): same
   source kind and repository, at the version the source serves, so a bundled plugin at
   the shipped version and a custom one at the repository's latest release, which can be
   newer or older than the restored version (`resolve_custom` serves nothing else, and a
@@ -882,7 +879,7 @@ then `PreparedInstall.commit()` (or `discard()`).
 
 ## Legacy bots (`meshloom_plugin.compat`)
 
-The Python bot of 4.18.x no longer exists as a fanout type or a runtime: MSHL-192 removed
+The Python bot of 4.18.x no longer exists as a fanout type or a runtime: 5.0 removed
 `app/fanout/bot.py`, `app/fanout/bot_exec.py` and every bot branch of the fanout router and
 manager, so no user code is `exec`'d inside the server process any more. What remains is
 the shim and the conversion.
@@ -958,7 +955,7 @@ ones.
   says `plugins_disabled_source: "env"`. The API refuses install, change and
   start (403 `plugins_disabled`) and allows reads, `DELETE` and the global pause;
   a backup restored under the lock brings its instances back disabled, and they
-  stay inert since enabling them is refused (MSHL-339). It is not an alias of
+  stay inert since enabling them is refused. It is not an alias of
   the old bot lock, retired: its setting is gone, a startup warning
   names `MESHCORE_DISABLE_PLUGINS` when it is still set (`app/services/legacy_env_settings.py`),
   and migration 122 reads it once.
@@ -967,7 +964,7 @@ ones.
   never appears).
 - **Platform.** No `resource` module (Windows): the system is off,
   `plugins_disabled_source: "platform"`.
-- **Global pause.** `app/plugins/pause.py` (MSHL-216, migration 120:
+- **Global pause.** `app/plugins/pause.py` (migration 120:
   `app_settings.plugins_paused`, `plugins_paused_at`, `plugins_paused_by`),
   loaded at boot before `start()`, sets `plugin_manager.paused`. `pause_all()`
   stops every running instance cleanly and keeps the `enabled` flags; while
@@ -980,7 +977,7 @@ ones.
   `plugins_paused_since` only when no other gate applies: the host lock, the
   platform and the isolation failure take precedence. `start()` checks the pause
   again right before it registers and launches the child, with no await in
-  between (MSHL-341): a start or enable in flight when the pause lands never
+  between: a start or enable in flight when the pause lands never
   launches, since `pause_all()` only stops registered instances. If the stored
   state cannot be read at boot, the pause fails closed: plugins are held
   as paused (`since` and `by` unknown), the log has the error and health adds
@@ -1103,7 +1100,7 @@ that is a short identifier; it is scrubbed of the instance's secret values, then
 The UI translates a `last_error` only when it is one of the bare host codes in
 `HOST_LAST_ERROR_CODES` (`frontend/src/components/settings/extensions/pluginsShared.ts`,
 today `plugin_code_mismatch`); any other value, snake_case or not, is shown as written,
-so text from a plugin can never pass for a host message (MSHL-348).
+so text from a plugin can never pass for a host message.
 
 ### Statuses
 
@@ -1122,7 +1119,7 @@ with live values for the running ones. Health carries `plugins_isolation`,
 `plugins_isolation_reason` (at `none` only: `bwrap_missing`, `bwrap_refused`,
 `not_linux`), `plugins_disabled`, `plugins_disabled_source`, `plugins_paused_since`,
 `plugins_pause_unreadable`, `plugins_purge_blocked` (under `setuid`: temp dirs a uid
-purge could not list, or the lease file of another install holding the uid, MSHL-357;
+purge could not list, or the lease file of another install holding the uid;
 the uid kept; empty below admin) and `plugin_statuses`; an
 anonymous caller gets none of them.
 
@@ -1192,7 +1189,7 @@ activation step.
 
 ### Custom repositories
 
-`app/plugins/custom_repos.py` (MSHL-196, Store T22), storage in
+`app/plugins/custom_repos.py`, storage in
 `app/repository/store_repositories.py`, table `store_repositories` (migration 126,
 `docs/dev/database.md`). Like HACS custom repositories: the admin takes responsibility for
 an unsigned source.
@@ -1248,7 +1245,7 @@ Routes (`app/routers/store.py`, all admin; errors `{code, message, params}`):
 
 ### Updates
 
-`app/plugins/updates.py` (MSHL-197). Only `custom` instances are updatable for now
+`app/plugins/updates.py`. Only `custom` instances are updatable for now
 (`store` waits for the index Store); `bundled` ones follow Meshloom ("Bundled plugins"),
 `local` ones are edited. The target is the release the repository's Store refresh cached
 (`store_repositories`), so listing makes no request.
@@ -1311,7 +1308,7 @@ Routes (`app/routers/store.py`, all admin; errors `{code, message, params}`):
 | `GET /store/updates?lang=` | admin. `[{plugin_id, kind, repository, from_version, to_version, name, changelog, permissions, config_schema, instances: [{instance_id, label, version, auto_update, hold, auto_hold, permissions, missing_fields, dropped_fields}]}]`. `hold` is what a manual update would hold; `auto_hold` (`consent_required`, `config_required`, `config_dropped` or null) is why an auto-update waits. No egress. |
 | `POST /plugins/{id}/update` | admin. `{version?, granted_permissions?, config?}`; answers the named instance. 409 `plugin_not_updatable` (not `custom`), 409 `plugin_repository_conflict` (its instances do not share one repository), 409 `plugin_reinstall_required`, 409 `plugin_up_to_date`, 409 `store_offline`, 409 `incompatible`, 400 `consent_required`, 400 `config_invalid`, 400 `archive_mismatch`, 500 `update_failed`, plus the install download errors. Audited `plugin.updated`. |
 
-Audit (MSHL-215, `app/auth/audit.py`, `docs/dev/auth.md`): every successful or failed admin write
+Audit (`app/auth/audit.py`, `docs/dev/auth.md`): every successful or failed admin write
 records the actor, the target `plugin:<instance_id>` and `{plugin_id, kind, fields?}`, where
 `fields` lists the names of the changed fields only: never a config value, a secret or the source.
 `POST /install` and `POST /{id}/reinstall` (`details.reinstall`) are `plugin.installed`, `POST /plugins` `plugin.created`, `PATCH` `plugin.enabled`,
@@ -1326,9 +1323,9 @@ non-admin refused by the permission gate writes no row and changes nothing.
 | `GET /plugins/pause` | member | `{paused, since, by}`: the global pause, since when (Unix time) and the user name of who set it. |
 | `PUT /plugins/pause` | admin | `{paused}`, idempotent: pauses or resumes every instance (see "Gates", global pause) and broadcasts `health`. A change of state is audited `plugins.paused` or `plugins.resumed` with the actor only (no target, no details); a repeat writes nothing. Allowed under the host lock. |
 | `GET /plugins/bundled` | member | The valid packages of `meshloom_plugin/official/*` (`app/plugins/installer.py`, `BUNDLED_ROOT`): manifest texts, declared permissions, `privacy` declaration (shown on the consent screen), config schema, instance count: `meshloom.echo` and `meshloom.auto-responder` ("Bundled plugins"). |
-| `POST /plugins/install` | admin | `{kind: "bundled"\|"custom"\|"store", plugin_id, version?, repository?, label?, granted_permissions, config?}` (see "Installing"). 404 `plugin_not_bundled` (or a `version` other than the packaged one), 404 `plugin_source_unavailable` (no source for that kind); 409 `plugin_kind_conflict` (the plugin is installed from another kind); 400 `consent_required` (`params.missing`: the declared permissions the grant does not cover in full), checked against the source's entry before any download; 409 `store_offline`, 409 `download_blocked`, 502 `download_failed`, 400 `archive_too_large`, 400 `archive_mismatch` (`params.fields`), 409 `incompatible` (`custom`/`store`), 409 `plugin_version_conflict`/`plugin_code_missing`/`plugin_repository_conflict` (second instance; the last one when a `custom` request names a repository other than the installed one, `params.repository`); 400 `package_invalid` (the package fails validation), or 400 `lan_host_supervisor` when a `lan_hosts` entry is on the Home Assistant supervisor network (add-on only; MSHL-355); 400 `config_invalid` (`params.issues`: code and field); a required field missing creates the instance **disabled**, `status: needs_attention`, `attention: {type: "config_required", fields}`, no process. Otherwise it is enabled and started; 409 `instance_cap_reached` deletes it again. The code is copied (validated like an archive) to `<data>/plugins/<plugin_id>/` once per version, shared by the instances; a second `custom`/`store` instance reuses it without a download. A refused install leaves no row and no file. |
+| `POST /plugins/install` | admin | `{kind: "bundled"\|"custom"\|"store", plugin_id, version?, repository?, label?, granted_permissions, config?}` (see "Installing"). 404 `plugin_not_bundled` (or a `version` other than the packaged one), 404 `plugin_source_unavailable` (no source for that kind); 409 `plugin_kind_conflict` (the plugin is installed from another kind); 400 `consent_required` (`params.missing`: the declared permissions the grant does not cover in full), checked against the source's entry before any download; 409 `store_offline`, 409 `download_blocked`, 502 `download_failed`, 400 `archive_too_large`, 400 `archive_mismatch` (`params.fields`), 409 `incompatible` (`custom`/`store`), 409 `plugin_version_conflict`/`plugin_code_missing`/`plugin_repository_conflict` (second instance; the last one when a `custom` request names a repository other than the installed one, `params.repository`); 400 `package_invalid` (the package fails validation), or 400 `lan_host_supervisor` when a `lan_hosts` entry is on the Home Assistant supervisor network (add-on only); 400 `config_invalid` (`params.issues`: code and field); a required field missing creates the instance **disabled**, `status: needs_attention`, `attention: {type: "config_required", fields}`, no process. Otherwise it is enabled and started; 409 `instance_cap_reached` deletes it again. The code is copied (validated like an archive) to `<data>/plugins/<plugin_id>/` once per version, shared by the instances; a second `custom`/`store` instance reuses it without a download. A refused install leaves no row and no file. |
 | `POST /plugins/{id}/reinstall` | admin | A non-local instance restored without its code (`attention.type = reinstall`): fetches and installs the code of its kind and repository, or reuses the code of another instance (see "Installing", Reinstall); answers the instance with `attention.type = restored`. 409 `plugin_not_reinstallable` otherwise; the install errors above. Audited `plugin.installed` with `details.reinstall`, `from_version`, `to_version`, `repository` and `config_dropped`. |
-| `POST /plugins` | admin | A local plugin: `{label, hooks?, permissions?, template: "echo"\|"blank"}`; the manifest is built and validated (`origin=local`, id `local.<slug>-<hex>`), the permissions are declared and granted together, created disabled. 400 `manifest_invalid`, or 400 `lan_host_supervisor` when a `lan_hosts` entry is on the Home Assistant supervisor network (add-on only; MSHL-354). |
+| `POST /plugins` | admin | A local plugin: `{label, hooks?, permissions?, template: "echo"\|"blank"}`; the manifest is built and validated (`origin=local`, id `local.<slug>-<hex>`), the permissions are declared and granted together, created disabled. 400 `manifest_invalid`, or 400 `lan_host_supervisor` when a `lan_hosts` entry is on the Home Assistant supervisor network (add-on only). |
 | `PATCH /plugins/{id}` | admin | `enabled` starts or stops the process (409 `config_required`, 409 `instance_cap_reached`: `enabled` is put back to false); a change of `config`, `scope`, `granted_permissions`, `quotas` or `label` restarts a running instance. `config` **replaces** the plain fields and merges the secrets (omitted, null or `********` keep, `""` clears; 400 `secret_required` for a mask with no stored value), validated against the stored schema (400 `config_invalid`; unknown fields refused; `language` is always allowed). `granted_permissions` must be a subset of the manifest (400 `permission_exceeds_manifest`); `quotas` only `messages.send.per_hour|per_day`, 1 to the caps 60 and 500 (400 `quota_invalid`); `scope` is `{messages: all\|none\|{channels, contacts}}` (400 `scope_invalid`). Completing a `config_required` config clears the attention. The required fields are re-checked from the stored config on every enable and restart (409 `config_required`); clearing one on a stopped instance sets `needs_attention`/`config_required`. A `revoked` or `incompatible` instance never starts (409 `plugin_revoked`/`plugin_incompatible`); `needs_attention` for another reason (`review_permissions`, `consent_required`...) is 409 `attention_required` until the request resends `granted_permissions` (the acknowledgement). For a `local` plugin `granted_permissions` rewrites the manifest's `permissions` and `hooks` its `hooks` (both revalidated, 400 `manifest_invalid`; `hooks` on another kind is 409 `not_local`), and the instance restarts when enabled. |
 | `PUT /plugins/{id}/source` | admin | Local plugins only (409 `not_local`); 400 `source_too_large` (1 MiB), `source_syntax_error` (`params.line`); restarts when enabled. Answers the instance, the `scan_source` reasons (a review aid) and `http_hosts`, the `https://` hosts found in the code (the UI offers them as the `http` permission to accept), plus `lan_hosts` (`{host, line, service_port}`, at most 10) and `lan_hosts_truncated`, the local-network devices found in the code that the editor suggests one by one ("Attention scan"). Nothing is resolved or sent. |
 | `POST /plugins/{id}/restart` | admin | New supervisor, failure count at zero (clears `crash_loop`). 409 when disabled or awaiting config, 409 `plugins_paused` while the global pause holds. |
@@ -1338,7 +1335,7 @@ non-admin refused by the permission gate writes no row and changes nothing.
 | `GET /plugins/{id}/diagnostic` | admin | Plugin id and version, kind, Meshloom and Python versions, isolation level, status, last error, restarts, effective permission names, the last 50 log lines. No config value. |
 | `DELETE /plugins/{id}?keep_data=` | admin | Stops the process, deletes the row, the KV and the secrets (both kept with `keep_data`, under the old instance id, and taken back by the next install of the same plugin from the same source, or deleted after 90 days: "Data model"), a local plugin's directory, and the shared code of a `bundled`/`custom`/`store` plugin when no other instance uses it; 204. |
 
-There is no "disable until restart" route (the bots' own route was removed in MSHL-192); the global pause (`/plugins/pause`) replaces it. Typed codes are shown by the UI as `errors.<code>` (texts: Store T11a).
+There is no "disable until restart" route (the bots' own route was removed in 5.0); the global pause (`/plugins/pause`) replaces it. Typed codes are shown by the UI as `errors.<code>` (texts in the frontend locales).
 
 Every change of status the API makes is announced as `plugin_status` (admin-only,
 `PluginManager.announce`); the payload is the supervisor's snapshot plus `attention`.
@@ -1449,10 +1446,10 @@ else: a refusal has no side effect, uses no quota and touches no network.
   `lan_hosts` name every resolved address must be in a LAN range (DNS-rebinding
   safe: a name that resolves to loopback, link-local, metadata, a mapped
   form or a public address is refused, and so is any address of the Meshloom host
-  itself, `egress_self_address`, MSHL-330, and in the Home Assistant add-on any
-  address of the supervisor network, `egress_supervisor_address`, MSHL-350)
+  itself, `egress_self_address`, and in the Home Assistant add-on any
+  address of the supervisor network, `egress_supervisor_address`)
   (`host_not_allowed`); `verify_tls: false`
-  skips the certificate check (self-signed LAN device, MSHL-331) on the hops that
+  skips the certificate check (self-signed LAN device) on the hops that
   reach a `lan_hosts` device only, so a redirect to a public host is verified; at most 3 redirects, each hop re-validated
   against both lists (`host_not_allowed`, or `https_required` for a hop to `http:`
   outside `lan_hosts`), credentials
@@ -1473,7 +1470,7 @@ else: a refusal has no side effect, uses no quota and touches no network.
   without user info, query or fragment (`sdk.safe_url`) and the status or the
   refusal code. `store_online` (the Store's switch) does not gate it: installed
   plugins keep working when the Store is off. Tests: `tests/test_plugin_http.py`.
-- **`notifications.send`** (`capabilities/notifications.py`, MSHL-213): the plugin
+- **`notifications.send`** (`capabilities/notifications.py`): the plugin
   notifies through the host's notification service, never with a URL or a destination of
   its own. Checks in order: the params (`invalid_params`, `params.fields`; extra keys
   refused, a title empty once cleaned refused), then the quota (`quota_exceeded`,
@@ -1568,7 +1565,7 @@ counted only for a send that went out. A refusal is `quota_exceeded` with `param
   contact_per_hour=...)` lowers a limit (`None` restores the default); a value above the
   default (which is below the cap) or below 1 raises `ValueError`, and a stored value above
   the default reads as the default. The cooldown and the quiet window are not tunable. The
-  Settings UI (T11a) calls `set_limits`; no route exists yet.
+  Settings UI calls `set_limits`; no route exists yet.
 - **Visibility**: a refusal is logged at WARNING (once a minute per instance and scope) and
   counted in memory; `send_guard.hits(instance_id)` returns `{total, by_scope, last}` for
   the plugin status. The user-facing wording is the i18n slice `ap`

@@ -225,7 +225,7 @@ def test_host_extraction_is_bounded_and_fast():
     assert report.to_json()["truncated"] is True
 
 
-# --- LAN device suggestions (MSHL-342) --------------------------------------------
+# --- LAN device suggestions --------------------------------------------
 
 
 def _lan(report) -> list[tuple[str, int, bool]]:

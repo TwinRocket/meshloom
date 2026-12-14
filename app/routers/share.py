@@ -28,7 +28,7 @@ ever logged, returned or sent.
 
 A creation (``POST /links``, ``POST /files``) runs inside ``share.share_account``
 with the signed-in user's id: its token carries ``acct``, the pseudonymous id of
-that account (MSHL-445), never its name.
+that account, never its name.
 
 ``POST /{id}/report`` forwards a report (``reason``, optional ``details``) to the
 service, signed with the instance key (``share.report_object``).
@@ -37,7 +37,7 @@ service, signed with the instance key (``share.report_object``).
 of them (both ``send``, member+; the delete also evicts the local cache entry).
 ``POST /cache/clear`` (admin) empties the local object cache.
 
-Roles (MSHL-248, ``docs/dev/auth.md``, "Permissions"): every write is ``send``
+Roles (``docs/dev/auth.md``, "Permissions"): every write is ``send``
 (member and admin) except the cache clear (``admin``); ``status``, ``{id}`` and
 ``{id}/meta`` are ``read`` (every role, kiosk included), and a kiosk never reads
 an object through a direct message (403 ``share_role_forbidden``). The share
@@ -111,7 +111,7 @@ _PRIVATE_SUFFIXES = (".localhost", ".local", ".lan", ".internal", ".home.arpa")
 
 
 def _account_id(request: Request) -> int | None:
-    """The local account behind a creation, for the ``acct`` claim (MSHL-445)."""
+    """The local account behind a creation, for the ``acct`` claim."""
     principal = get_principal(request)
     return principal.user_id if principal is not None else None
 
@@ -220,7 +220,7 @@ async def upload_share_file(request: Request) -> ShareFileResponse:
     conversation_type = headers.get("x-share-conversation-type", "").strip()
     conversation = headers.get("x-share-conversation-id", "").strip()
     if "x-share-conversation-key" in headers:
-        # Retired (MSHL-378): a client must not send key material back.
+        # Retired: a client must not send key material back.
         raise ShareError("share_invalid_request")
     if mode == "encrypted" and (
         conversation_type not in share_secrets.CONVERSATION_TYPES or not conversation

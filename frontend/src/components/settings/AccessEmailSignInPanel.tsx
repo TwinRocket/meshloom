@@ -12,7 +12,7 @@ import { SettingsGroup, SettingsGroupHeader } from './settingsPrimitives';
 const NONE = '';
 
 /**
- * Settings → Connection → E-mail sign-in (administrator only, MSHL-426): which
+ * Settings → Connection → E-mail sign-in (administrator only): which
  * notification e-mail channel sends the sign-in mails (the e-mail code after a password
  * and the sign-in links). Its SMTP settings are the channel's, edited in Notifications;
  * nothing is copied. Without a channel both features are refused. Each account opts in

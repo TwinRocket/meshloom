@@ -1,4 +1,4 @@
-"""Custom Store repositories (MSHL-196, Store T22): ``app/plugins/custom_repos.py`` and
+"""Custom Store repositories: ``app/plugins/custom_repos.py`` and
 ``/api/store/repositories``.
 
 GitHub is mocked through the real egress guard (``Net`` from
@@ -441,7 +441,7 @@ async def test_install_from_a_repository(api, manager, net, online, tmp_path, mo
 async def test_reinstall_takes_the_latest_release_when_a_newer_one_exists(
     api, manager, net, online, tmp_path, monkeypatch
 ):
-    """MSHL-469: a repository only serves its latest release, so an instance restored at an
+    """A repository only serves its latest release, so an instance restored at an
     older version still comes back, through the real resolver, its grants kept for the review."""
     set_version(monkeypatch, "5.0.0")
     data = build_archive(tmp_path, version="1.1.0")
@@ -566,7 +566,7 @@ async def test_install_pinned_to_a_stale_version_is_refused(
 
 
 async def test_readme_and_config_schema_are_served_from_the_cache(api, net, online, tmp_path):
-    """MSHL-198: the Store page reads the README and the install form from the cached
+    """The Store page reads the README and the install form from the cached
     release; no request is made. The README is untrusted text, returned as is."""
     hostile = "# Echo\n<script>alert(1)</script>\n[x](javascript:alert(1))\n"
     schema = {"type": "object", "properties": {"token": {"type": "string"}}, "required": ["token"]}
@@ -602,7 +602,7 @@ async def test_readme_and_config_schema_are_served_from_the_cache(api, net, onli
 async def test_refresh_route_reads_the_listings_once_per_gap(
     api, net, online, tmp_path, monkeypatch
 ):
-    """MSHL-198: the Refresh button reads the listed repositories again (no installed
+    """The Refresh button reads the listed repositories again (no installed
     instance needed, so a new repository can be browsed), at most once per gap."""
     now = [1_000_000.0]
     monkeypatch.setattr(store_egress._state, "clock", lambda: now[0])

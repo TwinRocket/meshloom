@@ -246,5 +246,5 @@ def setup_logging() -> None:
     # dictConfig may have lowered the root level; the BLE libraries stay at INFO.
     clamp_quiet_third_party_loggers()
     # Warnings and uncaught exceptions would reach standard error raw, outside
-    # the redacting formatter (MSHL-435).
+    # the redacting formatter.
     install_uncaught_handlers()

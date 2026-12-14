@@ -1,8 +1,8 @@
-"""Declared LAN hosts in the egress guard (`lan_hosts`, MSHL-282).
+"""Declared LAN hosts in the egress guard (`lan_hosts`).
 
 A declared device may be reached over plain HTTP, but only if every address its
 name resolves to is a plain LAN address (10/8, 172.16/12, 192.168/16, 100.64/10,
-fc00::/7) that is not the Meshloom host itself (MSHL-330): a name re-pointed at the
+fc00::/7) that is not the Meshloom host itself: a name re-pointed at the
 Meshloom machine, a link-local or metadata address, a transition form or the
 Internet is refused (DNS rebinding).
 """
@@ -37,7 +37,7 @@ LAN_ADDRESSES = [
     "192.168.255.254",
     "fc00::1",
     "fd12:3456::1",
-    # 100.64.0.0/10: a VPN such as Tailscale numbers the user's devices there (MSHL-331).
+    # 100.64.0.0/10: a VPN such as Tailscale numbers the user's devices there.
     "100.64.0.1",
     "100.127.255.254",
     "fd7a:115c:a1e0::1",  # Tailscale's IPv6 range
@@ -184,7 +184,7 @@ def test_the_new_code_has_a_message():
     assert "egress_self_address" in EGRESS_MESSAGES
 
 
-# --- the Meshloom host itself (MSHL-330) ---------------------------------------------
+# --- the Meshloom host itself ---------------------------------------------
 
 
 @pytest.mark.parametrize("answers", [["192.168.1.10"], ["192.168.1.30", "192.168.1.10"]])
@@ -262,7 +262,7 @@ def test_a_failing_bind_probe_refuses(monkeypatch):
     assert egress_guard._binds_locally(ipaddress.ip_address("192.168.1.30"))
 
 
-# --- the Home Assistant supervisor network (MSHL-350) ----------------------------------
+# --- the Home Assistant supervisor network ----------------------------------
 
 SUPERVISOR_NET = ["172.30.32.2", "172.30.32.1", "172.30.33.254", "fd0c:ac1e:2100::2"]
 

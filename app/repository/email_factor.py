@@ -1,4 +1,4 @@
-"""E-mail sign-in: the SMTP profile it uses and each account's opt-in (migration 141, MSHL-426).
+"""E-mail sign-in: the SMTP profile it uses and each account's opt-in (migration 141).
 
 Rules in ``app/auth/email_factor.py`` and ``docs/dev/auth.md``, "E-mail code and
 sign-in links".

@@ -6,7 +6,7 @@ import { Button } from '../../ui/button';
 import { channelAttention } from './notificationsShared';
 
 /**
- * The channels that need a look (MSHL-130): failing, auto-paused, or with a stored secret
+ * The channels that need a look: failing, auto-paused, or with a stored secret
  * the key cannot open. Each row offers a test send and, unless the secret is the issue, Resume
  * (clears the pause and the failure count).
  */

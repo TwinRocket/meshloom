@@ -1,4 +1,4 @@
-"""Passkeys (WebAuthn) on py_webauthn (Access T52).
+"""Passkeys (WebAuthn) on py_webauthn.
 
 Rules (``docs/dev/auth.md``, "Passkeys"):
 

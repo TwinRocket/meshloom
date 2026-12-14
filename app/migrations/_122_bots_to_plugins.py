@@ -1,4 +1,4 @@
-"""Migration 122: legacy bots become local plugins (MSHL-192, the 5.0.0 switch).
+"""Migration 122: legacy bots become local plugins (the 5.0.0 switch).
 
 Each ``fanout_configs`` row of type ``bot`` becomes a ``plugins`` row (kind ``local``,
 ``plugin_id`` ``local.<uuid4>``, the bot's code as ``source``, its name as label, its

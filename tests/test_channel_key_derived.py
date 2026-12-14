@@ -1,4 +1,4 @@
-"""``Channel.key_derived`` (MSHL-246, MSHL-385): the key is derivable from the name.
+"""``Channel.key_derived``: the key is derivable from the name.
 
 A hashtag channel renamed locally without its ``#`` keeps a key anyone can derive.
 """

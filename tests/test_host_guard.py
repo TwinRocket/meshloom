@@ -247,7 +247,7 @@ def test_trusted_network_stays_strict_in_both_modes(mode):
     assert trusted_network.rule_blocker(scope, {"host": "192.168.1.10"}, "lan", **kwargs) is None
 
 
-# ---------------------------------------------------------------- MSHL-65
+# ---------------------------------------------------------------- Public URLs
 
 
 @pytest.mark.parametrize(

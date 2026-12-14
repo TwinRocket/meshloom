@@ -1,7 +1,7 @@
 """The bundled airport list and the offline nearest-airport rule.
 
 ``nearest_airport_iata`` mirrors Community's ``nearest_airport``
-(meshloom-community docs/contracts/identity.md, § IATA suggestion): no heliport,
+(the Community API contract, identity.md, § IATA suggestion): no heliport,
 no seaplane base, no metropolitan area code, no placeholder (XXX, LOC, AAA);
 every other type is kept; the nearest by haversine, equal distances to the
 smaller code.

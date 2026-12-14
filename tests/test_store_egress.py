@@ -1,4 +1,4 @@
-"""Store egress (MSHL-194): on by default, and nothing leaves while ``store_online`` is off.
+"""Store egress: on by default, and nothing leaves while ``store_online`` is off.
 
 A DNS table and an ``httpx.AsyncClient`` recorder (``tests/share_fakes.py``) see every
 lookup and request. With ``store_online`` false, Community on or off,
@@ -217,7 +217,7 @@ class TestOffNothingLeaves:
     async def test_plugin_install_and_reinstall_make_no_request(
         self, test_db, dns, recorder, community
     ):
-        """MSHL-366 review: installing (custom, store) or reinstalling a remote plugin
+        """Installing (custom, store) or reinstalling a remote plugin
         while the Store is off resolves nothing and downloads nothing."""
         from app.net.egress_guard import HostAllowlist
         from app.plugins import installer
@@ -425,7 +425,7 @@ class TestRefreshLoop:
 
 
 class TestReviewFollowUps:
-    """MSHL-366: user info refused, refresh spacing, restore hook, narrowing only."""
+    """User info refused, refresh spacing, restore hook, narrowing only."""
 
     async def test_a_url_with_user_info_is_refused_before_any_lookup(self, test_db, dns, recorder):
         await AppSettingsRepository.update(store_online=True)
@@ -493,7 +493,7 @@ class TestReviewFollowUps:
         assert calls == [1, 1]
 
     async def test_off_then_on_within_the_gap_waits_only_the_rest_of_it(self, test_db, monkeypatch):
-        """Review of MSHL-366: a tick skipped by the minimum gap must not push the next
+        """A tick skipped by the minimum gap must not push the next
         refresh 6 h away."""
         await _online_instance()
         now = [1_000_000.0]
@@ -527,7 +527,7 @@ class TestReviewFollowUps:
                 break
             await real_sleep(0.01)
         assert calls == [1]
-        # The loop then waits for the first hourly evaluation (MSHL-393).
+        # The loop then waits for the first hourly evaluation.
         assert delays == [store_egress.EVALUATE_INTERVAL_S]
 
         await AppSettingsRepository.update(store_online=False)

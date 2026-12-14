@@ -6,15 +6,15 @@ TwinRocket account, no portal, no pairing (owner decisions of 2026-10-27). The i
 registers an Ed25519 key, gets a slug, and decides alone who may get past the relay's
 edge lock, by signing **device passes**.
 
-Contracts (the source of truth, with their vectors): `meshloom-community`
-`docs/contracts/remote-registration.md` (registry, instance JWT) and
-`docs/contracts/remote-relay.md` (frames, HELLO, CONTROL ops, edge lock, passes). The
+Contracts (the source of truth, with their vectors): the Community API contract, its
+Remote registration part (registry, instance JWT) and its Remote relay part (frames,
+HELLO, CONTROL ops, edge lock, passes). The
 vectors are copied byte for byte in `tests/fixtures/remote_frames_vectors.json`, pinned
 by sha256 in `tests/test_remote_identity.py`; refresh the copy in a `CONTRACTS:` commit.
 
 This page covers identity, registration, passes, enrolment, access requests, revocation
-and the control API (MSHL-79), then the relay client: the outbound socket, HELLO and the
-in-process dispatch of relayed requests (MSHL-87), and the settings UI (MSHL-82) built on
+and the control API, then the relay client: the outbound socket, HELLO and the
+in-process dispatch of relayed requests, and the settings UI built on
 both.
 
 ## Code map
@@ -51,7 +51,7 @@ capped at 16 KiB. `tests/test_remote_off_no_egress.py` sweeps it.
 The relay socket follows the same rule: `remote_relay` connects only while Remote is on
 **and** registered, to `wss://<RELAY_HOST>/v1/connect` and nowhere else (never a host read from storage: the
 registered `relay_url` is informative), without any system proxy.
-Remote needs Community on (MSHL-445: every feature backed by TwinRocket infrastructure
+Remote needs Community on (every feature backed by TwinRocket infrastructure
 does). `remote.community_on()` reads the stored opt-in (`meshloom_community.community_enabled()`,
 waiting for a position counts as on). While Community is off, `enable()` and every
 `_registry()` call answer 409 `remote_community_off` with no connection and nothing
@@ -68,28 +68,28 @@ Community off and Remote on nothing does either (`tests/test_community_off_no_eg
 
 ## Attestation
 
-Since MSHL-445 the relay registers a key only with a Community attestation of it
-(`remote-registration.md` § *Attestation*). `_register_locked` (enable, `register` after a
+The relay registers a key only with a Community attestation of it
+(Remote registration contract, *Attestation*). `_register_locked` (enable, `register` after a
 close `4003`, rotate) asks `community_attestation.attestation_for("remote")` and sends it as
 `X-Meshloom-Attestation` on `POST /v1/instances`; no other registry route and not the relay
 socket carry it. Without the radio key (`community-client.md`, "HTTP") the refusal reads as
 `unavailable`.
 
 - No attestation (Community refused, a hold, unreachable): the registration is sent
-  without the header. The relay lets a key registered before 2026-11-10 register without
-  one until 2027-01-31 (grace), so an instance already registered keeps registering while
-  Community cannot vouch for it. If the relay asks for one anyway (403 `attestation_*`),
+  without the header: registration may then be refused, or accepted (for example for an
+  instance already registered) while Community cannot vouch for it. If the relay asks for one
+  (403 `attestation_*`),
   the Community reason is the error: `remote_radio_not_heard`, `remote_community_opted_out`,
   `remote_community_banned`, `remote_attestation_unavailable`.
 - Refused attestation (403 `attestation_missing`, `attestation_invalid`, `attestation_expired`):
   `renew_after_rejection` once, the registration once more. Refused again, an instance already
   registered (a slug) tries one last time without the header (the relay verifies any header
-  it gets, even from a grace key); else `remote_attestation_unavailable`. Three requests at
+  it gets); else `remote_attestation_unavailable`. Three requests at
   most, never a loop.
 - The error code goes to `last_error`; the settings show the translated sentence of a
   `remote_*` code (`errors.<code>`) instead of the raw code.
-- `503 registration_paused` (the relay has no trusted attestation key yet, or its kill
-  switch) stays `remote_registry_error` with `registry_code` `registration_paused`.
+- `503 registration_paused` (the relay takes no registration for now: retry later) stays
+  `remote_registry_error` with `registry_code` `registration_paused`.
 
 ## State changes
 
@@ -108,13 +108,13 @@ and `community_enabled` (the Community opt-in Remote needs).
 
 ## Device passes
 
-Format and rules: `remote-relay.md`, "Passes". The instance signs:
+Format and rules: the Remote relay contract, "Passes". The instance signs:
 
 | Kind | Lifetime | Issued by |
 |---|---|---|
 | `enroll` | 15 min | `POST /api/remote/enroll` (QR code) |
 | `browser` | 90 days, renewed while used | a QR enrolment or an approved access request (the relay sets `__Host-mlgate`), then a renewal |
-| `client` | 365 days | `POST /api/remote/devices/client` (the `X-Meshloom-Pass` header of a script or meshenger), shown once |
+| `client` | 365 days | `POST /api/remote/devices/client` (the `X-Meshloom-Pass` header of a script or a phone app), shown once |
 
 `iss` is the slug, `sub` the device id (22 base64url characters), `uid` the Meshloom user
 id the device belongs to, `gen` the current generation. Every device is a row of
@@ -221,7 +221,7 @@ What `remote.py` offers the relay client (`remote_relay.py`, below):
 - `register(actor)` after a `4003`; `add_change_listener(callback)` to connect or
   disconnect when Remote is enabled, disabled, registered, rotated, unregistered or
   reset by a restore (adding the same callback twice is a no-op).
-- Web Push also listens (`app/push/vapid.py`, MSHL-446): with no usable typed VAPID subject,
+- Web Push also listens (`app/push/vapid.py`): with no usable typed VAPID subject,
   `https://<hostname>` is the subject while Remote is on and registered; derived, never stored.
 - `verify_device_pass(token, slot)` on every relayed request.
 
@@ -332,9 +332,8 @@ off, and `not_registered` while it is on without a slug. A stopped state stays u
 Remote changes (enable, disable, register, rotate, unregister, restore) or Community is
 turned on or off, which restarts the loop.
 
-**Why the close reason.** meshloom-remote sends `4004 quota_exceeded` at connect and on a
-live socket, and `instance_paused` or `instance_frozen` otherwise (`src/hosts/relay.ts`,
-`closeFor` in `src/relay/instanceRelay.ts`). It says as much as `paused_reason` in
+**Why the close reason.** The relay sends `4004 quota_exceeded` at connect and on a
+live socket, and `instance_paused` or `instance_frozen` otherwise. It says as much as `paused_reason` in
 `GET /v1/instances/self`, so the client makes no lookup. Any other reason shows `paused`,
 never the quota.
 
@@ -350,11 +349,11 @@ ejected install comes back at once and kicks it. Known limits:
 - What is left of BUG-12: on a link where every connection lasts under 15 min, two `4005` far
   apart still stop Remote. It takes a real second install on the key to get a `4005` at all.
 
-## Alert e-mail (MSHL-467)
+## Alert e-mail
 
-The relay's alert e-mail (`remote-registration.md`, `PUT /v1/instances/self/alert-email`).
+The relay's alert e-mail (Remote registration contract, `PUT /v1/instances/self/alert-email`).
 Today it mails the quota warning at 80 % and the pause notice; the offline alert is only
-planned in the contract and not sent by meshloom-remote (`src/alertEmail.ts`), so the UI, the
+planned in the contract and not sent by the relay, so the UI, the
 relay's pages and the user docs do not promise it. All three routes are
 `admin` and answer `{state}`, `none`, `pending` or `confirmed`:
 
@@ -381,7 +380,7 @@ relay's pages and the user docs do not promise it. All three routes are
   so there is no read of it. Audit: `remote.alert_email_set`, `remote.alert_email_cleared`,
   with `details.error` on a failure.
 
-## Custom domain test (MSHL-428)
+## Custom domain test
 
 A CNAME from a user's domain to the relay fails without Cloudflare for SaaS (error 1014),
 so the supported recipe is a user-side URL redirect to `https://<slug>.meshloom.link`
@@ -428,7 +427,7 @@ Settings → Remote access (section `remote`, lazy-loaded, every account role bu
   (`docs/user/<lang>/deep/remote.md`, URL from `utils/userDocsUrl.ts`). What the relay sees (TLS
   ends at the relay, so it could read the traffic, the password at sign-in included; what the
   registration sends; a relayed request is never the local network) lives in that page and
-  the relay's terms, not in the UI (MSHL-449).
+  the relay's terms, not in the UI.
 - State badge from `state` and `link_status` (`remoteShared.ts` `remoteBadge`): every
   `LINK_STATES` value, `off`, `needs_community`, `unregistered` and `unknown` has a label
   and a help in `settings.remote.badge.*` / `badgeHelp.*`, and an action where one helps
@@ -450,11 +449,11 @@ Settings → Remote access (section `remote`, lazy-loaded, every account role bu
   (the reader types what the device shows), carries a warning against social
   engineering, and renders the user agent as plain text without control or direction
   characters (`untrustedText`).
-- Wording (MSHL-442, shared with the relay pages of meshloom-remote `src/i18n.ts`): the UI never says
+- Wording (shared with the relay's own pages): the UI never says
   "enrol" or "pass". A pass is the device's *access*; enrolment and approval both *allow a device*
   (fr *autoriser un appareil*), listed as *Allowed devices* (*Appareils autorisés*); unregister is
   *Leave Meshloom Remote* (*Quitter Meshloom Remote*); devices are any device or browser, never
-  "phone" only. Copy stays short (MSHL-447 rules): one sentence per help or dialog, details in
+  "phone" only. Copy stays short: one sentence per help or dialog, details in
   the user docs. The code keeps the technical names (`enroll`, pass).
 - Error codes: `errors.<code>` for every `REMOTE_ERRORS` and relay refusal code (slice
   `remote`). `tests/test_remote_ui_strings.py` fails when a code or a link state has no
@@ -467,7 +466,7 @@ Settings → Remote access (section `remote`, lazy-loaded, every account role bu
   next HELLO carries them. Closing the instance's own open WebSockets of a revoked
   device: the relay cancels those streams after a `gate`, and every new request checks
   the pass again.
-- A custom relay URL (MSHL-99); the remaining relay-aware hardening (MSHL-84).
+- A custom relay URL; the remaining relay-aware hardening.
 - Guest enrolment links (up to 7 days).
 
 ## Tests

@@ -1,4 +1,4 @@
-"""Store plugin updates (MSHL-197): ``app/plugins/updates.py``, ``GET /api/store/updates``
+"""Store plugin updates: ``app/plugins/updates.py``, ``GET /api/store/updates``
 and ``POST /api/plugins/{instance_id}/update``.
 
 The source is a custom repository (``Acme/Echo``) served through the real egress guard
@@ -367,7 +367,7 @@ async def test_an_update_clears_incompatible(api, net, tmp_path, monkeypatch):
     assert row["status"] != "incompatible"
 
 
-# --- hardening (MSHL-391) ----------------------------------------------------------
+# --- hardening ----------------------------------------------------------
 
 # `greeting` is no longer required and its stored string no longer validates.
 SCHEMA_INT = {
@@ -540,7 +540,7 @@ async def test_a_held_instance_reports_the_dropped_value_on_its_hold(api, net, t
 async def test_saving_the_config_clears_the_dropped_fields_of_a_hold_not_the_hold(
     api, net, tmp_path
 ):
-    """MSHL-469 follow-up: the notice says "check them and save", in both of its forms."""
+    """The notice says "check them and save", in both of its forms."""
     [only] = await _setup(api, net, tmp_path)
     await _release(net, tmp_path, schema=SCHEMA_INT, permissions=WIDER)
     assert (await api.post(f"/api/plugins/{only}/update", json={})).status_code == 200
@@ -605,7 +605,7 @@ async def test_an_update_needs_every_instance_on_one_repository(api, net, tmp_pa
     assert (await _row(other["instance_id"]))["repository"] == "other/echo"
 
 
-# --- auto-update holds and the hourly evaluation (MSHL-393) -------------------------
+# --- auto-update holds and the hourly evaluation -------------------------
 
 # Like SCHEMA_INT, and the secret's declaration changes too: a secret is never reported.
 SCHEMA_INT_SECRET = {

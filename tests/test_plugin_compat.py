@@ -2,7 +2,7 @@
 
 The call conventions and return shapes run through `legacy_bot()` with a fake host.
 The expected replies are what the 4.18.x in-process executor (`app/fanout/bot_exec.py`,
-removed in 5.0.0 by MSHL-192) answered for the same code: a converted bot must behave
+removed in 5.0.0) answered for the same code: a converted bot must behave
 as it did.
 """
 

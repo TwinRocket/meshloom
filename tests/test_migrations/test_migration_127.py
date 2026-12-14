@@ -1,4 +1,4 @@
-"""Migration 127: ``store_repositories.config_schema`` (MSHL-197)."""
+"""Migration 127: ``store_repositories.config_schema``."""
 
 import aiosqlite
 import pytest

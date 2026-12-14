@@ -1,4 +1,4 @@
-"""Bundled plugins follow meshloom: updated in place at start (MSHL-337).
+"""Bundled plugins follow meshloom: updated in place at start.
 
 `update_bundled()` runs from `lifecycle.start()` before any child starts. For each
 bundled (`kind = bundled`) instance whose packaged version is newer than the stored

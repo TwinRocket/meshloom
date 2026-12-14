@@ -1,7 +1,7 @@
 """Client of the share service (Links & Files): hosts, opt-in, errors, read protections.
 
 The share service is a Cloudflare Worker on its own domain (contract:
-``meshloom-community/docs/contracts/links-files.md``). It is a distinct opt-in
+the Community API contract, links-files.md). It is a distinct opt-in
 from Community, with its own hosts and its own switch, never an exception to
 the Community guard, and it needs Community on (below).
 
@@ -12,7 +12,7 @@ the Community guard, and it needs Community on (below).
   recorded ``share_terms_version`` is ``SHARE_TERMS_VERSION`` (re-consent when the terms change)
   and Community is on; ``share_request()`` checks it before anything else and answers 403
   ``share_disabled`` without any connection.
-- **Community required** (MSHL-445). The share service runs on TwinRocket infrastructure,
+- **Community required**. The share service runs on TwinRocket infrastructure,
   so sharing needs Community on (``meshloom_community.community_enabled()``): turning
   sharing on answers 409 ``share_community_off`` while Community is off, and turning
   Community off makes sharing effectively off (reads and writes alike, requests in flight
@@ -26,13 +26,13 @@ the Community guard, and it needs Community on (below).
 - **Auth.** A write carries ``Authorization: Bearer`` minted for that request by
   ``mint_share_jwt(binding)``; a read carries none. ``User-Agent`` is
   ``Meshloom/<version>``.
-- **Attestation** (MSHL-445). ``POST /v1/links`` and ``POST /v1/files`` also carry
+- **Attestation**. ``POST /v1/links`` and ``POST /v1/files`` also carry
   ``X-Meshloom-Attestation``: the Community attestation of the Links key
   (``app/services/community_attestation.py``, audience ``links``). Without one the
   creation does not leave (``share_radio_not_heard``, ``share_community_opted_out``,
   ``share_community_banned``, ``share_attestation_unavailable``); after a service
   ``attestation_*`` refusal it is renewed once and the creation retried once.
-- **Account** (MSHL-445). Inside ``share_account(user_id)`` (the creation routes of
+- **Account**. Inside ``share_account(user_id)`` (the creation routes of
   ``app/routers/share.py``), the token of a creation carries ``acct``: the
   pseudonymous id of the local account (``instance_identity.share_account_id``, a
   keyed hash, never a username or an e-mail), kept by Links in its creation log.
@@ -131,8 +131,8 @@ logger = logging.getLogger(__name__)
 
 # Write host, and every host a link may carry (current first, then former ones).
 # Version of the share terms the consent dialog shows. Raise it when the terms change in a
-# way that needs a new acceptance: sharing then stays off until the owner accepts again
-# (MSHL-292). ``app_settings.share_terms_version`` records the accepted one.
+# way that needs a new acceptance: sharing then stays off until the owner accepts again.
+# ``app_settings.share_terms_version`` records the accepted one.
 SHARE_TERMS_VERSION = 1
 SHARE_HOST = "meshl.ink"
 SHARE_HOSTS: tuple[str, ...] = ("meshl.ink",)
@@ -220,7 +220,7 @@ SHARE_ERRORS: dict[str, tuple[int, str]] = {
         409,
         "This shared object was blocked by the share service and cannot be deleted",
     ),
-    # Community attestation (MSHL-445, app/services/community_attestation.py).
+    # Community attestation (app/services/community_attestation.py).
     "share_radio_not_heard": (
         403,
         "No other station heard this radio recently: let it send an advert, then try again",
@@ -232,7 +232,7 @@ SHARE_ERRORS: dict[str, tuple[int, str]] = {
         "Meshloom Community could not vouch for this radio: try again later",
     ),
     "share_attestation_rejected": (403, "The share service refused the Community attestation"),
-    # No radio key on this instance, so no attestation (MSHL-471): same codes as Community.
+    # No radio key on this instance, so no attestation: same codes as Community.
     **{code: (503, message) for code, message in RADIO_KEY_ERRORS.items()},
 }
 
@@ -254,7 +254,7 @@ _creation_account: contextvars.ContextVar[int | None] = contextvars.ContextVar(
 
 @contextmanager
 def share_account(user_id: int | None) -> Iterator[None]:
-    """Name the local account (``User.id``) a creation is made for (MSHL-445).
+    """Name the local account (``User.id``) a creation is made for.
 
     Inside the block, the token of ``POST /v1/links`` and ``POST /v1/files`` carries
     ``acct``, the pseudonymous id of that account (``instance_identity.share_account_id``),
@@ -341,7 +341,7 @@ class ShareMeta(BaseModel):
     created_at: int | None = None
     expires_at: int | None = None
     # Files (contract "Files API v1"): a public file has content_type and size;
-    # an encrypted one (M3) has size_kib and no content_type.
+    # an encrypted one has size_kib and no content_type.
     mode: str | None = None
     content_type: str | None = None
     size: int | None = None
@@ -439,7 +439,7 @@ def share_terms_current(settings: Any) -> bool:
 
 def share_is_effective(settings: Any, *, community_on: bool) -> bool:
     """Sharing is actually on: consent given, the accepted terms are current and
-    Community is on (``community_on``, from ``community_enabled()``; MSHL-445).
+    Community is on (``community_on``, from ``community_enabled()``).
 
     The single definition behind ``share_egress_state()``, ``GET /api/share/status``
     (``enabled``) and ``GET /api/settings`` (``share_effective``).
@@ -448,7 +448,7 @@ def share_is_effective(settings: Any, *, community_on: bool) -> bool:
 
 
 async def community_on() -> bool:
-    """Community is on: sharing may run (MSHL-445)."""
+    """Community is on: sharing may run."""
     from app.services.meshloom_community import community_enabled
 
     return await community_enabled()
@@ -507,7 +507,7 @@ def _stop_inflight() -> None:
 
 
 async def _on_community_change() -> None:
-    """Community turned on or off (MSHL-445). Off, sharing is effectively off at once:
+    """Community turned on or off. Off, sharing is effectively off at once:
     requests in flight are cancelled (their callers get ``share_disabled``). The banned
     state is kept: this is not a share settings change."""
     if not await community_on():
@@ -594,7 +594,7 @@ async def share_request(
     (``GET /v1/mine``: a banned key may still see why).
 
     A creation (``POST /v1/links``, ``POST /v1/files``) carries the Community
-    attestation of the Links key (``X-Meshloom-Attestation``, MSHL-445). Without
+    attestation of the Links key (``X-Meshloom-Attestation``). Without
     one, it does not leave (``share_radio_not_heard``, ``share_community_opted_out``,
     ``share_community_banned``, ``share_attestation_unavailable``). Refused by the
     service (``attestation_*``), the attestation is renewed once and the request

@@ -23,7 +23,7 @@ import websockets
 ENV_URL = "MESHLOOM_RADIO_BENCH_URL"
 ENV_PROXY = "MESHLOOM_RADIO_BENCH_PROXY"
 ENV_CHANNEL = "MESHLOOM_RADIO_BENCH_CHANNEL"
-DEFAULT_CHANNEL = "#meshloom-next-test"
+DEFAULT_CHANNEL = "#meshloom-bench-test"
 
 # The radio settings a bench test may change. The session guard restores any of
 # them that differ at the end, then compares the whole snapshot.

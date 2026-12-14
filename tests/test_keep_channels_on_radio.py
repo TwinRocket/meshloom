@@ -1,4 +1,4 @@
-"""Keep the channels on the radio (MSHL-41): the setting, the connect sync, the
+"""Keep the channels on the radio: the setting, the connect sync, the
 send-slot policy (one scratch slot) and the delete that empties a kept slot."""
 
 from __future__ import annotations

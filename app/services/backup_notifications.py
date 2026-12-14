@@ -13,7 +13,7 @@ lists are ``blocked_keys`` / ``blocked_names`` in the settings, which the v1 fie
   ``last_error = "secret_missing"`` (the channel list shows it; saving the secret clears it, see
   ``NotificationChannelRepository.update``). A restore onto a channel that already exists with the
   same destination keeps the stored secrets, and its enabled flag follows the file. The heartbeat
-  ping URL (MSHL-131) is one of these secrets (``heartbeat_url``): left out like the others, kept
+  ping URL is one of these secrets (``heartbeat_url``): left out like the others, kept
   only when the file says the channel had one.
 - **The ``legacy:*`` channels belong to ``notification_destinations``** (the settings of the
   v1 part, restored first): the section only sets their own options, never their destination.
@@ -80,10 +80,10 @@ class BackupNotificationChannel(BaseModel):
     rate_per_min: int | None = Field(default=None, ge=1)
     rate_per_hour: int | None = Field(default=None, ge=1)
     rate_per_day: int | None = Field(default=None, ge=1)
-    # MSHL-131: 0 = off. A ping URL is a secret (``heartbeat_url`` in ``secret_omitted``).
+    # 0 = off. A ping URL is a secret (``heartbeat_url`` in ``secret_omitted``).
     heartbeat_interval_s: int = Field(default=0, ge=0, le=86400)
     heartbeat_method: Literal["GET", "POST"] = "GET"
-    # MSHL-136: 0 = off, else 300..86400 (an interval outside restores as off, with a warning).
+    # 0 = off, else 300..86400 (an interval outside restores as off, with a warning).
     digest_interval_s: int = Field(default=0, ge=0, le=86400)
     sort_order: int = 0
     created_at: int = Field(default=0, ge=0)
@@ -534,7 +534,7 @@ async def _after_restore(source: RestoreSource) -> None:
 
     invalidate_cache()  # the account choices too
     await sync_columns()
-    # The heartbeat loops (MSHL-131) follow the restored channels now, not at the next tick.
+    # The heartbeat loops follow the restored channels now, not at the next tick.
     from app.notifications.dispatcher import notification_dispatcher
 
     await notification_dispatcher().heartbeats.reconcile()

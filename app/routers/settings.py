@@ -462,7 +462,7 @@ async def update_settings(
 
     Settings are persisted to the database and survive restarts. A change of
     ``share_enabled`` writes one ``share.enabled`` / ``share.disabled`` audit row
-    with the actor (MSHL-248); a repeat of the current value writes nothing.
+    with the actor; a repeat of the current value writes nothing.
     """
     kwargs = {}
     share_was_enabled: bool | None = None
@@ -612,7 +612,7 @@ async def update_settings(
         kwargs["share_enabled"] = update.share_enabled
         share_was_enabled = (await AppSettingsRepository.get()).share_enabled
         if update.share_enabled is True and not await share_community_on():
-            # Links runs on TwinRocket infrastructure: Community first (MSHL-445).
+            # Links runs on TwinRocket infrastructure: Community first.
             raise ShareError("share_community_off")
     if update.store_online is not None:
         logger.info("Updating store_online to %s", update.store_online)
@@ -1331,7 +1331,7 @@ async def restore_backup(
                 )
             v1_request = parse_backup_model(BackupRestoreRequest, body)
             if v1_request.confirm:
-                # Fail closed before any write, as the full restore does (MSHL-398).
+                # Fail closed before any write, as the full restore does.
                 from app.services.backup_restore import check_v1_secret_store
 
                 await check_v1_secret_store(v1_request)

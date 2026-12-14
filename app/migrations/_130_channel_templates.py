@@ -1,4 +1,4 @@
-"""Migration 130: per-channel message templates (MSHL-127).
+"""Migration 130: per-channel message templates.
 
 ``notification_channels.template_dm`` and ``template_channel``: the body of a direct
 message and of a channel message for the text-body types (Apprise and its presets, ntfy,

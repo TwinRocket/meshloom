@@ -1,6 +1,6 @@
 """`notifications.send {title, body?, level?, event_id?}` (permission `notifications.send`).
 
-A plugin notifies the user through the host's notification service (MSHL-213): the
+A plugin notifies the user through the host's notification service: the
 dispatcher of `app/notifications/`, as the catalogue event `plugin.notification`. The
 plugin never names a destination and never sees a URL or a channel id: the user picks
 the channels in Settings > Notifications > Default notifications ("Extension notifications"), like for

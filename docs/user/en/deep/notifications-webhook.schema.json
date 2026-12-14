@@ -1325,7 +1325,7 @@
     },
     "PluginNotificationData": {
       "additionalProperties": false,
-      "description": "A plugin's ``notifications.send`` (MSHL-213): its own text, never Meshloom's.",
+      "description": "A plugin's ``notifications.send``: its own text, never Meshloom's.",
       "properties": {
         "body": {
           "anyOf": [

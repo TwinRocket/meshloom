@@ -10,7 +10,7 @@ replacing the key, revoking every device, testing a custom domain and the alert 
 an enrolment QR code for itself (never through the relay: ``remote_lan_only``), issues
 a client pass, and approves (the new device is the approver's) or denies an access
 request. An administrator sees and revokes every device.
-Remote needs Community on (MSHL-445, ``remote_community_off``). Every write is audited (``remote.*``). Responses are ``Cache-Control: no-store``
+Remote needs Community on (``remote_community_off``). Every write is audited (``remote.*``). Responses are ``Cache-Control: no-store``
 (``app/middleware/security_headers.py``); a pass or an enrolment URL is returned once
 and never logged; an alert address goes to the relay only, never logged or stored here.
 """
@@ -73,7 +73,7 @@ class RemoteStatus(BaseModel):
     )
     community_enabled: bool = Field(
         description=(
-            "Community is on. Remote needs it (MSHL-445): while it is off, enabling answers "
+            "Community is on. Remote needs it: while it is off, enabling answers "
             "409 remote_community_off and an enabled Remote is paused (no relay link)"
         ),
     )
@@ -232,8 +232,8 @@ async def rotate_remote(request: Request, actor: RequestActor = SYSTEM_ACTOR) ->
     dependencies=[Depends(require("admin"))],
 )
 async def test_custom_domain(body: RemoteDomainTestRequest) -> RemoteDomainTestResponse:
-    """Check that a personal domain redirects to this instance's ``<slug>.meshloom.link``
-    (MSHL-428). One GET to the domain through the egress guard, no redirect followed.
+    """Check that a personal domain redirects to this instance's ``<slug>.meshloom.link``.
+    One GET to the domain through the egress guard, no redirect followed.
     409 ``remote_disabled`` / ``remote_not_registered``; every other outcome is a 200
     with a ``result``. 429 ``rate_limited`` (``Retry-After``) over the instance-wide limit
     (1 per 5 s, 6 per minute), before anything is sent."""
@@ -318,7 +318,7 @@ async def list_devices(request: Request) -> list[RemoteDeviceItem]:
 async def issue_client_pass(
     body: RemoteClientPassRequest, request: Request, actor: RequestActor = SYSTEM_ACTOR
 ) -> RemoteClientPassResponse:
-    """A 365-day client pass for a script or meshenger, shown once."""
+    """A 365-day client pass for a script or a phone app, shown once."""
     device, token = await remote.issue_client_pass(_principal(request).user, body.label, actor)
     state = await RemoteRepository.get_state()
     return RemoteClientPassResponse(device=_item(device, state.gate_gen), client_pass=token)

@@ -58,10 +58,10 @@ function ChoiceSelect({
 }
 
 /**
- * The account's own notification rules (MSHL-321): for each event, follow the administrator's
+ * The account's own notification rules: for each event, follow the administrator's
  * default or force it on or off for this account's devices. Instance destinations (e-mail,
  * webhooks...) stay with the administrator, whose matrix below is the default for everyone.
- * Also the account's own pause (MSHL-363) and conversation exceptions (MSHL-362).
+ * Also the account's own pause and conversation exceptions.
  * Renders nothing for a role that owns no devices.
  */
 export function MyNotificationRules({

@@ -1,4 +1,4 @@
-"""The webhook body v2 (MSHL-137): v1 unchanged byte for byte, v2 models, schema, signature,
+"""The webhook body v2: v1 unchanged byte for byte, v2 models, schema, signature,
 text policy, the read-time default of ``body_type`` and the doc pages' examples."""
 
 from __future__ import annotations

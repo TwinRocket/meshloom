@@ -1,5 +1,5 @@
 """Custom repositories of the Store: GitHub ``owner/name`` repositories the admin adds
-(MSHL-196, Store T22), like HACS custom repositories.
+like HACS custom repositories.
 
 The source is unsigned: the admin takes responsibility for it. Every request goes
 through the Store egress gate (``store_fetch`` in ``app/plugins/store_egress.py``):
@@ -26,7 +26,7 @@ capped. No API, no token:
    not a security one (the API and the UI say so, ``CUSTOM_WARNING``).
 
 ``store_repositories`` (migration 126) keeps each repository and the last release read,
-with the archive's config schema (migration 127, MSHL-197: what ``GET
+with the archive's config schema (migration 127: what ``GET
 /api/store/updates`` compares, ``app/plugins/updates.py``).
 The archive is downloaded when a repository is added and when the refresh sees a new
 tag; an install (``resolve_custom``, the installer's ``custom`` resolver) reads the
@@ -34,8 +34,8 @@ latest release again and lets the installer download and check the archive. The
 background refresh (``refresh_repositories``, a Store refresher: every 6 h while the
 Store is on and an online instance is installed) updates the cached releases. Removing
 a repository never touches installed instances: they keep running, without updates.
-Updating them from the cached release: ``app/plugins/updates.py`` (MSHL-197).
-There is no online revocation for custom plugins (Store T19, M2b).
+Updating them from the cached release: ``app/plugins/updates.py``.
+There is no online revocation for custom plugins.
 """
 
 from __future__ import annotations

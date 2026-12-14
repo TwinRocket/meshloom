@@ -87,7 +87,7 @@ def _notification_reveals_direct_message(data: Any) -> bool:
 
     ``message.dm``, any event whose ``conversation_type`` is ``PRIV``, a
     ``message.mention`` outside a Public or ``#`` channel (a private-key
-    channel, Access decision 2026-10-17), any other ``message.*`` that is not
+    channel), any other ``message.*`` that is not
     ``CHAN`` and any event with a ``conversation_key`` that is not a ``CHAN``
     one. Channel events are not filtered by mute state.
     """
@@ -109,7 +109,7 @@ def _notification_reveals_direct_message(data: Any) -> bool:
 def _notification_event_audience(data: Any) -> Permission:
     """The permission a ``notification_event`` needs on top of ``read``: ``admin``
     for the ``notify.*`` events (channel names, ids and errors), the ``plugin.*`` ones (a
-    plugin's text may quote what it reads, MSHL-213) and for any id outside the catalogue
+    plugin's text may quote what it reads) and for any id outside the catalogue
     (fail closed)."""
     event = data.get("event") if isinstance(data, dict) else None
     if (

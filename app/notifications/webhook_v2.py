@@ -1,4 +1,4 @@
-"""The webhook body v2 (MSHL-137): one Pydantic model per event, and their JSON Schema.
+"""The webhook body v2: one Pydantic model per event, and their JSON Schema.
 
 A webhook channel chooses its body with ``config.body_type``: ``v1`` (the 4.18.x payload,
 ``transports/webhook.py``) or ``v2``, built here from the catalogue event (``events.py``)::
@@ -156,7 +156,7 @@ class HeartbeatData(_Model):
 
 
 class PluginNotificationData(_Model):
-    """A plugin's ``notifications.send`` (MSHL-213): its own text, never Meshloom's."""
+    """A plugin's ``notifications.send``: its own text, never Meshloom's."""
 
     instance_id: str = Field(description="The plugin instance that sent it.")
     plugin_id: str = ""

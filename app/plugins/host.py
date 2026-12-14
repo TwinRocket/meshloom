@@ -1230,7 +1230,7 @@ class PluginManager:
         self._instances: dict[str, PluginInstance] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._load_task: asyncio.Task[None] | None = None
-        # The global pause (MSHL-216, `app/plugins/pause.py` owns the persisted
+        # The global pause (`app/plugins/pause.py` owns the persisted
         # state): nothing starts and no event is dispatched while it is set; the
         # per-instance `enabled` flags are never touched.
         self.paused = False
@@ -1387,7 +1387,7 @@ class PluginManager:
                 raise PluginCapacityError(cap)
             backend = await self._instance_backend(instance_id)
             instance = PluginInstance(self, row, self.code_dir(row), backend)
-            # The pause may have been set during the awaits above (MSHL-341):
+            # The pause may have been set during the awaits above:
             # `pause_all()` only stops what is in `_instances`, so check again with
             # no await between this check and the registration below.
             if self.paused:
@@ -1433,7 +1433,7 @@ class PluginManager:
                 await self._purge_uid(instance_id)
         self._locks.pop(instance_id, None)
 
-    # Per-instance uids (`setuid`, MSHL-339).
+    # Per-instance uids (`setuid`).
 
     async def _instance_backend(self, instance_id: str) -> isolation.IsolationBackend:
         """The process-wide backend, bound to the instance's own uid under `setuid`
@@ -1444,7 +1444,7 @@ class PluginManager:
         from app.repository.plugins import PluginUidError, PluginUidRepository
 
         try:
-            # `uid_available` also takes the uid's host-wide lease (MSHL-357), and
+            # `uid_available` also takes the uid's host-wide lease, and
             # `claim_uid` holds it again for a stored uid: another Meshloom on this
             # kernel never gets it while this install keeps it.
             uid = await PluginUidRepository.allocate(
@@ -1463,8 +1463,7 @@ class PluginManager:
 
             logger.warning("Plugin uid of %s refused: %s", instance_id, exc)
             if isinstance(exc, (UidLeaseIOError, OSError)):
-                # ENOSPC, EACCES... on a lease: nobody else is known to hold the uid
-                # (MSHL-360).
+                # ENOSPC, EACCES... on a lease: nobody else is known to hold the uid.
                 raise PluginHostError(
                     "uid_lease_io_error", "the plugin uid lease cannot be written"
                 ) from None
@@ -1550,7 +1549,7 @@ class PluginManager:
             for instance_id, uid in (await PluginUidRepository.all()).items()
             if instance_id not in orphans and instance_id not in running
         }
-        # The account's own uid: every instance ran under it before MSHL-339.
+        # The account's own uid: every instance ran under it before per-instance uids.
         legacy = getattr(backend, "uid", None)
         refused: set[int] = set()
         for uid in sorted(kept):

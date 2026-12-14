@@ -501,7 +501,7 @@ async def push_channels_to_radio(mc) -> tuple[int, list[str]]:
     """Write the adopted channels into slots 0..n-1 (Public, favourites,
     pinned, then by last activity), raw frames keeping each secret.
 
-    With ``keep_channels_on_radio`` on (MSHL-41) the highest slot stays the
+    With ``keep_channels_on_radio`` on the highest slot stays the
     empty scratch slot and the pushed slots survive the next connect. Off, the
     next connect sync empties them again: the ``channels_offloaded_next_connect``
     warning says so."""

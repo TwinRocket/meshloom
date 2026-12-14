@@ -135,7 +135,7 @@ export function SettingsExtensionsSection({
   const since = pause?.since ?? pausedSince;
   // The pause state could not be read at boot: held as paused (fail closed), no date.
   const pauseUnreadable = health?.plugins_pause_unreadable === true;
-  // Temp directories a uid purge could not list: those uids stay taken (MSHL-349).
+  // Temp directories a uid purge could not list: those uids stay taken.
   const purgeBlocked = health?.plugins_purge_blocked ?? [];
 
   const applyPause = async (next: boolean) => {

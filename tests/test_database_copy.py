@@ -1,4 +1,4 @@
-"""The copy made before migrating, and the refusals at startup (MSHL-460)."""
+"""The copy made before migrating, and the refusals at startup."""
 
 import asyncio
 import hashlib
@@ -486,7 +486,7 @@ def test_disk_space_counts_the_copy_that_will_be_removed(db_path, monkeypatch) -
 def test_a_leftover_temporary_is_removed_before_the_disk_check(
     db_path, monkeypatch, caplog
 ) -> None:
-    """G2: a copy killed half way left 0.9 GB that the check counted, on every start."""
+    """A copy killed half way left 0.9 GB that the check counted, on every start."""
     _make_db(db_path, 87)
     temporary = db_path.with_name("meshcore.db.copy-in-progress")
     leftovers = [temporary] + [

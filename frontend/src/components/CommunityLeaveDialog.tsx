@@ -23,7 +23,7 @@ const PRIVACY_EMAIL = 'privacy@meshloom.app';
 
 /**
  * Confirms an opt-out in one short intro (Meshloom stops sharing, asks Community to
- * delete the radio's position, and Remote and sharing pause with it, MSHL-445), where
+ * delete the radio's position, and Remote and sharing pause with it), where
  * to ask for a full deletion, and an optional reason sent with `POST /v1/me/opt-out`.
  */
 export function CommunityLeaveDialog({

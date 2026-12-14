@@ -1,4 +1,4 @@
-"""Watched nodes: ``contact.node_seen`` and ``contact.node_back`` (MSHL-129).
+"""Watched nodes: ``contact.node_seen`` and ``contact.node_back``.
 
 ``app_settings.notification_rules["watched_nodes"]`` holds at most ``MAX_WATCHED`` entries
 ``{public_key, channels, cooldown_s, silence_s}``. When an advert (or a decoded direct
@@ -66,7 +66,7 @@ def clean_entry(raw: object, *, known_channels: Collection[str] | None = None) -
     """One entry as stored, or ``WatchedNodeError`` naming the field. The key is lowercased.
 
     ``known_channels`` (the API; the backup restore checks channels itself) refuses an unknown
-    channel id. Web Push (``builtin:push``) is accepted since MSHL-400, as for keyword rules: it
+    channel id. Web Push (``builtin:push``) is accepted, as for keyword rules: it
     reaches administrators' devices only (``user_rules.INSTANCE_RULE_EVENTS``)."""
     if not isinstance(raw, Mapping):
         raise WatchedNodeError("watched_nodes")
@@ -112,7 +112,7 @@ def clean_entries(
 
 def effective_cooldown(value: object) -> int:
     """The cooldown a stored value stands for: legacy rows (below the minimum, ``0``, not an
-    integer) behave as ``MIN_COOLDOWN_S``, so an advert never notifies each time (MSHL-401)."""
+    integer) behave as ``MIN_COOLDOWN_S``, so an advert never notifies each time."""
     if not isinstance(value, int) or isinstance(value, bool):
         return MIN_COOLDOWN_S
     return min(max(value, MIN_COOLDOWN_S), MAX_COOLDOWN_S)
@@ -192,7 +192,7 @@ def claim_unstored_dm(public_key: str, sender_timestamp: int, text: str) -> bool
     """True the first time a DM that is decoded but never stored (a repeater's reply, a CLI
     response) is seen. Stored DMs are deduplicated by the message table; these have no row, so a
     small bounded memory of recent ones stops several receptions, or both ingest paths, counting
-    one DM twice (MSHL-408)."""
+    one DM twice."""
     ident = (public_key.lower(), int(sender_timestamp), text)
     if ident in _UNSTORED_SEEN:
         _UNSTORED_SEEN.move_to_end(ident)

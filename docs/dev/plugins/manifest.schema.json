@@ -150,7 +150,7 @@
     },
     "NotificationsSendParams": {
       "additionalProperties": false,
-      "description": "`notifications.send` (MSHL-213): the instance's own quota request. The\ndestinations are not a parameter: the notification channels ticked for the\n`plugin.notification` event in Settings > Notifications > Default notifications decide.",
+      "description": "`notifications.send`: the instance's own quota request. The\ndestinations are not a parameter: the notification channels ticked for the\n`plugin.notification` event in Settings > Notifications > Default notifications decide.",
       "properties": {
         "per_hour": {
           "anyOf": [

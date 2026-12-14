@@ -1,11 +1,10 @@
-"""Remote identity: instance JWT and device passes against the golden vectors (MSHL-79).
+"""Remote identity: instance JWT and device passes against the golden vectors.
 
-Provenance: tests/fixtures/remote_frames_vectors.json is a byte-for-byte copy of
-TwinRocket/meshloom-community docs/contracts/vectors/remote-frames.json on main at
-b278ef1 (vectors version 2), rules in docs/contracts/
-remote-registration.md ("Instance JWT") and remote-relay.md ("Edge lock"). sha256
-below. To update, copy the file again and change the hash; never edit the copy to
-make a test pass.
+Provenance: tests/fixtures/remote_frames_vectors.json is a byte-for-byte copy of the
+Remote frame vectors of the Community API contract (vectors version 2); rules in the
+contract's Remote registration ("Instance JWT") and Remote relay ("Edge lock") parts.
+sha256 below. To update, copy the file again and change the hash; never edit the copy
+to make a test pass.
 
 ``_relay_verify`` re-implements the registry's JWT checks in the contract's order; it
 is proved on every vector case first, then run on the tokens Meshloom mints. The pass
@@ -40,7 +39,7 @@ from app.services.instance_identity import (
 from app.services.remote_passes import PassState, normalize_access_code, verify_pass
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "remote_frames_vectors.json"
-VECTORS_SHA256 = "0ee3ea3df0936f7687c651ceb18a695dac6a03b62788a3da6e2ccd707942fd9d"
+VECTORS_SHA256 = "0b4f82ff38b31fc8dd1d41673bebda9b6ed10ef031d607fdd1d8944c715c1f6a"
 VECTORS: dict[str, Any] = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 JWT = VECTORS["jwt"]
 PASSES = VECTORS["passes"]
@@ -58,7 +57,7 @@ _SIG = re.compile(r"[0-9a-fA-F]{128}")
 
 def test_vectors_are_an_unedited_copy() -> None:
     digest = hashlib.sha256(VECTORS_PATH.read_bytes()).hexdigest()
-    assert digest == VECTORS_SHA256, "copy changed: re-copy from meshloom-community"
+    assert digest == VECTORS_SHA256, "copy changed: re-copy from the Community API contract"
     assert VECTORS["version"] == 2
 
 

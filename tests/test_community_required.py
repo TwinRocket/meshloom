@@ -1,4 +1,4 @@
-"""Meshloom Remote and Links & Files need Community on (MSHL-445).
+"""Meshloom Remote and Links & Files need Community on.
 
 Both run on TwinRocket infrastructure (``relay.meshloom.link``, ``meshl.ink``). With
 Community off:

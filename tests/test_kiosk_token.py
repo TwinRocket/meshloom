@@ -1,4 +1,4 @@
-"""Kiosk device token (T60): provisioning, rotation, the bootstrap and the code exchange."""
+"""Kiosk device token: provisioning, rotation, the bootstrap and the code exchange."""
 
 import os
 import re
@@ -490,7 +490,7 @@ def test_launcher_never_puts_the_token_on_a_command_line():
         if stripped.startswith("#"):
             continue
         assert not re.search(r"(curl|wget|chromium)[^|]*\$token", stripped), line
-    assert "TODO(T60)" not in launcher
+    assert "TODO(" not in launcher
     # A rotation restarts Chromium: the file's CRC is read on stdin, never argv.
     assert 'cksum <"$TOKEN_FILE"' in launcher
 
@@ -585,7 +585,7 @@ def _write_token(path: Path, token: str) -> None:
 @pytest.mark.skipif(shutil.which("sh") is None, reason="needs a POSIX shell")
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
 def test_launcher_restarts_chromium_on_rotation_through_sg(tmp_path):
-    """A session older than its meshloom-kiosk membership (MSHL-305) reads the
+    """A session older than its meshloom-kiosk membership reads the
     token file only through sg; a rotation must still restart Chromium."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
@@ -638,7 +638,7 @@ def test_launcher_restarts_chromium_on_rotation_through_sg(tmp_path):
         assert len(_wait_for_lines(Path(f"{log}.browser"), 1)) == 1
         time.sleep(0.5)  # a few unchanged polls: no restart
         assert len(Path(f"{log}.browser").read_text().splitlines()) == 1
-        # MSHL-315: through sg the launcher checks every 6th tick only.
+        # Through sg the launcher checks every 6th tick only.
         deadline = time.time() + 10
         while time.time() < deadline:
             ticks = Path(f"{log}.sleep").read_text().splitlines().count("10")

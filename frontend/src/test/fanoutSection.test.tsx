@@ -1672,7 +1672,7 @@ describe('SettingsFanoutSection', () => {
       expect(screen.queryByText(tf('secret.requiredAfterDestination'))).not.toBeInTheDocument();
     });
 
-    describe('webhook URL and headers, SQS access key (MSHL-275)', () => {
+    describe('webhook URL and headers, SQS access key', () => {
       const storedHook: FanoutConfig = {
         ...webhookConfig,
         config: {

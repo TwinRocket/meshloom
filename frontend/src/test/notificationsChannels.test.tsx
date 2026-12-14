@@ -427,7 +427,7 @@ describe('add dialog', () => {
   });
 });
 
-describe('added presets (MSHL-132)', () => {
+describe('added presets', () => {
   it('renders the fields and the help of the matrix preset', async () => {
     mockApi();
     const picker = await openAdd();
@@ -622,7 +622,7 @@ describe('4.18.x destinations (legacy channels)', () => {
   });
 });
 
-describe('fanout duplicates (MSHL-134)', () => {
+describe('fanout duplicates', () => {
   it('offers to convert the Apprise fanout rows that send to the new channel', async () => {
     mockApi();
     vi.spyOn(api, 'testNotificationConfig').mockResolvedValue({ status: 'sent' });
@@ -656,7 +656,7 @@ describe('fanout duplicates (MSHL-134)', () => {
       })
     );
     await waitFor(() => expect(convert).toHaveBeenCalledWith('ap-1', 'ntfy-dddddddd'));
-    // A pending channel the conversion kept is named in the toast (MSHL-403).
+    // A pending channel the conversion kept is named in the toast.
     await waitFor(() =>
       expect(toastMocks.success).toHaveBeenCalledWith(expect.any(String), {
         description: t('settings.fanout.convert.notes.pending_channel_kept'),

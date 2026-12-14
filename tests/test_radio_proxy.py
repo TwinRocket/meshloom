@@ -874,7 +874,7 @@ async def test_a_real_client_connects_after_a_foreign_connection_was_refused(tes
 
 
 async def test_an_instance_behind_the_proxy_gets_the_proxy_error(test_db, caplog):
-    """MSHL-471, over the wire: refused export, then the Community token says why."""
+    """Over the wire: refused export, then the Community token says why."""
     from fastapi import HTTPException
 
     from app import keystore

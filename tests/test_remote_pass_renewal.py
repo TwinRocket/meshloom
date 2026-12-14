@@ -1,7 +1,7 @@
-"""Renewal of a browser pass through ``x-meshloom-set-pass`` (MSHL-468), and a device's
-``last_seen_at`` (MSHL-472), against the in-process fake relay (``tests/remote_relay_fakes.py``), which does not implement the
-relay's rule: ``_relay_accepts`` below mirrors ``instanceRelay.renewal`` of
-``meshloom-remote`` (a pass that verifies in the cookie slot, for the same ``sub``).
+"""Renewal of a browser pass through ``x-meshloom-set-pass``, and a device's
+``last_seen_at``, against the in-process fake relay (``tests/remote_relay_fakes.py``), which does not implement the
+relay's rule: ``_relay_accepts`` below mirrors the relay's renewal
+rule (a pass that verifies in the cookie slot, for the same ``sub``).
 Nothing here runs against the real relay.
 """
 

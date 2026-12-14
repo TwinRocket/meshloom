@@ -1,4 +1,4 @@
-"""Write-only secrets (MSHL-106): fanout configs, notification destinations, v1 backups."""
+"""Write-only secrets: fanout configs, notification destinations, v1 backups."""
 
 from __future__ import annotations
 
@@ -563,7 +563,7 @@ async def test_v1_restore_to_a_new_destination_drops_the_secret(test_db, client)
     assert after.webhook.hmac_secret == ""
 
 
-# -- MSHL-275: webhook URL and headers, SQS access key id ---------------------------
+# -- Webhook URL and headers, SQS access key id ---------------------------
 
 HOOK_URL = "https://hooks.example.org/api/webhooks/123/hook-tok-9?key=qval-9"
 HOOK_TOKENS = ("hook-tok-9", "qval-9", "Bearer hdr-tok-7")

@@ -18,7 +18,7 @@ type HeartbeatDraft = Pick<
 >;
 
 /**
- * The channel's heartbeat (MSHL-131): a `notify.heartbeat` message every interval, or a
+ * The channel's heartbeat: a `notify.heartbeat` message every interval, or a
  * GET/POST to a healthchecks-style URL instead. The URL is write-only, like the other
  * secrets: a saved one is never shown, an empty field keeps it.
  */

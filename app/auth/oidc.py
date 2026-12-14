@@ -1,4 +1,4 @@
-"""Sign-in with an OpenID Connect provider the admin brings (MSHL-427).
+"""Sign-in with an OpenID Connect provider the admin brings.
 
 Configured only in the UI (Settings → Connection → OpenID Connect, stored in
 ``oidc_provider``, ``app/repository/oidc.py``); no environment variable changes any

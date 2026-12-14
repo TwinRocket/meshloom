@@ -19,13 +19,13 @@ down with it when the supervisor kills the process group.
 
 Two hardening flags on top (docs/dev/plugins-security.md, "`bwrap`"):
 
-- `--seccomp FD` (MSHL-413): a seccomp program of its own
+- `--seccomp FD`: a seccomp program of its own
   (`meshloom_plugin.seccomp.BWRAP_DENIED`), built from the same tables as the
   runner's filter and written to a pipe whose read end the child inherits. bwrap
   installs it right before it executes the interpreter; the runner's filter is
   stacked on top later, so a bypass of one still meets the other. No program on
   an architecture without a table (logged once).
-- `--unshare-user --disable-userns` (MSHL-414, bubblewrap 0.8 and later): the
+- `--unshare-user --disable-userns` (bubblewrap 0.8 and later): the
   kernel refuses any nested user namespace, on top of the filters' `unshare` and
   `setns` refusal. Detected at startup (`bwrap --version`, then the self-test);
   an older bwrap, or one that fails with it, runs without it and a warning is

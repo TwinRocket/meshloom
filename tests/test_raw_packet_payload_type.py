@@ -1,4 +1,4 @@
-"""raw_packets.payload_type: writers, resumable backfill, indexed history (MSHL-163)."""
+"""raw_packets.payload_type: writers, resumable backfill, indexed history."""
 
 import os
 import time

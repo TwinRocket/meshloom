@@ -1,11 +1,10 @@
 # Device pairing
 
 The contract between a Meshloom instance and a device that enrols itself by
-scanning a QR code: meshenger first (ADR 001, epics E1 and E2), and any app or
-script that wants a device token without anyone typing one. It lives here, not
-in meshloom-community's `docs/contracts/`: those cover Meshloom and the
-TwinRocket services, and meshenger is a docs-only repository that points to
-this page (owner decision Q14). Code: `app/auth/pairing.py` (rules in its
+scanning a QR code: a phone app, or any app or script that wants a device token
+without anyone typing one. It lives here, not in the Community API contract: that
+one covers Meshloom and the hosted services, and this flow stays between an
+instance and its devices. Code: `app/auth/pairing.py` (rules in its
 header), `app/routers/auth_pairing.py` (routes), `PairingCodeRepository`
 (`app/repository/auth.py`), table `pairing_codes` (migration 112,
 `docs/dev/database.md`). Tests: `tests/test_auth_pairing.py`, which also checks
@@ -14,7 +13,7 @@ here, the code wins; a change to this contract is a `CONTRACTS:` commit.
 
 ## Contract version
 
-**Contract version 1** (MSHL-71), payload version `v: 1`. A client pins the
+**Contract version 1**, payload version `v: 1`. A client pins the
 contract version it implements.
 
 - A change a version-1 client keeps working with (a new optional field in an
@@ -27,7 +26,7 @@ contract version it implements.
 
 | Version | Change |
 |---|---|
-| 1 | First version (MSHL-71). Pairing codes are created by an `admin`; the LAN address in `urls` is only a private, link-local or ULA address or a local-only name; the redemption delays are per client. |
+| 1 | First version. Pairing codes are created by an `admin`; the LAN address in `urls` is only a private, link-local or ULA address or a local-only name; the redemption delays are per client. |
 
 ## Flow
 
@@ -114,7 +113,7 @@ Public (no account, no cookie). Body:
 |---|---|---|
 | `code` | string | The `code` of the payload, at most 128 characters. |
 | `device_name` | string | 1 to 64 characters, trimmed: the device token's name in the list of tokens and in the audit log. |
-| `extensions` | object, optional | Opaque to the instance, at most 4096 bytes as compact JSON. Stored with the pairing for meshenger E2 (linked keys); not returned. |
+| `extensions` | object, optional | Opaque to the instance, at most 4096 bytes as compact JSON. Stored with the pairing (for example linked keys); not returned. |
 
 201:
 

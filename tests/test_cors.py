@@ -1,4 +1,4 @@
-"""CORS: same-origin by default, plus the origins listed in Settings (MSHL-5)."""
+"""CORS: same-origin by default, plus the origins listed in Settings."""
 
 import json
 

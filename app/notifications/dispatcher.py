@@ -7,7 +7,7 @@ target channel in that channel's ``asyncio.Queue(maxsize=QUEUE_MAX)`` with
 queue is empty, that sends one job at a time, so a slow or failing channel only
 delays itself.
 
-- **Limits** (MSHL-125, ``limits.py``): one send at a time per channel and a minimum
+- **Limits** (``limits.py``): one send at a time per channel and a minimum
   gap between two sends (``min_interval_s``). A job is admitted at ``emit`` time, in
   this order: persisted dedup key (``DEDUP_TTL_S``), the global cap
   (``limits.global_per_hour`` of the rules, default 600: over it the job is recorded
@@ -35,20 +35,20 @@ delays itself.
   written only for ``failed``, ``rate_limited``, ``aggregated``, ``paused``,
   ``aborted``, ``suppressed_quiet`` (quiet hours, ``quiet_hours.py``), and carry the
   event id, the hashed ``dedup_key`` and a code: never the message text.
-- **A channel that keeps failing** (MSHL-130, ``failures.py``): from the third
+- **A channel that keeps failing** (``failures.py``): from the third
   consecutive failure ``notify.channel_failed`` goes to every other enabled channel, once
   a day per channel; from the twentieth the channel is paused (``paused_until``) for 5 min,
   15 min, 1 h, then 6 h, and ``probe_tick`` (every ``QUIET_TICK_S``) sends it a test once
   the pause ran out: a success resumes it, a failure pauses it for the next step.
   ``resume`` (the Resume button) clears the pause and the failures.
-- **Admin-only notices** (MSHL-399, MSHL-407): ``notify.channel_changed``,
+- **Admin-only notices**: ``notify.channel_changed``,
   ``notify.channel_failed``, ``notify.destination_changed`` and ``notify.heartbeat`` reach on
   Web Push only the devices of administrators (``user_rules.ADMIN_ONLY_EVENTS``); without one,
   or when the owners cannot be read, Web Push is left out. ``send_test`` on Web Push reaches
   the requester's devices only (the probe of a paused channel: the administrators').
   ``notify.channel_failed`` is urgent: quiet hours and the global pause never hold it.
-- **Keyword alerts and watched nodes on Web Push** (MSHL-400): ``message.keyword``,
-  ``contact.node_seen``, ``contact.node_back`` and ``plugin.notification`` (MSHL-213) come
+- **Keyword alerts and watched nodes on Web Push**: ``message.keyword``,
+  ``contact.node_seen``, ``contact.node_back`` and ``plugin.notification`` come
   from instance rules or plugins the admin manages,
   so ``builtin:push`` reaches administrators' devices only (``user_rules.INSTANCE_RULE_EVENTS``),
   minus an account paused, with that conversation off, or already getting the message; no
@@ -56,18 +56,18 @@ delays itself.
 - **Status.** ``notification_statuses()`` is the health payload's map and
   ``notifications_failing()`` its flag (a channel failing, paused or with a secret the key
   cannot open); a change of a channel's status or error broadcasts ``health``.
-- **WebSocket frame** (MSHL-138, ``ws_frame.py``): an event that matched at least one
+- **WebSocket frame** (``ws_frame.py``): an event that matched at least one
   enabled channel is broadcast as ``notification_event`` (typed data, no rendered text),
   before the pauses and quiet hours, unless ``rules.emit_ws_events`` is false. A channel
   message that names the radio is framed as ``message.mention`` whichever channels got the
   mention; a ``message.*`` frame already sent for the same message (among the last
   ``FRAME_DEDUP_MAX``) is not sent again, so a mention split across channels gives one frame.
-  Every other event is framed each time it is routed, re-fires included (MSHL-402).
-- **Heartbeat** (MSHL-131, ``heartbeat.py``): ``self.heartbeats`` runs one loop per channel
+  Every other event is framed each time it is routed, re-fires included.
+- **Heartbeat** (``heartbeat.py``): ``self.heartbeats`` runs one loop per channel
   with ``heartbeat_interval_s``, sending ``notify.heartbeat`` (or pinging ``heartbeat_url``)
   outside the rules, the pauses, quiet hours and the buckets; ``start`` and every quiet tick
   reconcile the loops with the channels.
-- **Digest mode** (MSHL-136, ``digest_interval_s``): a channel with an interval counts its digestible
+- **Digest mode** (``digest_interval_s``): a channel with an interval counts its digestible
   events (``quiet.digestible``: not urgent, not ``always_deliver``, not a mention, keyword or watched
   node) under ``digest:`` counters and a ``digest_due:`` row, and ``digest_tick`` (the minute loop)
   sends one summary per window; see ``app/notifications/AGENTS.md``, "Digest mode".
@@ -139,8 +139,8 @@ LONG_RETRY_EVENTS = frozenset({"radio.offline", "telemetry.alert", quiet.DIGEST_
 QUIET_DIGEST_RETRIES = 10
 COUNTER_FLUSH_S = 60.0
 QUIET_TICK_S = 60.0
-# The ``message.*`` frames remembered so one message split across channels is framed once
-# (MSHL-402). Other events are never deduplicated here.
+# The ``message.*`` frames remembered so one message split across channels is framed once.
+# Other events are never deduplicated here.
 FRAME_DEDUP_MAX = 256
 
 GROUPED_EVENT = "notifications_grouped"
@@ -282,7 +282,7 @@ class _Counts:
 @dataclass
 class _Held:
     """What a channel held back. On Web Push each held job also remembers whose devices
-    wanted it (its ``PushAudience``, MSHL-361), so a summary reaches only the accounts that
+    wanted it (its ``PushAudience``), so a summary reaches only the accounts that
     would have had at least one of the jobs, with their own counts: ``everyone`` counts the
     jobs without an audience, ``accounts`` those an account wants (key None: the accounts
     without an override of their own)."""
@@ -392,7 +392,7 @@ class Dispatcher:
         self._digest_retries: dict[tuple[str, str], int] = {}
         # Channels whose digest-mode window is known to be open (``digest_due:`` row exists).
         self._digest_open: set[str] = set()
-        # ``(event, dedup_key)`` of the last frames sent: one frame per event (MSHL-402).
+        # ``(event, dedup_key)`` of the last frames sent: one frame per event.
         self._frames_sent: OrderedDict[tuple[str, str], None] = OrderedDict()
         from app.notifications.heartbeat import HeartbeatManager
 
@@ -437,7 +437,7 @@ class Dispatcher:
         with ``per_account``; ``push_mention`` is the ``message.mention`` version of a channel
         message that names the radio, which the accounts that want mentions get instead of
         ``event``. ``push_already`` is the Web Push audience of the message a keyword alert
-        comes from (MSHL-400): an administrator it already reaches gets no second push.
+        comes from: an administrator it already reaches gets no second push.
         Returns how many channels it queued
         the event for (paused, disabled and unknown channels do not count). Never raises,
         never waits on a send."""
@@ -516,7 +516,7 @@ class Dispatcher:
             and event.event in ADMIN_ONLY_EVENTS
             and BUILTIN_PUSH_ID in channel_ids
         ):
-            # An operational notice reaches administrators' devices only (MSHL-399).
+            # An operational notice reaches administrators' devices only.
             audience = await self._admin_push_audience(payload)
             if audience is None:
                 channel_ids = [c for c in channel_ids if c != BUILTIN_PUSH_ID]
@@ -526,7 +526,7 @@ class Dispatcher:
             and BUILTIN_PUSH_ID in channel_ids
         ):
             # A keyword rule or a watched node is the admin's instance setting: its Web Push
-            # reaches administrators' devices only, fail closed (MSHL-400).
+            # reaches administrators' devices only, fail closed.
             audience = await self._instance_rule_push_audience(event, payload, push_already)
             if audience is None:
                 channel_ids = [c for c in channel_ids if c != BUILTIN_PUSH_ID]
@@ -535,7 +535,7 @@ class Dispatcher:
         if event is not None and any(c.enabled for c in channels):
             # Matched at least one rule: the Feed's frame, before pauses and quiet hours. A
             # channel message that names the radio is a mention whichever channels got which
-            # version (MSHL-402): the frame carries the ``message.mention`` one.
+            # version: the frame carries the ``message.mention`` one.
             frame_event, frame_payload = push_mention or (event, payload)
             self._publish_frame(frame_event, frame_payload, is_open=bool(is_open), rules=rules)
         decided = rules_mod.apply_pauses(
@@ -626,7 +626,7 @@ class Dispatcher:
         muted: bool,
         blocked: bool,
     ) -> tuple[list[str], PushAudience | None]:
-        """Let each account's rules decide Web Push (``user_rules``, MSHL-321).
+        """Let each account's rules decide Web Push (``user_rules``).
 
         Returns the channel ids with ``builtin:push`` present when someone wants the event and
         absent otherwise, and the audience to carry (None while nobody has an override and no
@@ -795,7 +795,7 @@ class Dispatcher:
         except Exception:
             logger.debug("held-event counter not written", exc_info=True)
 
-    # -- digest mode (MSHL-136) -------------------------------------------------
+    # -- digest mode -------------------------------------------------
 
     async def _hold_digest(self, channel: Channel, delivery: Delivery, now: float) -> None:
         """Count a digestible event of a channel in digest mode. The first one of a window opens
@@ -1020,7 +1020,7 @@ class Dispatcher:
                     pending.add(channel.id)
                 continue
             # The channel's own pause: wait for it without spending the retry budget, which
-            # only counts real refusals (MSHL-374).
+            # only counts real refusals.
             await self._put_back(prefix, channel.id, taken, count_retry=False)
             pending.add(channel.id)
         self._forget_retries(prefix, pending)
@@ -1335,9 +1335,9 @@ class Dispatcher:
         make: Callable[[_Counts], dict[str, Any]],
         name: str,
     ) -> Delivery | None:
-        """The Web Push summary of what was held (MSHL-361): each account gets it only when
+        """The Web Push summary of what was held: each account gets it only when
         its own rules wanted at least one held job, counted from those jobs alone, and an
-        account paused now (MSHL-363) gets none. None when nobody is left."""
+        account paused now gets none. None when nobody is left."""
         from app.notifications.user_rules import is_paused
         from app.repository.user_notification_rules import UserNotificationRulesRepository
 
@@ -1792,7 +1792,7 @@ class Dispatcher:
         egress guard), outside the queue: no retry, no journal row, no counter. With
         ``record`` (a saved channel) the answer also updates its status. Never raises.
 
-        On Web Push (MSHL-407) the test reaches the devices of ``requester_id`` (the account
+        On Web Push the test reaches the devices of ``requester_id`` (the account
         that pressed **Test**) only; without one (the probe of an auto-paused channel) the
         administrators' devices, and nothing when they cannot be read (fail closed): the
         result is then ``skipped`` (``no_push_device``) and nothing is recorded, as when
@@ -1862,7 +1862,7 @@ class Dispatcher:
             live = self._live.get(channel.id) or _Live()
             last_error = live.last_error if live.failure_count is not None else channel.last_error
             if channel.secret_unreadable:
-                # The secrets key cannot open a stored secret (MSHL-133): that is the reason.
+                # The secrets key cannot open a stored secret: that is the reason.
                 last_error = channel.last_error
             out[channel.id] = {
                 "status": _status_of(channel, live, now),
@@ -1873,7 +1873,7 @@ class Dispatcher:
 
     async def failing(self) -> bool:
         """Whether a channel needs a look: ``FAILED_EVENT_AFTER`` failures or more, paused,
-        or a stored secret the key cannot open (MSHL-133). The health ``notifications_failing``."""
+        or a stored secret the key cannot open. The health ``notifications_failing``."""
         from app.repository.notification_channels import NotificationChannelRepository
 
         now = self._wall()

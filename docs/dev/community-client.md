@@ -5,8 +5,7 @@ Developer reference for `app/services/meshloom_community.py`, `community_live.py
 Stats publisher (`app/fanout/meshloom_stats.py`). The rules an agent must not
 break are in `app/AGENTS.md`, "Community client"; this page holds the mechanics
 behind them. The Community side of every call is in
-`meshloom-community/docs/contracts/` (`identity.md`, `errors.md`,
-`live-events.md`); this page does not repeat it. Like every doc, it is a
+the Community API contract (identity, errors, live events); this page does not repeat it. Like every doc, it is a
 hypothesis: check it against the code. Constants are named so you can grep them.
 
 ## Configuration and state
@@ -127,7 +126,7 @@ All three run under `_update_lock`.
   `_bind_state`) and only success writes `enabled`; a refusal (429 cap, 503 no
   radio key) leaves Community off. The write and the publisher/Live reload then run
   through `_run_to_completion()`, so a cancelled caller never leaves Community on
-  without its publisher. The first bind of a key is free (`identity.md`).
+  without its publisher. The first bind of a key is free (Community API contract, identity).
 - **Position in the bind** (`observer_position.py`). `put_iata_bind()` is the only
   builder: `publishable_position(self_info)` gives 6 decimals with
   `position_precision: "exact"` when the adverts broadcast the position
@@ -214,11 +213,11 @@ mirrors this (`placedObserverCoordinates`, `byName`, in `utils/meshTest.ts`).
 
 ## Banned key (`community_ban.py`)
 
-Community answers 403 `code: banned` (`errors.md`) on the key's write routes
+Community answers 403 `code: banned` (Community API contract, errors) on the key's write routes
 (`BANNED_REFUSED_ROUTES`: seven routes, `PUT /v1/me/iata`,
 `POST /v1/me/iata/override`, `PUT /v1/me/hashtags`, `POST /v1/hashtags/resolve`,
 `POST /v1/hashtags/samples`, `POST /v1/directory/packets/observations`, and
-`POST /v1/me/attestations` from `attestation.md`), on the Live
+`POST /v1/me/attestations` from the attestation part of the Community API contract), on the Live
 handshake, and refuses the key at MQTT auth. A retry cannot lift it, so the first
 such answer (`note_banned()`, from `stats_request` or Live) starts an in-memory
 state for `BANNED_HOLD_S` (12 h):
@@ -246,7 +245,7 @@ re-bind worker treats the 403 like an opt-out (no retry). Tested by
 ## Attestations (`community_attestation.py`)
 
 Links (`meshl.ink`) and the Remote relay accept a creation or a registration only from an
-instance key Community attested (MSHL-445, contract `attestation.md`). Meshloom asks for
+instance key Community attested (Community API contract, attestation). Meshloom asks for
 one per service key, from the backend only:
 
 - **Request.** `POST /v1/me/attestations` through `stats_request` (the egress guard: never

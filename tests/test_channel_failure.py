@@ -1,4 +1,4 @@
-"""A channel that keeps failing (MSHL-130): the ``notify.channel_failed`` notice to the other
+"""A channel that keeps failing: the ``notify.channel_failed`` notice to the other
 channels (once a day, across restarts), the auto-pause and its backoff, the probe, the Resume
 route, the health flag and the notice for a browser its push service unsubscribed."""
 
@@ -328,7 +328,7 @@ async def test_an_unsubscribed_browser_is_announced_once(test_db, monkeypatch):
     assert len(emitted) == 1
 
 
-# -- admin-only notices (MSHL-399) -----------------------------------------------------
+# -- admin-only notices -----------------------------------------------------
 
 
 class Capture:
@@ -594,7 +594,7 @@ def test_removed_browser_notices_are_rendered_in_both_languages(code, lang):
     assert fragment in rendered["body"]
 
 
-# -- test and heartbeat audiences on Web Push (MSHL-407) ---------------------------------
+# -- test and heartbeat audiences on Web Push ---------------------------------
 
 
 async def _push_channel():

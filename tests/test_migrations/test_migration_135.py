@@ -1,4 +1,4 @@
-"""Migration 135: the IP ban settings and tables (MSHL-422)."""
+"""Migration 135: the IP ban settings and tables."""
 
 import aiosqlite
 import pytest

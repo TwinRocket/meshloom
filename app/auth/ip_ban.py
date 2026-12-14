@@ -1,4 +1,4 @@
-"""The built-in per-address ban (MSHL-422, MSHL-434): persistent, in the database.
+"""The built-in per-address ban: persistent, in the database.
 
 Fed by the same events as the ``AUTH_FAIL`` line (``app/auth/fail_log.py``
 calls ``note_failure()`` with the fields of the line it just wrote), so the ban

@@ -852,7 +852,7 @@ class TestReconnectLock:
 
 
 class TestReconnectLogging:
-    """G2: an unreachable TCP radio logged a 30-line traceback every 5 s."""
+    """An unreachable TCP radio logged a 30-line traceback every 5 s."""
 
     @pytest.mark.asyncio
     async def test_an_unreachable_radio_logs_one_line_and_the_traceback_at_debug(self, caplog):

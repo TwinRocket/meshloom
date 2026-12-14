@@ -49,7 +49,7 @@ function isValidVapidSubject(value: string): boolean {
 }
 
 /**
- * The administrator's view of the other accounts' devices (MSHL-290): the owner's name and a
+ * The administrator's view of the other accounts' devices: the owner's name and a
  * remove button. The server answers with the endpoint reduced to its origin; renaming and
  * testing stay with the owner.
  */

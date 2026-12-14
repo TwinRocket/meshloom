@@ -17,7 +17,7 @@ from app.services.share import SHARE_TERMS_VERSION
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 SEED = "ab" * 32

@@ -48,7 +48,7 @@ class TestUvicornLogHygiene:
             logging.INFO,
             __file__,
             0,
-            '192.168.42.240:35468 - "WebSocket /api/ws" [accepted]',
+            '192.168.1.240:35468 - "WebSocket /api/ws" [accepted]',
             (),
             None,
         )

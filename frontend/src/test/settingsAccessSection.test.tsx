@@ -91,7 +91,7 @@ async function renderAs(role: AuthRole) {
   await screen.findByText(t('settings.access.profile.title'));
 }
 
-/** Settings → Connection, where the session lifetime moved (MSHL-427): its first tab. */
+/** Settings → Connection, where the session lifetime moved: its first tab. */
 async function renderConnectionAs(role: AuthRole) {
   vi.spyOn(api, 'getAuthSession').mockResolvedValue(sessionOf(role));
   render(

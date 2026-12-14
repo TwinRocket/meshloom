@@ -1,4 +1,4 @@
-"""Migration 139: keep_channels_on_radio setting (MSHL-41)."""
+"""Migration 139: keep_channels_on_radio setting."""
 
 import aiosqlite
 import pytest

@@ -1,7 +1,7 @@
 """Migration 118: a Web Push subscription belongs to an account (``user_id``).
 
 Before 5.0.0 a subscription had no owner: any account holding ``send`` listed, renamed,
-tested and deleted every device (MSHL-290). The column references ``users(id)`` with
+tested and deleted every device. The column references ``users(id)`` with
 ``ON DELETE CASCADE``: deleting an account deletes its devices. Existing subscriptions go to
 the first administrator (lowest id, an enabled one first). With no administrator yet (an
 upgrade from 4.18.x before the first account is created) they stay unowned and

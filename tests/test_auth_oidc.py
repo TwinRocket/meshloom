@@ -1,4 +1,4 @@
-"""Sign-in with an OpenID Connect provider (MSHL-427): ``app/auth/oidc.py``,
+"""Sign-in with an OpenID Connect provider: ``app/auth/oidc.py``,
 ``app/routers/auth_oidc.py``, against a fake provider on loopback
 (``tests/oidc_fake_provider.py``) reached through the real egress guard.
 
@@ -480,7 +480,7 @@ async def test_an_account_with_totp_still_owes_its_code(provider):
 
 
 async def test_an_oidc_sign_in_never_asks_for_the_email_code(provider):
-    """MSHL-426: the e-mail code follows a password only; TOTP is still asked."""
+    """The e-mail code follows a password only; TOTP is still asked."""
     from app.repository.email_factor import EmailFactorRepository
 
     alice = await create_user("alice", role="member")

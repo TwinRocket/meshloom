@@ -5,7 +5,7 @@ pinned clients are ``httpx.AsyncClient`` too). With ``share_enabled`` false, eve
 network function of ``app.services.share``, ``share_secrets`` and ``share_upload``
 (found from the modules, so a new one must be added to ``SERVICE_CALLS``) and every ``/api/share/*`` route (found from
 ``app.routes``) answers without any request.
-Community is on in every test here (sharing needs it, MSHL-445; Community off is
+Community is on in every test here (sharing needs it; Community off is
 ``tests/test_community_required.py``). With it on, requests go only to ``SHARE_HOST``, and none of them carries the
 instance seed, a channel key, the radio private key or a DM shared secret, in
 any form (hex either case, or the raw bytes): an encrypted upload sends only
@@ -38,7 +38,7 @@ _RealAsyncClient = httpx.AsyncClient
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Sharing needs Community on (MSHL-445): off is ``share_enabled`` false here.
+    """Sharing needs Community on: off is ``share_enabled`` false here.
     Community off is ``tests/test_community_required.py``."""
 
 

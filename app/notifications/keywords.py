@@ -1,4 +1,4 @@
-"""Keyword rules: the matcher and the validation behind ``message.keyword`` (MSHL-128).
+"""Keyword rules: the matcher and the validation behind ``message.keyword``.
 
 A rule is ``{id, pattern, match: contains|word, scope: all|dms|[conversation keys], channels,
 cooldown_s}`` stored in ``app_settings.notification_rules["keywords"]``. The text comes from
@@ -168,7 +168,7 @@ def clean_rule(raw: object, *, known_channels: Collection[str] | None = None) ->
     """One rule as stored, or ``KeywordError`` naming the field. A missing ``id`` is generated.
 
     ``known_channels`` (the API; the backup restore checks channels itself) refuses an unknown
-    channel id. Web Push (``builtin:push``) is accepted since MSHL-400: a keyword rule is an
+    channel id. Web Push (``builtin:push``) is accepted: a keyword rule is an
     instance setting, so its push reaches administrators' devices only (``user_rules.
     INSTANCE_RULE_EVENTS``)."""
     if not isinstance(raw, Mapping):

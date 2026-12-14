@@ -1,4 +1,4 @@
-"""Migration 128: ``store_repositories.readme`` (MSHL-198)."""
+"""Migration 128: ``store_repositories.readme``."""
 
 import aiosqlite
 import pytest

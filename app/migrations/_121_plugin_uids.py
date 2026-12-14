@@ -1,5 +1,5 @@
 """Migration 121: ``plugin_uids``, the uid each plugin instance runs under at the
-``setuid`` isolation level (MSHL-339).
+``setuid`` isolation level.
 
 One row per instance that ever started under ``setuid``: allocated once, kept
 across restarts, released only after a purge as that uid. A row may outlive its

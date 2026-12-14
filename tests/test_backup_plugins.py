@@ -1,4 +1,4 @@
-"""The ``plugins`` section of the full backup (Store T12, ``app/services/backup_plugins.py``).
+"""The ``plugins`` section of the full backup (``app/services/backup_plugins.py``).
 
 The guarantees under test: no secret value of an instance ever reaches the file; local
 plugins come back whole and every other kind as a "to reinstall" row; every restored row is
@@ -161,7 +161,7 @@ async def test_round_trip_restores_local_whole_and_the_others_to_reinstall(
 async def test_a_bundled_reinstall_row_is_offered_only_when_this_release_ships_it(
     backup_db, api, manager
 ):
-    """MSHL-469. The restore hook normally brings a shipped one back by itself; a row left
+    """The restore hook normally brings a shipped one back by itself; a row left
     behind (the hook failed) can still be reinstalled, one this release lacks cannot."""
     rows = {
         plugin_id: await PluginRepository.create(
@@ -190,7 +190,7 @@ async def test_a_bundled_reinstall_row_is_offered_only_when_this_release_ships_i
 
 @pytest.mark.parametrize("status", ["incompatible", "revoked"])
 async def test_a_frozen_sibling_gives_a_restored_instance_no_code(backup_db, api, manager, status):
-    """MSHL-469 follow-up: a restored row sharing that code could be accepted and started."""
+    """A restored row sharing that code could be accepted and started."""
     manifest = json.loads((ECHO_SRC / "manifest.json").read_text())
     await PluginRepository.create(
         plugin_id=manifest["id"],
@@ -403,7 +403,7 @@ async def test_existing_rows_are_never_changed(backup_db, api, manager):
 
 
 async def test_kept_data_goes_back_only_to_the_same_plugin(backup_db, api, manager):
-    """MSHL-366: an uninstall with keep_data, then a restore. The same instance gets its
+    """An uninstall with keep_data, then a restore. The same instance gets its
     data back; an entry of another plugin under that instance id gets a new id."""
     rows = await _populate(api, manager)
     section = await export_plugins()
@@ -481,7 +481,7 @@ async def test_a_file_without_the_section_changes_nothing(backup_db, api, manage
 async def test_restore_names_the_supervisor_network_in_the_addon(
     backup_db, api, manager, monkeypatch, caplog
 ):
-    """MSHL-355: an entry whose ``lan_hosts`` lists a supervisor-network address is dropped
+    """An entry whose ``lan_hosts`` lists a supervisor-network address is dropped
     (fail closed) in the add-on with its own warning; elsewhere it is restored."""
     rows = await _populate(api, manager)
     section = await export_plugins()
@@ -508,7 +508,7 @@ async def test_restore_names_the_supervisor_network_in_the_addon(
 
 
 async def test_kept_data_never_goes_back_to_a_restored_local_plugin(backup_db, api, manager):
-    """MSHL-366 review: like an install, a restore never gives kept data back to a
+    """Like an install, a restore never gives kept data back to a
     local plugin, even under its own instance id, plugin id and kind."""
     rows = await _populate(api, manager)
     section = await export_plugins()

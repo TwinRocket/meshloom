@@ -5,7 +5,7 @@ contract a device follows is ``docs/dev/device-pairing.md``.
 
 - ``POST /auth/pairings``, ``GET /auth/pairings``, ``DELETE /auth/pairings/{id}``
   declare ``own_account()`` (a signed-in account, never a token) and are for
-  an ``admin`` only (403 ``auth_forbidden`` otherwise, as the cadrage says). An
+  an ``admin`` only (403 ``auth_forbidden`` otherwise). An
   admin sees and revokes every pending code (404 ``auth_pairing_not_found``
   for one that is unknown or no longer pending). The code is in the creation
   answer only.
@@ -113,7 +113,7 @@ class PairRequest(BaseModel):
 
     code: SecretStr = Field(max_length=pairing.MAX_CODE_LENGTH)
     device_name: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
-    # Opaque to the instance: stored with the pairing for meshenger E2.
+    # Opaque to the instance: stored with the pairing for a phone app.
     extensions: dict[str, Any] | None = None
 
     @field_validator("device_name")
@@ -148,7 +148,7 @@ class PairedDoc(BaseModel):
 
 
 def _admin(request: Request) -> Principal:
-    """The signed-in admin managing pairing codes (cadrage: ``POST
+    """The signed-in admin managing pairing codes (``POST
     /api/auth/pairings`` is admin; ``own_account()`` already refused tokens)."""
     principal = get_principal(request)
     if principal is None:

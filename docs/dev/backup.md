@@ -36,17 +36,17 @@ There is one v2 format. A `meshloom-backup-v2` document is the v1 fields
   `meshloom_extra` and `sections`. The user page tells users to restore v2 files
   on 5.0 or later only.
 - **Push subscription owners.** Each `meshloom_extra.push_subscriptions[]`
-  entry carries `owner`, the owning account's username (MSHL-320; never the
+  entry carries `owner`, the owning account's username (never the
   numeric id, which names someone else on another instance). The restore gives
   the subscription to the account with the same `username_key` here, once at
   creation and again after the sections (`restore_push_owners`), so an owner
   that only comes with the file's `users` section is found. No match, or a file
-  without `owner` (before MSHL-320), keeps the previous rule: the row's current
+  without `owner` (an older file), keeps the previous rule: the row's current
   owner, else the first administrator. `meshloom_extra` has no version: the
   field is optional, and an older 5.0 build ignores it. The `users` restore
   keeps devices with the account of the same username too (`restore_users`).
   `POST /settings/backup/inspect` shows that owner in each `push_targets[]`
-  entry (`owner`, MSHL-328, `preview_push_owners`): the file's username when an
+  entry (`owner`, `preview_push_owners`): the file's username when an
   account of that `username_key` exists after the restore (the file's `users`
   section when it would be written, else the current accounts), else `null`,
   the first administrator. `restore_push_owners` runs in its own transaction
@@ -123,7 +123,7 @@ version below 1 raises `ValueError`.
 - **Secrets at rest.** The job refuses up front, with 503
   `backup_secret_store_unavailable` and before any step, a file it would have
   to encrypt a secret from (`secret_store.py`) while `secrets.key` cannot be read
-  or created (`check_secret_store` in `app/services/backup_restore.py`, MSHL-397).
+  or created (`check_secret_store` in `app/services/backup_restore.py`).
   `restore_needs_secret_store` covers: a `meshloom_extra.fanout_configs` entry
   with a value at a secret key; 4.18.x `settings.notification_destinations`
   that, merged with the current ones, give a `legacy:*` channel a secret
@@ -134,13 +134,13 @@ version below 1 raises `ValueError`.
   something else adds its own test there; otherwise its `SecretStoreUnavailable`
   only fails that section (`section_failed:<name>`). The flat v1 merge
   (`POST /backup/restore` without `backup`) runs the same refusal on its
-  `notification_destinations` (`check_v1_secret_store`, MSHL-398): its only
+  `notification_destinations` (`check_v1_secret_store`): its only
   secrets. The inspection reports it ahead as `secret_store_unavailable`
   (`secret_store_blocks_restore`, default steps), which the summary shows
   (`settings.fullRestore.secretStoreUnavailable`) while the Meshloom step is on.
   The inspection writes nothing: it asks the read-only
   `secret_store.probe_available()`, which never creates `secrets.key` (or its
-  folder) nor changes its mode (MSHL-405). It mirrors `_load` (a key file
+  folder) nor changes its mode. It mirrors `_load` (a key file
   readable by others counts as readable for its owner, who would set it to
   0600) and is a best effort: a case it misses, such as a read-only file
   system refusing that `chmod`, is still refused by the restore itself.
@@ -239,8 +239,8 @@ These hold for every section; a restore function must keep them:
 
 ## Accounts (`users`, `api_tokens`, `notification_user_rules`)
 
-`app/services/backup_accounts.py` registers the `users` section (Access T65,
-`sensitive`, version 3) and the `api_tokens` section (Access T27, below),
+`app/services/backup_accounts.py` registers the `users` section (
+`sensitive`, version 3) and the `api_tokens` section (below),
 imported by `services/backup.py`.
 
 - **Data.** `{"users": [...]}`, one object per `users` row: `id`, `username`,
@@ -305,11 +305,11 @@ imported by `services/backup.py`.
   not touched (`section_skipped:api_tokens`). A `users` restore without this
   section leaves no token (the replaced accounts' rows cascade). The sockets of
   the replaced tokens close at once.
-- **Notification choices.** The `notification_user_rules` section (MSHL-321,
-  registered in `services/backup_notifications.py`, not `sensitive`,
+- **Notification choices.** The `notification_user_rules` section
+  (registered in `services/backup_notifications.py`, not `sensitive`,
   `restore_with="users"`, in `ACCOUNT_SECTIONS`) holds `{"accounts": [{user_id,
   rules}]}`: what each account forced on or off for its own devices, its conversation
-  exceptions (MSHL-362) and its pause (MSHL-363, an end time or "until resumed"), all in
+  exceptions and its pause (an end time or "until resumed"), all in
   the one `rules` document (`app/notifications/user_rules.py`, `sanitize_override`). Its restore replaces
   every row in the accounts' transaction, right after them, and drops a row whose
   account does not exist (`notification_user_rules_dropped:<id>`); with the accounts
@@ -317,22 +317,22 @@ imported by `services/backup.py`.
   account on the admin defaults (the replaced accounts' rows cascade). The admin
   defaults stay in the `notifications` section's rules.
 - **Extension point.** Account material goes inside `users` as a new version
-  of its `data`, as the recovery codes (version 2, T50) and the passkeys
-  (version 3, T52) did. The SQLite snapshot keeps `webauthn_credentials`
+  of its `data`, as the recovery codes (version 2) and the passkeys
+  (version 3) did. The SQLite snapshot keeps `webauthn_credentials`
   (public keys).
 - Tests: `tests/test_backup_accounts.py`.
 
 ## Notifications (`notifications`)
 
 `app/services/backup_notifications.py` registers the `notifications` section
-(MSHL-117, version 1, not `sensitive`: `secrets_omitted` is set instead),
+(version 1, not `sensitive`: `secrets_omitted` is set instead),
 imported by `services/backup.py`.
 
 - **Data.** `{"channels": [...], "rules": {...}}`. A channel carries its id, type,
   preset, name, enabled, language, **public** config, `allow_private_network`,
   `include_message_text`, `verify_tls`, `template_dm`, `template_channel`, `quiet_hours_exempt`, the three rates,
-  `digest_interval_s` (MSHL-136; 0 or 300..86400, else restored as 0 with `notification_digest_dropped:<id>`),
-  `heartbeat_interval_s`, `heartbeat_method` (MSHL-131; the `heartbeat_url` ping URL is a secret, so
+  `digest_interval_s` (0 or 300..86400, else restored as 0 with `notification_digest_dropped:<id>`),
+  `heartbeat_interval_s`, `heartbeat_method` (the `heartbeat_url` ping URL is a secret, so
   only named in `secret_omitted`), `sort_order` and `secret_omitted` (`{field: true}` for each write-only field that held a
   value; the values are never exported). `rules` is `app_settings.notification_rules`
   with `paused_until` emptied; `quiet_hours` (validated by `quiet_hours.validate_quiet_hours`,
@@ -382,8 +382,8 @@ imported by `services/backup.py`.
 
 ## Plugins (`plugins`)
 
-`app/services/backup_plugins.py` registers the `plugins` section (Store T12,
-MSHL-188, version 1, not `sensitive`: `secrets_omitted` is set instead), imported
+`app/services/backup_plugins.py` registers the `plugins` section (
+version 1, not `sensitive`: `secrets_omitted` is set instead), imported
 by `services/backup.py`.
 
 - **Data.** `{"instances": [...]}`, one entry per `plugins` row (at most 200):
@@ -438,7 +438,7 @@ by `services/backup.py`.
   shape, manifest, schema, missing source, source that is not valid Python, oversized JSON, duplicate) is dropped
   on its own: `plugin_dropped:<id or "invalid">`; in the Home Assistant add-on, an entry
   whose manifest lists a supervisor-network `lan_hosts` address is dropped (fail closed)
-  with `plugin_dropped_supervisor:<id>` instead (MSHL-355). Counters:
+  with `plugin_dropped_supervisor:<id>` instead. Counters:
   `plugins_restored:<n>`, `plugins_to_reinstall:<n>`,
   `plugin_secrets_missing:<n>`.
 - **Hook.** `on_restore("plugins")` writes out the code of each bundled
@@ -480,12 +480,12 @@ is logged and the others still run.
   finds none.
 
 Consumers: `app/services/instance_identity.py` registers `instance_identity`
-(Links & Files T45): it regenerates every per-service seed that exists, so a
+: it regenerates every per-service seed that exists, so a
 restored instance never signs with the identity it had before; an empty seed (a
 snapshot's, or a service never used) stays empty until its first use creates
 one. The Remote seed is one of its services (`INSTANCE_SEED_SERVICES`), so any
 restore regenerates the Remote identity too; `app/services/remote.py` registers
-`remote` (MSHL-79): it forgets the registration, every device and enrolment token
+`remote`: it forgets the registration, every device and enrolment token
 and turns Remote off, so every device enrols again with the new key; `services/backup_accounts.py` registers `accounts` (reloads the trusted
 network rules); `services/backup_plugins.py` registers `plugins` (see "Plugins").
 

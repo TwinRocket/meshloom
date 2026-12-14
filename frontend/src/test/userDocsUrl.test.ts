@@ -30,7 +30,7 @@ describe('userDocsUrl', () => {
 });
 
 // One docs-URL helper only: a second one with swapped (string, string) arguments type-checks
-// at every call site and silently builds wrong links (MSHL-447).
+// at every call site and silently builds wrong links.
 describe('docs URL helpers', () => {
   function sources(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {

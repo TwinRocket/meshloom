@@ -11,7 +11,7 @@ const SELECT_CLASS =
   'h-8 rounded-md border border-input bg-background px-2 text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2';
 
 /**
- * The account's own conversation exceptions (MSHL-362): mute or force one channel or contact for
+ * The account's own conversation exceptions: mute or force one channel or contact for
  * this account's devices, over its event choices. A muted conversation never notifies; a forced
  * one notifies unless the conversation is muted or the sender blocked.
  */

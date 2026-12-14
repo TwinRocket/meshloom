@@ -316,7 +316,7 @@ describe('SettingsExtensionsSection', () => {
     expect(
       screen.getByText(t('plugins.permissions.http.description_lan_only'))
     ).toBeInTheDocument();
-    // LAN devices only: the title does not claim an Internet connection (MSHL-331).
+    // LAN devices only: the title does not claim an Internet connection.
     expect(screen.getByText(t('plugins.permissions.http.title_lan_only'))).toBeInTheDocument();
     expect(screen.queryByText(t('plugins.permissions.http.title'))).not.toBeInTheDocument();
     // LAN devices count as destinations for the exfiltration sentence.

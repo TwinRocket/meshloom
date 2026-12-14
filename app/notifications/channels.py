@@ -28,7 +28,7 @@ ChannelLanguage = Literal["auto", "fr", "en"]
 
 BUILTIN_PUSH_ID = "builtin:push"
 
-# Heartbeat (MSHL-131, ``heartbeat.py``): 0 is off, otherwise an interval in this range.
+# Heartbeat (``heartbeat.py``): 0 is off, otherwise an interval in this range.
 HEARTBEAT_MIN_S = 300
 HEARTBEAT_MAX_S = 86400
 HeartbeatMethod = Literal["GET", "POST"]
@@ -37,7 +37,7 @@ HeartbeatMethod = Literal["GET", "POST"]
 HEARTBEAT_URL_KEY = "heartbeat_url"
 
 
-# Digest mode (MSHL-136, ``dispatcher.py``): 0 is off, otherwise a summary interval in this range.
+# Digest mode (``dispatcher.py``): 0 is off, otherwise a summary interval in this range.
 DIGEST_MIN_S = 300
 DIGEST_MAX_S = 86400
 
@@ -125,7 +125,7 @@ class WebhookConfig(_ConfigBase):
     hmac_secret: SecretStr | None = _field(
         "hmac_secret", default=None, secret=True, max_length=1024
     )
-    # The body sent (MSHL-137): ``v2`` for a new channel; a channel stored without the
+    # The body sent: ``v2`` for a new channel; a channel stored without the
     # key reads as ``v1`` (``ChannelType.stored_defaults``), the 4.18.x body.
     body_type: Literal["v1", "v2"] = _field("body_type", default="v2", help_key="webhook_body_type")
     # Set by the migration for a webhook saved before the egress guard (one-time banner).
@@ -522,20 +522,20 @@ class Channel(BaseModel):
     language: ChannelLanguage = "auto"
     config: dict[str, Any] = Field(default_factory=dict)
     secret_fields_set: list[str] = Field(default_factory=list)
-    # Names of the stored secrets the secrets key cannot open (MSHL-133): the channel
+    # Names of the stored secrets the secrets key cannot open: the channel
     # reads as off with ``last_error = "secret_unreadable"`` until they are typed again.
     secret_unreadable: list[str] = Field(default_factory=list)
     allow_private_network: bool = False
     include_message_text: IncludeMessageText = "always"
     verify_tls: bool = True
-    # Message body templates (MSHL-127, ``templates.py``); empty: the renderer's default.
+    # Message body templates (``templates.py``); empty: the renderer's default.
     template_dm: str = ""
     template_channel: str = ""
-    # Heartbeat (MSHL-131): 0 is off. The ping URL itself is a secret (``secret_fields_set``
+    # Heartbeat: 0 is off. The ping URL itself is a secret (``secret_fields_set``
     # lists ``heartbeat_url`` when one is stored).
     heartbeat_interval_s: int = 0
     heartbeat_method: HeartbeatMethod = "GET"
-    # Digest mode (MSHL-136): 0 is off, else one summary of the digestible events per interval.
+    # Digest mode: 0 is off, else one summary of the digestible events per interval.
     digest_interval_s: int = 0
     quiet_hours_exempt: bool = False
     # ``None``: the registry default of the type.

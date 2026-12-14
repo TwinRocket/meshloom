@@ -16,8 +16,8 @@ factor in "Second factor (TOTP)" (its pages: `frontend/src/auth/TotpEnrolment.ts
 `frontend/src/components/settings/AccessSecurityPanel.tsx`), passkeys in
 "Passkeys" (their pages: `frontend/src/auth/passkeys.ts`, the login button in `LoginPage.tsx`, `SecondFactorStep.tsx` and `frontend/src/components/settings/AccessPasskeysPanel.tsx`; `frontend/AGENTS.md`, "Session gate"). Device pairing (a single-use code,
 shown as a QR, traded for a device token) has its own contract page,
-`docs/dev/device-pairing.md`; its settings screen comes with a later Access
-ticket. The manual checklist run before the 5.0.0 tag is the last
+`docs/dev/device-pairing.md`; its settings screen is Settings → Users & Access →
+Pair a device. The manual checklist run before the 5.0.0 tag is the last
 section ("Manual checklist before the 5.0.0 tag"). Like every doc here
 this is a hypothesis: the code wins. The recovery CLI (`meshloom-admin`, `app/cli.py`)
 works on the same tables.
@@ -96,7 +96,7 @@ them aligned, so check both when you edit one).
 - **Passwords** are hashed with argon2id through PyNaCl (`nacl.pwhash.argon2id`,
   libsodium) at the INTERACTIVE level, `OPSLIMIT_INTERACTIVE` /
   `MEMLIMIT_INTERACTIVE` (2 passes, 64 MiB), set in one constant,
-  `passwords.PARAMS` (lead decision on review: the targets include 512 MB
+  `passwords.PARAMS` (decided during review: the targets include 512 MB
   Raspberry Pi boards, and the login path's semaphore of 2 caps the peak at
   about 128 MiB; MODERATE would be 256 MiB per call, 512 MiB at peak, reachable
   without authentication). The stored value is libsodium's encoded string,
@@ -215,15 +215,15 @@ logged at ERROR and the row is not written (a bug at the call site).
   | `setup_code.issued` | no longer written since 5.0.0; kept so older rows still read |
   | `password.changed` | `PATCH /auth/me` (`failure` for a wrong current password; `delayed`/`refused` while a login delay runs; `refused` with `details.reason = password_policy` and `policy`; `refused` with `details.reason = forbidden` when a `kiosk` session or a scoped token sends a `new_password`), `POST /auth/users/{id}/password` (`details.reset`, `must_change`, `sessions_revoked`), `meshloom-admin reset-password` |
   | `settings.changed` | `PATCH /auth/settings`, one row per field changed (the `ip_ban_*` fields: one row, target `auth_settings.ip_ban`, `details` holding the changed ones); `meshloom-admin host-guard-observe` and `rotate-device-key` (target `auth_settings.device_cookie_key`, never the key) |
-  | `bot.created`, `bot.changed`, `bot.deleted`, `bots.disabled` | No longer written (MSHL-192 removed the bot routes: `type = bot` answers 410 and the until-restart route is gone). Kept in `AuditAction` so rows written by 4.18.x and earlier 5.0 builds still render. The `plugin.*` actions replace them |
-  | `plugin.installed`, `plugin.created`, `plugin.enabled`, `plugin.disabled`, `plugin.config_changed`, `plugin.changed`, `plugin.updated`, `plugin.removed` | `/api/plugins` (`app/routers/plugins.py`): install of a bundled, custom or store plugin (`details.reattached_data` when it took back the data a keep-data uninstall left, MSHL-366; and `POST /{id}/reinstall`, `details.reinstall`), a local plugin created, a PATCH (one row per kind of change: the toggle, `config_changed` for `config`, `scope`, `granted_permissions`, `quotas`, `hooks`, `changed` for the other fields), `PUT /{id}/source` (`updated`), `DELETE /{id}` (`details.keep_data`); target `plugin:<instance_id>`, `details = {plugin_id, kind, fields?}` (plus `source_bytes` for `updated`): field names only, never a value, a secret or the source; outcome `failure` (`refused` for a 403 raised in the route) when the write is refused. A non-admin caller is refused by the permission gate before the route and writes no row |
+  | `bot.created`, `bot.changed`, `bot.deleted`, `bots.disabled` | No longer written (the bot routes were removed: `type = bot` answers 410 and the until-restart route is gone). Kept in `AuditAction` so rows written by 4.18.x and earlier 5.0 builds still render. The `plugin.*` actions replace them |
+  | `plugin.installed`, `plugin.created`, `plugin.enabled`, `plugin.disabled`, `plugin.config_changed`, `plugin.changed`, `plugin.updated`, `plugin.removed` | `/api/plugins` (`app/routers/plugins.py`): install of a bundled, custom or store plugin (`details.reattached_data` when it took back the data a keep-data uninstall left; and `POST /{id}/reinstall`, `details.reinstall`), a local plugin created, a PATCH (one row per kind of change: the toggle, `config_changed` for `config`, `scope`, `granted_permissions`, `quotas`, `hooks`, `changed` for the other fields), `PUT /{id}/source` (`updated`), `DELETE /{id}` (`details.keep_data`); target `plugin:<instance_id>`, `details = {plugin_id, kind, fields?}` (plus `source_bytes` for `updated`): field names only, never a value, a secret or the source; outcome `failure` (`refused` for a 403 raised in the route) when the write is refused. A non-admin caller is refused by the permission gate before the route and writes no row |
   | `plugins.paused`, `plugins.resumed` | `PUT /plugins/pause` when the state changes (an idempotent repeat writes nothing): the actor only, no target, no details |
-  | `store.repository_added`, `store.repository_removed` | `POST /store/repositories`, `DELETE /store/repositories/{owner}/{name}` (`app/routers/store.py`, MSHL-196): target `repository:<owner/name>` (lowercase; none when the name is not a valid `owner/name`), `details.plugin_id` on a successful add, `details.code` when the add is refused (`store_offline`, `repository_no_release`, ...); outcome `failure` for a refused add or an unknown repository |
+  | `store.repository_added`, `store.repository_removed` | `POST /store/repositories`, `DELETE /store/repositories/{owner}/{name}` (`app/routers/store.py`): target `repository:<owner/name>` (lowercase; none when the name is not a valid `owner/name`), `details.plugin_id` on a successful add, `details.code` when the add is refused (`store_offline`, `repository_no_release`, ...); outcome `failure` for a refused add or an unknown repository |
   | `backup.restored` | `POST /settings/backup/restore`: the v1 merge or a refusal in the route, the job's end otherwise (`details.steps`) |
   | `private_key.imported`, `factory_reset` | `PUT /radio/private-key`, `POST /radio/factory-reset` (`details.identity`: the first 12 hex of the public key) |
   | `notify.channel_changed` | `/api/notifications/channels` (`app/notifications/api_support.py`, `announce_channel_change`): a creation, a change of destination (public settings, a URL secret, `allow_private_network`; not a credential or a rename), an enable or disable, a deletion; target `notification_channel:<id>`, `details = {action, type, name}`, never a setting or a secret |
   | `notify.rules_changed` | `PATCH /notifications/rules`, `PUT /notifications/rules/conversations/{key}`: target `notification_rules`, `details = {fields, events?, paused_until?}` (the global pause is `paused_until`); a refused change writes nothing |
-  | `share.enabled`, `share.disabled` | `PATCH /settings` when `share_enabled` changes (an unchanged value or another field writes nothing); `details.terms_version` on enable; no target (MSHL-248) |
+  | `share.enabled`, `share.disabled` | `PATCH /settings` when `share_enabled` changes (an unchanged value or another field writes nothing); `details.terms_version` on enable; no target |
   | `share.object_deleted`, `share.report_sent` | `DELETE /share/{id}`, `POST /share/{id}/report` (`app/routers/share.py`): target `share:<id>`; `details.reason` for a report (never its free-text details); outcome `refused` when a check refuses (403, e.g. `share_not_owner`, `share_disabled`), `error` for a 5xx from the service, `failure` for other statuses. A caller without `send` is refused by the gate and writes no row |
   | `ip.banned` | The built-in ban ("IP ban"), actor `system`, target `ip:<key>`, `details = {failures, route, minutes}` |
   | `ip.unbanned`, `ip.whitelisted`, `ip.unwhitelisted` | `DELETE /auth/bans`, `POST`/`DELETE /auth/ban-whitelist`, `meshloom-admin unban` / `whitelist add` / `whitelist remove`; target `ip:<key or network>` (none for `unban --all`, `details = {scope: all, count}`) |
@@ -251,12 +251,11 @@ logged at ERROR and the row is not written (a bug at the call site).
   new sensitive action adds its name there (and to `AUDIT_FAMILIES` in
   `frontend/src/components/settings/auditShared.ts`, with its labels) and writes
   its row through this module.
-- **Reads** of the log (`GET /auth/audit`) are not audited (cadrage §4.5 asks only for an
+- **Reads** of the log (`GET /auth/audit`) are not audited (the design asks only for an
   admin-only, cursor-paged API).
 - **Retention.** `purge_audit()` runs in the hourly housekeeping loop
   (`app/services/stale_contacts.py`) and deletes rows older than
-  `auth_settings.audit_retention_days`, **366 days** by default (owner decision
-  Q-A14), changed through `PATCH /auth/settings`. It deletes 1000 rows per
+  `auth_settings.audit_retention_days`, **366 days** by default (owner decision), changed through `PATCH /auth/settings`. It deletes 1000 rows per
   transaction (`AUDIT_PURGE_BATCH`), so a large retention drop never holds the
   write lock for long.
 - Tests: `tests/test_auth_audit.py` (one row per event, the API, the purge, and a
@@ -308,7 +307,7 @@ and `websocket` scope:
      anonymous, with `auth_invalid_credentials` on a protected route. Never
      read from a query string or a cookie.
    - Any other `Authorization` scheme, `Basic` included, is no credential
-     (HTTP Basic auth was removed, MSHL-100): the request stays anonymous and
+     (HTTP Basic auth was removed): the request stays anonymous and
      gets the plain 401, with no argon2id work and no `WWW-Authenticate`.
    - The session cookie, under the name for the request's scheme (below).
      Never read under ingress.
@@ -348,7 +347,7 @@ and `websocket` scope:
    `GET` and `PATCH /api/auth/me`) answers 403 `auth_password_change_required`,
    whatever the role, and a WebSocket upgrade is refused (1008). `GET
    /auth/session` says `user.must_change_password`, which the frontend turns
-   into the change-password form (MSHL-54); a password change through `PATCH
+   into the change-password form; a password change through `PATCH
    /auth/me` clears the flag. Only a local account outside `kiosk` with a
    password can carry it, enforced by the repository: `create`, `update` and
    `set_password_hash` raise `MustChangeNotApplicableError` (nothing written)
@@ -416,7 +415,7 @@ stay `app/origin_policy.py`'s. The provider uses no CIDR rule.
 - The HA user maps to `users.provider = 'ingress'`, `external_id = <HA id>`
   (unique per provider), created on first sight with no password. The first
   ingress identity of the instance is `admin`, whatever local accounts exist
-  (cadrage R3: a local admin may already exist, made with `meshloom-admin` or
+  (a local admin may already exist, made with `meshloom-admin` or
   by the first-run setup on a published port, and the sidebar, the add-on's only way in
   by default, must still reach an administrator); the next ones get
   `auth_settings.ingress_default_role` (`member` by default). "First" is
@@ -440,7 +439,7 @@ stay `app/origin_policy.py`'s. The provider uses no CIDR rule.
 - The principal has `credential = "ingress"`, which is ambient (it follows HA's
   own ingress cookie): unsafe methods pass the CSRF rule like a session. The
   HA frontend sends `Sec-Fetch-Site: same-origin`, and the Supervisor sets
-  `X-Forwarded-Host` (`same_origin`, MSHL-274).
+  `X-Forwarded-Host` (`same_origin`).
 - A disabled ingress account, or an id the provider refuses (empty, over 128
   characters, not printable ASCII), gives no principal: 401
   `auth_invalid_credentials`. Without user headers (an anonymous ingress
@@ -458,10 +457,8 @@ stay `app/origin_policy.py`'s. The provider uses no CIDR rule.
   display name comes back from Home Assistant on the next request. A deleted
   ingress identity is created again on its next visit, with
   `ingress_default_role` (`GET/PATCH /auth/settings`): disable it to keep it out.
-  The Settings screen is MSHL-47.
 
-**Manual check on a real Home Assistant (to record before 5.0.0, owner check
-MSHL-279).** Not run yet; record the result here.
+**Manual check on a real Home Assistant (to record before 5.0.0, an owner check).** Not run yet; record the result here.
 
 1. Install the add-on from a `preversion-5` image on a fresh Home Assistant
    install, open it from the sidebar: Meshloom opens signed in, no setup page,
@@ -482,7 +479,7 @@ MSHL-279).** Not run yet; record the result here.
    sidebar shows the Home Assistant sign-in page, with no browser password
    prompt.
 8. Live updates through the sidebar, Nabu Casa and the Companion app (the
-   WebSocket checks of MSHL-279).
+   WebSocket checks).
 
 ### Trusted networks
 
@@ -518,7 +515,7 @@ A rule never applies (`rule_blocker`, fail closed) when:
 - `via` is not `lan` (relay, ingress) or anything tagged `scope["state"]["via"]`
   (the gate does not even call `resolve_trusted_user` for a relayed request,
   `middleware._resolve_trusted_network`: the relay's local end is loopback or
-  a LAN address, MSHL-431);
+  a LAN address);
 - the TCP peer (`peer_address`, before the trusted-proxy rewrite) is a trusted
   proxy, so a proxied request is never auto-signed in, whatever it forwards;
 - the request carries a header a proxy or tunnel adds (`PROXY_HEADERS`:
@@ -540,7 +537,7 @@ A rule never applies (`rule_blocker`, fail closed) when:
 - `Host` fails the strict guard (`host_allowed`): accepted are an IP literal,
   `localhost`, `*.local`, `*.home.arpa`, `*.lan`, `*.internal`, the machine's
   short name and FQDN, and the hosts of `auth_settings.public_urls`. This is the
-  cadrage's list, enforced for this provider from day one, whatever
+  design's list, enforced for this provider from day one, whatever
   `host_guard_mode` says: DNS rebinding would otherwise hand a principal to a
   page that holds no cookie at all. The rule is `host_allowed` in
   `app/middleware/host_guard.py`, shared with the general guard below.
@@ -587,7 +584,7 @@ almost always a mistake; the UI asks for the same confirmation as for a wide
 rule, `frontend/src/lib/cidr.ts` mirrors it), and
 `remote_reduced_plugin_isolation` (`remote_state.enabled` while plugins run with
 isolation `none`, by the same rule as the first notice, trusted networks or not:
-Remote puts the admin accounts within reach of the internet, MSHL-82). The Remote
+Remote puts the admin accounts within reach of the internet). The Remote
 settings ask for an acknowledgement before turning Remote on in that case.
 
 ### Proxy headers
@@ -630,22 +627,22 @@ No 401 carries a `WWW-Authenticate` challenge, under ingress or elsewhere
 ## Permissions
 
 `app/auth/permissions.py`. Five permissions, granted by the four roles
-(cadrage §4.2, owner decision Q-A7):
+(owner decision):
 
 | Role | Permissions | In practice |
 |---|---|---|
 | `kiosk` | `read` | Channel messages (muted and pending channels included), contacts, channels, packets (control packets included), stats, map, health. Never a direct message; no settings, no profile, no sessions |
 | `viewer` | `read`, `read_private` | `kiosk` plus direct messages and marking read; its own profile and sessions |
-| `member` | `viewer` + `send` | Send, create and edit contacts, channels and contact groups, favourites, pins, mutes, its own push subscriptions (owner `user_id`, MSHL-290) and its own notification choices, conversation exceptions and pause (`/api/push/my-rules`, `/api/push/my-pause`, MSHL-321, 362, 363), trace and path discovery |
+| `member` | `viewer` + `send` | Send, create and edit contacts, channels and contact groups, favourites, pins, mutes, its own push subscriptions (owner `user_id`) and its own notification choices, conversation exceptions and pause (`/api/push/my-rules`, `/api/push/my-pause`), trace and path discovery |
 | `admin` | all, `repeater_admin` included | Settings, radio, repeaters and rooms, fanout and plugins, backup and restore, private key, updates, Community, push preferences, every account's push devices (`GET /api/push/subscriptions?scope=all` redacted to the origin, DELETE; never PATCH or test), debug |
 
-**Sharing (`/api/share`, MSHL-248).** Shortening, uploading, *My uploads*, deleting
+**Sharing (`/api/share`).** Shortening, uploading, *My uploads*, deleting
 and reporting are `send` (member, admin); `/share/cache/clear` and the share settings
 are `admin`; status and object reads are `read`. An object read tied to a non-channel
 message (`message_id`) needs `read_private`: a `kiosk` gets 403 `share_role_forbidden`
 before any cache read or request to the service.
 
-**Meshloom Remote (`/api/remote`, MSHL-79).** Enable, disable, unregister, rotate,
+**Meshloom Remote (`/api/remote`).** Enable, disable, unregister, rotate,
 revoke every device and the alert e-mail are `admin`; the state, one's own devices (an administrator sees and
 revokes every one), the enrolment QR code (refused through the relay), client passes and
 access requests are `own_account()` (every role but `kiosk`, never a scoped token).
@@ -659,7 +656,7 @@ below `read_private`. `GET /settings` stays `admin`. A setting reaches the other
 roles only by being added to that model (`tests/test_settings_view.py`).
 
 `admin` implies every other permission. `repeater_admin` is held only by
-`admin`; a principal's `scopes` (token scopes, M3) narrow its role's
+`admin`; a principal's `scopes` (token scopes) narrow its role's
 permissions, never extend them, so a token scoped to `repeater_admin` reaches
 the repeater and room routes and nothing else.
 
@@ -728,7 +725,7 @@ types are `read`. Per event, a client without `read_private` gets:
   emptied (`CONTACT_DM_ACTIVITY_FIELDS`, the same fields REST empties);
 - no `message_acked` unless the ack is for a channel message (the caller
   passes `audience="read"`; a DM ack or an unknown one stays private);
-- no `notification_event` (MSHL-138) about a DM: `message.dm`, a
+- no `notification_event` about a DM: `message.dm`, a
   `conversation_type` other than `CHAN` with a conversation key, a `message.*`
   without type `CHAN`, or a `message.mention` whose `conversation_open` is not
   `true` (a channel with its own key). A `notify.*` or unknown event id in that
@@ -754,7 +751,7 @@ The frontend mirrors the role table in `frontend/src/auth/capabilities.ts` and h
 - A login or a setup creates a new session row (never reuses one: no
   fixation) holding the SHA-256 of a 256-bit secret; the secret goes only in
   the cookie. Lifetime: `auth_settings.session_lifetime_days` (30 by default; an admin changes it, 1 to 365,
-  through `PATCH /auth/settings` and Settings → Connection → Local sign-in → Session lifetime, MSHL-318). New
+  through `PATCH /auth/settings` and Settings → Connection → Local sign-in → Session lifetime). New
   sessions use the new value at once; an existing one keeps its stored `expires_at` until its next
   slide (`touch()`, at most once a minute while used), which recomputes it from the new value, so a
   shorter setting ends an idle session at the old expiry at the latest and a used one after the
@@ -826,9 +823,8 @@ The frontend mirrors the role table in `frontend/src/auth/capabilities.ts` and h
 
 ## API and device tokens
 
-One token per device or script (meshenger, a Home Assistant sensor, the
-kiosk screen), revocable alone, attached to a local account (cadrage O4, ADR
-001 E1). Code: `app/auth/providers/token.py` (rules in its header),
+One token per device or script (a phone app, a Home Assistant sensor, the
+kiosk screen), revocable alone, attached to a local account. Code: `app/auth/providers/token.py` (rules in its header),
 `app/routers/auth_tokens.py` (routes above), `ApiTokenRepository`
 (`app/repository/auth.py`), table `api_tokens` (migration 108,
 `docs/dev/database.md`).
@@ -857,7 +853,7 @@ kiosk screen), revocable alone, attached to a local account (cadrage O4, ADR
 - **WebSocket events.** A token socket gets the events its permissions allow,
   like any other principal (`WsEvent`, "Permissions"): a `read` token gets no
   direct message and no `admin` frame.
-- **Who holds tokens.** `member` and `admin` (`TOKEN_ROLES`, cadrage §4.2);
+- **Who holds tokens.** `member` and `admin` (`TOKEN_ROLES`);
   `viewer` and `kiosk` get 403 `auth_forbidden` on the routes. The kiosk's
   token is written by the server on the kiosk host, never through the API
   ("Kiosk device token").
@@ -898,7 +894,7 @@ curl -H "Authorization: Bearer mlt_..." http://HOST:8000/api/channels
 
 Up to 4.18 `MESHCORE_BASIC_AUTH_USERNAME` / `_PASSWORD` were the only gate;
 5.0 previews imported them as an admin and accepted `Authorization: Basic`.
-HTTP Basic auth is removed (MSHL-100):
+HTTP Basic auth is removed:
 
 - The variables are never imported: each start logs a warning while they are
   set (`warn_about_retired_env`). A 4.x install that had only them goes
@@ -920,7 +916,7 @@ before it ("Login delays").
 
 ## Login delays
 
-`app/auth/ratelimit.py` (cadrage, "Tentatives et délais"). `POST /api/auth/login`
+`app/auth/ratelimit.py`. `POST /api/auth/login`
 calls `login_limiter.check(ip, username)` before any password work, then
 `record_failure()` or `record_success()`. A refused attempt answers 429
 `auth_rate_limited` with `params.retry_after` and `Retry-After` (whole
@@ -944,8 +940,8 @@ and none by IP alone behind Docker:
   `auth_settings.trusted_proxies` empty and
   `auth_settings.addresses_identify_clients` off (both read live, from
   `proxy_headers`). A relayed request always has a key, whatever the install
-  kind: its address is the visitor's, from the relay frame (MSHL-84). The owner turns that setting on (Connection → Local sign-in, "Client
-  addresses", MSHL-424) when the peer address is really the client's own (host
+  kind: its address is the visitor's, from the relay frame. The owner turns that setting on (Connection → Local sign-in, "Client
+  addresses") when the peer address is really the client's own (host
   network, or a port published without Docker's userland proxy); the panel
   suggests it when `GET /auth/settings` reports `shared_address_install` and
   `client_public` (`ratelimit.client_is_public`: the address is not local,
@@ -1015,7 +1011,7 @@ and none by IP alone behind Docker:
   logger `meshloom.auth`, keyed on `client_ip()`, with `via` the transport
   (`request_via()`), `proxied=1` when a ban-exempt peer (RFC 1918, loopback,
   link-local, ULA; not the tailnet ranges `100.64.0.0/10` and
-  `fd7a:115c:a1e0::/48` since MSHL-434, `local_address.is_ban_exempt()`)
+  `fd7a:115c:a1e0::/48`, `local_address.is_ban_exempt()`)
   that is not a declared proxy sends forwarding headers
   (`forwarded_by_untrusted_peer()`, the same test as the untrusted-proxy
   warning, narrowed to local peers: a public peer adding a header is the
@@ -1024,8 +1020,8 @@ and none by IP alone behind Docker:
 
 ## IP ban
 
-`app/auth/ip_ban.py` (MSHL-422, remote propositions v2 §5.3 and decision 6),
-storage `app/repository/ip_ban.py`, migrations 135 and 137 (MSHL-434). A persistent ban per
+`app/auth/ip_ban.py` (remote propositions v2 §5.3 and decision 6),
+storage `app/repository/ip_ban.py`, migrations 135 and 137. A persistent ban per
 address, on top of the login delays, fed by the `AUTH_FAIL` events
 (`docs/dev/auth-fail-log.md`): `fail_log` calls `ip_ban.note_failure()` with the
 fields of the line it just wrote, so the ban and an external log watcher judge
@@ -1036,7 +1032,7 @@ the same failures with the same address.
   link-local, ULA) nor a missing one; never under ingress. A tailnet address
   (`local_address.TAILNET_NETWORKS`: CGNAT `100.64.0.0/10`, Tailscale,
   Headscale, and Tailscale's IPv6 `fd7a:115c:a1e0::/48` inside `fc00::/7`)
-  counts since MSHL-434, as the peer or as the client a declared proxy
+  counts, as the peer or as the client a declared proxy
   forwarded: it is a client, and the owner's own tailnet device can be banned
   (whitelist both ranges, or `meshloom-admin unban`). An undeclared reverse
   proxy on another tailnet device is therefore banned under its own address,
@@ -1051,8 +1047,8 @@ the same failures with the same address.
   - `/proc/net/if_inet6` (read once per refresh): a public address
     (`local_address.is_public`, never `ipaddress.is_global`) with a prefix of
     64 to 128 (a /48 or /56 is a site prefix, shared with other hosts, never
-    local; before MSHL-434 from 48; a length past 128 is skipped);
-  - `/proc/net/ipv6_route` (MSHL-434, DHCPv6 hosts whose address is a /128):
+    local; a length past 128 is skipped);
+  - `/proc/net/ipv6_route` (DHCPv6 hosts whose address is a /128):
     a route of 64 to 128 bits to a destination that is not `is_local()`, up, with no next hop,
     not a gateway, reject, cache, anycast or local route, not on `lo`, and
     holding a host address of the same interface. A missing file or a
@@ -1063,14 +1059,14 @@ the same failures with the same address.
   whitelist that /64. A ban already written for such a prefix stops applying. Through the relay the address is
   `client_ip()` (the client in the frame), never the tunnel's peer, and only
   when it is public: a local or missing one writes `ip=-` and bans nothing,
-  and a relayed line is always `proxied=0` (MSHL-431).
+  and a relayed line is always `proxied=0`.
 - **Key.** IPv4 by address, IPv6 by its `/64` (an IPv4-mapped address is its
   IPv4), like the login delays.
 - **Threshold.** `auth_settings.ip_ban_max_failures` (10, 3 to 1000) failures
   within `ip_ban_window_minutes` (10, 1 to 1440) ban the key for
   `ip_ban_duration_minutes` (60, 1 to 43200): a row in `ip_bans` and an
   `ip.banned` audit row (details include `strikes`).
-- **Escalation** (MSHL-434). A key banned again while its previous ban ended
+- **Escalation**. A key banned again while its previous ban ended
   less than 7 days ago (`STRIKE_MEMORY_S`, `app/repository/ip_ban.py`) gets
   `ip_bans.strikes` + 1 (at most `MAX_STRIKES`, 32) and a ban of
   `ban_seconds()`: the duration doubled per strike, capped at
@@ -1099,21 +1095,21 @@ the same failures with the same address.
   holds at most 10000 rows (`MAX_BANS`; past it, the ones that end first go);
   a row ended more than 7 days ago is deleted when a new ban is written (a
   more recent ended row is kept for its strikes but no longer listed nor
-  applied). Failure counters are not persisted (MSHL-434 left that out). The in-memory map of bans
+  applied). Failure counters are not persisted (by design). The in-memory map of bans
   follows the same rule (`_prune()`).
 - **Managing.** `GET /auth/bans`, `DELETE /auth/bans?address=`,
   `POST /auth/ban-whitelist`, `DELETE /auth/ban-whitelist?network=` (admin,
   routes table), the panel, and `meshloom-admin list-bans [--json]`,
   `unban ADDRESS|--all`, `whitelist list|add NETWORK [--note]|remove NETWORK`.
 - **Not covered.** No lower thresholds for a directly exposed instance yet
-  (the "direct exposure" mode of the Accès scoping, not built). fail2ban files ship separately (MSHL-423).
+  (the "direct exposure" mode of the Accès scoping, not built). fail2ban files ship separately.
 - Tests: `tests/test_ip_ban.py`, `tests/test_cli_ip_ban.py`,
   `tests/test_migrations/test_migration_135.py`,
   `tests/test_migrations/test_migration_137.py`.
 
 ## Second factor (TOTP)
 
-Access T50, owner decision Q-A16 (optional for users) and lead decision Q16
+Owner decision: optional for users, and no hard rule for administrators
 (no hard rule: `require_2fa_for_admins`, off by default). `app/auth/totp.py`
 (pyotp), routes in `app/routers/auth_totp.py`, storage in `users.totp_*` and
 `recovery_codes` (migration 109) through `TotpRepository`.
@@ -1183,14 +1179,14 @@ Access T50, owner decision Q-A16 (optional for users) and lead decision Q16
   `totp.disabled` row (`via = cli`). It also turns the e-mail code off
   (`details.email_factor = off`). Sessions stay.
 - **Secret at rest.** Base32 in `users.totp_secret` until the instance secrets
-  key (Notifications T32, `data/secrets.key`) exists; encrypting it then is a
+  key (`data/secrets.key`) exists; encrypting it then is a
   follow-up. It is never returned after enrolment, never logged, null in the
   database download, and in the JSON backup only inside the `users` section
   ("Include accounts").
 
 ## Passkeys
 
-Access T52, owner decision Q-A16 (optional, HTTPS only). `app/auth/webauthn.py`
+Owner decision: optional, HTTPS only. `app/auth/webauthn.py`
 on **py_webauthn** (ceremonies, attestation parsing, COSE keys; no CBOR or
 signature code here), routes in `app/routers/auth_webauthn.py`, storage in
 `webauthn_credentials` (migration 110) through `PasskeyRepository`.
@@ -1279,7 +1275,7 @@ signature code here), routes in `app/routers/auth_webauthn.py`, storage in
 
 ## OpenID Connect
 
-MSHL-427. One provider the admin brings (Google, Discord, Keycloak, Authentik or any
+One provider the admin brings (Google, Discord, Keycloak, Authentik or any
 OpenID Connect provider), configured only in Settings → Connection → OpenID Connect;
 no environment variable changes any of it. Rules in `app/auth/oidc.py` (joserfc for
 the JOSE part), routes in `app/routers/auth_oidc.py` (included by
@@ -1400,7 +1396,7 @@ CI runs no service containers, so the real-provider check is manual:
 
 ## E-mail code and sign-in links
 
-MSHL-426. Two optional extras per account, sent by e-mail: a code after the password
+Two optional extras per account, sent by e-mail: a code after the password
 (a second factor) and sign-in links (in place of the password). Rules in
 `app/auth/email_factor.py`, routes in `app/routers/auth_email.py` (included by
 `app/main.py`) and the `method: "email"` step of `POST /auth/login/2fa`
@@ -1509,8 +1505,8 @@ OpenID Connect case in `tests/test_auth_oidc.py`. Frontend: `frontend/src/auth/m
 
 `prepare_first_run()` (`app/auth/first_run.py`) runs in the lifespan: it creates the
 kiosk account and its device token on a kiosk host and checks the database answers. The
-retired `MESHCORE_BASIC_AUTH_*` variables are never imported (HTTP Basic auth was removed,
-MSHL-100): when set, they get a startup warning (`warn_about_retired_env`,
+retired `MESHCORE_BASIC_AUTH_*` variables are never imported (HTTP Basic auth was removed):
+when set, they get a startup warning (`warn_about_retired_env`,
 `app/services/legacy_env_settings.py`) that says to remove them once the administrator
 exists, and they gate setup until then ("The 4.x Basic gate" below).
 
@@ -1519,7 +1515,7 @@ from the local network, on a new database, on an existing one (a 4.x upgrade) an
 kiosk image alike. No secret is asked, except the 4.x Basic login below: there is no
 installation code since 5.0.0 (migration 146 drops its column).
 
-**Exposed first run (MSHL-424).** A request is *exposed*
+**Exposed first run.** A request is *exposed*
 (`first_run.request_exposed(scope)`) when it does not come through the LAN
 path (`auth_via` other than `lan`), carries any forwarding header (`PROXY_HEADERS`
 in `app/auth/providers/trusted_network.py`: `X-Forwarded-*`, `Forwarded`,
@@ -1529,7 +1525,7 @@ loopback, link-local, ULA or CGNAT per `app/net/local_address.py`, so a
 documentation or reserved address is exposed too; on the address a trusted
 proxy forwarded), has a `Host` a public DNS zone could hold
 (`host_guard.name_cannot_be_rebound` fails, whatever `host_guard_mode` says: DNS
-rebinding, MSHL-461), has a `Host` that is an IP literal outside the local ranges
+rebinding), has a `Host` that is an IP literal outside the local ranges
 (`first_run._public_ip_literal`: `Host: 203.0.113.7:8000`, `[2001:db8::1]`; the host guard
 accepts every IP literal, so this is checked here), or when `auth_settings.public_urls`
 is not empty. Setup answers it
@@ -1712,8 +1708,7 @@ header, strict `Host`) with loopback allowed, and any error answers false.
 
 ### Kiosk device token
 
-The launcher never signs in through a trusted-network rule (lead decision
-2026-10-17: no `127.0.0.1 → kiosk` seed). Code: `app/services/kiosk.py` (rules
+The launcher never signs in through a trusted-network rule (no `127.0.0.1 → kiosk` seed). Code: `app/services/kiosk.py` (rules
 in its header), `app/routers/auth_kiosk.py`, `pkg/rpi/meshloom-kiosk`,
 `pkg/nfpm/postinstall.sh` (`provision_kiosk_token_dir`).
 
@@ -1800,7 +1795,7 @@ in its header), `app/routers/auth_kiosk.py`, `pkg/rpi/meshloom-kiosk`,
   functions against fake `curl`, the restart loop against fake `chromium` and
   `sg`, and checks shellcheck).
 
-**Images flashed before 5.0.0** (T11 path). The 4.18 image installed the
+**Images flashed before 5.0.0.** The 4.18 image installed the
 launcher, `meshloom-kiosk-setup` and the autostart entry itself; the 5.0 deb
 replaces the launcher at the same path, its `postinstall` writes the marker,
 creates the group and directory and adds uid 1000 to the group; the next server
@@ -1845,7 +1840,7 @@ the result here.
 
 ## Host guard
 
-`app/middleware/host_guard.py` (MSHL-60) answers one question, "is this `Host` a
+`app/middleware/host_guard.py` answers one question, "is this `Host` a
 name of this instance?" (`host_allowed`), for callers with different
 strictness:
 
@@ -1867,7 +1862,7 @@ strictness:
   records it. `enforce` answers 421 `auth_host_rejected` (`detail.params.host`
   names the host; the message says to declare it in Users & Access) and closes a
   WebSocket upgrade with 1008. Declaring the first public address switches the
-  mode to `enforce` (MSHL-437, see "Settings" below); an install that never
+  mode to `enforce` (see "Settings" below); an install that never
   declares one stays in `observe`.
 
 Accepted names: an IP literal, `localhost`, `*.local`, `*.home.arpa`, `*.lan`,
@@ -1881,7 +1876,7 @@ withdraws it when Remote is turned off, unregistered, rotated or reset by a rest
 trusted-proxy middleware (it needs the recorded TCP peer) and outside the auth
 gate; the header is read raw, never `X-Forwarded-Host`.
 
-What the settings screen (MSHL-65) reads: `GET /api/auth/settings` returns
+What the settings screen reads: `GET /api/auth/settings` returns
 `host_guard_mode` and `rejected_hosts`, a list of `{host, count, first_seen,
 last_seen}`, newest first, at most 64 (`MAX_REJECTED_HOSTS`, least recently
 seen dropped). It lives in memory and is empty after a restart; only a
@@ -1906,7 +1901,7 @@ are converted to punycode (IDNA), checked label by label (1 to 63 LDH characters
 leading or trailing hyphen), the port is 1 to 65535, and the path prefix is limited to
 `[A-Za-z0-9._~-]` segments and `%XX` escapes (no dot segment, even encoded).
 
-Settings (MSHL-65, Settings → Users & Access → Public addresses,
+Settings (Settings → Users & Access → Public addresses,
 `AccessPublicAddressesPanel.tsx`): `PATCH /api/auth/settings` (admin) takes
 `public_urls` and `host_guard_mode` and returns them in the view. Entries go
 through `host_guard.normalize_public_urls`: `https` only, a DNS name (LDH) or IP
@@ -1917,7 +1912,7 @@ mode and list and answers 400 `auth_host_guard_would_lock_out` (`params.host`) w
 `host_guard.would_lock_out(scope, mode, urls)` says the request being answered
 would be rejected (ingress and relay requests are exempt, as in the middleware).
 It applies to switching to `enforce`, and to removing the current host while
-`enforce` is on. **Automatic enforce** (MSHL-437): a PATCH that takes `public_urls`
+`enforce` is on. **Automatic enforce**: a PATCH that takes `public_urls`
 from empty to non-empty while the stored mode is `observe` also saves `enforce`,
 unless the same body sets `host_guard_mode` (the explicit value wins) or
 `would_lock_out(scope, "enforce", urls)` (then `observe` stays, silently: the view
@@ -1934,7 +1929,7 @@ rejected in the last 24 hours, and the pairing payloads / Remote page that will 
 
 ## HTTPS from the internet
 
-`app/middleware/https_required.py` (`HttpsRequiredMiddleware`, MSHL-437) refuses a
+`app/middleware/https_required.py` (`HttpsRequiredMiddleware`) refuses a
 plain-http request from a public client once an instance is exposed. It runs
 inside `TrustedProxyHeadersMiddleware` (it reads the rewritten `scope["client"]`
 and `scope["scheme"]`) and outside the Host guard. A request is refused only when

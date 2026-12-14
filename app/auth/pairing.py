@@ -1,6 +1,6 @@
 """Device pairing: a single-use code, shown as a QR, that a device trades for a device token.
 
-Contract: ``docs/dev/device-pairing.md`` (meshenger reads it; ADR 001 E2).
+Contract: ``docs/dev/device-pairing.md`` (phone apps read it).
 Routes: ``app/routers/auth_pairing.py``.
 
 - **Code.** ``mlp_`` + 128 random bits (``secrets.token_urlsafe(16)``), shown

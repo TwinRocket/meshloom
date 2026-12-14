@@ -1,4 +1,4 @@
-"""Load test of the plugin runtime (MSHL-212; docs/dev/plugins-security.md, "Load test").
+"""Load test of the plugin runtime (docs/dev/plugins-security.md, "Load test").
 
 Not a test and not in the gate: run it by hand on a Linux machine, from the
 repository root, with the app's environment (see CONTRIBUTING.md):
@@ -489,7 +489,7 @@ async def main_async(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Load test of the plugin runtime (MSHL-212).")
+    parser = argparse.ArgumentParser(description="Load test of the plugin runtime.")
     parser.add_argument("--levels", default="bwrap,setuid", help="comma-separated")
     parser.add_argument("--instances", type=int, default=10)
     parser.add_argument("--rate", type=float, default=20.0, help="messages per second")

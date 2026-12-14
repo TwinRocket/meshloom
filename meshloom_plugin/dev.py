@@ -1,4 +1,4 @@
-"""Plugin author tooling: `python -m meshloom_plugin.dev check|run|pack <dir>` (MSHL-178, MSHL-208).
+"""Plugin author tooling: `python -m meshloom_plugin.dev check|run|pack <dir>`.
 
 Runs from a source checkout, next to `app/`, in the server's interpreter. Unlike
 the rest of this package it is not child code (the runner never imports it) and
@@ -83,7 +83,7 @@ from app.plugins.quotas import (
 )
 from meshloom_plugin import rpc
 
-INIT_TIMEOUT = 20.0  # cadrage §4: cold start on a Raspberry Pi 3
+INIT_TIMEOUT = 20.0  # cold start on a Raspberry Pi 3
 EVENT_TIMEOUT = 30.0
 SHUTDOWN_TIMEOUT = 5.0
 STDERR_TAIL_BYTES = 4000
@@ -390,7 +390,7 @@ def _await_response(
 
 
 def _init_params(manifest: Manifest) -> dict[str, Any]:
-    # Provisional until the supervisor (MSHL-179) fixes the real payload.
+    # Provisional until the supervisor fixes the real payload.
     return {
         "api": manifest.runtime.api,
         "instance_id": "dev-check",

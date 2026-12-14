@@ -1,4 +1,4 @@
-"""The channel a send writes to a radio slot keeps its own secret (MSHL-459).
+"""The channel a send writes to a radio slot keeps its own secret.
 
 Goes through the real meshcore stack and the fake node: the library replaces the
 secret of any ``#`` name, which a mock of ``set_channel`` cannot show.

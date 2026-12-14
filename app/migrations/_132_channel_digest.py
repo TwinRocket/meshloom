@@ -1,4 +1,4 @@
-"""Migration 132: per-channel digest mode (MSHL-136).
+"""Migration 132: per-channel digest mode.
 
 ``notification_channels.digest_interval_s``: 0 (the default) is off; otherwise 300..86400 s, the
 interval of the summary that replaces the per-message notifications of the channel. Nothing

@@ -1,4 +1,4 @@
-"""The ``AUTH_FAIL`` log line (MSHL-421): ``app/auth/fail_log.py``, ``docs/dev/auth-fail-log.md``.
+"""The ``AUTH_FAIL`` log line: ``app/auth/fail_log.py``, ``docs/dev/auth-fail-log.md``.
 
 One line per refused credential on every route, in the exact format the
 contract pins (a fail2ban-style regex matches it, and never a ``proxied=1``
@@ -385,7 +385,7 @@ async def test_a_declared_proxy_logs_the_client_it_forwarded(lines):
         "198.51.100.20",
         "192.0.2.10",
         "2606:4700::1111",
-        # CGNAT and tailnet devices (MSHL-434): a client, never Meshloom's own proxy.
+        # CGNAT and tailnet devices: a client, never Meshloom's own proxy.
         "100.64.0.1",
         "100.100.1.2",
         "100.127.255.254",
@@ -434,7 +434,7 @@ async def test_forwarding_headers_from_an_undeclared_local_peer_mark_the_line_pr
 
 
 async def test_a_declared_loopback_proxy_logs_the_tailnet_client_it_forwarded(lines):
-    """``tailscale serve`` on loopback (MSHL-434): the tailnet device is named, ``proxied=0``."""
+    """``tailscale serve`` on loopback: the tailnet device is named, ``proxied=0``."""
     proxy_headers.apply(AuthSettings(trusted_proxies=["127.0.0.1"]))
     await create_user()
     async with make_client(client=("127.0.0.1", 50000)) as client:
@@ -518,7 +518,7 @@ def test_the_contract_lists_every_route_and_reason():
             assert re.search(rf"`{route}`.*`{reason}`", text), (route, reason)
 
 
-# --- Through the relay (MSHL-431) -------------------------------------------------------
+# --- Through the relay -------------------------------------------------------
 
 
 def _relayed(client: str | None, *, forwarded: bool = True) -> dict:

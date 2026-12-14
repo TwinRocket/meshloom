@@ -1,4 +1,4 @@
-"""Migration 134: ``auth_settings.addresses_identify_clients`` (MSHL-424).
+"""Migration 134: ``auth_settings.addresses_identify_clients``.
 
 Off by default. When on, the per-address login rules (``app/auth/ratelimit.py``,
 "Shared addresses") apply on a Docker install without a declared trusted proxy:

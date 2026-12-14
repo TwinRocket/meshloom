@@ -1,4 +1,4 @@
-"""Per-channel message templates (MSHL-127): the renderer, the validation on save, the
+"""Per-channel message templates: the renderer, the validation on save, the
 preview route, the Apprise transport and the backup round trip."""
 
 import ipaddress

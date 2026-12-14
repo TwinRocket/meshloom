@@ -23,7 +23,7 @@ Two users, two strictnesses, plus the first run:
   ``rejected_hosts()`` list. ``enforce`` answers 421 ``auth_host_rejected``
   (HTTP) or closes the WebSocket with 1008; both modes record the name.
   ``PATCH /api/auth/settings`` switches to ``enforce`` when the first public address
-  is declared (MSHL-437); without one the mode stays ``observe``.
+  is declared; without one the mode stays ``observe``.
 
 Exempt from the middleware: Home Assistant ingress (the Supervisor's proxy,
 ``ingress.is_ingress_request``, independent of any setting) and requests the
@@ -48,7 +48,7 @@ warning is rate limited (``WARNING_BURST`` a minute, then one summary line), so
 cycling through names cannot flood the log.
 
 ``normalize_public_url`` is the one validator of a declared public address
-(``PATCH /api/auth/settings``, MSHL-65): ``https://host[:port][/prefix]``, canonical
+(``PATCH /api/auth/settings``): ``https://host[:port][/prefix]``, canonical
 form. ``would_lock_out`` tells whether a mode and list would reject the request being
 answered, which the route refuses before saving.
 

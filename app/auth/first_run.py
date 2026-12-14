@@ -1,11 +1,11 @@
-"""First run: who may create the administrator (cadrage P1, P3).
+"""First run: who may create the administrator.
 
 While no account exists, ``POST /api/auth/setup`` creates the administrator for
 the first request from the local network, on a new database and on an existing
 one (a 4.x upgrade, the kiosk image) alike: whoever installed Meshloom is on
 that network. There is no secret to fetch.
 
-**Exposed first run** (MSHL-424). An instance published on the Internet must not
+**Exposed first run**. An instance published on the Internet must not
 go to its first visitor. A first-run request is *exposed* (``request_exposed()``)
 when it did not come straight from the local network: it came through the relay,
 its client address (after a trusted proxy's rewrite,
@@ -37,7 +37,7 @@ remembers the 4.x login sends), compared in constant time
 (``legacy_basic_credentials_match()``); a wrong pair is 401
 ``auth_setup_legacy_basic_invalid`` and counts in the login delays. With only one
 of the two set nothing matches: the account is then created with
-``meshloom-admin create-admin``. The variables are never imported (MSHL-100).
+``meshloom-admin create-admin``. The variables are never imported.
 
 Residual risk: some exposures cannot be seen from here, for example Docker's
 userland proxy (every client shown as the gateway, also for a port published over
@@ -303,7 +303,7 @@ async def prepare_first_run() -> None:
 
     try:
         await ensure_kiosk_user()
-        # The launcher's device token (T60): the screen signs in with it.
+        # The launcher's device token: the screen signs in with it.
         await ensure_kiosk_token()
     except Exception:
         # The screen only lacks its account; setup does not depend on it.

@@ -89,7 +89,7 @@ the `setuid` level needs root and the `meshloom-plugin` account (CI's
 
 ## Load testing the plugin runtime
 
-`scripts/dev/plugin_load.py` (MSHL-212) drives the real plugin supervisor on a
+`scripts/dev/plugin_load.py` drives the real plugin supervisor on a
 throwaway database: ten instances at 20 messages per second for ten minutes by
 default, then a short overload of one slow instance. It is not a test and not in
 the gate; run it by hand on Linux, from the repository root, after `uv sync`:

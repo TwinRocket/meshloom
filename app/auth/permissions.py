@@ -1,6 +1,6 @@
 """Who may call what: the route permission registry (docs/dev/auth.md, "Permissions").
 
-Five permissions, granted by the four roles (cadrage §4.2, decision Q-A7):
+Five permissions, granted by the four roles:
 
 - ``kiosk``: ``read``. Channels, contacts, packets (control packets included),
   stats, map, health; muted and pending channels too. Never a direct message,
@@ -11,7 +11,7 @@ Five permissions, granted by the four roles (cadrage §4.2, decision Q-A7):
 - ``admin``: everything. ``admin`` implies every other permission.
 
 ``repeater_admin`` (repeaters and rooms) is granted by ``admin`` only; a token
-scope (M3) can narrow a principal to it. A principal's ``scopes``, when set,
+scope can narrow a principal to it. A principal's ``scopes``, when set,
 narrow its role's permissions and never extend them.
 
 Every route declares exactly one access rule in its decorator:
@@ -55,7 +55,7 @@ ROLE_PERMISSIONS: Mapping[Role, frozenset[Permission]] = {
     "admin": _ALL,
 }
 
-# Roles with a profile, sessions and tokens of their own. ``kiosk`` has none (Q-A7).
+# Roles with a profile, sessions and tokens of their own. ``kiosk`` has none.
 ACCOUNT_ROLES: frozenset[Role] = frozenset({"admin", "member", "viewer"})
 
 ACCESS_ATTRIBUTE = "__meshloom_access__"
@@ -140,7 +140,7 @@ def public() -> AccessDependency:
 def own_account() -> AccessDependency:
     """The caller's own profile, sessions and tokens: every role but ``kiosk``.
 
-    Never through a scoped token: a scope only narrows (cadrage §4.2), and none
+    Never through a scoped token: a scope only narrows, and none
     of the five grants the profile, the password or the sessions.
     """
     return _declared(

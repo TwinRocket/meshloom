@@ -253,7 +253,7 @@ jobs:
         run: npm run build
         working-directory: frontend
 
-      # The Remote relay refuses a request beyond 64 open at a time (MSHL-470).
+      # The Remote relay refuses a request beyond 64 open at a time.
       - name: Cold load file budget
         run: npm run check:cold-load
         working-directory: frontend

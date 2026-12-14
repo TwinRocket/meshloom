@@ -1,4 +1,4 @@
-"""Grouped summaries and per-account push choices (MSHL-361, 362, 363).
+"""Grouped summaries and per-account push choices (362, 363).
 
 A summary ("+12 messages") that a full Web Push bucket produces reaches only the accounts whose
 own rules wanted at least one of the held notifications, each with its own counts, and never an

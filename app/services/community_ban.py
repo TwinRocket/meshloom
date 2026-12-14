@@ -2,7 +2,7 @@
 
 An operator of Meshloom Community can ban a radio key. Community then answers
 **403** with the error body ``{"detail": str, "code": "banned", "server_time":
-int}`` (``meshloom-community/docs/contracts/errors.md``) on the key's
+int}`` (the Community API contract, errors) on the key's
 authenticated write routes (``BANNED_REFUSED_ROUTES``) and on the Live
 handshake, and its MQTT auth refuses the key, so the Stats publisher cannot
 connect either.
@@ -62,7 +62,7 @@ BANNED_REFUSED_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/v1/hashtags/resolve"),
         ("POST", "/v1/hashtags/samples"),
         ("POST", "/v1/directory/packets/observations"),
-        # Community attestations (MSHL-445): a banned key gets none.
+        # Community attestations: a banned key gets none.
         ("POST", "/v1/me/attestations"),
     }
 )

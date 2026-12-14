@@ -11,7 +11,7 @@
   more up to the caps of the permission registry (60 and 500), and the user may
   only lower them (`plugins.quotas`).
 
-- **Send guards (Store T6b).** Host-side, on top of the per-instance quotas, for
+- **Send guards.** Host-side, on top of the per-instance quotas, for
   every plugin instance together: the Meshloom-wide budget (`instance`, default 120
   sends per clock hour, cap 300), the per-destination quotas (`destination`: 20 per
   hour per channel, cap 60; 10 per hour per contact, cap 30), the sender cooldown

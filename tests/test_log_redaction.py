@@ -825,7 +825,7 @@ def test_formatter_whose_inner_raises_gives_the_placeholder(capsys):
     assert capsys.readouterr().err == ""
 
 
-# -- channel keys in request URLs (MSHL-459) --------------------------------------
+# -- channel keys in request URLs --------------------------------------
 
 CHANNEL_KEY = "C3" * 16
 
@@ -906,7 +906,7 @@ def test_other_url_values_stay_readable(text):
     assert redact_text(text, unanchored=True) == text
 
 
-# -- channel secrets in meshcore's DEBUG frames (MSHL-459) ------------------------
+# -- channel secrets in meshcore's DEBUG frames ------------------------
 
 
 @pytest.mark.asyncio

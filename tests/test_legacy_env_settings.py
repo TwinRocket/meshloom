@@ -132,7 +132,7 @@ def test_warn_lists_only_the_variables_that_are_set(monkeypatch):
 
 
 def test_the_bot_lock_is_retired_for_the_plugin_lock(monkeypatch, caplog):
-    """5.0.0 retires the bots (MSHL-192): migration 122 honours the old lock once, then
+    """5.0.0 retires the bots: migration 122 honours the old lock once, then
     the variable is only a leftover pointing at the plugin lock."""
     monkeypatch.setenv("MESHCORE_DISABLE_BOTS", "true")
     with caplog.at_level(logging.WARNING, logger="app.services.legacy_env_settings"):

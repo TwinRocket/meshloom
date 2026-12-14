@@ -269,7 +269,7 @@ async def test_login_itself_follows_the_origin_rule():
 
 
 async def test_basic_is_ignored_401_without_argon2_or_challenge(monkeypatch):
-    """MSHL-100: ``Authorization: Basic`` is no credential. Valid or not, it gets
+    """``Authorization: Basic`` is no credential. Valid or not, it gets
     the plain 401, no ``WWW-Authenticate`` and no argon2id work."""
     from app.auth import passwords
 

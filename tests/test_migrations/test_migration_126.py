@@ -1,4 +1,4 @@
-"""Migration 126: ``store_repositories`` (MSHL-196)."""
+"""Migration 126: ``store_repositories``."""
 
 import sqlite3
 

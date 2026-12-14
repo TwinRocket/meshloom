@@ -103,7 +103,7 @@ function SectionsSummary({ sections }: { sections: BackupSectionSummary[] }) {
 }
 
 /** Export warnings carried by the file, in the restore summary's words. */
-/** One push subscription of the preview: where it sends, and to whose account (MSHL-328). */
+/** One push subscription of the preview: where it sends, and to whose account. */
 export function pushTargetText(target: BackupPushSummary, t: TFunction): string {
   const where = target.label
     ? t('settings.fullRestore.pushTarget', { label: target.label, host: target.host })

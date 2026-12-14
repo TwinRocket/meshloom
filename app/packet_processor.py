@@ -889,7 +889,7 @@ async def _process_direct_message(
             # A direct message from a watched node is a sighting too, counted once per message:
             # a stored one when it is stored (a duplicate reception returns None and is not a new
             # sighting), a decoded-but-never-stored one (a repeater's reply, a CLI response) once
-            # per (sender, timestamp, text) (MSHL-408).
+            # per (sender, timestamp, text).
             if not effective_outgoing:
                 from app.notifications.watched_nodes import claim_unstored_dm, observe_sighting
 

@@ -11,7 +11,7 @@ no supplementary group, umask 077), allocated once and kept in the database
 (`plugin_uids`, `PluginUidRepository`): the first uid of the range, searched from
 an offset derived from the install id, that no row holds, that has no passwd or
 group entry, that is not the server's and whose host-wide lease this install
-gets (`uid_lease`, MSHL-357: another Meshloom on the same kernel never takes,
+gets (`uid_lease`: another Meshloom on the same kernel never takes,
 nor purges, a uid this one holds). The runner then sets `RLIMIT_NPROC` (it counts every task of the uid) and
 `PR_SET_NO_NEW_PRIVS`. The uid cannot read root's 0600 files (the database,
 `/proc/<server>/environ`) nor signal or trace the server, nor another instance's
@@ -73,7 +73,7 @@ from app.plugins.isolation.base import IsolationBackend
 
 ACCOUNT = "meshloom-plugin"
 # The uid and gid the Docker image gives the opt-in account by default (Dockerfile,
-# `PLUGIN_UID`). No child runs under it since per-instance uids (MSHL-339); the
+# `PLUGIN_UID`). No child runs under it since per-instance uids; the
 # releases before ran every instance under it, so startup still purges it. An image
 # may be built with another `PLUGIN_UID`: what the account really has is read at
 # runtime (`account_uid()`); this default is only kept out of `INSTANCE_UIDS`.
@@ -474,7 +474,7 @@ class SetuidBackend(IsolationBackend):
         self.uid = uid
         self.gid = gid
         self.data_dir: Path | None = None
-        # The host-wide uid leases (MSHL-357), set by `prepare_data_dir` and shared
+        # The host-wide uid leases, set by `prepare_data_dir` and shared
         # with every per-uid copy. None (tests that skip startup): no lease, and
         # `uid_candidates()` starts at the bottom of the range.
         self.leases: uid_lease.UidLeases | None = None

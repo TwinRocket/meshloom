@@ -1,4 +1,4 @@
-"""The relay frame codec against the golden vectors (MSHL-87).
+"""The relay frame codec against the golden vectors.
 
 The vectors are ``tests/fixtures/remote_frames_vectors.json``, the byte-for-byte copy
 pinned by sha256 in ``tests/test_remote_identity.py``. Every frame is encoded and

@@ -153,7 +153,7 @@ describe('remoteBadge', () => {
     expect(remoteBadge(statusOf({ link_status: null })).id).toBe('connecting');
   });
 
-  it('needs Community: off it cannot be turned on, on it is paused (MSHL-445)', () => {
+  it('needs Community: off it cannot be turned on, on it is paused', () => {
     expect(remoteBadge({ ...OFF, community_enabled: false })).toEqual({
       id: 'needs_community',
       tone: 'neutral',
@@ -420,7 +420,7 @@ describe('SettingsRemoteSection', () => {
     fireEvent.click(screen.getByRole('button', { name: t('settings.remote.actions.enable') }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByTestId('remote-enable-isolation-warning')).toBeNull();
-    // The details of what the relay sees live in the docs, not in the dialog (MSHL-449).
+    // The details of what the relay sees live in the docs, not in the dialog.
     expect(within(dialog).queryByText(/TwinRocket/)).toBeNull();
     fireEvent.click(
       within(dialog).getByRole('button', { name: t('settings.remote.enable.confirm') })

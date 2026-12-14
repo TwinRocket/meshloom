@@ -37,7 +37,7 @@ const SELECT_CLASS =
   'h-9 w-full px-3 rounded-md border border-input bg-background text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2';
 
 /**
- * Settings > Notifications, Keywords (MSHL-128): rules that notify a channel when a message
+ * Settings > Notifications, Keywords: rules that notify a channel when a message
  * holds a word or phrase (no regex). The list is saved whole (`PATCH /rules`, `keywords`); the
  * server enforces the limits again.
  */

@@ -1,4 +1,4 @@
-"""MSHL-446: the Meshloom Remote address is the VAPID subject when none is typed.
+"""The Meshloom Remote address is the VAPID subject when none is typed.
 
 Precedence: the subject typed in Settings → Notifications, then ``https://<slug>.meshloom.link``
 while Remote is on and registered, then the built-in default. The Remote part is derived

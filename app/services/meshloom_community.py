@@ -306,7 +306,7 @@ async def community_enabled() -> bool:
     """The stored Community opt-in (waiting for a position counts as on).
 
     The gate of every feature backed by TwinRocket infrastructure outside
-    Community itself (MSHL-445): Meshloom Remote (``app/services/remote.py``,
+    Community itself: Meshloom Remote (``app/services/remote.py``,
     ``remote_relay.py``) and Links & Files (``app/services/share.py``) need it.
     """
     return (await get_community_effective()).enabled
@@ -579,7 +579,7 @@ async def _update_community_locked(
             topic_moved = await _run_to_completion(_move_status_topic(before, status_retired))
     state = await get_community_effective()
     if state.enabled != before.enabled:
-        # Remote and Links follow the Community opt-in (MSHL-445).
+        # Remote and Links follow the Community opt-in.
         await _notify_enabled_change()
     if opting_out:
         return state
@@ -1237,7 +1237,7 @@ def note_radio_position(info: Any) -> None:
     radio (before its key is exported, so nothing authenticated leaves first)
     and on every ``SELF_INFO`` (through ``observer_position.note_radio_self_info``).
     Ignored when ``info`` is not a ``self_info`` or the identity is not
-    accepted: the last known state stays (owner decision Q2, no flicker). A
+    accepted: the last known state stays (owner decision, no flicker). A
     position does not end the wait by itself: the bind that carries it does
     (``note_position_bound``), except when this very position was already
     bound since the start.
@@ -1601,7 +1601,7 @@ def classify_auth_rejection(
 ) -> tuple[str, int | None]:
     """Map a Community 401 body to ``(reason, skew_seconds)``.
 
-    Contract (community docs/contracts/errors.md): ``{"detail": str, "code": str,
+    Contract (the Community API contract, errors.md): ``{"detail": str, "code": str,
     "server_time": int}``; only ``code`` is stable. ``reason`` is ``clock_skew``
     when the local clock is off (``code == "clock_skew"``, or ``server_time`` is
     more than 60 s away from ours), else the server ``code`` (``unknown`` when an

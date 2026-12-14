@@ -1,4 +1,4 @@
-"""Migration 126: ``store_repositories``, the custom GitHub repositories (MSHL-196).
+"""Migration 126: ``store_repositories``, the custom GitHub repositories.
 
 One row per repository the admin added (``owner/name``, lowercase key), with the last
 release it read: the tag, the manifest of ``manifest.json``, the archive's sha256 and

@@ -11,7 +11,7 @@ The format is a contract (``docs/dev/auth-fail-log.md``): change it only in a
   forwarded, ``app/middleware/proxy_headers.py``) in canonical form, ``-`` when
   there is none, it is not an IP address, or it carries an IPv6 zone id
   (``fe80::1%eth0``: ``ipaddress`` keeps any text after the ``%``, a newline
-  included). Never free text: no log injection (MSHL-432). Through the relay
+  included). Never free text: no log injection. Through the relay
   (``via=relay``), ``ip`` is the client the dispatcher set only when it is a
   public address (``app/net/local_address.py``); a local or missing one gives
   ``-``: the TCP peer is then the tunnel's local end, never a client, so a
@@ -28,7 +28,7 @@ The format is a contract (``docs/dev/auth-fail-log.md``): change it only in a
   is shared by every client behind it and consumers must ignore the line. Any
   other peer sending those headers is the client itself: ``proxied=0``, ``ip``
   is that peer (adding a header must not escape a ban). That includes a CGNAT
-  or tailnet peer (``100.64.0.0/10``, MSHL-434): ``tailscale serve`` forwards
+  or tailnet peer (``100.64.0.0/10``): ``tailscale serve`` forwards
   from loopback, so a ``100.x`` peer is a tailnet device, never Meshloom's own
   proxy.
   Always ``0`` through the relay: the local peer is the tunnel and the headers
@@ -42,7 +42,7 @@ The format is a contract (``docs/dev/auth-fail-log.md``): change it only in a
 Every field is checked again when the line is built (``format_line()``):
 ``route``, ``reason`` and ``via`` must be ``[a-z0-9_]+``, the others come out
 of the functions above, and a value outside its alphabet raises instead of
-being written (MSHL-432). The logging layer escapes control characters in every
+being written. The logging layer escapes control characters in every
 record anyway (``app/log_redaction.py``).
 
 Only a credential that was presented and refused emits: an attempt refused
@@ -184,5 +184,5 @@ def log_auth_failure(
         logger.error("Could not format an AUTH_FAIL line for route %s", route, exc_info=True)
     else:
         logger.warning(line)
-    # The built-in ban counts the same failure, with the same fields (MSHL-422).
+    # The built-in ban counts the same failure, with the same fields.
     ip_ban.note_failure(ip, via=via, proxied=proxied, route=route)

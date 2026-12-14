@@ -290,7 +290,7 @@ export function ConversationPane({
   const isPrefixOnlyActiveContact = activeContact
     ? isPrefixOnlyContact(activeContact.public_key)
     : false;
-  // Whether the File tab may offer encrypted files here (MSHL-256).
+  // Whether the File tab may offer encrypted files here.
   const shareTarget = useMemo((): ShareTarget | null => {
     if (activeConversation?.type === 'channel') {
       const channel = channels.find((candidate) => candidate.key === activeConversation.id);

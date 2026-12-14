@@ -374,7 +374,7 @@ async def sync_and_offload_channels(mc: MeshCore, max_channels: int | None = Non
     """
     Sync channels from radio to database, then clear them from radio.
 
-    With ``keep_channels_on_radio`` on (MSHL-41), the slots are synced but never
+    With ``keep_channels_on_radio`` on, the slots are synced but never
     cleared: each one is recorded in the send-slot cache so a send on that channel
     reuses it, and the highest slot is the scratch slot on-demand sends write.
     A slot holding a channel deleted earlier (``clear_channel_from_radio_slots``) is

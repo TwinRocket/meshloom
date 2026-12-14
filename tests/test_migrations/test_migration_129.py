@@ -1,4 +1,4 @@
-"""Migration 129: the stored third-party secrets are encrypted in place (MSHL-133)."""
+"""Migration 129: the stored third-party secrets are encrypted in place."""
 
 import json
 

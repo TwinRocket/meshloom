@@ -20,12 +20,12 @@ Three layers, all always on:
   same rules on the fully formatted output, traceback included, and writes the
   redacted traceback back to ``record.exc_text`` so a handler that is not wrapped
   reuses the redacted text.
-- ``RedactingFormatter`` also keeps untrusted text from forging a log line
-  (MSHL-432): CR, LF and every other control character in the message, its
+- ``RedactingFormatter`` also keeps untrusted text from forging a log line:
+  CR, LF and every other control character in the message, its
   arguments and the exception text come out as visible escapes (``\\n``), so a
   record is always one line plus the structural lines of its traceback. See
   ``escape_control()`` and ``format_exception_safe()``. Each of those lines is
-  then capped at ``MAX_LINE_BYTES`` (MSHL-435, ``cap_lines()``), counting each
+  then capped at ``MAX_LINE_BYTES`` (``cap_lines()``), counting each
   character at its longest form on any stream encoding: journald cuts a
   line longer than its ``LineMax`` (48 KiB) into several entries, Docker at
   16 KiB, and the start of such a continuation entry is text the client chose.
@@ -94,7 +94,7 @@ SECRET_IN: frozenset[int] = frozenset(
 _SECRET_EVENT_TYPES = ("EventType.CLI_REPLY", "EventType.PRIVATE_KEY", "EventType.CHANNEL_INFO")
 
 # --------------------------------------------------------------------------
-# Log-line forging (MSHL-432)
+# Log-line forging
 # --------------------------------------------------------------------------
 
 # Every C0 and C1 control character (CR, LF, tab, ESC, NEL...), DEL, and the
@@ -159,7 +159,7 @@ def format_exception_safe(exc_info: tuple) -> str:  # type: ignore[type-arg]
     return "".join(root.format()).rstrip("\n")
 
 
-# Longest line, in bytes, any handler writes (MSHL-435). Well under the 16 KiB
+# Longest line, in bytes, any handler writes. Well under the 16 KiB
 # at which Docker's log drivers split a line and journald's 48 KiB ``LineMax``:
 # a line split there would start a new journal entry with text the client
 # chose, such as a whole forged ``AUTH_FAIL`` line. The marker starts with a
@@ -704,7 +704,7 @@ def install_redacting_formatter(handler: logging.Handler) -> None:
 
 
 # --------------------------------------------------------------------------
-# What Python prints to standard error by itself (MSHL-435)
+# What Python prints to standard error by itself
 # --------------------------------------------------------------------------
 
 UNCAUGHT_LOGGER = "meshloom.uncaught"

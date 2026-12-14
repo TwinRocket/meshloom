@@ -1,4 +1,4 @@
-"""The e-mail code and sign-in links (MSHL-426): ``app/auth/email_factor.py``,
+"""The e-mail code and sign-in links: ``app/auth/email_factor.py``,
 ``app/routers/auth_email.py`` and the ``method: "email"`` step of ``POST /auth/login/2fa``.
 
 The SMTP send itself is ``send_message()`` of the notification e-mail transport

@@ -27,7 +27,7 @@ from tests.share_fakes import Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures" / "links_files_vectors.json").read_text())[
@@ -140,7 +140,7 @@ class TestUpload:
         claims = json.loads(base64.urlsafe_b64decode(payload_b64 + "=" * (-len(payload_b64) % 4)))
         assert claims["bh"] == hashlib.sha256(CASE["binding"].encode()).hexdigest()
         assert claims["bh"] == CASE["claims"]["bh"]
-        # MSHL-445: the signed-in account (the default test admin, id 1) by its acct.
+        # The signed-in account (the default test admin, id 1) by its acct.
         from app.services.instance_identity import share_account_id
 
         assert claims["acct"] == await share_account_id(1)
@@ -151,7 +151,7 @@ class TestUpload:
 
     async def test_suggested_text_fits_the_byte_budget(self, on, client):
         text = (await _post(client)).json()["text"]
-        # Cadrage 4.2: "📷 https://meshl.ink/AbCdEfG" is 30 bytes.
+        # "📷 https://meshl.ink/AbCdEfG" is 30 bytes.
         assert len(text.encode()) == 30
 
     async def test_content_type_parameters_are_ignored(self, on, client):
@@ -464,7 +464,7 @@ class TestLocalRefusals:
             {"X-Share-Conversation-Type": "channel"},
             {"X-Share-Conversation-Id": "0123456789abcdef01234567"},
             {"X-Share-Conversation-Type": "room", "X-Share-Conversation-Id": "00" * 32},
-            # Retired (MSHL-378): the channel key never travels from the browser.
+            # Retired: the channel key never travels from the browser.
             {
                 "X-Share-Conversation-Type": "channel",
                 "X-Share-Conversation-Key": "8B3387E9C5CDEA6AC9E5EDBAA115CD72",

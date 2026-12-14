@@ -375,7 +375,7 @@ CREATE TABLE IF NOT EXISTS plugin_secrets (
     PRIMARY KEY (instance_id, field)
 );
 
--- What an uninstall with keep_data kept (migration 125, MSHL-366). Keep identical to
+-- What an uninstall with keep_data kept (migration 125). Keep identical to
 -- the migration.
 CREATE TABLE IF NOT EXISTS plugin_kept_data (
     instance_id TEXT PRIMARY KEY,
@@ -385,8 +385,8 @@ CREATE TABLE IF NOT EXISTS plugin_kept_data (
     kept_at INTEGER NOT NULL
 );
 
--- Custom GitHub repositories of the Store (migration 126, MSHL-196; config_schema:
--- migration 127, MSHL-197; readme: migration 128, MSHL-198). Same columns as the migrations.
+-- Custom GitHub repositories of the Store (migration 126; config_schema:
+-- migration 127; readme: migration 128). Same columns as the migrations.
 CREATE TABLE IF NOT EXISTS store_repositories (
     repository TEXT PRIMARY KEY,
     display_name TEXT NOT NULL,
@@ -430,7 +430,7 @@ CREATE TABLE IF NOT EXISTS plugin_uids (
     allocated_at INTEGER NOT NULL
 );
 
--- One account's notification choices for its own devices (migration 123, MSHL-321).
+-- One account's notification choices for its own devices (migration 123).
 -- Keep identical to the migration.
 CREATE TABLE IF NOT EXISTS user_notification_rules (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -651,7 +651,7 @@ class Database:
         await self._connection.commit()
         logger.debug("Database tables initialized")
 
-        # The secrets key file (MSHL-133) exists before the migrations, so the
+        # The secrets key file exists before the migrations, so the
         # one that encrypts the stored secrets has a key. Never raises: without
         # a key the secrets stay as they are and read as unreadable.
         from app import secret_store

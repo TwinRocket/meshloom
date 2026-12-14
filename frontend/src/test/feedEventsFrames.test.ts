@@ -1,5 +1,5 @@
 /**
- * MSHL-166: the Feed's event rows from the `notification_event` frame. The frame and the
+ * The Feed's event rows from the `notification_event` frame. The frame and the
  * client reducers share one memory, so the rows and their sentences are the same whichever
  * source reports first, and with no frame at all (`rules.emit_ws_events` off, or an event no
  * enabled channel routes). The frames are the documented fixtures the backend checks

@@ -1,9 +1,9 @@
-"""Community attestations of the instance keys (MSHL-445).
+"""Community attestations of the instance keys.
 
 Links (``meshl.ink``) and the Remote relay (``relay.meshloom.link``) accept a creation
 or a registration only from an instance key that holds a Community **attestation**:
 a short-lived token Community signs once it heard the radio from another station
-(contract ``meshloom-community/docs/contracts/attestation.md``). This module is the
+(the Community API contract, attestation). This module is the
 only place that asks for one. The browser never does.
 
 - **Request.** ``POST /v1/me/attestations`` on the Community API through

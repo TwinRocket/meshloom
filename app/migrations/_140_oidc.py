@@ -1,4 +1,4 @@
-"""Migration 140: bring-your-own OpenID Connect sign-in (MSHL-427, ``app/auth/oidc.py``).
+"""Migration 140: bring-your-own OpenID Connect sign-in (``app/auth/oidc.py``).
 
 - ``oidc_provider``: one row (``id = 1``), the provider an admin configures in
   Settings → Connection → OpenID Connect. Off by default, nothing filled in.

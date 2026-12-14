@@ -1,4 +1,4 @@
-"""Login delays (cadrage, "Tentatives et délais"): slow a password guesser down, lock nobody out.
+"""Login delays: slow a password guesser down, lock nobody out.
 
 ``POST /api/auth/login`` asks ``login_limiter.check()`` before any password
 work, so a refused attempt never reaches the argon2id semaphore
@@ -71,7 +71,7 @@ and per-IP rules apply to the client, the per-username slow-down does not
 (one client must not slow every device down; a 128-bit code needs no global
 rule). On a shared address no rule applies to it.
 
-Not covered: ``Authorization: Basic`` is never checked (MSHL-100). Concurrent attempts on one pair can each pass
+Not covered: ``Authorization: Basic`` is never checked. Concurrent attempts on one pair can each pass
 ``check()`` before the first failure is recorded; the argon2id queue (10)
 bounds that burst.
 """
@@ -179,7 +179,7 @@ def _name_key(username: str) -> str:
         return username.casefold()
 
 
-# Headers a reverse proxy sets (cadrage, "Réseaux de confiance"). Only their
+# Headers a reverse proxy sets. Only their
 # presence is read here; app/middleware/proxy_headers.py interprets them.
 _FORWARDING_HEADERS = frozenset({b"x-forwarded-for", b"x-real-ip", b"forwarded"})
 

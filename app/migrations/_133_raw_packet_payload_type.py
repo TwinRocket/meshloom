@@ -1,4 +1,4 @@
-"""Migration 133: ``raw_packets.payload_type`` and its index (MSHL-163).
+"""Migration 133: ``raw_packets.payload_type`` and its index.
 
 Adds ``payload_type INTEGER`` (NULL = not classified yet) and the index
 ``(payload_type, timestamp)`` that serves the control history of ``GET /api/packets/history``.

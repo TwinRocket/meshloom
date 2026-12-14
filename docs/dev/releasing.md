@@ -30,7 +30,7 @@ rotation steps are in `pkg/keys/README.md`.
   method (a merge commit, never a rebase or a force push). It does nothing
   while `preversion-5` does not exist (a 404); any other lookup error is a red
   run.
-- Why a PR: the `preversion-5` ruleset (25317546, the same rules and checks as
+- Why a PR: the `preversion-5` ruleset (the same rules and checks as
   `main`, admin bypass only) requires one, and GitHub refuses GitHub Actions as
   a bypass actor on a repository ruleset (organisation rulesets need GitHub
   Team). The required checks are read on the PR head, which is `main`'s
@@ -86,7 +86,7 @@ rotation steps are in `pkg/keys/README.md`.
      equal to `origin/main`, HEAD carries `X.Y.Z` and a CHANGELOG section, the
      `all-quality` check is green on HEAD and the tag is new, then pushes the
      tag after confirmation (`--dry-run` runs the checks only).
-   - After publishing, press **Refresh latest release** in ops-ui (Observers):
+   - After publishing, press **Refresh latest release** in the ops console:
      instances learn the version from Community, which otherwise reads GitHub
      only every 24 h.
    - Do not publish a 4.18.x around 5.0.0. The app shows and holds on what
@@ -126,20 +126,15 @@ rotation steps are in `pkg/keys/README.md`.
 3. `docker.yml`, triggered by the same tag push, builds the multi-arch GHCR
    image (amd64, arm64, armv7): `:edge` and `:main` on `main`; `:next` and
    `:preversion-5` on `preversion-5`; `:latest`, `:X.Y.Z` and `:X.Y` on `X.Y.Z`
-   tags; `:X.Y.Z-rc.N` alone on `X.Y.Z-rc.N` tags; `:sha-<short>` on all of them. Its `Deploy` job then POSTs Portainer
-   webhooks: on `main` those in the `EDGE_DEPLOY_WEBHOOKS` secret (stacks on
-   `docker-compose.dev.yaml`), on `preversion-5` those in `NEXT_DEPLOY_WEBHOOKS`
-   (the `meshloom-next` stack on mininode1). It runs on `ubuntu-latest` and sends
-   the Cloudflare Access service token from `CF_ACCESS_CLIENT_ID` /
-   `CF_ACCESS_CLIENT_SECRET` when set: both Portainers are behind the same Access
-   application (mininode1's is published as `mininode1.pmacri.com` through the
-   Cloudflare tunnel), and a self-hosted runner is not an option on a public
-   repository (a fork pull request could run code on the owner's machine).
-   Portainer's git-stack webhook reads no query parameter (there is no
-   `?pullimage=true`; checked in Portainer 2.45, `webhook_invoke.go`), so the
-   call never forces an image pull: `meshloom-next` only pulls a new `:next` if
-   "Re-pull image" is enabled on the stack in the Portainer UI (owner action,
-   MSHL-270). The stack must not be changed through the API. An unset webhook
+   tags; `:X.Y.Z-rc.N` alone on `X.Y.Z-rc.N` tags; `:sha-<short>` on all of them. Its `Deploy` job then calls the
+   maintainers' deploy webhooks, which live in secrets: on `main` those in
+   `EDGE_DEPLOY_WEBHOOKS` (stacks on `docker-compose.dev.yaml`), on `preversion-5`
+   those in `NEXT_DEPLOY_WEBHOOKS`. It runs on `ubuntu-latest` and, when
+   `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` are set, sends that service
+   token for webhooks behind an access gate; a self-hosted runner is not an option
+   on a public repository (a fork pull request could run code on a maintainer's
+   machine). The call takes no query parameter and never forces an image pull:
+   whether a stack pulls the new image is the stack's own setting. An unset webhook
    secret is a notice and a failed call a warning, never a red run.
    Tag builds also get a build provenance attestation. Pull requests build
    without pushing.
@@ -232,7 +227,7 @@ takes everything from the line starting `## [X.Y.Z-rc.N]` up to the next `## [`.
 ### How a tester gets an rc
 
 `get.meshloom.app/next` redirects to the `install.sh` of the rc that the `testing`
-suite serves (the `meshloom-website` Worker reads
+suite serves (the get.meshloom.app service reads
 `apt/dists/testing/main/binary-amd64/Packages`), and answers with a script that changes
 nothing when that suite serves a stable version.
 

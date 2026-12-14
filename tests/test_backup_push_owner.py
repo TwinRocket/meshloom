@@ -1,4 +1,4 @@
-"""Push subscription owners in the full backup, matched by username (MSHL-320)."""
+"""Push subscription owners in the full backup, matched by username."""
 
 from __future__ import annotations
 
@@ -111,7 +111,7 @@ async def test_without_accounts_owners_match_by_username_not_by_id(backup_db, se
     assert statuses(job)["meshloom"] == ("done", None)
     owners = await _owners(backup_db)
     assert owners[BOB_ENDPOINT] == "BOB"
-    # Alice has no account here: the first administrator (the pre-MSHL-320 rule).
+    # Alice has no account here: the first administrator (the rule for older files).
     assert owners[ALICE_ENDPOINT] == "root"
 
 
@@ -164,7 +164,7 @@ async def _previewed_owners(exported: dict) -> dict[str, str | None]:
 
 @pytest.mark.asyncio
 async def test_the_preview_names_the_owner_the_restore_will_pick(backup_db, setup_stub):
-    """MSHL-328: inspect says whose account each restored subscription goes to, by the
+    """Inspect says whose account each restored subscription goes to, by the
     same rule as the restore (file accounts when written, else the current ones)."""
     await _seed(backup_db)
     with_accounts = await _export()

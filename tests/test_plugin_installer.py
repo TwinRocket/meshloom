@@ -1,4 +1,4 @@
-"""The generic installer (``app/plugins/installer.py``, MSHL-195) and its routes.
+"""The generic installer (``app/plugins/installer.py``) and its routes.
 
 Remote archives come through the real egress guard: DNS answers from a table
 (``socket.getaddrinfo`` replaced) and httpx a ``MockTransport`` that records every
@@ -238,7 +238,7 @@ async def test_a_failed_download_is_download_failed(tmp_path, net, online):
     assert leftovers(tmp_path / "plugins") == []
 
 
-# --- the Store consent (MSHL-366: downloads go through store_fetch) ----------------
+# --- the Store consent (downloads go through store_fetch) ----------------
 
 
 async def test_downloads_follow_the_store_consent_even_past_the_gate(tmp_path, net, monkeypatch):
@@ -904,7 +904,7 @@ async def test_reinstall_brings_back_the_code_of_a_restored_instance(
 
 
 async def test_reinstall_keeps_grants_settings_and_data(api, manager, catalog, tmp_path):
-    """MSHL-469: through the real route, the code comes back and nothing the admin set moves."""
+    """Through the real route, the code comes back and nothing the admin set moves."""
     sources, _ = catalog
     data = build_archive(tmp_path, schema=SCHEMA)
     sources["acme.echo"] = data
@@ -1046,7 +1046,7 @@ def _restored_row(**fields: Any):
 
 
 async def test_accepting_after_a_reinstall_takes_one_patch(api, manager, catalog, tmp_path):
-    """MSHL-469 review: what "Accept and enable" sends, through the real route. A disabled
+    """What "Accept and enable" sends, through the real route. A disabled
     row keeps its attention on a grant alone, so two PATCH never start it."""
     sources, _ = catalog
     sources["acme.echo"] = build_archive(tmp_path)
@@ -1165,7 +1165,7 @@ async def test_reinstall_names_the_settings_the_new_schema_rejects(api, manager,
 async def test_saving_the_config_clears_the_settings_a_reinstall_reset(
     api, manager, catalog, tmp_path
 ):
-    """MSHL-469 follow-up: the notice says "check them and save"; the review stays."""
+    """The notice says "check them and save"; the review stays."""
     sources, _ = catalog
     schema = {"type": "object", "properties": {"greeting": {"type": "integer"}}}
     sources["acme.echo"] = build_archive(tmp_path, version="2.0.0", schema=schema)
@@ -1199,7 +1199,7 @@ async def test_saving_the_config_clears_the_settings_a_reinstall_reset(
 async def test_reinstallable_agrees_with_what_the_route_answers(
     api, manager, catalog, tmp_path, change, code
 ):
-    """MSHL-469 follow-up: what a sibling rules out is known without any request."""
+    """What a sibling rules out is known without any request."""
     sources, asked = catalog
     sources["acme.echo"] = build_archive(tmp_path)
     if change == "other_kind":

@@ -259,7 +259,7 @@ async def test_the_start_warns_with_the_command_and_no_secret(caplog):
 
 @pytest.mark.usefixtures("upgraded_db", "basic_env")
 async def test_the_basic_warning_says_it_once_and_changes_once_the_account_exists(caplog):
-    """G2: "HTTP Basic auth is removed" twice per line, and "until the first account
+    """ "HTTP Basic auth is removed" twice per line, and "until the first account
     exists" still logged after setup."""
     from app.services.legacy_env_settings import import_legacy_env_settings
 

@@ -1,4 +1,4 @@
-"""Property and boundary tests for the encrypted envelope v1 (MSHL-254).
+"""Property and boundary tests for the encrypted envelope v1.
 
 The contract vectors are in tests/test_share_vectors.py; these tests cover the
 failure modes on generated input and the off-loop async wrappers.

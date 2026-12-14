@@ -1,5 +1,5 @@
 """Every producer emits the right catalogue event to the dispatcher, and what reaches Web Push
-through the rules is byte-identical to the MSHL-107 golden fixtures."""
+through the rules is byte-identical to the golden fixtures."""
 
 from __future__ import annotations
 

@@ -1248,7 +1248,7 @@ describe('MessageList Open reactions and replies', () => {
   });
 });
 
-// Rendering pins for the message renderers (TR-132): the markup of one message body
+// Rendering pins for the message renderers: the markup of one message body
 // must stay identical when the renderers move out of MessageList.
 describe('MessageList rendering snapshots', () => {
   function bodyOf(

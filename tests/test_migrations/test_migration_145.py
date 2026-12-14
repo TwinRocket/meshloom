@@ -1,4 +1,4 @@
-"""Migration 145: deleted channels waiting for their radio slot to be emptied (MSHL-459)."""
+"""Migration 145: deleted channels waiting for their radio slot to be emptied."""
 
 import aiosqlite
 import pytest

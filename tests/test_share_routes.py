@@ -17,7 +17,7 @@ from tests.share_fakes import Dns, Recorder, json_response
 
 @pytest.fixture(autouse=True)
 def _community_on(community_on):
-    """Links & Files and Remote need Community on (MSHL-445)."""
+    """Links & Files and Remote need Community on."""
 
 
 def _claims(token: str) -> dict:
@@ -156,7 +156,7 @@ class TestLinks:
         assert on.hosts() == [share.SHARE_HOST]
 
     async def test_creation_names_the_account_by_its_acct(self, on, client, sign_in_as):
-        # MSHL-445: the pseudonymous id of the signed-in account, never its name.
+        # The pseudonymous id of the signed-in account, never its name.
         sign_in_as("member")
         assert (await client.post("/api/share/links", json={"url": URL})).status_code == 201
         claims = _claims(on.requests[-1].headers["authorization"].split(" ", 1)[1])
@@ -264,7 +264,7 @@ class TestMeta:
         share.reset_share_client_for_tests(lambda: now[0])
         first = await client.get("/api/share/AbCdEfG/meta")
         assert first.status_code == 200
-        # MSHL-382: the answer may describe a decrypted file, never cached downstream.
+        # The answer may describe a decrypted file, never cached downstream.
         assert first.headers["cache-control"] == "no-store"
         assert first.json() == {
             "kind": "link",

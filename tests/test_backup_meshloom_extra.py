@@ -154,7 +154,7 @@ async def _converted_plugins() -> list[dict]:
 
 @pytest.mark.asyncio
 async def test_bots_come_back_as_disabled_extensions(backup_db, proxy_spy, monkeypatch):
-    """A 4.18 bot entry is restored as a local plugin waiting for review (MSHL-192)."""
+    """A 4.18 bot entry is restored as a local plugin waiting for review."""
     started = AsyncMock()
     monkeypatch.setattr(fanout_manager, "_start_module", started)
     public_hook = webhook(
@@ -396,7 +396,7 @@ async def test_inspect_shows_where_restored_push_notifications_go(backup_db):
         ("Phone", "push.example.net"),
         ("", "not a url"),
     ]
-    # No owner in the file: the first administrator gets them (MSHL-328).
+    # No owner in the file: the first administrator gets them.
     assert [t.owner for t in result.push_targets] == [None, None]
 
     own = await PushSubscriptionRepository.create("https://push.example/host", "k", "a")

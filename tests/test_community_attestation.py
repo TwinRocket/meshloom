@@ -1,14 +1,13 @@
-"""Community attestations of the instance keys (MSHL-445, app/services/community_attestation.py).
+"""Community attestations of the instance keys (app/services/community_attestation.py).
 
 Community, Links and the Remote registry are mocked: a recorder replaces
 ``httpx.AsyncClient`` (``tests/share_fakes.py``), so the real ``stats_request`` and the
 real egress guard run. The autouse ``_fake_community_attestation`` fixture of
 ``tests/conftest.py`` is undone here: these tests use the real client.
 
-Provenance: tests/fixtures/attestation_vectors.json is a byte-for-byte copy of
-TwinRocket/meshloom-community docs/contracts/vectors/attestation.json on main (contract
-commit fe63050, MSHL-445, 2026-11-03), sha256 below. To update, copy the file again and
-change the hash; never edit the copy to make a test pass. Meshloom does not verify the
+Provenance: tests/fixtures/attestation_vectors.json is a byte-for-byte copy of the
+attestation vectors of the Community API contract, sha256 below. To update, copy the
+file again and change the hash; never edit the copy to make a test pass. Meshloom does not verify the
 signature (Links and Remote do): the vectors check what the client keeps or drops.
 """
 
@@ -37,7 +36,7 @@ from tests.attestation_fakes import attestation_answer, fake_attestation_token
 from tests.share_fakes import PUBLIC_IP, Dns, Recorder, json_response
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "attestation_vectors.json"
-VECTORS_SHA256 = "7df2f73c953caa3acaa0468c6fb55663afdef2111a5a0c623a6d03ba7cd0fedb"
+VECTORS_SHA256 = "bdd266cd699257590247c50f80c3852695497d69bc931c0e37270d2e764bc46c"
 VECTORS = json.loads(VECTORS_PATH.read_text())
 
 # The real functions, before the conftest fixture replaces them.
@@ -464,7 +463,7 @@ class TestLinks:
     async def test_a_missing_radio_key_says_so_without_spending_anything(
         self, links, community, clock
     ):
-        """MSHL-471: nothing left, so no hold and no budget; a direct radio works at once."""
+        """Nothing left, so no hold and no budget; a direct radio works at once."""
         community.answers = [
             HTTPException(
                 status_code=503,

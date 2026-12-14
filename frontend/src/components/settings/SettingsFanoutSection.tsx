@@ -272,7 +272,7 @@ const CREATE_INTEGRATION_DEFINITIONS: readonly CreateIntegrationDefinition[] = [
   },
 ];
 
-/** A fanout Apprise row converted into a notification channel (MSHL-134). */
+/** A fanout Apprise row converted into a notification channel. */
 function isConvertedFanout(cfg: FanoutConfig): boolean {
   const target = cfg.config.converted_to;
   return typeof target === 'string' && target.length > 0;
@@ -2815,7 +2815,7 @@ export function SettingsFanoutSection({
     void loadConfigs();
   }, [loadConfigs]);
 
-  // Apprise is deprecated (MSHL-134): notification channels replace it, so it is no
+  // Apprise is deprecated: notification channels replace it, so it is no
   // longer offered here. Existing rows still show, edit and convert.
   const availableCreateOptions = CREATE_INTEGRATION_DEFINITIONS.filter(
     (definition) => definition.value !== 'apprise'
@@ -2832,7 +2832,7 @@ export function SettingsFanoutSection({
         ? selectedCreateType
         : availableCreateOptions[0].value;
 
-  // A converted row (MSHL-134) turned back on sends next to its notification channel.
+  // A converted row turned back on sends next to its notification channel.
   const confirmReenableConverted = (cfg: FanoutConfig) =>
     !isConvertedFanout(cfg) || confirm(t('settings.fanout.convert.confirmReenable'));
 
@@ -3310,7 +3310,7 @@ export function SettingsFanoutSection({
                   const statusEntry = health?.fanout_statuses?.[cfg.id];
                   const status = cfg.enabled ? statusEntry?.status : undefined;
                   const rawLastError = cfg.enabled ? statusEntry?.last_error : null;
-                  // A stored secret the secrets.key file cannot open (MSHL-133).
+                  // A stored secret the secrets.key file cannot open.
                   const lastError =
                     rawLastError === 'secret_unreadable'
                       ? t('settings.fanout.list.secretUnreadable')

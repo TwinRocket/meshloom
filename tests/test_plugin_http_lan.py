@@ -1,4 +1,4 @@
-"""`http.fetch` to declared LAN hosts (`http.lan_hosts`, MSHL-282): bypass attempts.
+"""`http.fetch` to declared LAN hosts (`http.lan_hosts`): bypass attempts.
 
 DNS is a table (IPv4 and IPv6 answers) and httpx a recording `MockTransport`, as in
 `tests/test_plugin_http.py`; "nothing is sent" is checked on the transport.
@@ -246,7 +246,7 @@ def test_a_grant_written_before_lan_hosts_still_matches():
     assert grant_problems(manifest, granted) == []
 
 
-# --- MSHL-330 / MSHL-331 ------------------------------------------------------------
+# --- LAN hosts and self-signed devices ------------------------------------------------------------
 
 
 async def test_a_tailscale_device_declared_by_name_is_reached(net, dns):
@@ -331,7 +331,7 @@ async def test_skipping_the_certificate_check_is_for_lan_devices_only(net, dns, 
     assert dns.lookups == [] and net.requests == []
 
 
-# --- the Home Assistant supervisor network (MSHL-350) ----------------------------------
+# --- the Home Assistant supervisor network ----------------------------------
 
 
 async def test_in_the_addon_the_supervisor_network_is_refused_by_name_and_redirect(

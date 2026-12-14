@@ -10,15 +10,15 @@ Pure functions over ``app_settings.notification_rules`` (``app/notifications/AGE
 - a mention (``message.mention``, a ``CHAN`` message that names the radio, ``mention.py``)
   replaces the plain notification on the channels of ``events["message.mention"]`` and on the
   channels with a stored ``true`` exception for the conversation; on a channel with its own key it only reaches a non-cloud
-  channel or one with a stored exception for that conversation (cadrage Q6: a mention is
+  channel or one with a stored exception for that conversation (a mention is
   forged by anyone in range, and must not push a private channel's text to a third party);
 - ``contact.first_seen`` follows ``contact_types`` by the contact's type (a room or
   an unknown type never notifies, as in 4.18.x);
-- Web Push is decided per account over these rules (``user_rules.py``, MSHL-321): the rules
+- Web Push is decided per account over these rules (``user_rules.py``): the rules
   here are the admin defaults and an account may force an event on or off for its own devices;
 - the global pause (``paused_until``) holds every event except ``always_deliver`` ones and
   urgent ones; a channel's own ``paused_until`` (the auto-pause of a channel that keeps
-  failing, MSHL-130) holds every event, since the channel cannot deliver them.
+  failing) holds every event, since the channel cannot deliver them.
 
 Mute and block lists are applied here, for every channel (``muted`` and ``blocked`` of
 ``event_channel_ids``): the producer (``app/notifications/producers.py``) reads the channel's
@@ -287,7 +287,7 @@ def apply_pauses(
     now: float,
 ) -> list[Target]:
     """Mark each target paused when the global pause (not for urgent and ``always_deliver``
-    events) or its own pause (every event: MSHL-130) holds this event."""
+    events) or its own pause (every event) holds this event."""
     exempt = urgent or always_deliver(rules, name)
     paused_all = not exempt and globally_paused(rules, now)
     targets: list[Target] = []

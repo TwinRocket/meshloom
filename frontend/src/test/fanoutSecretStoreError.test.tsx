@@ -4,7 +4,7 @@ import { SettingsFanoutSection } from '../components/settings/SettingsFanoutSect
 import type { FanoutConfig, HealthStatus } from '../types';
 import i18n from '../i18n';
 
-// The real formatApiError: the coded 503 must reach the user translated (MSHL-397).
+// The real formatApiError: the coded 503 must reach the user translated.
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>();
   return {

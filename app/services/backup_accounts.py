@@ -1,4 +1,4 @@
-"""The local accounts in the full backup: the ``users`` section (Access T65).
+"""The local accounts in the full backup: the ``users`` section.
 
 Rules (``docs/dev/backup.md``, "Accounts"):
 
@@ -31,7 +31,7 @@ Rules (``docs/dev/backup.md``, "Accounts"):
   names the same username before and after (``trusted_network_dropped:<cidr>``).
   The ``accounts`` restore hook reloads the trusted network rules.
 - **Never log** a hash, a TOTP secret or a row: log lines carry counts only.
-- **API tokens** (``api_tokens``, Access T27): every live token (not revoked,
+- **API tokens** (``api_tokens``): every live token (not revoked,
   not expired) with its SHA-256 hash, scopes, expiry and origin, never a
   secret (the database has none). ``sensitive``, ``restore_with="users"`` (same
   transaction, right after the accounts, only when they were written) and in
@@ -40,8 +40,8 @@ Rules (``docs/dev/backup.md``, "Accounts"):
   only the rows whose owner exists after the accounts restore and whose
   scopes that owner's role grants (``api_token_dropped:<id>`` otherwise). A
   restore of ``users`` without this section leaves no token (the accounts'
-  rows cascade). Passkeys (T52) came inside the ``users`` section in version
-  3, as the recovery codes (T50) did in version 2.
+  rows cascade). Passkeys came inside the ``users`` section in version
+  3, as the recovery codes did in version 2.
 """
 
 import base64
@@ -83,11 +83,11 @@ from app.services.backup_sections import (
 logger = logging.getLogger(__name__)
 
 USERS_SECTION = "users"
-# 2: each user carries ``recovery_codes`` (TOTP, Access T50).
-# 3: each user carries ``passkeys`` (WebAuthn, Access T52).
+# 2: each user carries ``recovery_codes`` (TOTP).
+# 3: each user carries ``passkeys`` (WebAuthn).
 USERS_SECTION_VERSION = 3
 API_TOKENS_SECTION = "api_tokens"
-# Registered in ``services/backup_notifications.py``: it rides with the accounts (MSHL-321).
+# Registered in ``services/backup_notifications.py``: it rides with the accounts.
 USER_NOTIFICATION_RULES_SECTION = "notification_user_rules"
 # Sections the "Include accounts" box covers.
 ACCOUNT_SECTIONS: tuple[str, ...] = (
@@ -399,7 +399,7 @@ def _close_account_sockets(user_ids: set[int]) -> None:
 def restored_username_keys(section: BackupSection | None) -> set[str] | None:
     """The username keys the accounts restore would leave, or None when it would keep the
     current accounts (no section, a newer or unreadable one, no admin who can sign in).
-    Read-only, for the restore preview (push owners, MSHL-328)."""
+    Read-only, for the restore preview (push owners)."""
     if section is None or section.version > USERS_SECTION_VERSION:
         return None
     try:
@@ -437,13 +437,13 @@ async def restore_users(section: BackupSection, conn: aiosqlite.Connection) -> l
     # OpenID Connect links name account ids, which may now be someone else's: an
     # admin links the identities again (docs/dev/auth.md, "OpenID Connect").
     await conn.execute("DELETE FROM oidc_links")
-    # E-mail sign-in opt-ins too (MSHL-426): each account verifies its address again.
+    # E-mail sign-in opt-ins too: each account verifies its address again.
     await conn.execute("DELETE FROM user_email_factor")
     # Push devices outlive the accounts they belonged to (ON DELETE CASCADE would drop
     # them, those the restore just wrote included): unowned while the users are
     # replaced, then given back to the account of the same username (never the same
     # id, which may name someone else); with none, they stay unowned and go to the
-    # first administrator (``PushSubscriptionRepository``, MSHL-320).
+    # first administrator (``PushSubscriptionRepository``).
     async with conn.execute(
         "SELECT ps.id, u.username_key FROM push_subscriptions ps JOIN users u ON u.id = ps.user_id"
     ) as cursor:

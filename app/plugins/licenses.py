@@ -1,4 +1,4 @@
-"""Accepted SPDX licence identifiers (decision Q13), for plugins and their `vendor/`."""
+"""Accepted SPDX licence identifiers, for plugins and their `vendor/`."""
 
 ACCEPTED_LICENSES: frozenset[str] = frozenset(
     {

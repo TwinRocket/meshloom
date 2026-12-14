@@ -1,6 +1,6 @@
 """Settings paths to the Connection page, in the user docs and the UI strings.
 
-MSHL-427 moved how people sign in (session lifetime, client addresses, login-free on
+5.0 moved how people sign in (session lifetime, client addresses, login-free on
 the local network, address bans) from Settings → Users & Access to the tabs of
 Settings → Connection (``frontend/src/components/settings/SettingsConnectionSection.tsx``).
 A doc or a string that still sends the reader to the old place is wrong, in either

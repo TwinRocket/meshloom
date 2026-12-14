@@ -667,7 +667,7 @@ function RadioWorkaroundsPanel({
   );
 }
 
-// MSHL-41: keep the channels in the radio's slots instead of emptying them at
+// Keep the channels in the radio's slots instead of emptying them at
 // every connect. The last slot stays Meshloom's scratch slot (app/radio.py).
 export function KeepChannelsPanel({
   appSettings,

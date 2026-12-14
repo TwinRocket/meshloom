@@ -1,4 +1,4 @@
-"""Migration 125: ``plugin_kept_data`` (MSHL-366)."""
+"""Migration 125: ``plugin_kept_data``."""
 
 import sqlite3
 

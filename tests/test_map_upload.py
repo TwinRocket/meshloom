@@ -420,7 +420,7 @@ class TestDryRun:
 
     @pytest.mark.asyncio
     async def test_no_key_warns_once_and_never_blames_only_the_firmware(self, caplog):
-        """MSHL-471: this runs for every advert to upload."""
+        """This runs for every advert to upload."""
         from app import keystore
 
         keystore.clear_keys()

@@ -1,6 +1,6 @@
-"""Encrypted envelope v1 for share files (MSHL-254).
+"""Encrypted envelope v1 for share files.
 
-Implements meshloom-community docs/contracts/links-files.md, section "Encrypted
+Implements the Community API contract (links-files.md), section "Encrypted
 envelope v1": HKDF-SHA256 key per (conversation secret, object id), AES-256-GCM
 with the AAD ``"MLF1" || id``, layout ``"MLF1" || 0x01 || nonce || ciphertext ||
 tag`` over ``header_len (2, BE) || header JSON || data``. The contract is the

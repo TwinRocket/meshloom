@@ -330,7 +330,7 @@ async def _disable_user(args: argparse.Namespace) -> int:
 async def _disable_2fa(args: argparse.Namespace) -> int:
     """The recovery path of a lost authenticator or mailbox: removes the TOTP factor
     (or a pending enrolment) and the recovery codes, and turns the e-mail code off
-    (MSHL-426; the verified address and sign-in links stay). Sessions stay."""
+    (the verified address and sign-in links stay). Sessions stay."""
     if not await _has_table("recovery_codes"):
         raise CliError(
             "this database has no recovery_codes table: start Meshloom once on this version "

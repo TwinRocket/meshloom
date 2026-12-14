@@ -1,4 +1,4 @@
-"""/api/radio/wifi routes on the loopback radio (lot A's FakeCompanionFirmware)."""
+"""/api/radio/wifi routes on the loopback radio (FakeCompanionFirmware)."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ async def test_put_credentials_stores_and_never_echoes_the_password(wifi, api):
 
 
 async def test_invalid_request_422_never_echoes_the_password(wifi, api):
-    # A model error: the 422 body (lot A's handler) carries no input.
+    # A model error: the 422 body (the radio Wi-Fi handler) carries no input.
     response = await api.put(
         "/api/radio/wifi/credentials", json={"ssid": "x" * 65, "password": SECRET}
     )

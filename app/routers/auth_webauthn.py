@@ -1,4 +1,4 @@
-"""``/api/auth/webauthn/*``: passkeys (Access T52).
+"""``/api/auth/webauthn/*``: passkeys.
 
 The caller's own passkeys, from a session only (never a token, a
 trusted network or ingress): ``POST /auth/webauthn/register/options`` (current

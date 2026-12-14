@@ -1,6 +1,6 @@
 """The ``plugins`` section of the full backup: plugin instances without their secrets.
 
-One entry per row of ``plugins`` (Store T12, ``docs/dev/backup.md``, "Plugins"):
+One entry per row of ``plugins`` (``docs/dev/backup.md``, "Plugins"):
 
 - **No secret leaves.** The values of ``plugin_secrets`` (the ``writeOnly`` fields of the
   instance's config schema) are never read here: the export starts from
@@ -160,7 +160,7 @@ class _Dropped(Exception):
 
 class _DroppedSupervisor(_Dropped):
     """Dropped because a ``lan_hosts`` entry is on the Home Assistant supervisor network
-    (add-on only, MSHL-350): the warning says why."""
+    (add-on only): the warning says why."""
 
 
 def _warning_id(value: object) -> str:

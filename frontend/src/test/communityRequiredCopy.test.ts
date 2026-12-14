@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-// MSHL-445 strings (Remote and sharing need Community) follow the short-copy rule of the
-// MSHL-448/449/450 UI copy diet: one or two short sentences, no repeated explanation of
+// The strings saying Remote and sharing need Community follow the short-copy rule of the
+// UI copy diet: one or two short sentences, no repeated explanation of
 // what the service is, in both languages.
 type Tree = Record<string, unknown>;
 
@@ -43,7 +43,7 @@ function flatten(language: 'en' | 'fr'): Map<string, unknown> {
   return out;
 }
 
-describe('Community-required copy stays short (MSHL-445)', () => {
+describe('Community-required copy stays short', () => {
   for (const language of ['en', 'fr'] as const) {
     const strings = flatten(language);
     for (const key of KEYS) {

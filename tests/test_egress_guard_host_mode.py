@@ -1,4 +1,4 @@
-"""Host-mode detection of the egress guard (`_host_networking`, `_gateway_is_host`, MSHL-340).
+"""Host-mode detection of the egress guard (`_host_networking`, `_gateway_is_host`).
 
 Inside a container the default gateway is the engine's host (radio proxy on 5051,
 no authentication) unless the container shares the host's network namespace, where

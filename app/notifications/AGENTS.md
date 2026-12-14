@@ -13,7 +13,7 @@ This file is a hypothesis: check it against the code.
   build (`{"event": "first_seen", ...}`) into catalogue events; `to_payload()` goes
   back. The grouped summaries (`notifications_grouped`, `first_seen_grouped`) are
   dispatcher output, not catalogue events.
-- `ws_frame.py`: the `notification_event` WebSocket frame (MSHL-138), see "Dispatcher".
+- `ws_frame.py`: the `notification_event` WebSocket frame, see "Dispatcher".
 - `render.py`: the only place notification copy lives. `render(event, lang,
   text_policy=...)` returns `Rendered(title, body_text, body_markdown, body_html,
   tag, url_hash)`. The dict helpers (`build_push_payload`, `event_notification_text`,
@@ -26,7 +26,7 @@ This file is a hypothesis: check it against the code.
   never a URL or a `#fragment`). The webhook transport sends the raw text (v1: the raw payload;
   v2: `data.text` and `rendered.body`, both subject to the channel's text policy).
 
-- `failures.py`: a channel that keeps failing (MSHL-130). Constants (`FAILED_EVENT_AFTER` 3,
+- `failures.py`: a channel that keeps failing. Constants (`FAILED_EVENT_AFTER` 3,
   `PAUSE_AFTER` 20, `BACKOFF_S` 300/900/3600/21600), `safe_error_code` (the notice carries a
   bare code such as `http_503` or `timeout`, never `last_error` as stored: no token, password,
   URL or host), `announce()` (the once-a-day `notify.channel_failed`) and
@@ -39,7 +39,7 @@ This file is a hypothesis: check it against the code.
   `default_limits` (per minute, hour, day), `cloud` (default `include_message_text`
   `public_only`, else `always`), `quiet_hours_exempt_default` and `required` fields.
   `limits_check` replaces `default_limits` for a config (`limits_for(public)`; ntfy.sh gets a daily cap). The presets are the entries of `presets.py` (see "Presets").
-- `templates.py`: per-channel message templates (MSHL-127). `notification_channels.template_dm` /
+- `templates.py`: per-channel message templates. `notification_channels.template_dm` /
   `template_channel` (migration 130; plain columns, NOT in the encrypted secret set) hold a body
   template for the row types `apprise` (and its presets), `ntfy` and `discord`
   (`TEMPLATE_ROW_TYPES`; `/types` carries `templates: true`); any other type refuses a non-empty one
@@ -54,7 +54,7 @@ This file is a hypothesis: check it against the code.
   stays. The Apprise, ntfy and Discord transports pass the channel's templates. `POST
   /api/notifications/channels/preview-template` renders a sample DM and channel message through the same
   function. Mention events (`message.mention`) use the templates like other messages.
-- `heartbeat.py`: the per-channel heartbeat (MSHL-131). `notification_channels.heartbeat_interval_s`
+- `heartbeat.py`: the per-channel heartbeat. `notification_channels.heartbeat_interval_s`
   (migration 131; 0 = off, the default, else `HEARTBEAT_MIN_S`..`HEARTBEAT_MAX_S` = 300..86400) on the
   types with `heartbeat: true` in `/types` (`webhook`, `apprise` and its `gotify`/`home_assistant` presets,
   `ntfy`; any other refuses a non-zero value with `heartbeat_unsupported`). `HeartbeatManager`
@@ -75,7 +75,7 @@ This file is a hypothesis: check it against the code.
   `NotificationJournalRepository` (deliveries, batched `add_deliveries()`, counters, state).
 - `rules.py`: pure evaluation of `notification_rules` (see "Dispatcher").
 - `fanout_convert.py`: Apprise fanout row → notification channel, and the duplicate check on
-  channel creation (MSHL-134, see "API").
+  channel creation (see "API").
 - `quiet_hours.py`: the quiet window, the suppressed-event counters and the digest payload (see "Quiet hours"); also `digestible()` for the per-channel digest mode (see "Digest mode").
 - `user_rules.py`: the per-account layer over those rules, for Web Push only (see "Per-account rules").
 - `limits.py`: the dispatcher's token buckets (`ClockedLimiter`), the daily quota, `effective_limits()` and the persisted dedup keys (see "Dispatcher", "Limits").
@@ -131,7 +131,7 @@ This file is a hypothesis: check it against the code.
   transaction first and deletes only when it returns True (None: missing, False: kept); the
   check reads through that `conn` only (non-reentrant lock). `resolve(ids)` skips an orphan id and logs it once.
 - **Cache.** `list_all()`/`get()`/`resolve()` read a cache invalidated by every write.
-- **Caches assume one process** (carried over from MSHL-113). The channel cache, the block lists
+- **Caches assume one process**. The channel cache, the block lists
   (`services/message_filters.py`, dropped by `AppSettingsRepository.update` and the block toggles;
   `tests/test_message_filters.py` covers the PATCH, the toggles and a restore), the rules'
   readers and the dispatcher's buckets, quota counts and dedup keys live in the memory of the
@@ -159,12 +159,12 @@ This file is a hypothesis: check it against the code.
   `DELETE` of a `legacy:*` channel, because the `legacy:*` transports still read
   `notification_destinations` at send time. Media with no channel yet (no SMTP, no URL) keep their stored flags and overrides: `sync_columns` only overwrites the media whose channel exists, so the flags come back as rules when the destination is configured. The telemetry rules' old `channels` field is neither
   read nor written (migration 114 copied it into `push_defaults.telemetry_alert` where that key was missing) (`TelemetryAlertRules.channels` is `exclude=True`, accepted and ignored). The shims
-  are removed in 5.2.0 (T34).
+  are removed in 5.2.0.
 
-## Per-account rules (`user_rules.py`, MSHL-321, 361, 362, 363)
+## Per-account rules (`user_rules.py`)
 
 `app_settings.notification_rules` is the **admin defaults**. Web Push is the one channel whose
-recipients are accounts (each device has an owner, MSHL-290), so an account may change, for its
+recipients are accounts (each device has an owner), so an account may change, for its
 own devices only, whether an event reaches them; every other channel is a destination the admin
 owns and keeps following the defaults (webhooks, e-mail, Apprise, ntfy, `legacy:*`).
 
@@ -172,7 +172,7 @@ owns and keeps following the defaults (webhooks, e-mail, Apprise, ntfy, `legacy:
   something, `{"version": 1, "events": {id: bool}, "contact_types": {kind: bool},
   "conversations": {state_key: bool}, "pause": {"until": int | null}}` (`sanitize_override`:
   known events, the three contact kinds, booleans, state keys `channel-<hex>`/`contact-<hex>`
-  (at most 256), a pause end in epoch seconds or null). The two later keys (MSHL-362, 363)
+  (at most 256), a pause end in epoch seconds or null). The two later keys (363)
   live in the same JSON document, so they needed no migration. No row means "follow
   the defaults", so migration 123 writes none and an upgrade changes nothing. The events that
   prove a destination change (`notify.channel_changed`, `notify.destination_changed`) and
@@ -180,18 +180,18 @@ owns and keeps following the defaults (webhooks, e-mail, Apprise, ntfy, `legacy:
   from memory on every notification.
 - **Effective rules.** `push_wanted(rules, override, event, ..., now=)`, in this order: (1) the
   account's **pause** (`is_paused`: set and not over) cuts everything but urgent events,
-  `always_deliver` ones and the locked events (MSHL-363, the instance pause's exemptions);
+  `always_deliver` ones and the locked events (the instance pause's exemptions);
   (2) the account's **conversation exception** for a `message.*` event's state key
   (`conversation_state_key`, the key `rules.py` builds): `false` cuts every message event of
   that conversation, mentions included; `true` lists `builtin:push` as a stored admin exception
   would (so a muted conversation or a blocked sender still cuts it, unless `always_deliver`)
-  and wins over the account's own event choice (MSHL-362: more specific); (3) the account's
+  and wins over the account's own event choice (more specific); (3) the account's
   event choice: a `false` cuts the event, the admin's conversation exceptions included; a
   `true` lists `builtin:push` on that event (or contact kind) and then goes through the same
   evaluation as the defaults, so the admin's conversation exceptions, mutes, block lists and
   the global pause still apply. `always_deliver`, keywords and watched nodes are instance
-  settings: an account has no copy of them (their Web Push reaches administrators only,
-  MSHL-400; an admin's own pause and conversation exception still apply).
+  settings: an account has no copy of them (their Web Push reaches administrators only;
+  an admin's own pause and conversation exception still apply).
 - **Dispatch.** Without `targets`, `Dispatcher._emit` strips `builtin:push` from the channels the
   defaults chose and asks `build_audience` instead: a `PushAudience` that gives each account's
   devices a payload or none. `builtin:push` is queued when anyone wants the event, even if the
@@ -201,7 +201,7 @@ owns and keeps following the defaults (webhooks, e-mail, Apprise, ntfy, `legacy:
   devices of an account that wants nothing. A producer that routes Web Push alone with `targets`
   asks for the same with `per_account=True`. A delivery with no audience (a destination-change
   proof) reaches every deliverable device.
-- **Grouped summaries (MSHL-361).** On `builtin:push` a held job (`_Held.add(job,
+- **Grouped summaries.** On `builtin:push` a held job (`_Held.add(job,
   per_account=True)`, and `Worker.first_seen_audience` for `contact.first_seen`) remembers its
   `PushAudience`: the counts are kept per account (key None: the accounts without an
   override). `_push_summary` builds the summary's own audience at flush time: an account gets
@@ -249,7 +249,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   `user_host` plugins, the scheme allowlist, the Telegram chat id rule) and the `verify_tls` rule,
   so a LAN Gotify or Home Assistant answers `egress_private_address` until `allow_private_network`
   is ticked. `required` secrets are `config_required`; a missing or malformed public field is
-  `invalid_config` naming the field (no value). Migration 124 joins the pre-MSHL-365 Slack `token_a`/`token_b`/`token_c` into `webhook` (an incomplete channel is disabled with `secret_pending`); `secret_fields.scrub_error` also hides the last path segment of a URL secret. A Matrix `credential` (token or password, one secret) is a `required` secret: save and `POST /channels/test` refuse its absence with `config_required` before any request, and no preset does a network credential check at save time (egress only on the explicit test, through the transport). Patterns are ASCII (`[0-9]`, `[A-Za-z0-9_]`, never `\d`/`\w`; `_full` also uses `re.ASCII`); a `url` field refuses `..` and `%` in its path, and `no_path=True` (Home Assistant) refuses any path rather than dropping it; `host` pins a fixed host and `pattern` is also checked on a url value. A `url` field may be `secret` (Slack: one pasted webhook, split by `seg2..seg4`; the whole URL is the secret, schema without `format: uri`). Home Assistant uses `?accesstoken=` so the
+  `invalid_config` naming the field (no value). Migration 124 joins the older three-part Slack `token_a`/`token_b`/`token_c` into `webhook` (an incomplete channel is disabled with `secret_pending`); `secret_fields.scrub_error` also hides the last path segment of a URL secret. A Matrix `credential` (token or password, one secret) is a `required` secret: save and `POST /channels/test` refuse its absence with `config_required` before any request, and no preset does a network credential check at save time (egress only on the explicit test, through the transport). Patterns are ASCII (`[0-9]`, `[A-Za-z0-9_]`, never `\d`/`\w`; `_full` also uses `re.ASCII`); a `url` field refuses `..` and `%` in its path, and `no_path=True` (Home Assistant) refuses any path rather than dropping it; `host` pins a fixed host and `pattern` is also checked on a url value. A `url` field may be `secret` (Slack: one pasted webhook, split by `seg2..seg4`; the whole URL is the secret, schema without `format: uri`). Home Assistant uses `?accesstoken=` so the
   service stays the path (Apprise would otherwise take the last path element for the token).
 - **`GET /types`.** A preset is an entry with `preset: true`, `type` its id, `base_type: "apprise"`,
   `help_key`, `wiki_url` and the JSON Schema of its model (`label_key` / `help_key` per field under
@@ -274,7 +274,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
 - **Tests.** `POST /channels/test` runs `NotificationChannelRepository.prepare()` (the checks of
   a creation) and sends through `Dispatcher.send_test()`: the channel's own transport, so the
   egress guard, with no queue, retry, journal row or counter; for a saved channel the answer
-  also updates its status. On Web Push (MSHL-407) the routes pass the caller's id
+  also updates its status. On Web Push the routes pass the caller's id
   (`requester_id`) and the test reaches that account's devices only
   (`user_rules.requester_audience`); without one (`probe_tick`) it goes to the administrators'
   devices (`_admin_push_audience`). When nobody can be reached (owners unreadable, or no
@@ -296,23 +296,23 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   cannot be taken off the rule: 403 `builtin_channel`) and to the rule's channels, every other
   enabled one by default, never to the channel that changed. `notify.destination_changed` stays
   as it was for the legacy settings route (push only).
-- **`notify.channel_failed`** (MSHL-130, urgent since MSHL-407, not configurable, locked for accounts): on the
+- **`notify.channel_failed`** (urgent, not configurable, locked for accounts): on the
   3rd consecutive failure of a channel (and every later one, but `failures.announce` claims
   `notification_state` key `channel_failed:<id>` with a 1-day TTL through `state_claim`, so at
   most once a day per channel, across restarts), and when `PushManager._record_outcomes` drops
   a subscription its push service expired (403/404/410; key `channel_failed:push:<sub id>`,
-  `name` = the device label, error `push_unsubscribed`); MSHL-399 adds the 15-failure eviction
+  `name` = the device label, error `push_unsubscribed`), the 15-failure eviction
   (`batch_record_outcomes` returns the evicted ids, error `push_evicted`) and the egress-guard
   removals (`_SendResult.invalid`, error `push_refused`), same key. Emitted with `targets` =
   `builtin:push` and every enabled channel, minus the failing one. Payload `channel_id`, `name`,
   `error` (`safe_error_code`). Not digestible (`quiet.digestible` takes `message.*`/`contact.*`
-  only), so a channel in digest mode gets it at once. Urgent (MSHL-407, `urgent=True` in
+  only), so a channel in digest mode gets it at once. Urgent (`urgent=True` in
   `event_from_payload`, listed in the router's `URGENT_EVENTS`): quiet hours and the global
   pause never hold it, it is never in their summary, it passes a full bucket once like the other
   urgent events; a channel's own auto-pause still holds it.
-- **Admin-only notices on Web Push** (MSHL-399): `user_rules.ADMIN_ONLY_EVENTS`
-  (`notify.channel_changed`, `notify.channel_failed`, `notify.destination_changed`, and since
-  MSHL-407 `notify.heartbeat`, which no Web Push loop sends today but a rule or a direct
+- **Admin-only notices on Web Push**: `user_rules.ADMIN_ONLY_EVENTS`
+  (`notify.channel_changed`, `notify.channel_failed`, `notify.destination_changed`, and
+  `notify.heartbeat`, which no Web Push loop sends today but a rule or a direct
   `dispatch_event` could) name channels and devices, admin-level data (`/api/health` details and the `notification_event` frame of
   `notify.*` are admin-only too). `_emit` replaces the `builtin:push` audience with
   `admin_audience()`: the admins owning a deliverable device (`owner_role == "admin"`), `default`
@@ -321,10 +321,10 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   `is_admin_owner` again for these events (a demotion between emit and send, and the legacy
   `notify_destination_changed` that calls it directly). Other channels are admin-configured
   destinations and are not filtered.
-- **Keyword alerts and watched nodes on Web Push** (MSHL-400): `message.keyword`,
+- **Keyword alerts and watched nodes on Web Push**: `message.keyword`,
   `contact.node_seen` and `contact.node_back` (`user_rules.INSTANCE_RULE_EVENTS`) come from
   instance rules the admin manages (`rules["keywords"]`, `rules["watched_nodes"]`), so no account
-  owns them. `plugin.notification` (MSHL-213) is in the same set: a plugin is installed and
+  owns them. `plugin.notification` is in the same set: a plugin is installed and
   granted by an admin and its text may quote what it reads. `_emit` replaces the `builtin:push` audience with `instance_rule_audience()`: the
   admins owning a deliverable device, `default` None, minus an admin whose own pause holds the
   event, whose conversation exception is `false` for the message's conversation, or whom
@@ -334,7 +334,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   `PushManager.dispatch_event` re-checks `is_admin_owner` for these payloads
   (`user_rules.admin_push_payload`: a keyword alert is a message payload carrying `keyword`,
   a watched node is `node_seen` / `node_back`, a plugin notification `plugin.notification`).
-- **Message text on Web Push** (MSHL-400): `PushManager.dispatch_event` builds a message
+- **Message text on Web Push**: `PushManager.dispatch_event` builds a message
   payload (`user_rules.is_message_payload`) in full only for a device whose owner may read it in
   the app (`may_read_message`: `read_private` for a DM, `read` for a channel; an unknown role
   may not). Any other device gets `redact_message()`: `build_push_payload` then renders a generic
@@ -345,7 +345,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   (then the title) until the JSON as sent (`json.dumps`, ASCII-escaped: "é" is
   6 bytes, "😀" 12) is at most `PUSH_PAYLOAD_MAX_BYTES` (3000) bytes, below the 4096-byte
   encrypted Web Push limit whatever the accents or emojis.
-- **Fanout duplicates and conversion** (`fanout_convert.py`, MSHL-134): `POST /channels`
+- **Fanout duplicates and conversion** (`fanout_convert.py`): `POST /channels`
   answers `fanout_duplicates: [{id, name}]`, the enabled, unconverted Apprise fanout rows whose
   URLs match the new channel's (presets compiled, generic Apprise `urls`, Discord `webhook_url`).
   The match compares HMAC-SHA256 fingerprints of the scheme-less, slash-trimmed URL under a
@@ -385,7 +385,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   channels in `exclude` (a producer ruling a channel out); `targets` is for a caller that
   already decided (`notify.channel_changed`, `notify.channel_failed`, tests). Unknown and disabled
   channels are skipped without a journal row. Producers never call `emit` with `targets`: see "Producers".
-- **WebSocket frame** (`ws_frame.py`, MSHL-138). Once the rules, mutes, block lists and
+- **WebSocket frame** (`ws_frame.py`). Once the rules, mutes, block lists and
   exclusions leave at least one enabled channel, and before pauses and quiet hours, `_emit`
   broadcasts one `notification_event`: `version`, `event`, `event_id`, `occurred_at`,
   `dedup_key`, `urgent`, `conversation_key`, `conversation_type` (`CHAN`/`PRIV` for a
@@ -395,7 +395,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   suppressed event, a summary, `notify.heartbeat` or a test send (they skip the rules).
   `app/websocket.py` filters it per socket: a kiosk never gets DM data, `notify.*` and `plugin.*` are admin.
   A channel message that names the radio is framed as `message.mention` even when only Web
-  Push gets the mention (`push_mention`, MSHL-402), so a kiosk never reads a private-key
+  Push gets the mention (`push_mention`), so a kiosk never reads a private-key
   channel's mention as `message.channel`. Only `message.*` frames are deduplicated, on
   `(event, dedup_key)` among the last `FRAME_DEDUP_MAX` (256) sent: a mention split across
   channels frames once. Every other event is framed each time it is routed, since its
@@ -408,12 +408,12 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   `message.dm`, a Public or `#` channel `message.channel`, a channel with its own key no
   one; `contact.first_seen` follows `contact_types` (1 companion, 2 repeater, 4 sensor; a
   room or an unknown type never). The global `paused_until` holds everything but urgent and
-  `always_deliver` events; a channel's own `paused_until` (the auto-pause, MSHL-130) holds
+  `always_deliver` events; a channel's own `paused_until` (the auto-pause) holds
   everything, urgent included (journal `paused`).
   `conversation_channel_enabled(state_key, message_type, rules, channel_id, is_hashtag, is_public)`
   is the per-channel predicate (plus `muted`, `blocked` and `now` for the pause: they cut
   everything but an `always_deliver` event); its cases are the shared fixture
-  `tests/fixtures/notification_policy_cases.json` (the frontend suite reads it too, T19).
+  `tests/fixtures/notification_policy_cases.json` (the frontend suite reads it too).
   `app/push/policy.py` is a deprecated adapter over it, removed with the shims.
   Block lists and mutes are applied here, for every channel: `event_channel_ids(..., muted=, blocked=)`
   (a `message.*` event only) cuts the candidates, stored exceptions included, unless the event is
@@ -424,7 +424,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   read per message; lists that cannot be read fail closed). The Apprise fanout, outside the engine,
   keeps `message_filters.is_filtered` (same rule plus the mute).
 
-## Quiet hours (`quiet_hours.py`, MSHL-124)
+## Quiet hours (`quiet_hours.py`)
 
 `rules.quiet_hours` = `{enabled, start, end, weekdays, digest_at_end}` (absent = disabled; a malformed
 stored value reads as disabled). The window is `services/update_window.in_window` over the dispatcher's
@@ -437,10 +437,10 @@ wall clock in host-local time (an overnight window belongs to its opening weekda
   global one is also counted in `pause:*` counters for the resume summary, below); (3) quiet hours. `urgent` events and `always_deliver` ones skip (2) and (3), except a
   channel's own `paused_until`, which holds them too; a channel with
   `quiet_hours_exempt` (registry default true for `webhook`, false otherwise; the imported `legacy:*`
-  rows keep 0 on purpose, MSHL-368: 4.18.x had no quiet hours and they are off until enabled, and the
+  rows keep 0 on purpose: 4.18.x had no quiet hours and they are off until enabled, and the
   card's box flips it, `legacy:*` included) skips (3); an account's *Always notify me* does not skip (3). The synthetic
   catalogue events tied to `targets` follow the same path.
-- **Dedup before counting** (MSHL-368): `_first_hold` applies the same per-channel dedup key and TTL as
+- **Dedup before counting**: `_first_hold` applies the same per-channel dedup key and TTL as
   `_admit` before a held event is counted, so a re-emitted event is counted once. Quiet hours share
   `_admit`'s keys; the pause uses `dedup:pause:<channel>:<key>` (a paused event is not delivered, so a
   copy after the resume still is).
@@ -458,21 +458,21 @@ wall clock in host-local time (an overnight window belongs to its opening weekda
   else they are `dms` / `private` counts. `render.quiet_digest_text` writes it in FR and EN
   (`scope: "pause"` has its own wording). On Web Push the
   digest audience is the accounts with counters (minus paused ones).
-- **Pause summary** (MSHL-368, T10): what the *global* pause held (not a channel's own pause) is counted
+- **Pause summary**: what the *global* pause held (not a channel's own pause) is counted
   under `pause:<channel>...` (same key shape, same `digest_at_end` gate) and `quiet_tick` sends one
   `quiet_digest` with `scope: "pause"` per channel once the pause is over, whether or not a quiet window
   is open; the pause summary goes first.
-- **Digest failures** (MSHL-368): a digest `_admit` drops (limits) or that targets a paused channel is
+- **Digest failures**: a digest `_admit` drops (limits) or that targets a paused channel is
   put back (`_put_back`, `counter_add`) and retried each tick. Only a real refusal (`_admit` false) spends the
   budget: at most `QUIET_DIGEST_RETRIES` (10) ticks in a row, then given up with a warning. A channel in its
-  own pause keeps its counters with no retry spent and no time limit (MSHL-374; the counters are bounded by
+  own pause keeps its counters with no retry spent and no time limit (the counters are bounded by
   their keys). `_digest_retries` is reset by `_forget_retries` at the end of every tick for each channel with
   no counters waiting (sent, given up, dropped, disabled or deleted), so a later digest gets the full budget
   and the dict only holds channels that are being retried. A disabled or deleted channel gets none. A queued digest that
   still answers `retry` gets the one long retry (`quiet_digest` is in `LONG_RETRY_EVENTS`).
 - Tests: `tests/test_quiet_hours.py`.
 
-### Digest mode (`digest_interval_s`, MSHL-136)
+### Digest mode (`digest_interval_s`)
 
 A channel column (migration 132; 0 = off, else 300..86400, checked by `check_digest_interval` on the
 create and update models and by the backup restore, which drops a bad value to 0 with
@@ -502,7 +502,7 @@ create and update models and by the backup restore, which drops a bad value to 0
   window whose end is further than one (new) interval away, because the interval was shortened, is clamped to now + the new interval. A refused summary is put back with the due row set to now (same `QUIET_DIGEST_RETRIES` budget).
 - **Restart safety.** Counters and due rows are in `notification_state` (no expiry): a window survives a
   restart and an overdue one is flushed at the first tick. No text, sender or name is stored.
-- **Latency (MSHL-404, decided).** A summary leaves up to `QUIET_TICK_S` (60 s) after its window end. No per-window
+- **Latency (decided).** A summary leaves up to `QUIET_TICK_S` (60 s) after its window end. No per-window
   timer: it would add scheduling state to restore after a restart, a second path next to the minute loop that must not
   double-send, and shortened/disabled/paused-channel cases to re-arm, to save under a minute on windows of 5 min to 24 h.
   The latency is stated in the user docs (en and fr, "Digest mode"). Revisit only if the minimum interval drops below 5 min.
@@ -522,7 +522,7 @@ The payload dict is what the transports render, so the golden fixtures hold
 (`tests/test_notification_producers.py` sends every golden case through the rules). `PushManager`
 (`app/push/manager.py`) is only the Web Push transport (`dispatch_event`).
 
-### Mentions (`mention.py`, MSHL-121)
+### Mentions (`mention.py`)
 
 `is_mention(text, radio_name, whole_word=)`: `@[<name>]`, or with `rules.mention_whole_word`
 the name as a whole word (`(?<!\w)name(?!\w)`, not `\b`: names may start or end with a
@@ -536,13 +536,13 @@ keep the plain event (`emit(..., exclude=mentioned)`): one notification per chan
 reaches the channels of its own rule plus those with a stored `true` exception for the conversation (listed or not); on a private-key
 channel it also needs a non-cloud channel (`rules.channel_is_cloud`: registry `cloud` /
 `cloud_check`; an Apprise or webhook channel always counts as cloud (their URL is a secret); unknown or unreadable counts as cloud)
-or a stored `true` exception for the conversation (Q6: a mention is forged by anyone in range,
+or a stored `true` exception for the conversation (a mention is forged by anyone in range,
 never urgent). The channels table is read (`cloud_channel_ids`) only for a mention of a
 private-key channel. Mute, block lists and the pauses apply as for `message.channel`. Migration
 115 gives an existing install the rule `message.mention` = channels of `message.dm`.
 `tests/fixtures/notification_policy_cases.json` carries the `mention`/`cloud` cases; the
 frontend mirror (`frontend/src/utils/notificationPolicy.ts`, `test/notificationPolicy.test.ts`) passes every case.
-### Keywords (`keywords.py`, MSHL-128)
+### Keywords (`keywords.py`)
 
 `rules["keywords"]`: at most 20 rules `{id, pattern, match: contains|word, scope: all|dms|[state keys],
 channels, cooldown_s}`, validated by `keywords.clean_rules` (the API, `PATCH /rules` `keywords`, replaces the whole list;
@@ -553,7 +553,7 @@ linear and ReDoS-free. The matched text is the message without the `"Name: "` pr
 rule emits one `message.keyword` (`KeywordEvent`, never urgent, dedup key per (rule, message), payload carries `keyword` and
 `keyword_id`, both dropped from the input like `mention`) with `targets` = the rule's channels minus `receiving` (the channels
 of `message.dm`/`message.channel`/`message.mention` for this message; a digest-mode channel does not count), so no
-channel gets two notifications. `builtin:push` is allowed in a rule (MSHL-400, see "Keyword alerts and watched nodes on Web
+channel gets two notifications. `builtin:push` is allowed in a rule (see "Keyword alerts and watched nodes on Web
 Push"); the message's own push audience is passed as `push_already`, so an administrator it already reaches gets no second
 push (unless Web Push is in digest mode). Cooldowns go through
 `Dispatcher.claim_cooldown`: keys `dedup:cooldown:kw:<rule>` (`cooldown_s`) and `...:<rule>:<sha of sender key or name>`
@@ -561,14 +561,14 @@ push (unless Web Push is in digest mode). Cooldowns go through
 dispatcher applies the pauses (global and per channel), quiet hours, limits and the text policy as for any message.
 `message.keyword` is in `NOT_CONFIGURABLE` (no matrix row). Tests: `tests/test_notification_keywords.py`.
 
-### Watched nodes (`watched_nodes.py`, MSHL-129)
+### Watched nodes (`watched_nodes.py`)
 
 `rules["watched_nodes"]`: at most 50 entries `{public_key (64 lowercase hex), channels, cooldown_s (default 3600, 60 s to 30 d: a lower value is refused by the API; legacy stored rows are normalised by `normalize_stored` on read and restore, and clamped at runtime by `effective_cooldown`),
 silence_s (default 86400, 60 s to 365 d)}`, validated by `watched_nodes.clean_entries` (the API: `PATCH /rules` `watched_nodes` replaces
 the whole list, unknown channels refused) and, per entry, by `clean_entry` in the backup `sanitize_rules` (cap `MAX_WATCHED`, unique keys). Web Push
-(`builtin:push`) is allowed, as for keywords (MSHL-400: administrators' devices only). The hook is a service, `observe_sighting()` (never raises), called from the contact paths of
+(`builtin:push`) is allowed, as for keywords (administrators' devices only). The hook is a service, `observe_sighting()` (never raises), called from the contact paths of
 `packet_processor.py`: a new advert packet (after the upsert, `previous_seen` = the contact's `last_seen` before it, pinned by a test) and an incoming decoded DM, and from
-`event_handlers.on_contact_message` (the `CONTACT_MSG_RECV` fallback) for a known contact. One DM counts once (MSHL-408): a stored DM when it is stored
+`event_handlers.on_contact_message` (the `CONTACT_MSG_RECV` fallback) for a known contact. One DM counts once: a stored DM when it is stored
 (a duplicate reception is not counted); a decoded-but-never-stored one (a repeater contact's reply, a `txt_type` 1 CLI response) once per
 (sender, sender timestamp, text) through `claim_unstored_dm()`, a bounded in-memory set shared by both paths. Outgoing echoes never count.
 It reads the rules, ignores an unwatched key (nothing stored), takes the previous sighting from `notification_state` `watch:heard:<key>`
@@ -588,7 +588,7 @@ entry through the API calls `forget()` (rows and in-memory cooldown). Both event
   retries, the buckets and the aggregation window read the injected `clock`/`sleep`/
   `wall_clock` (fake-clock tests); the fake `sleep` is instant, so a test that emits a burst
   holds it (`tests/test_rate_limit.py`, `_burst`) or the window closes between two emits.
-- **Limits** (MSHL-125, `limits.py`). `Dispatcher._admit()` decides each (event, channel) at
+- **Limits** (`limits.py`). `Dispatcher._admit()` decides each (event, channel) at
   `emit` time, in this order: (1) persisted dedup (`DedupStore`, below), (2) the global cap
   (`ClockedLimiter(limits.global_per_hour, 3600)`, the rules' `limits.global_per_hour`, default
   600, a bad value reads as 600; over it `rate_limited`, urgent included, and `notifications_capped`
@@ -639,7 +639,7 @@ entry through the API calls `forget()` (rows and in-memory cooldown). Both event
   secrets). `notification_deliveries` rows only for `failed`, `rate_limited`, `quota_exceeded`, `aggregated`,
   `paused`, `suppressed_quiet`, `aborted`, batched in one transaction;
   a row holds the event id, the hashed `dedup_key`, a code and the attempts, never the text.
-- **Failing channels** (MSHL-130). `_record_failure` counts consecutive failures; at 3 it
+- **Failing channels**. `_record_failure` counts consecutive failures; at 3 it
   broadcasts `health` and from 3 on calls `failures.announce` (rate-limited, above). At 20
   (`_pause_if_running`) it sets `paused_until` = now + `BACKOFF_S[step]` and stores the step in
   `notification_state` `autopause:<id>` (no expiry; both survive a restart; `delete()` drops the key). `probe_tick()`,
@@ -668,7 +668,7 @@ entry through the API calls `forget()` (rows and in-memory cooldown). Both event
   under the channel's `include_message_text`.
 - **E-mail** (`email.py`). `send_message(channel, secrets, subject, html, *, to=None)` is the
   send itself (guard, TLS and plaintext rules, one Apprise send) under `EmailTransport.send`;
-  sign-in mails (`app/auth/email_factor.py`, MSHL-426) call it with `to` set, which replaces the
+  sign-in mails (`app/auth/email_factor.py`) call it with `to` set, which replaces the
   channel's `to` and empties its `cc`. One ephemeral `mailto(s)://` Apprise URL per send (never stored,
   password in `secret_scope`). `to` and `cc` are parsed by `parse_recipients` (newline, comma,
   semicolon). Apprise's mailto plugin sends one message per recipient inside the URL and returns
@@ -677,7 +677,7 @@ entry through the API calls `forget()` (rows and in-memory cooldown). Both event
   SMTP runs in smtplib inside Apprise: the host is validated by the guard right before the send
   but the connection is not pinned (documented residual). The default text policy of a new e-mail
   channel is `public_only` when `email_is_cloud(config)` (host not clearly local).
-- **Webhook** (`webhook.py`). `config.body_type` picks the body (MSHL-137). **v1**: `body_bytes()`
+- **Webhook** (`webhook.py`). `config.body_type` picks the body. **v1**: `body_bytes()`
   and `sign()` are the 4.18.x body and signature, byte for byte (golden `webhook_body`, and
   `tests/fixtures/webhook_v1_golden.json` for the whole request); `request_headers()` adds
   `X-Webhook-Id` (the event's `dedup_key`, a body hash for a grouped summary) and
@@ -749,7 +749,7 @@ without redefining anything.
   `contact.node_back` (see "Watched nodes"), `channel.found`, `telemetry.alert`, `radio.offline`, `radio.online`,
   `app.started`, `app.update`, `notify.destination_changed`, `notify.channel_changed`, `notify.test`,
   `notify.channel_failed`, `notify.heartbeat`, `plugin.notification` (`EVENT_IDS`).
-  `plugin.notification` (MSHL-213) is a plugin's `notifications.send`
+  `plugin.notification` is a plugin's `notifications.send`
   (`app/plugins/capabilities/notifications.py`, through `producers.emit_plugin_notification`):
   `data` holds `instance_id`, `plugin_id`, `label`, `title`, `body`, `level` (`info`, `warning`,
   `critical`; never urgent). Routed by the matrix like any event (no channel by default); the

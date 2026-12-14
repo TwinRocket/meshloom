@@ -67,9 +67,9 @@ export interface NotificationChannel {
   rate_per_min: number | null;
   rate_per_hour: number | null;
   rate_per_day: number | null;
-  /** Digest mode (MSHL-136): 0 is off, else a summary every N seconds (300..86400). */
+  /** Digest mode: 0 is off, else a summary every N seconds (300..86400). */
   digest_interval_s?: number;
-  /** Heartbeat (MSHL-131): 0 is off; the ping URL reads `********` when saved, `''` when not. */
+  /** Heartbeat: 0 is off; the ping URL reads `********` when saved, `''` when not. */
   heartbeat_interval_s?: number;
   heartbeat_method?: 'GET' | 'POST';
   heartbeat_url?: string;
@@ -86,7 +86,7 @@ export interface NotificationChannel {
   };
 }
 
-/** An active fanout Apprise row sending where a new channel sends (MSHL-134): never its URL. */
+/** An active fanout Apprise row sending where a new channel sends: never its URL. */
 export interface FanoutDuplicate {
   id: string;
   name: string;
@@ -97,7 +97,7 @@ export interface NotificationChannelCreated extends NotificationChannel {
   fanout_duplicates?: FanoutDuplicate[];
 }
 
-/** `POST /fanout/{id}/convert-to-notification-channel` (MSHL-134). */
+/** `POST /fanout/{id}/convert-to-notification-channel`. */
 /** The convert answer: ids, names and state only, never a config (no URL or secret). */
 export interface FanoutConversion {
   channel: Pick<NotificationChannel, 'id' | 'name' | 'type' | 'preset' | 'enabled'>;
@@ -268,13 +268,13 @@ export interface MyPushRuleState {
   choice: boolean | null;
 }
 
-/** The caller's own Web Push rules (MSHL-321), overriding the admin defaults. */
+/** The caller's own Web Push rules, overriding the admin defaults. */
 export interface MyPushRules {
   events: Record<string, MyPushRuleState>;
   contact_types: Record<string, MyPushRuleState>;
-  /** The account's own exception per conversation (`channel-<key>`, `contact-<pubkey>`), MSHL-362. */
+  /** The account's own exception per conversation (`channel-<key>`, `contact-<pubkey>`). */
   conversations: Record<string, boolean>;
-  /** The account's own pause (MSHL-363): `until` is epoch seconds, null until it resumes. */
+  /** The account's own pause: `until` is epoch seconds, null until it resumes. */
   pause: MyPushPause;
 }
 

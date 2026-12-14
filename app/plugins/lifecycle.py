@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 SHUTDOWN_TIMEOUT_SECONDS = 10.0
 # Who may read a plugin's `last_error` and `send_guard` (health) and its
-# `plugin_status` events: admins only (MSHL-64). The others get the statuses
+# `plugin_status` events: admins only. The others get the statuses
 # without them (`app/routers/health.py`, `without_admin_details`).
 PLUGIN_ERROR_PERMISSION: Final = "admin"
 
@@ -55,7 +55,7 @@ async def start() -> None:
         await bundled_update.update_bundled()
     except Exception:
         logger.exception("Bundled plugin update failed")
-    # Custom/store instances outside their `compat.meshloom` never start (MSHL-197).
+    # Custom/store instances outside their `compat.meshloom` never start.
     await updates.mark_compat()
     # Store auto-updates run after the custom repositories' refresh (registered before).
     updates.register()
@@ -121,7 +121,7 @@ def health_fields() -> dict[str, Any]:
         "plugins_paused_since": pause_state.since if pause_state.paused else None,
         "plugins_pause_unreadable": pause_state.unreadable,
         # Under `setuid`: temp directories a uid purge could not list (the uid is
-        # kept until an administrator removes or opens them; MSHL-349).
+        # kept until an administrator removes or opens them).
         "plugins_purge_blocked": purge_blocked,
         "plugin_statuses": statuses,
     }

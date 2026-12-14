@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fails the build when a cold load needs too many files at once (MSHL-470).
+ * Fails the build when a cold load needs too many files at once.
  *
  * Through Meshloom Remote the relay refuses a request beyond 64 open at a time, on one instance
  * connection, with the API burst, the WebSocket and any other open tab counted in. Reads the
