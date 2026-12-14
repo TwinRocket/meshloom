@@ -61,10 +61,29 @@ def _git(repo: Path, env: dict[str, str], *args: str) -> str:
     ).stdout.strip()
 
 
+LOCK_DEP = {"version": "1.2.3", "resolved": "https://registry.example.invalid/dep-1.2.3.tgz"}
+
+
+def _write_lock(repo: Path, version: str) -> None:
+    """npm's layout: the root version at the top and again under packages[""]."""
+    lock = {
+        "name": "x",
+        "version": version,
+        "lockfileVersion": 3,
+        "requires": True,
+        "packages": {
+            "": {"name": "x", "version": version, "dependencies": {"dep": "^1.2.3"}},
+            "node_modules/dep": LOCK_DEP,
+        },
+    }
+    (repo / "frontend" / "package-lock.json").write_text(json.dumps(lock, indent=2) + "\n")
+
+
 def _write_versions(repo: Path, version: str) -> None:
     (repo / "pyproject.toml").write_text(f'[project]\nname = "x"\nversion = "{version}"\n')
     (repo / "frontend").mkdir(exist_ok=True)
     (repo / "frontend" / "package.json").write_text(f'{{"name": "x", "version": "{version}"}}\n')
+    _write_lock(repo, version)
     (repo / "meshloom").mkdir(exist_ok=True)
     (repo / "meshloom" / "config.yaml").write_text(f'name: x\nversion: "{version}"\n')
     (repo / "meshloom" / "Dockerfile").write_text(f"FROM ghcr.io/twinrocket/meshloom:{version}\n")
@@ -306,6 +325,7 @@ NEXT = "9.8.8"
 NOTES = f"## [{NEXT}] - 2026-10-12\n\n* Hand-written notes\n\n"
 RELEASE_FILES = {
     "CHANGELOG.md",
+    "frontend/package-lock.json",
     "frontend/package.json",
     "meshloom/Dockerfile",
     "meshloom/config.yaml",
@@ -372,6 +392,9 @@ def test_publish_commits_the_uncommitted_changelog_pushes_main_then_the_tag(
     for path in ("pyproject.toml", "frontend/package.json", "meshloom/config.yaml"):
         assert NEXT in _git(repo, env, "show", f"HEAD:{path}"), path
     assert f"meshloom:{NEXT}" in _git(repo, env, "show", "HEAD:meshloom/Dockerfile")
+    lock = json.loads(_git(repo, env, "show", "HEAD:frontend/package-lock.json"))
+    assert lock["version"] == lock["packages"][""]["version"] == NEXT
+    assert lock["packages"]["node_modules/dep"] == LOCK_DEP
 
     # An annotated, unsigned tag on the pushed commit, carrying the notes.
     assert _git(repo, env, "cat-file", "-t", NEXT) == "tag"
@@ -504,7 +527,13 @@ def test_publish_points_at_tag_release_when_only_the_tag_is_rejected(release_rep
 
 RC = "9.8.8-rc.1"
 RC_NOTES = f"## [{RC}] - 2026-10-12\n\n* Hand-written notes\n\n"
-RC_RELEASE_FILES = {"CHANGELOG.md", "frontend/package.json", "pyproject.toml", "uv.lock"}
+RC_RELEASE_FILES = {
+    "CHANGELOG.md",
+    "frontend/package-lock.json",
+    "frontend/package.json",
+    "pyproject.toml",
+    "uv.lock",
+}
 KEY_SECRET = "secrets.MESHLOOM_REPO_GPG_PRIVATE_KEY"
 
 
@@ -1166,6 +1195,7 @@ def _check_versions(repo: Path, version: str) -> subprocess.CompletedProcess[str
 def _set_app_version(repo: Path, version: str) -> None:
     (repo / "pyproject.toml").write_text(f'[project]\nname = "x"\nversion = "{version}"\n')
     (repo / "frontend" / "package.json").write_text(f'{{"name": "x", "version": "{version}"}}\n')
+    _write_lock(repo, version)
 
 
 @pytest.fixture
@@ -1197,6 +1227,18 @@ def test_version_check_refuses_an_rc_in_the_addon(rc_tree: Path, path: str) -> N
     result = _check_versions(rc_tree, RC)
     assert result.returncode != 0
     assert "add-on" in result.stdout
+
+
+@pytest.mark.parametrize("where", ["top", "root package"])
+def test_version_check_compares_the_package_lock(rc_tree: Path, where: str) -> None:
+    path = rc_tree / "frontend" / "package-lock.json"
+    lock = json.loads(path.read_text())
+    target = lock if where == "top" else lock["packages"][""]
+    target["version"] = "9.8.8-rc.0"
+    path.write_text(json.dumps(lock, indent=2) + "\n")
+    result = _check_versions(rc_tree, RC)
+    assert result.returncode != 0
+    assert "frontend/package-lock.json" in result.stdout
 
 
 def test_version_check_on_a_stable_tag_still_compares_the_addon(rc_tree: Path) -> None:
@@ -1247,6 +1289,8 @@ def test_publish_cuts_an_rc_from_preversion5_and_leaves_the_addon_alone(rc_repo)
     assert _git(repo, env, "show", "HEAD:meshloom/Dockerfile") == dockerfile_before
     assert RC in _git(repo, env, "show", "HEAD:pyproject.toml")
     assert RC in _git(repo, env, "show", "HEAD:frontend/package.json")
+    lock = json.loads(_git(repo, env, "show", "HEAD:frontend/package-lock.json"))
+    assert lock["version"] == lock["packages"][""]["version"] == RC
     assert _git(repo, env, "ls-remote", "origin", f"refs/tags/{RC}^{{}}").split()[0] == head
     assert ":latest" not in result.stdout
 

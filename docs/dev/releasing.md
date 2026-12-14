@@ -76,7 +76,8 @@ rotation steps are in `pkg/keys/README.md`.
      exists neither locally nor on origin. It runs the gate, regenerates
      `LICENSES.md`, bumps the version sources (`pyproject.toml`,
      `frontend/package.json`, `meshloom/config.yaml`, the `FROM` tag in
-     `meshloom/Dockerfile`) and `uv.lock`, checks them with
+     `meshloom/Dockerfile`), the root version of `frontend/package-lock.json`
+     and `uv.lock`, checks them with
      `check_version_consistency.sh`, commits exactly those files,
      `CHANGELOG.md` and `LICENSES.md` (unless `--skip-licenses`) ("Updating changelog + build for X.Y.Z"), pushes `main`,
      then creates and pushes an annotated, unsigned tag (the artifacts are what
@@ -149,7 +150,8 @@ equal to its origin, after writing the `[X.Y.Z-rc.N]` section of `CHANGELOG.md`.
 It pushes that branch, then the tag. Only this form is accepted: `rc.N` with `N`
 from 1, no leading zero, no `beta`. `tag_release.sh` recovers it the same way.
 
-It bumps `pyproject.toml`, `frontend/package.json` and `uv.lock` (which records
+It bumps `pyproject.toml`, `frontend/package.json`, the root version of
+`frontend/package-lock.json` and `uv.lock` (which records
 the PEP 440 form, `5.0.0rc1`). `meshloom/config.yaml` and the `FROM` of
 `meshloom/Dockerfile` stay on the last stable release, and
 `check_version_consistency.sh` requires that: Home Assistant reads `config.yaml`
@@ -342,7 +344,11 @@ The cycle's commits stay reachable through the `5.0.0-rc.N` tags until those are
    each edge database first, and create its administrator account right after the
    redeploy (first-run setup, or `meshloom-admin create-admin <user>`).
 4. **Squash-merge `preversion-5` into `main`** through a PR (the three required checks,
-   as usual):
+   as usual). Run steps 5 and 6 (publish) right after the merge, without a pause. Until
+   `publish.sh` pushes the bump, `main` has the 5.0 add-on files (`meshloom/run.py`, the
+   `config.yaml` schema) while its `version` and the `FROM` of `meshloom/Dockerfile` still
+   name 4.18.3: a fresh Home Assistant add-on install in that window builds 5.0 `run.py`
+   on the 4.18.3 image.
    - The `main` ruleset allows only the merge method. An admin first adds
      squash to its allowed merge methods, for this one PR.
    - Squash commit title and body: clean and short, a summary of 5.0.0. No ticket keys,
