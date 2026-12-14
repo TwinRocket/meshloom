@@ -261,6 +261,7 @@ there is no CI workflow for it):
 - Link the issue or discussion where the behavior was agreed on (contributors; not required of the owners).
 - Call out any follow-up work left intentionally undone.
 - Do not treat code review as the place where the app's direction is first introduced or debated
+- Contributions are accepted under the license of the files they touch: FSL-1.1-ALv2 for the app, Apache-2.0 for `meshloom_plugin/` (see `LICENSE.md`). Sign off each commit (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/).
 
 ## Notes For Agent-Assisted Work
 

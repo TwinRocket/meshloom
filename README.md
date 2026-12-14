@@ -2,11 +2,11 @@
 
 [![All Quality](https://github.com/TwinRocket/meshloom/actions/workflows/all-quality.yml/badge.svg)](https://github.com/TwinRocket/meshloom/actions/workflows/all-quality.yml)
 [![Release](https://img.shields.io/github/v/release/TwinRocket/meshloom?logo=github)](https://github.com/TwinRocket/meshloom/releases)
-[![License](https://img.shields.io/github/license/TwinRocket/meshloom)](LICENSE.md)
+[![License: FSL-1.1-ALv2](https://img.shields.io/badge/license-FSL--1.1--ALv2-blue)](LICENSE.md)
 
 Web interface for a MeshCore companion radio: messages, contacts, and mesh observation in the browser. The server talks to the radio over USB, TCP, or Bluetooth and keeps history beyond the device’s memory.
 
-Fork of [Jack Kingsman’s MeshCore web client](https://github.com/jkingsman/Remote-Terminal-for-MeshCore), via [Ian Langworth](https://github.com/statico/remoteterm-meshcore). Original copyright remains in [LICENSE.md](LICENSE.md).
+Fork of [Jack Kingsman’s MeshCore web client](https://github.com/jkingsman/Remote-Terminal-for-MeshCore), via [Ian Langworth](https://github.com/statico/remoteterm-meshcore). The original MIT notice remains in [LICENSES/MIT-upstream.md](LICENSES/MIT-upstream.md).
 
 **Trusted network only.** From 5.0 every page and API route needs a signed-in account (four roles: administrator, member, viewer, kiosk; optional two-factor authentication and passkeys; Home Assistant signs its users in itself), but accounts are keys, not walls: an administrator can make the machine run code through extensions, and the optional radio proxy on port 5001 by default has no login. Put Meshloom behind HTTPS beyond a network you know, never expose it directly to the Internet, and set `MESHCORE_DISABLE_PLUGINS=true` to lock extensions. Up to 4.18 there were no accounts and an optional shared Basic login; 5.0 removes HTTP Basic auth, and the first administrator is created from the local network. Details and recovery (`meshloom-admin`): [Accounts and access](docs/user/en/deep/access.md).
 
@@ -62,6 +62,10 @@ With Docker, `pull` only moves when the image reference does: if `.env` pins
 release is in its signed `OCI-DIGESTS` asset).
 
 Home Assistant: update the add-on there (the in-app updater only reports a new version). The database stays in place (`/var/lib/meshloom` for the package, `./data` for Docker, the add-on's own config folder for Home Assistant). Schema migrations run on startup.
+
+## License
+
+From 5.0.0, Meshloom is source-available under the [Functional Source License, Version 1.1, ALv2 Future License](LICENSE.md) (FSL-1.1-ALv2): you can use, modify and self-host it freely, but not offer it as a competing commercial product or service; each version becomes Apache 2.0 two years after its release. The plugin SDK and the official plugins (`meshloom_plugin/`) are Apache 2.0. Versions before 5.0.0 remain under the MIT license. Third-party licenses: [LICENSES.md](LICENSES.md).
 
 ## More
 

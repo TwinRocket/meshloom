@@ -61,6 +61,7 @@ COPY frontend/src/data/meshcoreChannels.snapshot.json \
     frontend/src/data/meshcoreChannels.snapshot.json
 COPY pyproject.toml uv.lock ./
 COPY LICENSE.md LICENSES.md ./
+COPY LICENSES/ LICENSES/
 RUN chmod +x scripts/build/build_nfpm_packages.sh \
     && scripts/build/build_nfpm_packages.sh \
         --version "${VERSION}" \

@@ -197,6 +197,8 @@ copy_project_files() {
     copy_manifests
     [ -f "$REPO_ROOT/LICENSE.md" ] && cp "$REPO_ROOT/LICENSE.md" "$OPT/"
     [ -f "$REPO_ROOT/LICENSES.md" ] && cp "$REPO_ROOT/LICENSES.md" "$OPT/"
+    # MIT notice of the upstream code (absent from tags before 5.0)
+    [ -d "$REPO_ROOT/LICENSES" ] && cp -a "$REPO_ROOT/LICENSES" "$OPT/"
     cp -a "$REPO_ROOT/frontend/dist" "$OPT/frontend/dist"
     # Layer-2 bundled hashtag names: same snapshot as frontend/src/data/.
     # meshcore_channels.py looks here after the repo-tree path.
