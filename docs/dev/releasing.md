@@ -205,15 +205,15 @@ takes everything from the line starting `## [X.Y.Z-rc.N]` up to the next `## [`.
 - `## [Unreleased]` stays on top for what lands next. Each rc gets its own section while
   the cycle runs. For the final, the rc sections are removed from `CHANGELOG.md` and
   replaced by one rewritten `X.Y.Z` section, without the pre-release parts (done for
-  5.0.0). The rc notes stay in each rc's GitHub release, in its tag annotation and in git
-  history (`CHANGELOG.md` at the rc's tag).
+  5.0.0). The rc notes stay in git history, in the `CHANGELOG.md` of the rc commits. The
+  5.0.0 rc releases and tags are deleted after the final ("Cutting 5.0.0", step 8); the
+  commits then stay reachable through the pull request refs.
 - Since then, `create_github_release.sh` for an old rc fails without `--notes-file` when
-  run from a checkout that is not the rc's tag: it finds no `CHANGELOG.md` section. Pass
-  the notes (from the GitHub release or `git show X.Y.Z-rc.N:CHANGELOG.md`), or run it
-  from the tag, as `release.yml` does.
+  run from a checkout that has no section for it in `CHANGELOG.md`. Pass the notes
+  (`git show <rc commit>:CHANGELOG.md`), or run it from the rc's commit.
 - The 5.0 cycle's development log, per feature, is no longer in the file: 5.0.0-rc.1's
   section replaced it, and that section was removed in turn. Read it in `CHANGELOG.md` at
-  commit `3003b5511ef5450762fa3369ddc00637f922b066`, the rc sections in git history. Not
+  commit `3003b5511ef5450762fa3369ddc00637f922b066`, the rc sections in the rc commits. Not
   revised, so some entries were superseded later. Check any of it against the code.
 - The links of `docs/user/*/prerelease.md` and `docs/user/*/upgrade-4-18.md` are site
   paths (`/en/docs/...`, `/docs/...` in French), like the other pages, and resolve once the
@@ -331,8 +331,8 @@ In this order, by an admin. Each step names what it protects against.
 
 The cut is a **squash merge**, the one exception to merge commits: `main` gets one
 commit for the whole 5.0 cycle, and `main` and `preversion-5` share no history after it.
-The cycle's commits stay reachable through the `5.0.0-rc.N` tags (the last rc's tag holds
-all of them up to that rc).
+The cycle's commits stay reachable through the `5.0.0-rc.N` tags until those are deleted
+(step 8), then through the pull request refs (`refs/pull/<n>/head`).
 
 1. **Disable the forward-merge:** `gh workflow disable forward-merge.yml`. Otherwise the
    squash commit pushed to `main`, which `preversion-5` does not contain, opens a
@@ -372,6 +372,15 @@ all of them up to that rc).
    - Move `MESHLOOM_REPO_GPG_PRIVATE_KEY` into the `release-signing` environment, then
      delete the repository secret ("Who can read the key", step 4).
    - Merge the website changes that waited for the release.
+   - **Delete the rc releases and tags**, once nothing points at an rc any more: the
+     `testing` suite serves 5.0.0 (`apt/dists/testing/main/binary-amd64/Packages` names
+     `5.0.0-1`, and `rpm/testing/` holds 5.0.0) and `get.meshloom.app/next` answers that
+     no pre-release is open. Then, by an admin (the release-tags ruleset allows deletion
+     only through the admin bypass), for N from 1 to 8:
+     `gh release delete 5.0.0-rc.N --cleanup-tag --yes`. If `testing` still served an rc,
+     re-run the publication for the final: `gh workflow run publish-linux-repo.yml
+     -f version=5.0.0`. The `ghcr.io/twinrocket/meshloom:5.0.0-rc.N` images stay until
+     removed separately, and the commits stay reachable through the pull request refs.
 9. **Cleanup PR** (a normal PR into `main`, after the release): remove the
    `preversion-5` plumbing. The `preversion-5` ruleset and the `NEXT_DEPLOY_WEBHOOKS` secret
    (Settings), the `:next` deployment (owner),
