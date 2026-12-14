@@ -1,9 +1,9 @@
 """This repository is public: no tracker keys, no private infrastructure, no private repos.
 
-Every tracked text file is scanned for the project tracker's issue keys, the
+Every tracked text file is scanned for the project tracker's issue keys and host, the
 maintainers' host names and LAN range, the name of their test stack, the
-names of the maintainers' private repositories, and the task and decision ids of
-their private planning documents. Write the reason in plain words
+names of the maintainers' private repositories, and the paths, task and decision
+ids of their private planning documents. Write the reason in plain words
 instead of a key, and describe a service by its public name and URL (Meshloom
 Community at api.meshloom.app, "the Community API contract").
 
@@ -26,6 +26,7 @@ FORBIDDEN = re.compile(
         (
             "MSHL" + r"-[0-9]",  # tracker keys
             r"\bTR" + r"-[0-9]+\b",  # tracker keys of the previous tracker
+            r"(?i:twinrocket\." + r"atlassian\.net)",  # the tracker's host
             # names, in any case
             "(?i:mini" + "node)",
             "(?i:pma" + "cri)",
@@ -38,6 +39,9 @@ FORBIDDEN = re.compile(
             r"(?i:cad" + r"rage)(?: §| [A-Z]?[0-9])",
             r"\bQ-[A-Z]+" + r"[0-9]+\b",
             r"\b(?:Store|Access|Feed|Links|Notifications|Remote) " + r"T[0-9]+[a-z]?\b",
+            # paths of the private planning documents
+            "(?i:plans/" + "chantiers)",
+            "(?i:lead" + "-state)",
         )
     )
 )
