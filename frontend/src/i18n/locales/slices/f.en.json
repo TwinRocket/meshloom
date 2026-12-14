@@ -304,6 +304,7 @@
     "newMessageIn": "New message in {{name}}",
     "pushEnableFailed": "Failed to enable push notifications",
     "pushEnableFailedDetail": "Check that notifications are allowed",
+    "pushWorkerTimeout": "The service worker did not start. On a phone, it needs a trusted HTTPS certificate.",
     "pushPrefsFailed": "Failed to update push preferences",
     "pushTestSent": "Test notification sent",
     "pushTestFailed": "Test notification failed"

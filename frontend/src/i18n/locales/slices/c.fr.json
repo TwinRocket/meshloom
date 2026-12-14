@@ -50,6 +50,12 @@
       "textReplaceHelp": "Remplace du texte pendant la saisie d’un message. Écrivez les paires sous forme d’objet JSON.",
       "textReplaceMap": "Table de remplacement (JSON)",
       "textReplaceUnsaved": "{{error}} Les modifications ne sont pas enregistrées tant que ce n’est pas résolu.",
+      "textReplaceErrors": {
+        "notObject": "Écrivez un objet JSON.",
+        "notStrings": "Les clés et les valeurs doivent être du texte.",
+        "reExpand": "« {{needle}} » figure dans « {{replacement}} » et serait remplacé à chaque frappe.",
+        "invalidJson": "JSON invalide."
+      },
       "textReplaceReset": "Réinitialiser",
       "fontSize": "Taille de police relative",
       "fontSizeSlider": "Curseur de taille de police relative",

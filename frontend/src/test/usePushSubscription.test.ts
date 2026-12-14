@@ -209,7 +209,7 @@ describe('usePushSubscription', () => {
     expect(mocks.toast.error).toHaveBeenCalledWith(
       i18n.t('notifications.pushEnableFailed'),
       expect.objectContaining({
-        description: expect.stringContaining('trusted TLS certificate for service workers'),
+        description: i18n.t('notifications.pushWorkerTimeout'),
       })
     );
   }, 5_000);
