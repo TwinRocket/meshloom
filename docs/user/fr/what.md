@@ -47,6 +47,6 @@ Ce n’est pas un firmware : la radio garde le sien, et Meshloom ne le remplace 
 
 Une chose à savoir avant de commencer : **Meshloom prend le contrôle des contacts et des canaux de la radio.** Il les charge, les décharge et les remplace selon ce qu’il juge utile. C’est ainsi qu’il contourne la limite de mémoire de l’appareil. Ce n’est pas adapté si vous changez souvent de radio et attendez que chaque appareil garde ses propres favoris.
 
-Quant à son origine : Meshloom est parti du client web MeshCore écrit par Jack Kingsman, que Ian Langworth a prolongé un temps. Le copyright d’origine demeure dans la licence MIT.
+Quant à son origine : Meshloom est parti du client web MeshCore écrit par Jack Kingsman, que Ian Langworth a prolongé un temps. Le copyright d’origine demeure dans sa licence MIT, comme les versions antérieures à la 5.0.0. Depuis la 5.0.0, Meshloom est publié en source disponible sous la Functional Source License (FSL-1.1-ALv2) : vous pouvez l’utiliser, le modifier et l’héberger vous-même librement, sauf pour proposer un produit ou service concurrent, et chaque version passe sous Apache 2.0 deux ans après sa sortie. Le SDK des extensions est sous Apache 2.0.
 
 Suite : [Installer](/docs/install/).

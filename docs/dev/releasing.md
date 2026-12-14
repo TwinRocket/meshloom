@@ -113,7 +113,10 @@ rotation steps are in `pkg/keys/README.md`.
      closed.
    - the Raspberry Pi image job, and a dispatch of `nfpm-armhf.yml`. The armhf
      job reruns the repo publication and the manifest once its package is
-     attached.
+     attached. Its `assemble` job ends with the `smoke` stage of
+     `Dockerfile.nfpm-armhf`: the tree is imported on a bare trixie with only the
+     armhf Depends of `pkg/nfpm/nfpm.yaml.tmpl` (`libc6 (>= 2.38)`, `libffi8`), so
+     a compiled extension needing an undeclared library fails the build.
    - both `linux-repo` and `sign-manifest` take the key as a named secret, never
      `secrets: inherit`.
    - `docs-site.yml`: POSTs the Cloudflare deploy hook

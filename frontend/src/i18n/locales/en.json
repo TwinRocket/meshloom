@@ -1082,8 +1082,8 @@
       }
     },
     "about": {
-      "madeBy": "Made with love and open source by <author>Pascal M</author>",
-      "licensed": "Licensed under the <license>MIT License</license>",
+      "madeBy": "Made with love by <author>Pascal M</author>",
+      "licensed": "Source-available under the <license>Functional Source License (FSL-1.1-ALv2)</license>",
       "kofi": "This code is free, and ad-free, forever. If you love my work, <kofi>buy me a coffee!</kofi>",
       "github": "GitHub",
       "reportBug": "Report a Bug",

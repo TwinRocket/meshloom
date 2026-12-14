@@ -197,6 +197,8 @@ copy_project_files() {
     copy_manifests
     [ -f "$REPO_ROOT/LICENSE.md" ] && cp "$REPO_ROOT/LICENSE.md" "$OPT/"
     [ -f "$REPO_ROOT/LICENSES.md" ] && cp "$REPO_ROOT/LICENSES.md" "$OPT/"
+    # MIT notice of the upstream code (absent from tags before 5.0)
+    [ -d "$REPO_ROOT/LICENSES" ] && cp -a "$REPO_ROOT/LICENSES" "$OPT/"
     cp -a "$REPO_ROOT/frontend/dist" "$OPT/frontend/dist"
     # Layer-2 bundled hashtag names: same snapshot as frontend/src/data/.
     # meshcore_channels.py looks here after the repo-tree path.
@@ -273,6 +275,17 @@ if [ "${MESHLOOM_REQUIRE_SIGNED:-0}" = "1" ]; then
     "$SCRIPT_DIR/check_signing_keys.sh"
 fi
 
+# Keeps the template lines marked "# ARCH:$1" and drops those marked "# ARCH:!$1",
+# then the reverse for every other marker, and strips the markers. A marker ends
+# the line (trailing blanks allowed); tests/test_nfpm_arch_depends.py refuses one
+# anywhere else.
+filter_arch_lines() {
+    sed -E \
+        -e "/ # ARCH:!$1[[:space:]]*\$/d" \
+        -e "/ # ARCH:[a-z0-9]+[[:space:]]*\$/{/ # ARCH:$1[[:space:]]*\$/!d}" \
+        -e "s/ # ARCH:!?[a-z0-9]+[[:space:]]*\$//"
+}
+
 CFG="$(mktemp)"
 SIGN_FILTER=(-e "/# SIGN-BEGIN/d" -e "/# SIGN-END/d")
 if [ -z "$SIGN_KEY_FILE" ]; then
@@ -289,7 +302,7 @@ sed \
     -e "s|__STAGING__|$STAGING|g" \
     -e "s|__PKGDIR__|$PKGDIR|g" \
     -e "s|__RPIDIR__|$REPO_ROOT/pkg/rpi|g" \
-    "$PKGDIR/nfpm.yaml.tmpl" >"$CFG"
+    "$PKGDIR/nfpm.yaml.tmpl" | filter_arch_lines "$ARCH" >"$CFG"
 
 echo "[nfpm] Packaging $ARCH $VERSION..."
 nfpm package --config "$CFG" --packager deb --target "$OUTPUT_DIR"
@@ -299,4 +312,6 @@ fi
 rm -f "$CFG"
 
 echo "[nfpm] Wrote packages in $OUTPUT_DIR"
-ls -l "$OUTPUT_DIR"/meshloom*"$VERSION"* || ls -l "$OUTPUT_DIR"
+# nFPM writes a prerelease as X.Y.Z~rc.N, so match that form of the version.
+TILDE="~"
+ls -l "$OUTPUT_DIR"/meshloom*"${VERSION/-/$TILDE}"* || ls -l "$OUTPUT_DIR"

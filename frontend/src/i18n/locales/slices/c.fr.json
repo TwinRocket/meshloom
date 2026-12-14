@@ -777,8 +777,8 @@
       "portManagedByHost": "Défini par l’hôte : modifiez-le dans ses réglages réseau (dans Home Assistant, le panneau Réseau de l’add-on)."
     },
     "about": {
-      "madeBy": "Fait avec amour et en open source par <author>Pascal M</author>",
-      "licensed": "Sous licence <license>MIT License</license>",
+      "madeBy": "Fait avec amour par <author>Pascal M</author>",
+      "licensed": "Source disponible sous <license>Functional Source License (FSL-1.1-ALv2)</license>",
       "kofi": "Ce code est gratuit, et sans publicité, pour toujours. Si vous aimez mon travail, <kofi>offrez-moi un café !</kofi>",
       "github": "GitHub",
       "reportBug": "Signaler un bug",
