@@ -3513,7 +3513,7 @@ class ShareFileResponse(BaseModel):
     """``POST /api/share/files``: the stored file and the composer's proposed text.
 
     ``text`` is ``📷 <url>`` for a public file and ``🔒 <url>`` for an encrypted
-    one (30 bytes on ``meshl.ink``, cadrage 4.2); the user may edit it before
+    one (30 bytes on ``meshl.ink``); the user may edit it before
     sending. ``size`` is the stored bytes (the envelope when encrypted).
     """
 

@@ -17,7 +17,7 @@ by the browser). Those headers are trusted only when all of these hold:
 The HA user is mapped to a local account ``provider = "ingress"``,
 ``external_id = <HA user id>``, created on first sight: the first ingress
 identity of the instance as ``admin`` even when a local admin exists
-(cadrage R3: the sidebar must reach an administrator; safe because the
+(the sidebar must reach an administrator; safe because the
 manifest keeps ``panel_admin`` true, so only HA administrators see the
 panel), the next ones with
 ``auth_settings.ingress_default_role`` (``member`` by default). "First" is

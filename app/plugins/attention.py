@@ -4,7 +4,7 @@ Pure: `scan_source(source)` parses with `ast` (nothing is imported or run) and
 returns the reasons a user should review, each with its line, plus the hosts of
 the `https://` literals that prefill the `http` permission. Reused by the
 bot conversion (`app/plugins/bot_conversion.py`, attention `review_permissions`)
-and by `dev check` (Store T4d).
+and by `dev check`.
 
 It also lists the local-network devices of the `http://` and `https://` literals
 that `check_lan_host` accepts (`lan_hosts`): suggestions the local plugin

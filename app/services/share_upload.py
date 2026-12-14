@@ -49,8 +49,8 @@ the instance before every local check passed.
   ``share-tmp/`` and is sent with ``X-Share-Mode: encrypted``, ``Content-Type:
   application/octet-stream``, ``X-Share-Id``, ``X-Share-Sha256`` and no name
   header. ``409 id_taken`` draws a new id **and** re-encrypts, at most
-  ``ENCRYPTED_ATTEMPTS`` times (then 502 ``share_unavailable``); a service older
-  than M3 answers ``415 type_refused``, which is 422 ``share_mode_unavailable``.
+  ``ENCRYPTED_ATTEMPTS`` times (then 502 ``share_unavailable``); a service without
+  encrypted files answers ``415 type_refused``, which is 422 ``share_mode_unavailable``.
   The secret is never logged, returned or sent (``secret_scope`` around its use).
 
 Tests: ``tests/test_share_upload.py``, ``tests/test_share_encrypted.py``.
@@ -469,7 +469,7 @@ async def upload_encrypted(staged: StagedFile, secret: bytes, name: str) -> Shar
             if exc.code == "share_id_taken":
                 continue
             if exc.code == "share_type_refused":
-                # A service older than M3 refuses the mode itself (contract).
+                # A service without encrypted files refuses the mode itself (contract).
                 raise ShareError("share_mode_unavailable") from None
             raise
         finally:

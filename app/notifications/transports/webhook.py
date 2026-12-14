@@ -7,7 +7,7 @@ v1:
 
 The body and ``X-Webhook-Signature`` are the 4.18.x ones, byte for byte: compact JSON
 with sorted keys, ``sha256=`` + HMAC-SHA256 of those bytes under the channel's
-secret. M1 adds two headers and leaves the signature alone (it does not cover
+secret. 5.0 adds two headers and leaves the signature alone (it does not cover
 them): ``X-Webhook-Id`` (the event's ``dedup_key``, the same on every retry, so a
 receiver such as Node-RED deduplicates a slow 200 that was delivered twice) and
 ``X-Webhook-Timestamp`` (epoch seconds of this attempt). Neither header is signed: they

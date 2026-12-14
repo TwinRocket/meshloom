@@ -1,6 +1,6 @@
 """Permission registry: names, parameter schemas and caps.
 
-Reserved names are refused with a clear error until implemented (M4);
+Reserved names are refused with a clear error until implemented;
 `notifications.send` is no longer reserved. The `http`
 host rules live here: `hosts` are public hosts (HTTPS only), `lan_hosts` the devices
 of the user's local network the plugin may reach (local names and LAN IP

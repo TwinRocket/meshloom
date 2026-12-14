@@ -1,4 +1,4 @@
-"""Custom Store repositories (Store T22): ``app/plugins/custom_repos.py`` and
+"""Custom Store repositories: ``app/plugins/custom_repos.py`` and
 ``/api/store/repositories``.
 
 GitHub is mocked through the real egress guard (``Net`` from

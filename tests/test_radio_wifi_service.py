@@ -1,6 +1,6 @@
 """Wi-Fi settings service (app/services/radio_wifi.py) on a real meshcore stack.
 
-The radio is lot A's loopback: a real MeshCore wired to FakeCompanionFirmware,
+The radio is the loopback radio: a real MeshCore wired to FakeCompanionFirmware,
 which emulates the v1.18 companion CLI and its Wi-Fi prefs.
 """
 

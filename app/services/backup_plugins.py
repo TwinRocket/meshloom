@@ -1,6 +1,6 @@
 """The ``plugins`` section of the full backup: plugin instances without their secrets.
 
-One entry per row of ``plugins`` (Store T12, ``docs/dev/backup.md``, "Plugins"):
+One entry per row of ``plugins`` (``docs/dev/backup.md``, "Plugins"):
 
 - **No secret leaves.** The values of ``plugin_secrets`` (the ``writeOnly`` fields of the
   instance's config schema) are never read here: the export starts from

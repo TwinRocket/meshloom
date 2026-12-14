@@ -1076,7 +1076,7 @@ async def test_websocket_health_hides_plugin_errors_below_admin():
     [("bwrap_refused", "none"), (None, "bwrap")],
 )
 def test_health_reports_why_the_level_is_none(monkeypatch, reason, level) -> None:
-    """G2: isolation `none` with bubblewrap installed showed no cause in Settings."""
+    """Isolation `none` with bubblewrap installed showed no cause in Settings."""
     from app.plugins.isolation import selection
     from app.plugins.isolation.bwrap import BwrapBackend
     from app.plugins.isolation.none import NoneBackend

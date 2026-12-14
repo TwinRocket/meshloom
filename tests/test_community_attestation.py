@@ -5,10 +5,9 @@ Community, Links and the Remote registry are mocked: a recorder replaces
 real egress guard run. The autouse ``_fake_community_attestation`` fixture of
 ``tests/conftest.py`` is undone here: these tests use the real client.
 
-Provenance: tests/fixtures/attestation_vectors.json is a copy of the attestation
-vectors of the Community API contract (2026-11-03), identical but for its ``$comment``;
-sha256 below. To update, copy the file again, rewrite its ``$comment`` the same way and
-change the hash; never edit the copy to make a test pass. Meshloom does not verify the
+Provenance: tests/fixtures/attestation_vectors.json is a byte-for-byte copy of the
+attestation vectors of the Community API contract, sha256 below. To update, copy the
+file again and change the hash; never edit the copy to make a test pass. Meshloom does not verify the
 signature (Links and Remote do): the vectors check what the client keeps or drops.
 """
 
@@ -37,7 +36,7 @@ from tests.attestation_fakes import attestation_answer, fake_attestation_token
 from tests.share_fakes import PUBLIC_IP, Dns, Recorder, json_response
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "attestation_vectors.json"
-VECTORS_SHA256 = "bfbd8b0ff94c93421a9462584090f4baf7fa3c1ca3b65192ab9bba26e83a7d93"
+VECTORS_SHA256 = "bdd266cd699257590247c50f80c3852695497d69bc931c0e37270d2e764bc46c"
 VECTORS = json.loads(VECTORS_PATH.read_text())
 
 # The real functions, before the conftest fixture replaces them.

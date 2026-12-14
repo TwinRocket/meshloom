@@ -11,7 +11,7 @@ user setting and is not in the user docs. With it:
   the launcher signs in with a device token (below);
 - while no administrator exists, the screen tells the user to create it from a
   phone or computer on the same network, and waits (``kiosk_screen``);
-- the same start provisions the launcher's **device token** (T60, below).
+- the same start provisions the launcher's **device token** (below).
 
 **Device token** (``docs/dev/auth.md``, "Kiosk device token"). The launcher
 (``pkg/rpi/meshloom-kiosk``) never signs in through a trusted-network rule. The

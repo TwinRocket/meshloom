@@ -1,9 +1,9 @@
 """Shared golden vectors for the packet hash and the hashtag key (issue #51).
 
-Provenance: tests/fixtures/community_golden_vectors.json is a copy of the golden
-vectors of the Community API contract (vectors version 1), identical but for its
-``$comment``. sha256 below. To update, copy the file again, rewrite its ``$comment``
-the same way and change the hash; never edit the copy to make a test pass.
+Provenance: tests/fixtures/community_golden_vectors.json is a byte-for-byte copy
+of the golden vectors of the Community API contract (vectors version 1). sha256
+below. To update, copy the file again and change the hash; never edit the copy to
+make a test pass.
 A failure is a divergence between Meshloom and Community: report it.
 """
 
@@ -20,7 +20,7 @@ from app.data.meshcore_channels import hashtag_hash_byte_from_name, hashtag_key_
 from app.path_utils import calculate_packet_hash
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "community_golden_vectors.json"
-VECTORS_SHA256 = "7d7f86038635c23fba2c7848229729b830068b3d4270afbeab9f0cdc091fc2c8"
+VECTORS_SHA256 = "1bc6753da06526421a2841456dcec2f6dc7c18771a98acf585fc07308a3ad155"
 VECTORS: dict[str, Any] = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 
 

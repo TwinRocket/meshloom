@@ -1,10 +1,9 @@
 """Instance identity and share tokens (app/services/instance_identity.py).
 
-Provenance: tests/fixtures/links_files_vectors.json is a copy of the Links & Files
-vectors of the Community API contract (vectors version 1), identical but for its
-``$comment``; rules in the contract's links-files.md, "Instance JWT". sha256 below.
-To update, copy the file again, rewrite its ``$comment`` the same way and change the
-hash; never edit the copy to make a test pass.
+Provenance: tests/fixtures/links_files_vectors.json is a byte-for-byte copy of the
+Links & Files vectors of the Community API contract (vectors version 1); rules in the
+contract's links-files.md, "Instance JWT". sha256 below. To update, copy the file
+again and change the hash; never edit the copy to make a test pass.
 
 ``_worker_verify`` re-implements the Worker's checks in the contract's order. It
 is proved on every vector case first, then run on the tokens Meshloom mints.
@@ -42,7 +41,7 @@ from app.services.instance_identity import (
 )
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "links_files_vectors.json"
-VECTORS_SHA256 = "ddccf736a14d6b84e4315ac726b10dfd949ffe004c471e7cfa578fbbbcf70f4d"
+VECTORS_SHA256 = "9a08792c33e9282bcb0e1651261b6d0a4de7d55a53f2af704ec828d2778fb350"
 VECTORS: dict[str, Any] = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 JWT = VECTORS["jwt"]
 

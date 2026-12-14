@@ -1102,7 +1102,7 @@ class TestPollCadence:
 
 class TestStableReachesCurrent:
     """Settings → Updates only sends a pre-release host to the stable installer when it
-    would not go back to an older version (G2: 4.18.3 over a 5.0 database)."""
+    would not go back to an older version (4.18.3 over a 5.0 database)."""
 
     @pytest.mark.parametrize(
         ("latest", "current", "expected"),

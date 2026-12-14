@@ -51,7 +51,7 @@ def _getpwnam(entry: pwd.struct_passwd | None):
     return lookup
 
 
-# --- selection (cadrage §4.3) ----------------------------------------------------
+# --- selection ----------------------------------------------------
 
 
 # `CapEff` of root in a default Docker container.
@@ -217,7 +217,7 @@ def test_none_is_reported_as_hooks_only_and_warned_once(monkeypatch, caplog) -> 
     ],
 )
 def test_none_names_its_real_cause(platform, bwrap, reason, hint, caplog) -> None:
-    """G2: bwrap installed but refused (Ubuntu 24.04 AppArmor) still logged "Install bubblewrap"."""
+    """Bwrap installed but refused (Ubuntu 24.04 AppArmor) still logged "Install bubblewrap"."""
     chosen = selection.detect(
         platform=platform,
         geteuid=lambda: 998,
@@ -450,7 +450,7 @@ def test_file_permissions_model(tmp_path: Path) -> None:
 
 
 def test_the_update_trigger_is_left_alone(tmp_path: Path) -> None:
-    """G2: chmod of a 4.18 `request-update` fired the compose helper's PathChanged=."""
+    """Chmod of a 4.18 `request-update` fired the compose helper's PathChanged=."""
     data = tmp_path / "data"
     data.mkdir()
     trigger = data / "request-update"

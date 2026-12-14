@@ -552,7 +552,7 @@ def _capacity_error(exc: PluginCapacityError) -> HTTPException:
 
 
 def _status_block(row: dict[str, Any], *, acknowledged: bool = False) -> HTTPException | None:
-    """Why a start is refused by the row's status (cadrage 4.2): ``revoked`` and
+    """Why a start is refused by the row's status: ``revoked`` and
     ``incompatible`` never run; ``needs_attention`` for a reason other than
     ``config_required`` (``review_permissions``, ``consent_required``, ...) needs the
     admin to acknowledge it by sending ``granted_permissions`` again; ``reinstall`` (an

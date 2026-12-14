@@ -22,7 +22,7 @@ PROVIDERS: tuple[str, ...] = get_args(Provider)
 
 USERNAME_MAX_LENGTH = 64
 
-# ``auth_settings.audit_retention_days`` bounds (366 by default, Q-A14).
+# ``auth_settings.audit_retention_days`` bounds (366 by default).
 MIN_AUDIT_RETENTION_DAYS = 1
 MAX_AUDIT_RETENTION_DAYS = 36500
 
@@ -153,7 +153,7 @@ class AuthSettings(BaseModel):
         default=366, ge=MIN_AUDIT_RETENTION_DAYS, le=MAX_AUDIT_RETENTION_DAYS
     )
     # Admins with a password and no second factor reach only the enrolment
-    # routes until they enrol (``app/auth/totp.py``). Off by default (Q16).
+    # routes until they enrol (``app/auth/totp.py``). Off by default.
     require_2fa_for_admins: bool = False
     # Login-free on the local network: the master switch of the
     # trusted network rules (``app/auth/providers/trusted_network.py``). Off by default.

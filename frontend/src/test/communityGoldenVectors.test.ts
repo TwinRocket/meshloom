@@ -2,9 +2,9 @@
  * Shared golden vectors for the hashtag key and channel-hash byte (issue #51).
  *
  * Provenance: tests/fixtures/community_golden_vectors.json at the repo root is a
- * copy of the golden vectors of the Community API contract (vectors version 1),
- * identical but for its `$comment`, sha256
- * 7d7f86038635c23fba2c7848229729b830068b3d4270afbeab9f0cdc091fc2c8.
+ * byte-for-byte copy of the golden vectors of the Community API contract (vectors
+ * version 1), sha256
+ * 1bc6753da06526421a2841456dcec2f6dc7c18771a98acf585fc07308a3ad155.
  * Never edit the copy to make a test pass: a failure is a divergence to report.
  *
  * The frontend has no packet-hash implementation (it shows the backend's
@@ -27,7 +27,7 @@ const VECTORS_PATH = join(
   'fixtures',
   'community_golden_vectors.json'
 );
-const VECTORS_SHA256 = '7d7f86038635c23fba2c7848229729b830068b3d4270afbeab9f0cdc091fc2c8';
+const VECTORS_SHA256 = '1bc6753da06526421a2841456dcec2f6dc7c18771a98acf585fc07308a3ad155';
 
 interface HashtagCase {
   id: string;

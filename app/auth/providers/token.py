@@ -1,6 +1,6 @@
 """API and device tokens: ``Authorization: Bearer mlt_…`` on HTTP and on the WebSocket upgrade.
 
-Rules (``docs/dev/auth.md``, "API and device tokens"; cadrage §4.2, §4.4):
+Rules (``docs/dev/auth.md``, "API and device tokens"):
 
 - **Secret.** ``mlt_`` + 256 random bits (``tokens.new_token()``), shown once,
   in the answer that created it. The database keeps only its SHA-256
@@ -56,8 +56,8 @@ TOKEN_PREFIX = "mlt_"
 # ``mlt_`` + 43 URL-safe characters; anything much longer is junk.
 MAX_TOKEN_LENGTH = 128
 
-# Roles that may hold tokens of their own (cadrage §4.2: ``member`` and up).
-# The ``kiosk`` token comes from the host (T60), never from the API.
+# Roles that may hold tokens of their own (``member`` and up).
+# The ``kiosk`` token comes from the host, never from the API.
 TOKEN_ROLES: frozenset[Role] = frozenset({"admin", "member"})
 
 # Refusals of one token are audited at most this often.

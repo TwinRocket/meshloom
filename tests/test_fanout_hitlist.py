@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from app.migrations import set_version
 
 # ---------------------------------------------------------------------------
-# T2: Migration 036, 037, 038 tests
+# Migration 036, 037, 038 tests
 # ---------------------------------------------------------------------------
 
 # Helper to build an app_settings schema at version 35 (pre-fanout)
@@ -285,7 +285,7 @@ class TestMigration038:
 
 
 # ---------------------------------------------------------------------------
-# Q4: Community MQTT IATA validation
+# Community MQTT IATA validation
 # ---------------------------------------------------------------------------
 
 

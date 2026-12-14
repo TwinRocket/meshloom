@@ -36,7 +36,7 @@ Code map:
 | `app/plugins/config_schema.py` | `check_config_schema()` (keyword subset pre-check, then the `jsonschema` metaschema), `validate_config_values()` |
 | `app/plugins/package.py` | `validate_package()` (nothing is extracted), `extract_package()` (validates first, files 0644, directories 0755; on any failure the destination is emptied again, so no partial tree stays) |
 | `app/plugins/scripts.py` | UTS #39 mixed-script check for names, on embedded Unicode tables |
-| `app/plugins/licenses.py` | `ACCEPTED_LICENSES`, the one SPDX list (decision Q13; also for `vendor/`) |
+| `app/plugins/licenses.py` | `ACCEPTED_LICENSES`, the one SPDX list (also for `vendor/`) |
 | `app/plugins/errors.py` | `PluginValidationError` carrying `PluginIssue(code, path, message)` |
 | `app/data/plugin_icons.json` | closed icon list (lucide names); `frontend/src/test/pluginIcons.test.ts` checks every name exists in `lucide-react` |
 
@@ -148,8 +148,7 @@ Checked from the central directory and bounded reads, before any extraction:
   exists; READMEs, i18n files and the config schema respect their size caps and parse.
 
 Structural failures stop at the first problem; manifest and config-schema problems
-list every issue. Not checked yet: the licences of files under `vendor/` (index CI,
-T16), Python syntax of the entry.
+list every issue. Not checked yet: the licences of files under `vendor/` (index CI), Python syntax of the entry.
 
 ### Error codes
 
@@ -237,7 +236,7 @@ and never sits in `plugins.config`. They follow the write-only pattern of
   that became secret into `plugin_secrets` and deletes the stored secrets the new
   schema no longer declares.
 - At rest: in clear for now, like the repeater passwords. Once the Notifications
-  key file and its helper (`app/secret_store.py`, Notifications T32, AES-256-GCM)
+  key file and its helper (`app/secret_store.py`, AES-256-GCM)
   exist, the repository encrypts through that helper, never a cipher of its own.
 - Never exported: no JSON backup section carries them (`BACKUP_COVERAGE` marks
   `plugin_secrets` excluded), and the SQLite download empties the table
@@ -251,7 +250,7 @@ and never sits in `plugins.config`. They follow the write-only pattern of
 (nothing is imported or run) and returns an `AttentionReport`: `reasons`
 (`code`, `line`, `detail`, `informative`), `http_hosts` and `truncated`, plus
 `lan_hosts` and `lan_truncated` (LAN suggestions, below). Reused by
-the switch (T9) and `dev check` (T4d, "Checking a plugin"). The reasons are a review aid, not an
+the switch and `dev check` ("Checking a plugin"). The reasons are a review aid, not an
 exhaustive list of what the sandbox refuses.
 
 It never raises on any `str`, so one hostile bot cannot abort a batch scan: a
@@ -342,7 +341,7 @@ for that reason); `tests/test_plugin_dev_check.py` asserts it and feeds every
 invalid manifest vector through `check`. `tests/plugin_dev/echo/` is the reference
 valid plugin.
 
-### Harness: `run --replay` and `pack` (Store T27)
+### Harness: `run --replay` and `pack`
 
 ```bash
 uv run python -m meshloom_plugin.dev run path/to/plugin --replay fixture.json [--json] [--origin ...]
@@ -476,7 +475,7 @@ the cwd, the script directory and `PYTHONPATH` from `sys.path`, so
 `python -m meshloom_plugin.runner` cannot work. The fixed bootstrap sets
 `sys.path = [app_root] + stdlib` (site-packages entries filtered out) and runs
 `runpy.run_module("meshloom_plugin.runner", run_name="__main__")`. `-S` (not in the
-cadrage's first draft) skips `site` too: no site-packages on the path and no
+first design) skips `site` too: no site-packages on the path and no
 `.pth` file executed before the runner freezes the process. `<python>` is
 `sys.executable`. The supervisor creates the instance's private work directory
 with the isolation backend's `prepare_work_dir()` (`launch.prepare_work_dir()`:
@@ -694,7 +693,7 @@ What the supervisor must provide, as the SDK uses it:
   waiting for event results). `call_sync` blocks the child's loop until the answer
   arrives; a server that handles one child message at a time behind a pending event
   would stall that child until the call times out.
-- **`http.fetch` timeout.** The server clamps `timeout` to at most 10 s (cadrage §4.3)
+- **`http.fetch` timeout.** The server clamps `timeout` to at most 10 s 
   whatever the child sends: it must stay below the 25 s `call_sync` timeout and the 30 s
   event deadline. The shim and the SDK pass the value through unchanged.
 - **`http.fetch` answers.** `HttpResponse.truncated` is true when the server cut the
@@ -711,10 +710,10 @@ What the supervisor must provide, as the SDK uses it:
   control characters six times. `fetch_params` (the SDK and the shim) checks the
   encoded line and raises `HostError` with `data.code` `http_body_too_large`
   (`params.limit`, `params.encoded_limit`) before anything is sent.
-- Refusals carry `error.data.code` (`permission_denied`, `host_not_allowed` (T7),
+- Refusals carry `error.data.code` (`permission_denied`, `host_not_allowed`,
   `quota_exceeded`, `target_not_allowed`, `target_unknown`, `region_unknown`,
   `message_too_long`, `send_failed`, `invalid_params`, plus `https_required` and
-  `fetch_failed` (T7); "Capabilities", "Error codes"). `http_body_too_large` comes from
+  `fetch_failed`; "Capabilities", "Error codes"). `http_body_too_large` comes from
   the SDK itself, never from the server.
 
 Tests: `tests/test_plugin_sdk.py` (the test is the server, over a real child).
@@ -810,7 +809,7 @@ then `PreparedInstall.commit()` (or `discard()`).
   `custom` and `store` sources come from resolvers, `register_resolver(kind,
   resolver(plugin_id, version, repository))`. `custom` is registered at startup by
   `app/plugins/custom_repos.py` (see "Custom repositories"); `store` has none
-  yet (the index Store, M3), so `POST /install` with it answers 404
+  yet (the index Store), so `POST /install` with it answers 404
   `plugin_source_unavailable`.
 - **Download gate.** A remote source is fetched only when `downloads_allowed()` is true:
   `set_download_gate(async callable)`, fail closed (no gate, or a gate that raises, means
@@ -853,7 +852,7 @@ then `PreparedInstall.commit()` (or `discard()`).
   follows a symlink); a row restored without its code (`attention.type = reinstall`) does
   not count.
 - **Reinstall.** `POST /plugins/{id}/reinstall` brings back the code of a non-local
-  instance restored from a backup without it (`attention.type = reinstall`, T12): same
+  instance restored from a backup without it (`attention.type = reinstall`): same
   source kind and repository, at the version the source serves, so a bundled plugin at
   the shipped version and a custom one at the repository's latest release, which can be
   newer or older than the restored version (`resolve_custom` serves nothing else, and a
@@ -1190,7 +1189,7 @@ activation step.
 
 ### Custom repositories
 
-`app/plugins/custom_repos.py` (Store T22), storage in
+`app/plugins/custom_repos.py`, storage in
 `app/repository/store_repositories.py`, table `store_repositories` (migration 126,
 `docs/dev/database.md`). Like HACS custom repositories: the admin takes responsibility for
 an unsigned source.
@@ -1336,7 +1335,7 @@ non-admin refused by the permission gate writes no row and changes nothing.
 | `GET /plugins/{id}/diagnostic` | admin | Plugin id and version, kind, Meshloom and Python versions, isolation level, status, last error, restarts, effective permission names, the last 50 log lines. No config value. |
 | `DELETE /plugins/{id}?keep_data=` | admin | Stops the process, deletes the row, the KV and the secrets (both kept with `keep_data`, under the old instance id, and taken back by the next install of the same plugin from the same source, or deleted after 90 days: "Data model"), a local plugin's directory, and the shared code of a `bundled`/`custom`/`store` plugin when no other instance uses it; 204. |
 
-There is no "disable until restart" route (the bots' own route was removed in 5.0); the global pause (`/plugins/pause`) replaces it. Typed codes are shown by the UI as `errors.<code>` (texts: Store T11a).
+There is no "disable until restart" route (the bots' own route was removed in 5.0); the global pause (`/plugins/pause`) replaces it. Typed codes are shown by the UI as `errors.<code>` (texts in the frontend locales).
 
 Every change of status the API makes is announced as `plugin_status` (admin-only,
 `PluginManager.announce`); the payload is the supervisor's snapshot plus `attention`.
@@ -1566,7 +1565,7 @@ counted only for a send that went out. A refusal is `quota_exceeded` with `param
   contact_per_hour=...)` lowers a limit (`None` restores the default); a value above the
   default (which is below the cap) or below 1 raises `ValueError`, and a stored value above
   the default reads as the default. The cooldown and the quiet window are not tunable. The
-  Settings UI (T11a) calls `set_limits`; no route exists yet.
+  Settings UI calls `set_limits`; no route exists yet.
 - **Visibility**: a refusal is logged at WARNING (once a minute per instance and scope) and
   counted in memory; `send_guard.hits(instance_id)` returns `{total, by_scope, last}` for
   the plugin status. The user-facing wording is the i18n slice `ap`

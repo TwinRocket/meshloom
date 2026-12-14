@@ -1557,7 +1557,7 @@ def _user_view(user: User) -> UserView:
 
 def _takes_password(provider: str, role: Role) -> bool:
     """Only local accounts outside ``kiosk`` sign in with a password: Home
-    Assistant signs ingress identities in, a kiosk has no password (Q-A7)."""
+    Assistant signs ingress identities in, a kiosk has no password."""
     return provider == "local" and role != "kiosk"
 
 

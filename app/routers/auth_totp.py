@@ -1,4 +1,4 @@
-"""``/api/auth/2fa/*`` and ``POST /api/auth/login/2fa``: the TOTP second factor (Access T50).
+"""``/api/auth/2fa/*`` and ``POST /api/auth/login/2fa``: the TOTP second factor.
 
 The caller's own factor: ``GET /auth/2fa`` (state, never the secret), ``POST
 /auth/2fa/enrol`` (current password; returns the secret and its ``otpauth://``

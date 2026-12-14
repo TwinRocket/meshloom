@@ -55,7 +55,7 @@ SQLITE_SNAPSHOT_MARKER = "meshloom_backup_snapshot"
 # Seeds shorter than this are not looked for (a test value, never a real seed).
 _MIN_SEED_LENGTH = 16
 # Never in a file, whatever registers or writes them: registering one of these
-# names raises, and a file section carrying one is ignored (Access, cadrage Q19).
+# names raises, and a file section carrying one is ignored.
 NEVER_EXPORTED_SECTIONS = frozenset({"sessions", "pairing_codes", "auth_audit", "remote_identity"})
 
 

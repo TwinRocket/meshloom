@@ -32,7 +32,7 @@ def _issues(manifest, origin="third_party"):
     return [(i.code, i.path) for i in exc.value.issues]
 
 
-def test_cadrage_sample_validates():
+def test_design_sample_validates():
     m = parse_manifest(copy.deepcopy(SAMPLE))
     assert m.id == "acme.weather"
     assert m.entry_path == "plugin.py"

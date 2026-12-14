@@ -572,7 +572,7 @@ async def downloads_allowed() -> bool:
         return False
 
 
-# Resolvers for the remote kinds (custom repositories: Store T22; Store index: M2b).
+# Resolvers for the remote kinds (custom repositories; the Store index later).
 SourceResolver = Callable[[str, str | None, str | None], Awaitable[ArchiveSource | None]]
 _resolvers: dict[str, SourceResolver] = {}
 

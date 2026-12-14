@@ -260,7 +260,7 @@ nowSec)`, the only place that decides whether a row shows: REST rows and WebSock
   channel opens the conversation; the "Paired" badge scrolls to the twin (a plain badge
   when the twin is filtered out). The follow counter counts control rows by the browser
   receipt time (`received_at_ms`), messages by id.
-- **Event source.** `Sources > Events` (on by default, owner Q2) interleaves `FeedEventRow`s
+- **Event source.** `Sources > Events` (on by default, owner decision) interleaves `FeedEventRow`s
   (`feedDays.ts`, kind `event`, merged after messages and control entries on a tie). **The ids come
   from Notifications**: `utils/feedEvents.ts` is the only module of the feed that knows them
   (`NOTIFICATION_EVENT_IDS` = `radio.offline`, `radio.online`, `contact.first_seen`, `channel.found`,
@@ -673,8 +673,8 @@ routes are; a member gets a notice and no request).
 - **Plugin content is plain text, always.** A plugin's README, changelog, name, summary, host and
   field names are untrusted. Render them as React text (a `<pre>` for the README and the changelog):
   never `dangerouslySetInnerHTML`, never a Markdown renderer, never an `<a>`/`<img>` built from
-  them. There is no Markdown engine or sanitiser in `package.json` on purpose (owner question Q17,
-  decided with the signed Store in M2b). The only link on the plugin page is the issue tracker
+  them. There is no Markdown engine or sanitiser in `package.json` on purpose (owner decision,
+  to revisit with the signed Store). The only link on the plugin page is the issue tracker
   built from the **validated** `owner/name` (`issuesUrl`); `src/test/pluginsStore.test.tsx` holds a
   hostile README (`<script>`, inline HTML, `javascript:` links, images) and a hostile changelog.
 - **Store tab.** The Store is on by default, with no activation step. `GET /store/status` drives the
@@ -712,7 +712,7 @@ routes are; a member gets a notice and no request).
 `SchemaForm.tsx` renders a form from a JSON Schema; `schemaFormModel.ts` is the pure half
 (`buildFormModel`, `collectValues`, resolvers, `groupFieldErrors`). It is **generic**: nothing in
 `components/forms/` imports from `components/settings/extensions/` or the plugin code. Consumers:
-the plugin config form (Store T11b) and the Notifications channel forms (T17,
+the plugin config form and the Notifications channel forms (
 `components/settings/notifications/`), which render the JSON Schema of `model_json_schema()`; never fork it, extend it. Tests: `src/test/schemaForm.test.tsx`
 (hand-written plugin schemas and `src/test/fixtures/schemaForm.pydantic.json`, kept equal to
 pydantic's output by `tests/test_schema_form_fixture.py`).

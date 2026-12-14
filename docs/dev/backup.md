@@ -239,8 +239,8 @@ These hold for every section; a restore function must keep them:
 
 ## Accounts (`users`, `api_tokens`, `notification_user_rules`)
 
-`app/services/backup_accounts.py` registers the `users` section (Access T65,
-`sensitive`, version 3) and the `api_tokens` section (Access T27, below),
+`app/services/backup_accounts.py` registers the `users` section (
+`sensitive`, version 3) and the `api_tokens` section (below),
 imported by `services/backup.py`.
 
 - **Data.** `{"users": [...]}`, one object per `users` row: `id`, `username`,
@@ -317,8 +317,8 @@ imported by `services/backup.py`.
   account on the admin defaults (the replaced accounts' rows cascade). The admin
   defaults stay in the `notifications` section's rules.
 - **Extension point.** Account material goes inside `users` as a new version
-  of its `data`, as the recovery codes (version 2, T50) and the passkeys
-  (version 3, T52) did. The SQLite snapshot keeps `webauthn_credentials`
+  of its `data`, as the recovery codes (version 2) and the passkeys
+  (version 3) did. The SQLite snapshot keeps `webauthn_credentials`
   (public keys).
 - Tests: `tests/test_backup_accounts.py`.
 
@@ -382,7 +382,7 @@ imported by `services/backup.py`.
 
 ## Plugins (`plugins`)
 
-`app/services/backup_plugins.py` registers the `plugins` section (Store T12,
+`app/services/backup_plugins.py` registers the `plugins` section (
 version 1, not `sensitive`: `secrets_omitted` is set instead), imported
 by `services/backup.py`.
 
@@ -480,7 +480,7 @@ is logged and the others still run.
   finds none.
 
 Consumers: `app/services/instance_identity.py` registers `instance_identity`
-(Links & Files T45): it regenerates every per-service seed that exists, so a
+: it regenerates every per-service seed that exists, so a
 restored instance never signs with the identity it had before; an empty seed (a
 snapshot's, or a service never used) stays empty until its first use creates
 one. The Remote seed is one of its services (`INSTANCE_SEED_SERVICES`), so any

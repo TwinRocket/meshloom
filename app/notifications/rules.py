@@ -10,7 +10,7 @@ Pure functions over ``app_settings.notification_rules`` (``app/notifications/AGE
 - a mention (``message.mention``, a ``CHAN`` message that names the radio, ``mention.py``)
   replaces the plain notification on the channels of ``events["message.mention"]`` and on the
   channels with a stored ``true`` exception for the conversation; on a channel with its own key it only reaches a non-cloud
-  channel or one with a stored exception for that conversation (cadrage Q6: a mention is
+  channel or one with a stored exception for that conversation (a mention is
   forged by anyone in range, and must not push a private channel's text to a third party);
 - ``contact.first_seen`` follows ``contact_types`` by the contact's type (a room or
   an unknown type never notifies, as in 4.18.x);

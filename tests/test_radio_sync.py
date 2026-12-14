@@ -1672,7 +1672,7 @@ class TestEnsureDefaultChannels:
 # RadioDisconnectedError (disconnect between pre-check and lock) or
 # RadioOperationBusyError (lock already held).  These tests verify the
 # loops handle both gracefully and that the lock-scoped mc is what gets
-# forwarded to helper functions (the R1 fix).
+# forwarded to helper functions.
 # ---------------------------------------------------------------------------
 
 

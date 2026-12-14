@@ -10,7 +10,7 @@ a password, a token, a code or a key in them.
 Writing a row never fails the action it describes: a write error is logged
 (action and outcome only) and swallowed. ``purge_audit()`` runs in the hourly
 housekeeping loop and deletes rows older than
-``auth_settings.audit_retention_days`` (366 by default, owner decision Q-A14).
+``auth_settings.audit_retention_days`` (366 by default, owner decision).
 """
 
 from __future__ import annotations

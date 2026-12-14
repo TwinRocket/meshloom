@@ -151,7 +151,7 @@ class TestUpload:
 
     async def test_suggested_text_fits_the_byte_budget(self, on, client):
         text = (await _post(client)).json()["text"]
-        # Cadrage 4.2: "📷 https://meshl.ink/AbCdEfG" is 30 bytes.
+        # "📷 https://meshl.ink/AbCdEfG" is 30 bytes.
         assert len(text.encode()) == 30
 
     async def test_content_type_parameters_are_ignored(self, on, client):

@@ -1,7 +1,7 @@
 """The conversation policy over N channels, from the shared fixture.
 
 ``tests/fixtures/notification_policy_cases.json`` is also read by the frontend suite
-(``notificationPolicy.ts``, the cadrage's T19): the names and outcomes are the contract.
+(``notificationPolicy.ts``): the names and outcomes are the contract.
 """
 
 from __future__ import annotations

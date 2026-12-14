@@ -1,7 +1,7 @@
-"""Updates of installed Store plugins (Store M2): list, apply, auto-update.
+"""Updates of installed Store plugins: list, apply, auto-update.
 
 Only ``kind = custom`` instances (a custom GitHub repository) update here:
-``store`` waits for the signed index (M2b) and ``bundled`` follows meshloom at start
+``store`` waits for the signed index and ``bundled`` follows meshloom at start
 (``app/plugins/bundled_update.py``). An instance restored without its code
 (``attention.type = reinstall``) is reinstalled first, never updated.
 

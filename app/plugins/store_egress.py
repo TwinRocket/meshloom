@@ -7,8 +7,8 @@ not lost. On with nothing installed and no repository listed, nothing is ever se
 background refresh skips its ticks and the Store tab only reads the database.
 
 - ``store_egress_allowed()`` is the switch check. Off: nothing leaves for the Store
-  (custom GitHub repositories in M2a, the signed index on ``store.meshloom.app`` in
-  M2b); installed plugins keep working.
+  (custom GitHub repositories, and later the signed index on
+  ``store.meshloom.app``); installed plugins keep working.
 - ``store_fetch(method, url, ...)`` is the only way to send a Store request. It
   raises ``StoreOffline`` (code ``store_offline``) before any DNS lookup when the
   switch is off, else sends through the shared egress guard
@@ -64,13 +64,13 @@ from app.version_info import get_app_build_info
 
 logger = logging.getLogger(__name__)
 
-# Custom GitHub repositories (M2a): the site and the exact release-asset redirect hosts.
+# Custom GitHub repositories: the site and the exact release-asset redirect hosts.
 STORE_GITHUB_HOSTS: tuple[str, ...] = (
     "github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
 )
-# The signed index and its mirrored archives (M2b): the one *.meshloom.app host the
+# The signed index and its mirrored archives (not live yet): the one *.meshloom.app host the
 # Store may reach, and only while store_online is on.
 STORE_INDEX_HOST = "store.meshloom.app"
 STORE_HOSTS: tuple[str, ...] = (*STORE_GITHUB_HOSTS, STORE_INDEX_HOST)

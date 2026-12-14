@@ -14,7 +14,7 @@ so an abandoned session ends within that time. The lifetime slides while the
 session is used (requests, WebSocket frames) and there is no absolute cap, so a
 cookie that is stolen and kept in use stays valid.
 
-Cookie (cadrage §4.4): ``HttpOnly``, ``SameSite=Lax``, ``Path=/``. Over https
+Cookie: ``HttpOnly``, ``SameSite=Lax``, ``Path=/``. Over https
 it is ``__Host-meshloom_session`` with ``Secure`` (the prefix forbids a
 ``Domain`` and requires ``Secure`` and ``Path=/``, so a sibling host cannot
 plant one); over plain http it is ``meshloom_session`` without ``Secure``,
@@ -212,7 +212,7 @@ async def slide_session(session_id: str, *, now: int | None = None) -> bool:
 
     No cookie goes out: the browser's cookie keeps its old ``Max-Age``, and the
     next HTTP request (which slides too) sends it again. There is no absolute
-    lifetime (cadrage §4.4 defines only ``session_lifetime_days``, sliding)."""
+    lifetime (only ``session_lifetime_days``, sliding)."""
     ts = int(time.time()) if now is None else now
     remember = await AuthSessionRepository.remember_of(session_id)
     lifetime = await lifetime_seconds(remember)

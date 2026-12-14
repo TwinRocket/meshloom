@@ -43,14 +43,13 @@ User docs: `docs/user/` (en, fr). Environment variables for users:
   comments, fix them in the same PR, and list the docs checked or updated in the PR body.
 - **Contracts shared with Meshloom Community.** The source of truth is the
   Community API contract. Meshloom holds copies, such as
-  `tests/fixtures/community_golden_vectors.json`, a copy of the contract's golden
-  vectors (identical but for its `$comment`, which names no private path) pinned by
-  sha256 in `tests/test_community_golden_vectors.py`. Change a contract, or its copy
-  here, in a dedicated commit prefixed `CONTRACTS:` and call it out in the PR description.
+  `tests/fixtures/community_golden_vectors.json`, a byte-for-byte copy of the
+  contract's golden vectors pinned by sha256 in
+  `tests/test_community_golden_vectors.py`. Change a contract, or its copy here, in a dedicated commit prefixed `CONTRACTS:` and call it out in the PR description.
   Refresh copies, never edit them to make a test pass.
 - **No tracker keys in this public repo.** No issue keys of the private tracker, no
-  maintainers' hosts, LAN addresses or test stack, no private repository names: say the
-  reason in plain words (`tests/test_no_private_refs.py` fails otherwise).
+  maintainers' hosts, LAN addresses or test stack, no private repository names, no task
+  or decision ids of private planning documents: say the reason in plain words (`tests/test_no_private_refs.py` fails otherwise).
 - **Out of scope until explicitly launched.** Do not start these, and do not "fix"
   them on the side:
   - Plugins: the marketplace (Store, in progress). The plugin host, bundled and local extensions are in, and the bots' `exec` is gone (`docs/dev/plugins.md`, `docs/dev/plugins-security.md`); custom repositories (GitHub `owner/name`, tier `custom`, unsigned) are in; the index Store and updates from a store are not started.

@@ -1,4 +1,4 @@
-"""Login delays (cadrage, "Tentatives et délais"): slow a password guesser down, lock nobody out.
+"""Login delays: slow a password guesser down, lock nobody out.
 
 ``POST /api/auth/login`` asks ``login_limiter.check()`` before any password
 work, so a refused attempt never reaches the argon2id semaphore
@@ -179,7 +179,7 @@ def _name_key(username: str) -> str:
         return username.casefold()
 
 
-# Headers a reverse proxy sets (cadrage, "Réseaux de confiance"). Only their
+# Headers a reverse proxy sets. Only their
 # presence is read here; app/middleware/proxy_headers.py interprets them.
 _FORWARDING_HEADERS = frozenset({b"x-forwarded-for", b"x-real-ip", b"forwarded"})
 

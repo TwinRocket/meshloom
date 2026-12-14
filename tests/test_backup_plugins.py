@@ -1,4 +1,4 @@
-"""The ``plugins`` section of the full backup (Store T12, ``app/services/backup_plugins.py``).
+"""The ``plugins`` section of the full backup (``app/services/backup_plugins.py``).
 
 The guarantees under test: no secret value of an instance ever reaches the file; local
 plugins come back whole and every other kind as a "to reinstall" row; every restored row is

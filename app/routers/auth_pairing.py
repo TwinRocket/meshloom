@@ -5,7 +5,7 @@ contract a device follows is ``docs/dev/device-pairing.md``.
 
 - ``POST /auth/pairings``, ``GET /auth/pairings``, ``DELETE /auth/pairings/{id}``
   declare ``own_account()`` (a signed-in account, never a token) and are for
-  an ``admin`` only (403 ``auth_forbidden`` otherwise, as the cadrage says). An
+  an ``admin`` only (403 ``auth_forbidden`` otherwise). An
   admin sees and revokes every pending code (404 ``auth_pairing_not_found``
   for one that is unknown or no longer pending). The code is in the creation
   answer only.
@@ -148,7 +148,7 @@ class PairedDoc(BaseModel):
 
 
 def _admin(request: Request) -> Principal:
-    """The signed-in admin managing pairing codes (cadrage: ``POST
+    """The signed-in admin managing pairing codes (``POST
     /api/auth/pairings`` is admin; ``own_account()`` already refused tokens)."""
     principal = get_principal(request)
     if principal is None:

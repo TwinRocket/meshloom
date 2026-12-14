@@ -1,5 +1,5 @@
 {
-  "$comment": "Community attestation vectors, copied from the Community API contract (attestation rules). Refreshed, never edited. This copy differs from the contract's file only by this comment, which drops private paths; the tests pin the sha256 of this copy. Every key here is a public TEST key: never trust it outside tests.",
+  "$comment": "Community attestation vectors (attestation rules of the Community API contract). Copies carry the sha256 of this file and are refreshed, never edited. Every key here is a public TEST key: never trust it outside tests.",
   "version": 1,
   "header": {
     "alg": "Ed25519",

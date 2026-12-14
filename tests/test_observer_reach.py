@@ -1123,7 +1123,7 @@ class TestPositionPrecision:
 
     @pytest.mark.asyncio
     async def test_missing_precision_on_packets_reads_exact(self, test_db):
-        """Packet responses before P1 (sealed copies too) carry advert positions only."""
+        """Packet responses from an older Community (sealed copies too) carry advert positions only."""
         result = await self._reach([{"observer_id": "x", "lat": 46.0, "lon": 4.0}])
         assert result.observers[0].position_precision == "exact"
         assert result.max_distance_km == pytest.approx(111.2, abs=0.2)

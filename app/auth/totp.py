@@ -1,11 +1,11 @@
-"""The TOTP second factor (RFC 6238, pyotp) and its recovery codes (Access T50).
+"""The TOTP second factor (RFC 6238, pyotp) and its recovery codes.
 
 Rules (``docs/dev/auth.md``, "Second factor"):
 
 - **Secret.** ``pyotp.random_base32()`` (160 bits), stored in
   ``users.totp_secret``. It is returned once, by ``POST /auth/2fa/enrol``, and by
   no other route: ``GET`` payloads only say whether the factor is on. Stored as
-  base32 until the instance secrets key (Notifications T32, ``data/secrets.key``)
+  base32 until the instance secrets key (``data/secrets.key``)
   exists; encrypting it then is a follow-up. The SQLite download nulls it, and
   the JSON backup carries it only inside the ``users`` section ("Include
   accounts").

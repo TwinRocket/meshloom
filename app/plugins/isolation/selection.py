@@ -1,4 +1,4 @@
-"""Which isolation backend this server gives its plugin children (cadrage §4.3).
+"""Which isolation backend this server gives its plugin children.
 
 | Server | Backend |
 |---|---|

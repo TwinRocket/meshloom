@@ -282,7 +282,7 @@ purge go to health `plugins_purge_blocked`, admins only; host-wide leases in
 ## Instance identities (`services/instance_identity.py`)
 
 - One Ed25519 key per service, owned by the instance, never the radio key and never
-  derived from it (owner decision Q-T5): `share` (links and files, migration 102) and
+  derived from it (owner decision): `share` (links and files, migration 102) and
   `remote` (Meshloom Remote, migration 138). Each has its own column `app_settings.<service>_instance_seed`
   (32 random bytes from `secrets.token_bytes`, hex), so two services' public keys
   cannot be linked. A new service adds its name to `INSTANCE_SEED_SERVICES`
@@ -728,7 +728,7 @@ default, `PATCH /api/settings`). Community on or off changes nothing here.
 - **Hosts.** `STORE_HOSTS`, fixed in code: the GitHub hosts of custom repositories
   (`github.com` and the release-asset redirect hosts `objects.githubusercontent.com`,
   `release-assets.githubusercontent.com`) and the one TwinRocket host,
-  `store.meshloom.app` (`STORE_INDEX_HOST`, the signed index, M2b). `STORE_ALLOWLIST` is
+  `store.meshloom.app` (`STORE_INDEX_HOST`, the signed index, not live yet). `STORE_ALLOWLIST` is
   `HostAllowlist.of(*STORE_HOSTS)`, HTTPS only. No environment variable.
 - **The one gate.** Every Store request goes through `store_fetch()`
   (`follow_checked_redirects` with `STORE_ALLOWLIST`, redirects re-validated, capped
@@ -1153,7 +1153,7 @@ run as root).
 
 - `services/radio_wifi.py` owns the Wi-Fi feature and its CLI sessions (routers
   in `routers/radio_wifi.py` only validate, check 423 and map coded errors). It
-  uses lot A's helpers (`store_wifi_credentials()` and friends); never send
+  uses the radio layer's helpers (`store_wifi_credentials()` and friends); never send
   `wifi.*` commands any other way.
 - **Never a password in the DB or a log.** The stored password is read only to
   learn whether credentials are stored: by the full check (after each connect,

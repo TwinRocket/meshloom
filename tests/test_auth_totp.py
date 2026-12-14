@@ -1,4 +1,4 @@
-"""The TOTP second factor (Access T50): ``app/auth/totp.py``, ``app/routers/auth_totp.py``."""
+"""The TOTP second factor: ``app/auth/totp.py``, ``app/routers/auth_totp.py``."""
 
 from __future__ import annotations
 

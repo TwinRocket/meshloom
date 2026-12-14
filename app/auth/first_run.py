@@ -1,4 +1,4 @@
-"""First run: who may create the administrator (cadrage P1, P3).
+"""First run: who may create the administrator.
 
 While no account exists, ``POST /api/auth/setup`` creates the administrator for
 the first request from the local network, on a new database and on an existing
@@ -303,7 +303,7 @@ async def prepare_first_run() -> None:
 
     try:
         await ensure_kiosk_user()
-        # The launcher's device token (T60): the screen signs in with it.
+        # The launcher's device token: the screen signs in with it.
         await ensure_kiosk_token()
     except Exception:
         # The screen only lacks its account; setup does not depend on it.

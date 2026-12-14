@@ -1745,13 +1745,13 @@ async def _wait_state_applied() -> None:
 
 
 class TestWaitingForPosition:
-    """Owner decisions 2026-10-14: Q2 last known state kept, Q3 join without a position."""
+    """Owner decisions: the last known state is kept, and Community can be joined without a position."""
 
     @pytest.mark.asyncio
     async def test_waiting_sends_only_the_status(self, backup_db, egress, cleanup_community):
         from app.main import app
 
-        # Q3: Community turned on while the radio has no position.
+        # Community turned on while the radio has no position.
         meshloom_community.note_radio_position(NO_POSITION)
         await _wait_state_applied()
         await update_community(enabled=True, iata="CDG")
@@ -1822,7 +1822,7 @@ class TestWaitingForPosition:
         await update_community(enabled=True, iata="CDG")
         assert (await meshloom_community.community_status()).state == "waiting_for_position"
 
-        # Q2: no radio, or an identity not accepted yet: no flicker.
+        # No radio, or an identity not accepted yet: no flicker.
         meshloom_community.note_radio_position(None)
         deny_ingest()
         try:
@@ -1870,7 +1870,7 @@ class TestWaitingForPosition:
     async def test_connect_without_position_waits_before_the_key_is_exported(
         self, test_db, egress, cleanup_community, monkeypatch
     ):
-        """B1: the appstart SELF_INFO goes to the identity gate, not to the handlers."""
+        """The appstart SELF_INFO goes to the identity gate, not to the handlers."""
         from unittest.mock import MagicMock
 
         from app.services.radio_lifecycle import run_post_connect_setup
@@ -1924,7 +1924,7 @@ class TestWaitingForPosition:
 
     @pytest.mark.asyncio
     async def test_the_waiting_state_survives_a_restart(self, test_db, egress, cleanup_community):
-        """N1: unauthenticated calls stay cut for a radio known to be waiting."""
+        """Unauthenticated calls stay cut for a radio known to be waiting."""
         from app.repository.settings import AppSettingsRepository
         from app.services.community_live import active_iata_codes
 
@@ -1959,7 +1959,7 @@ class TestWaitingForPosition:
     async def test_bind_state_never_leaks_into_the_retire_or_the_restore(
         self, test_db, egress, cleanup_community
     ):
-        """N3: only ``await bind()`` sees ``_bind_state``."""
+        """Only ``await bind()`` sees ``_bind_state``."""
         await update_community(enabled=True, iata="CDG")
         await _until(lambda: _online_published(egress, "CDG"))
         seen: list[tuple[str, Any]] = []

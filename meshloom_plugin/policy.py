@@ -105,10 +105,10 @@ DENIED_MODULES = frozenset(
     }
 )
 
-# The only environment variables a child keeps (cadrage §4.3).
+# The only environment variables a child keeps.
 ENV_KEYS = ("LANG", "PYTHONHASHSEED")
 
-# Default hard limits (cadrage §4.2). Not listed: RLIMIT_NPROC, which the runner
+# Default hard limits. Not listed: RLIMIT_NPROC, which the runner
 # sets to 0 on Linux at every level (no thread, no process; root ignores it).
 DEFAULT_LIMITS = {
     "address_space": 256 * 1024 * 1024,

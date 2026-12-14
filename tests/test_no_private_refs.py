@@ -1,8 +1,9 @@
 """This repository is public: no tracker keys, no private infrastructure, no private repos.
 
 Every tracked text file is scanned for the project tracker's issue keys, the
-maintainers' host names and LAN range, the name of their test stack, and the
-names of the maintainers' private repositories. Write the reason in plain words
+maintainers' host names and LAN range, the name of their test stack, the
+names of the maintainers' private repositories, and the task and decision ids of
+their private planning documents. Write the reason in plain words
 instead of a key, and describe a service by its public name and URL (Meshloom
 Community at api.meshloom.app, "the Community API contract").
 
@@ -31,6 +32,10 @@ FORBIDDEN = re.compile(
             "meshloom" + "-next",
             "meshloom-(?:" + "|".join(_PRIVATE_REPOS) + ")",
             "mesh" + "enger",
+            # task and decision ids of the private planning documents
+            "[Cc]ad" + "rage",
+            r"\bQ-[A-Z]+" + r"[0-9]+\b",
+            r"\b(?:Store|Access|Feed|Links|Notifications|Remote) " + r"T[0-9]+[a-z]?\b",
         )
     )
 )

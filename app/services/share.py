@@ -341,7 +341,7 @@ class ShareMeta(BaseModel):
     created_at: int | None = None
     expires_at: int | None = None
     # Files (contract "Files API v1"): a public file has content_type and size;
-    # an encrypted one (M3) has size_kib and no content_type.
+    # an encrypted one has size_kib and no content_type.
     mode: str | None = None
     content_type: str | None = None
     size: int | None = None

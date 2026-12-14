@@ -1,6 +1,6 @@
 """Every WebSocket event type, with the permission a client needs to receive it.
 
-This enumeration is the only list of event types (cadrage §4.2):
+This enumeration is the only list of event types:
 
 - ``broadcast_event()``, ``ws_manager.broadcast*()``, ``send_personal()`` and
   the injected ``broadcast_fn`` take a ``WsEvent`` member, never a string

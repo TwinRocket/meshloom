@@ -251,12 +251,11 @@ logged at ERROR and the row is not written (a bug at the call site).
   new sensitive action adds its name there (and to `AUDIT_FAMILIES` in
   `frontend/src/components/settings/auditShared.ts`, with its labels) and writes
   its row through this module.
-- **Reads** of the log (`GET /auth/audit`) are not audited (cadrage §4.5 asks only for an
+- **Reads** of the log (`GET /auth/audit`) are not audited (the design asks only for an
   admin-only, cursor-paged API).
 - **Retention.** `purge_audit()` runs in the hourly housekeeping loop
   (`app/services/stale_contacts.py`) and deletes rows older than
-  `auth_settings.audit_retention_days`, **366 days** by default (owner decision
-  Q-A14), changed through `PATCH /auth/settings`. It deletes 1000 rows per
+  `auth_settings.audit_retention_days`, **366 days** by default (owner decision), changed through `PATCH /auth/settings`. It deletes 1000 rows per
   transaction (`AUDIT_PURGE_BATCH`), so a large retention drop never holds the
   write lock for long.
 - Tests: `tests/test_auth_audit.py` (one row per event, the API, the purge, and a
@@ -416,7 +415,7 @@ stay `app/origin_policy.py`'s. The provider uses no CIDR rule.
 - The HA user maps to `users.provider = 'ingress'`, `external_id = <HA id>`
   (unique per provider), created on first sight with no password. The first
   ingress identity of the instance is `admin`, whatever local accounts exist
-  (cadrage R3: a local admin may already exist, made with `meshloom-admin` or
+  (a local admin may already exist, made with `meshloom-admin` or
   by the first-run setup on a published port, and the sidebar, the add-on's only way in
   by default, must still reach an administrator); the next ones get
   `auth_settings.ingress_default_role` (`member` by default). "First" is
@@ -538,7 +537,7 @@ A rule never applies (`rule_blocker`, fail closed) when:
 - `Host` fails the strict guard (`host_allowed`): accepted are an IP literal,
   `localhost`, `*.local`, `*.home.arpa`, `*.lan`, `*.internal`, the machine's
   short name and FQDN, and the hosts of `auth_settings.public_urls`. This is the
-  cadrage's list, enforced for this provider from day one, whatever
+  design's list, enforced for this provider from day one, whatever
   `host_guard_mode` says: DNS rebinding would otherwise hand a principal to a
   page that holds no cookie at all. The rule is `host_allowed` in
   `app/middleware/host_guard.py`, shared with the general guard below.
@@ -628,7 +627,7 @@ No 401 carries a `WWW-Authenticate` challenge, under ingress or elsewhere
 ## Permissions
 
 `app/auth/permissions.py`. Five permissions, granted by the four roles
-(cadrage §4.2, owner decision Q-A7):
+(owner decision):
 
 | Role | Permissions | In practice |
 |---|---|---|
@@ -657,7 +656,7 @@ below `read_private`. `GET /settings` stays `admin`. A setting reaches the other
 roles only by being added to that model (`tests/test_settings_view.py`).
 
 `admin` implies every other permission. `repeater_admin` is held only by
-`admin`; a principal's `scopes` (token scopes, M3) narrow its role's
+`admin`; a principal's `scopes` (token scopes) narrow its role's
 permissions, never extend them, so a token scoped to `repeater_admin` reaches
 the repeater and room routes and nothing else.
 
@@ -825,8 +824,7 @@ The frontend mirrors the role table in `frontend/src/auth/capabilities.ts` and h
 ## API and device tokens
 
 One token per device or script (a phone app, a Home Assistant sensor, the
-kiosk screen), revocable alone, attached to a local account (cadrage O4, ADR
-001 E1). Code: `app/auth/providers/token.py` (rules in its header),
+kiosk screen), revocable alone, attached to a local account . Code: `app/auth/providers/token.py` (rules in its header),
 `app/routers/auth_tokens.py` (routes above), `ApiTokenRepository`
 (`app/repository/auth.py`), table `api_tokens` (migration 108,
 `docs/dev/database.md`).
@@ -855,7 +853,7 @@ kiosk screen), revocable alone, attached to a local account (cadrage O4, ADR
 - **WebSocket events.** A token socket gets the events its permissions allow,
   like any other principal (`WsEvent`, "Permissions"): a `read` token gets no
   direct message and no `admin` frame.
-- **Who holds tokens.** `member` and `admin` (`TOKEN_ROLES`, cadrage §4.2);
+- **Who holds tokens.** `member` and `admin` (`TOKEN_ROLES`);
   `viewer` and `kiosk` get 403 `auth_forbidden` on the routes. The kiosk's
   token is written by the server on the kiosk host, never through the API
   ("Kiosk device token").
@@ -918,7 +916,7 @@ before it ("Login delays").
 
 ## Login delays
 
-`app/auth/ratelimit.py` (cadrage, "Tentatives et délais"). `POST /api/auth/login`
+`app/auth/ratelimit.py` . `POST /api/auth/login`
 calls `login_limiter.check(ip, username)` before any password work, then
 `record_failure()` or `record_success()`. A refused attempt answers 429
 `auth_rate_limited` with `params.retry_after` and `Retry-After` (whole
@@ -1111,7 +1109,7 @@ the same failures with the same address.
 
 ## Second factor (TOTP)
 
-Access T50, owner decision Q-A16 (optional for users) and lead decision Q16
+Owner decision: optional for users, and no hard rule for administrators
 (no hard rule: `require_2fa_for_admins`, off by default). `app/auth/totp.py`
 (pyotp), routes in `app/routers/auth_totp.py`, storage in `users.totp_*` and
 `recovery_codes` (migration 109) through `TotpRepository`.
@@ -1181,14 +1179,14 @@ Access T50, owner decision Q-A16 (optional for users) and lead decision Q16
   `totp.disabled` row (`via = cli`). It also turns the e-mail code off
   (`details.email_factor = off`). Sessions stay.
 - **Secret at rest.** Base32 in `users.totp_secret` until the instance secrets
-  key (Notifications T32, `data/secrets.key`) exists; encrypting it then is a
+  key (`data/secrets.key`) exists; encrypting it then is a
   follow-up. It is never returned after enrolment, never logged, null in the
   database download, and in the JSON backup only inside the `users` section
   ("Include accounts").
 
 ## Passkeys
 
-Access T52, owner decision Q-A16 (optional, HTTPS only). `app/auth/webauthn.py`
+Owner decision: optional, HTTPS only. `app/auth/webauthn.py`
 on **py_webauthn** (ceremonies, attestation parsing, COSE keys; no CBOR or
 signature code here), routes in `app/routers/auth_webauthn.py`, storage in
 `webauthn_credentials` (migration 110) through `PasskeyRepository`.
@@ -1798,7 +1796,7 @@ in its header), `app/routers/auth_kiosk.py`, `pkg/rpi/meshloom-kiosk`,
   functions against fake `curl`, the restart loop against fake `chromium` and
   `sg`, and checks shellcheck).
 
-**Images flashed before 5.0.0** (T11 path). The 4.18 image installed the
+**Images flashed before 5.0.0.** The 4.18 image installed the
 launcher, `meshloom-kiosk-setup` and the autostart entry itself; the 5.0 deb
 replaces the launcher at the same path, its `postinstall` writes the marker,
 creates the group and directory and adds uid 1000 to the group; the next server

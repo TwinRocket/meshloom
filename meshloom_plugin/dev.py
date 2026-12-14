@@ -83,7 +83,7 @@ from app.plugins.quotas import (
 )
 from meshloom_plugin import rpc
 
-INIT_TIMEOUT = 20.0  # cadrage §4: cold start on a Raspberry Pi 3
+INIT_TIMEOUT = 20.0  # cold start on a Raspberry Pi 3
 EVENT_TIMEOUT = 30.0
 SHUTDOWN_TIMEOUT = 5.0
 STDERR_TAIL_BYTES = 4000

@@ -1,5 +1,5 @@
 """Custom repositories of the Store: GitHub ``owner/name`` repositories the admin adds
-(Store T22), like HACS custom repositories.
+like HACS custom repositories.
 
 The source is unsigned: the admin takes responsibility for it. Every request goes
 through the Store egress gate (``store_fetch`` in ``app/plugins/store_egress.py``):
@@ -35,7 +35,7 @@ background refresh (``refresh_repositories``, a Store refresher: every 6 h while
 Store is on and an online instance is installed) updates the cached releases. Removing
 a repository never touches installed instances: they keep running, without updates.
 Updating them from the cached release: ``app/plugins/updates.py``.
-There is no online revocation for custom plugins (Store T19, M2b).
+There is no online revocation for custom plugins.
 """
 
 from __future__ import annotations

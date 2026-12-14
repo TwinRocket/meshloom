@@ -1237,7 +1237,7 @@ def note_radio_position(info: Any) -> None:
     radio (before its key is exported, so nothing authenticated leaves first)
     and on every ``SELF_INFO`` (through ``observer_position.note_radio_self_info``).
     Ignored when ``info`` is not a ``self_info`` or the identity is not
-    accepted: the last known state stays (owner decision Q2, no flicker). A
+    accepted: the last known state stays (owner decision, no flicker). A
     position does not end the wait by itself: the bind that carries it does
     (``note_position_bound``), except when this very position was already
     bound since the start.

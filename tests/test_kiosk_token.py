@@ -1,4 +1,4 @@
-"""Kiosk device token (T60): provisioning, rotation, the bootstrap and the code exchange."""
+"""Kiosk device token: provisioning, rotation, the bootstrap and the code exchange."""
 
 import os
 import re
@@ -490,7 +490,7 @@ def test_launcher_never_puts_the_token_on_a_command_line():
         if stripped.startswith("#"):
             continue
         assert not re.search(r"(curl|wget|chromium)[^|]*\$token", stripped), line
-    assert "TODO(T60)" not in launcher
+    assert "TODO(" not in launcher
     # A rotation restarts Chromium: the file's CRC is read on stdin, never argv.
     assert 'cksum <"$TOKEN_FILE"' in launcher
 

@@ -159,7 +159,7 @@ This file is a hypothesis: check it against the code.
   `DELETE` of a `legacy:*` channel, because the `legacy:*` transports still read
   `notification_destinations` at send time. Media with no channel yet (no SMTP, no URL) keep their stored flags and overrides: `sync_columns` only overwrites the media whose channel exists, so the flags come back as rules when the destination is configured. The telemetry rules' old `channels` field is neither
   read nor written (migration 114 copied it into `push_defaults.telemetry_alert` where that key was missing) (`TelemetryAlertRules.channels` is `exclude=True`, accepted and ignored). The shims
-  are removed in 5.2.0 (T34).
+  are removed in 5.2.0.
 
 ## Per-account rules (`user_rules.py`)
 
@@ -413,7 +413,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   `conversation_channel_enabled(state_key, message_type, rules, channel_id, is_hashtag, is_public)`
   is the per-channel predicate (plus `muted`, `blocked` and `now` for the pause: they cut
   everything but an `always_deliver` event); its cases are the shared fixture
-  `tests/fixtures/notification_policy_cases.json` (the frontend suite reads it too, T19).
+  `tests/fixtures/notification_policy_cases.json` (the frontend suite reads it too).
   `app/push/policy.py` is a deprecated adapter over it, removed with the shims.
   Block lists and mutes are applied here, for every channel: `event_channel_ids(..., muted=, blocked=)`
   (a `message.*` event only) cuts the candidates, stored exceptions included, unless the event is
@@ -458,7 +458,7 @@ wall clock in host-local time (an overnight window belongs to its opening weekda
   else they are `dms` / `private` counts. `render.quiet_digest_text` writes it in FR and EN
   (`scope: "pause"` has its own wording). On Web Push the
   digest audience is the accounts with counters (minus paused ones).
-- **Pause summary** (T10): what the *global* pause held (not a channel's own pause) is counted
+- **Pause summary**: what the *global* pause held (not a channel's own pause) is counted
   under `pause:<channel>...` (same key shape, same `digest_at_end` gate) and `quiet_tick` sends one
   `quiet_digest` with `scope: "pause"` per channel once the pause is over, whether or not a quiet window
   is open; the pause summary goes first.
@@ -536,7 +536,7 @@ keep the plain event (`emit(..., exclude=mentioned)`): one notification per chan
 reaches the channels of its own rule plus those with a stored `true` exception for the conversation (listed or not); on a private-key
 channel it also needs a non-cloud channel (`rules.channel_is_cloud`: registry `cloud` /
 `cloud_check`; an Apprise or webhook channel always counts as cloud (their URL is a secret); unknown or unreadable counts as cloud)
-or a stored `true` exception for the conversation (Q6: a mention is forged by anyone in range,
+or a stored `true` exception for the conversation (a mention is forged by anyone in range,
 never urgent). The channels table is read (`cloud_channel_ids`) only for a mention of a
 private-key channel. Mute, block lists and the pauses apply as for `message.channel`. Migration
 115 gives an existing install the rule `message.mention` = channels of `message.dm`.

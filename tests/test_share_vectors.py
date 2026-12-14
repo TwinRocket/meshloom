@@ -1,12 +1,10 @@
 """Encrypted envelope v1 against the contract vectors (app/services/share_crypto.py).
 
-Provenance: tests/fixtures/links_files_vectors.json is a copy of the Links & Files
-vectors of the Community API contract (vectors version 1, checked 2026-10-26),
-identical but for its ``$comment``. Rules in the contract's links-files.md,
-"Encrypted envelope v1". sha256 below (the same file is pinned in
-tests/test_share_identity.py). To update, copy the file again, rewrite its
-``$comment`` the same way and change the hash; never edit the copy to make a test
-pass. A failure is a
+Provenance: tests/fixtures/links_files_vectors.json is a byte-for-byte copy of the
+Links & Files vectors of the Community API contract (vectors version 1). Rules in the
+contract's links-files.md, "Encrypted envelope v1". sha256 below (the same file is
+pinned in tests/test_share_identity.py). To update, copy the file again and change
+the hash; never edit the copy to make a test pass. A failure is a
 divergence between Meshloom and the contract: report it.
 """
 
@@ -30,7 +28,7 @@ from app.services.share_crypto import (
 )
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "links_files_vectors.json"
-VECTORS_SHA256 = "ddccf736a14d6b84e4315ac726b10dfd949ffe004c471e7cfa578fbbbcf70f4d"
+VECTORS_SHA256 = "9a08792c33e9282bcb0e1651261b6d0a4de7d55a53f2af704ec828d2778fb350"
 VECTORS: dict[str, Any] = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 ENV = VECTORS["envelope"]
 SECRETS = {name: bytes.fromhex(item["hex"]) for name, item in ENV["secrets"].items()}
