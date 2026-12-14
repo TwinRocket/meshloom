@@ -19,8 +19,8 @@ event is sent. Standard library only: this runs in the plugin child, and the
 server imports it for the signature check and the call plans.
 """
 
-# Provenance: the signature analysis and BotCallPlan below derive from the bot
-# runtime of Remote Terminal for MeshCore, Copyright 2026 Jack Kingsman and
+# Provenance: the signature analysis, BotCallPlan and the return-value coercion
+# below derive from the bot runtime of Remote Terminal for MeshCore, Copyright 2026 Jack Kingsman and
 # contributors, MIT licence (meshloom_plugin/LICENSES/MIT-upstream.md). This file
 # is Apache-2.0 (meshloom_plugin/LICENSE, NOTICE).
 
