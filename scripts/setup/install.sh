@@ -127,8 +127,8 @@ t() {
         fr:prerelease_above) echo "Cette machine fait tourner la pré-version $1, plus récente que la $2. Rien n'a été modifié. Pour revenir en arrière : $3" ;;
         en:prerelease_older) echo "This machine runs $1, newer than the pre-release $2. Nothing was changed." ;;
         fr:prerelease_older) echo "Cette machine fait tourner la $1, plus récente que la pré-version $2. Rien n'a été modifié." ;;
-        en:major_below) echo "This machine runs $1, and $2 cannot start on its database. Nothing was changed. See how to go back: https://meshloom.app/en/docs/upgrade-4-18/" ;;
-        fr:major_below) echo "Cette machine fait tourner la $1, et la $2 ne peut pas démarrer sur sa base. Rien n'a été modifié. Pour revenir en arrière : https://meshloom.app/docs/upgrade-4-18/" ;;
+        en:major_below) echo "This machine runs $1, and $2 cannot start on its database. Nothing was changed. See how to go back: https://meshloom.app/en/docs/deep/install-paths/#going-back-to-an-older-version" ;;
+        fr:major_below) echo "Cette machine fait tourner la $1, et la $2 ne peut pas démarrer sur sa base. Rien n'a été modifié. Pour revenir en arrière : https://meshloom.app/docs/deep/install-paths/#revenir-à-une-version-plus-ancienne" ;;
         en:prerelease_armhf) echo "Pre-releases have no 32-bit package, so nothing was changed here. Docker can run them: $1" ;;
         fr:prerelease_armhf) echo "Les pré-versions n'ont pas de paquet 32 bits : rien n'a été modifié ici. Docker peut les faire tourner : $1" ;;
         en:prerelease_no_package) echo "Pre-releases come as apt or dnf packages, or with Docker, so nothing was changed here: $1" ;;

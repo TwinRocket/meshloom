@@ -21,8 +21,8 @@ rotation steps are in `pkg/keys/README.md`.
 - `preversion-5` is the 5.0.0 integration branch: 5.0.0 PRs branch off it and
   target it, under the same rules as `main` (PR, the three required checks,
   merge commit only). It publishes the `:next` image. At the 5.0.0 cut it is
-  squash-merged into `main` and deleted ("Cutting 5.0.0"). No stable release is ever cut from it, only
-  release candidates (below).
+  squash-merged into `main` and deleted ("Cutting 5.0.0"). No stable release is ever
+  cut from it, only release candidates (below).
 - `forward-merge.yml` keeps `preversion-5` up to date: every push to `main`
   that `preversion-5` does not already contain (compare API) reaches it through
   a PR `main → preversion-5`. The job opens it with `GITHUB_TOKEN`, or reuses
@@ -208,9 +208,9 @@ takes everything from the line starting `## [X.Y.Z-rc.N]` up to the next `## [`.
   5.0.0). The rc notes stay in git history, in the `CHANGELOG.md` of the rc commits. The
   5.0.0 rc releases and tags are deleted after the final ("Cutting 5.0.0", step 8); the
   commits then stay reachable through the pull request refs.
-- Since then, `create_github_release.sh` for an old rc fails without `--notes-file` when
-  run from a checkout that has no section for it in `CHANGELOG.md`. Pass the notes
-  (`git show <rc commit>:CHANGELOG.md`), or run it from the rc's commit.
+- `create_github_release.sh` runs only on the commit an existing tag points at, where
+  `CHANGELOG.md` still has that rc's section. Once the 5.0.0 rc tags are deleted
+  (step 8), an old rc cannot be re-published.
 - The 5.0 cycle's development log, per feature, is no longer in the file: 5.0.0-rc.1's
   section replaced it, and that section was removed in turn. Read it in `CHANGELOG.md` at
   commit `3003b5511ef5450762fa3369ddc00637f922b066`, the rc sections in the rc commits. Not
@@ -407,10 +407,11 @@ Always fix forward: cut 5.0.1 (or the next patch) from `main`, as any release.
 - Moving `latest` back to an earlier 5.0.x is possible but no help: nothing installs
   below what a machine runs (`compose-update` and `apply-update` only upgrade).
 - While the fix is cut, Community can stop instances from applying the bad release on
-  their own: the Community service's hold setting (`auto_update_hold` in its answer)
-  holds auto-apply when `current < below <= latest`. Set
-  `below` to the bad version, then back once the fix is out: with `below` under
-  `latest`, the hold keeps applying to every instance below it. A manual apply stays
+  their own: the hold Community publishes (`auto_update_hold`), a constant set in its
+  code, holds auto-apply when `current < below <= latest`. Set `below` to the bad
+  version, then back once the fix is out: with `below` under `latest`, the hold keeps
+  applying to every instance below it. The current hold (`below` 5.0.0) carries a reason
+  about accounts, shown to users: rewrite it when you move `below` to a bad 5.0.x. A manual apply stays
   allowed, and the helpers resolve their target themselves (`app/AGENTS.md`, Updates).
 
 ## Who can read the key
