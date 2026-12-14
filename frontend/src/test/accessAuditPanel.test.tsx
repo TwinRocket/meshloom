@@ -72,6 +72,27 @@ describe('AccessAuditPanel', () => {
     expect(screen.getByText(t('settings.access.audit.endOfLog'))).toBeVisible();
   });
 
+  it('labels a pending login and the recovery codes regenerated, and filters on pending', async () => {
+    vi.spyOn(api, 'getAuthAudit').mockResolvedValue({
+      entries: [
+        entry({ id: 3, action: 'totp.recovery_regenerated' }),
+        entry({ id: 2, action: 'login', outcome: 'pending' }),
+      ],
+      next_cursor: null,
+    });
+    render(<AccessAuditPanel />);
+    const rows = await screen.findAllByTestId('audit-row');
+    expect(
+      within(rows[0]).getByText(t('settings.access.audit.actions.totp.recovery_regenerated'))
+    ).toBeVisible();
+    expect(within(rows[1]).getByText(t('settings.access.audit.outcomes.pending'))).toBeVisible();
+    await userEvent.selectOptions(
+      screen.getByLabelText(t('settings.access.audit.filterOutcome')),
+      'pending'
+    );
+    expect(screen.getAllByTestId('audit-row')).toHaveLength(1);
+  });
+
   it('filters by family, outcome, actor and date', async () => {
     vi.spyOn(api, 'getAuthAudit').mockResolvedValue({
       entries: [

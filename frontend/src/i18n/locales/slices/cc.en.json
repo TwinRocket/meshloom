@@ -311,6 +311,16 @@
     "store_offline": "The Store is offline: put it online to do this.",
     "download_blocked": "The download was refused (host not allowed or redirect to another host).",
     "download_failed": "The download failed. Try again later.",
-    "plugin_source_unavailable": "This plugin's source is not available."
+    "plugin_source_unavailable": "This plugin's source is not available.",
+    "plugins_paused": "All extensions are paused.",
+    "not_local": "Only a local extension can be edited here.",
+    "source_invalid": "This code cannot be read.",
+    "test_text_too_long": "The test message is too long (1 KiB at most).",
+    "test_target_ambiguous": "Pick a channel or a contact, not both.",
+    "hook_not_declared": "This extension does not receive messages.",
+    "contact_not_found": "This contact no longer exists.",
+    "channel_not_found": "This channel no longer exists.",
+    "test_timeout": "The extension did not answer in time.",
+    "notification_conversations_limit": "At most {{max}} conversations."
   }
 }

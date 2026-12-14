@@ -507,14 +507,18 @@ def _reset_auth_state():
 
 @pytest.fixture(autouse=True)
 def _reset_remote_state():
-    """No relay link, access request, listener or Remote VAPID subject left over."""
+    """No relay link, access request, listener, CONTROL budget or Remote VAPID subject
+    left over."""
     from app.push.vapid import set_cached_remote_vapid_subject
     from app.services.remote import reset_remote_for_tests
+    from app.services.remote_relay import reset_control_budget_for_tests
 
     reset_remote_for_tests()
+    reset_control_budget_for_tests()
     set_cached_remote_vapid_subject("")
     yield
     reset_remote_for_tests()
+    reset_control_budget_for_tests()
     set_cached_remote_vapid_subject("")
 
 

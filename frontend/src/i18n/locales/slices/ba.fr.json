@@ -53,6 +53,7 @@
           "pairing.used": "Code d'appairage utilisé",
           "totp.enrolled": "Code à deux facteurs activé",
           "totp.disabled": "Code à deux facteurs désactivé",
+          "totp.recovery_regenerated": "Codes de secours régénérés",
           "passkey.added": "Clé d'accès ajoutée",
           "passkey.removed": "Clé d'accès retirée",
           "email_factor.verified": "Adresse de connexion par e-mail vérifiée",
@@ -103,7 +104,8 @@
           "failure": "Échec",
           "refused": "Refusé",
           "delayed": "Différé",
-          "error": "Erreur serveur"
+          "error": "Erreur serveur",
+          "pending": "Second facteur attendu"
         },
         "via": {
           "lan": "Réseau local",
