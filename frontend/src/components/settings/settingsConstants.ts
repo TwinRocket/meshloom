@@ -62,7 +62,7 @@ export const SETTINGS_SECTION_ORDER: SettingsSection[] = [
 ];
 
 /** Sections whose feature is in beta: their title carries the Beta badge. */
-export const BETA_SETTINGS_SECTIONS: readonly SettingsSection[] = ['remote', 'share'];
+export const BETA_SETTINGS_SECTIONS: readonly SettingsSection[] = ['remote', 'share', 'fanout'];
 
 /** i18n key ids. Translate at render with t(SETTINGS_SECTION_LABELS[section]). */
 export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {

@@ -100,7 +100,7 @@
         "delete": "Supprimer « {{name}} » ? Cette action est irréversible."
       },
       "list": {
-        "experimentalBanner": "Les intégrations sont en bêta : elles envoient ce que Meshloom entend vers d’autres services.",
+        "intro": "Les intégrations envoient ce que Meshloom entend vers d’autres services.",
         "addIntegration": "Ajouter une intégration",
         "backToList": "← Retour à la liste",
         "name": "Nom",

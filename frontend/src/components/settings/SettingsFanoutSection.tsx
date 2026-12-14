@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { toast } from '../ui/sonner';
+import { SettingsGroupHeader } from './settingsPrimitives';
 import { cn } from '@/lib/utils';
 import { api, formatApiError } from '../../api';
 import { SECRET_REDACTED } from '../../types';
@@ -3201,16 +3202,19 @@ export function SettingsFanoutSection({
   // List view
   return (
     <div className={cn('mx-auto w-full max-w-[800px] space-y-4', className)}>
-      <div className="rounded-md border border-warning/50 bg-warning/10 px-4 py-3 text-sm text-warning">
-        {t('settings.fanout.list.experimentalBanner')}{' '}
-        <a
-          href={userDocsUrl(i18n.language, 'deep/fanout')}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline hover:text-foreground"
-        >
-          {t('settings.fanout.learnMore')}
-        </a>
+      <div className="space-y-2">
+        <SettingsGroupHeader title={t('settingsNav.fanout')} storedOn="server" beta />
+        <p className="text-sm text-muted-foreground">
+          {t('settings.fanout.list.intro')}{' '}
+          <a
+            href={userDocsUrl(i18n.language, 'deep/fanout')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            {t('settings.fanout.learnMore')}
+          </a>
+        </p>
       </div>
 
       {grandfatheredConfigs.length > 0 && (

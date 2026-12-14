@@ -235,6 +235,15 @@ describe('SettingsFanoutSection', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows the Beta badge next to the title, not in the intro', async () => {
+    renderSection();
+    const title = await screen.findByRole('heading', { name: i18n.t('settingsNav.fanout') });
+    const badge = within(title.parentElement as HTMLElement).getByTestId('beta-badge');
+    expect(badge).toHaveTextContent(i18n.t('beta.label'));
+    const intro = screen.getByText(i18n.t('settings.fanout.list.intro'), { exact: false });
+    expect(intro.textContent?.toLowerCase()).not.toContain(i18n.t('beta.label').toLowerCase());
+  });
+
   it('lists existing configs after load', async () => {
     mockedApi.getFanoutConfigs.mockResolvedValue([webhookConfig]);
     renderSection();

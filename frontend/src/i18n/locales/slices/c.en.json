@@ -50,6 +50,12 @@
       "textReplaceHelp": "Replaces text as you type a message. Write the pairs as a JSON object.",
       "textReplaceMap": "Text replacement map (JSON)",
       "textReplaceUnsaved": "{{error}} Changes are not saved until this is resolved.",
+      "textReplaceErrors": {
+        "notObject": "Write a JSON object.",
+        "notStrings": "Keys and values must be text.",
+        "reExpand": "\"{{needle}}\" is inside \"{{replacement}}\" and would be replaced again on every keystroke.",
+        "invalidJson": "Invalid JSON."
+      },
       "textReplaceReset": "Reset to Default",
       "fontSize": "Relative Font Size",
       "fontSizeSlider": "Relative font size slider",

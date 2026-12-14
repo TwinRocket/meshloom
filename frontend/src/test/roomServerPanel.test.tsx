@@ -61,6 +61,15 @@ describe('RoomServerPanel', () => {
     resetRememberedServerPasswordsForTests();
   });
 
+  it('links feedback on GitHub without calling the feature alpha', () => {
+    render(<RoomServerPanel contact={roomContact} onAuthenticatedChange={vi.fn()} />);
+    const link = screen.getByRole('link', { name: 'GitHub' });
+    expect(link).toHaveAttribute('href', 'https://github.com/TwinRocket/meshloom/issues');
+    for (const lng of ['en', 'fr']) {
+      expect(i18n.getFixedT(lng)('room.feedback').toLowerCase()).not.toMatch(/alpha|beta|bêta/);
+    }
+  });
+
   it('keeps room controls available when login is not confirmed', async () => {
     mockApi.roomLogin.mockResolvedValueOnce({
       status: 'timeout',

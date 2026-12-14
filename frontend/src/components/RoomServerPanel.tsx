@@ -323,21 +323,21 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
     return (
       <div className="flex-1 overflow-y-auto p-4">
         <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
-          <div className="rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
+          <p className="text-sm text-muted-foreground">
             <Trans
-              i18nKey="room.alphaWarning"
+              i18nKey="room.feedback"
               components={{
                 github: (
                   <a
                     href="https://github.com/TwinRocket/meshloom/issues"
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium underline underline-offset-2 hover:text-warning/80"
+                    className="underline underline-offset-2 hover:text-foreground"
                   />
                 ),
               }}
             />
-          </div>
+          </p>
           <RepeaterLogin
             repeaterName={panelTitle}
             loading={loginLoading}

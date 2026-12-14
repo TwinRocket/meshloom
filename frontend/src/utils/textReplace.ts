@@ -1,3 +1,5 @@
+import i18n from '../i18n';
+
 const ENABLED_KEY = 'meshloom-text-replace-enabled';
 const MAP_KEY = 'meshloom-text-replace-map';
 
@@ -58,16 +60,16 @@ export function getTextReplaceMapJson(): string {
   return DEFAULT_MAP_JSON;
 }
 
-/** Persist the map JSON only if it's valid. Returns null on success or an error string. */
+/** Persist the map JSON only if it's valid. Returns null on success or a translated error. */
 export function setTextReplaceMapJson(json: string): string | null {
   try {
     const parsed = JSON.parse(json);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
-      return 'Must be a JSON object.';
+      return i18n.t('settings.local.textReplaceErrors.notObject');
     const rawEntries = Object.entries(parsed);
     for (const [k, v] of rawEntries) {
       if (typeof k !== 'string' || typeof v !== 'string')
-        return 'All keys and values must be strings.';
+        return i18n.t('settings.local.textReplaceErrors.notStrings');
     }
     const entries = rawEntries as [string, string][];
     // Check for re-expansion: no key may appear as a substring of any replacement value.
@@ -75,14 +77,14 @@ export function setTextReplaceMapJson(json: string): string | null {
       if (needle.length === 0) continue;
       for (const [, replacement] of entries) {
         if (replacement.includes(needle)) {
-          return `Key "${needle}" appears inside replacement "${replacement}" and would re-expand on every keystroke.`;
+          return i18n.t('settings.local.textReplaceErrors.reExpand', { needle, replacement });
         }
       }
     }
     localStorage.setItem(MAP_KEY, json);
     return null;
   } catch {
-    return 'Invalid JSON.';
+    return i18n.t('settings.local.textReplaceErrors.invalidJson');
   }
 }
 
