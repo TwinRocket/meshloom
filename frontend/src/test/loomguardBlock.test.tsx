@@ -128,6 +128,18 @@ describe('LoomGuardBlock', () => {
     expect(onLoadStats).toHaveBeenCalledWith({ slot_offset: 1, pages: [3] });
   });
 
+  it('trusts a confirmed guest login over a remembered admin view', () => {
+    renderBlock({ stats: stats({ admin_view: true }), isAdmin: false });
+    expect(screen.queryByText(i18n.t('loomguard.pages.2'))).not.toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('loomguard.pages.8'))).not.toBeInTheDocument();
+  });
+
+  it('falls back to the last admin view when no role is known', () => {
+    renderBlock({ stats: stats({ admin_view: true }), isAdmin: null });
+    expect(screen.getByText(i18n.t('loomguard.pages.2'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('loomguard.pages.8'))).toBeInTheDocument();
+  });
+
   it('hides pages this firmware does not build', () => {
     renderBlock({ stats: stats({ unbuilt_pages: [5, 6, 7, 8] }), isAdmin: true });
     expect(screen.getByText(i18n.t('loomguard.pages.4'))).toBeInTheDocument();

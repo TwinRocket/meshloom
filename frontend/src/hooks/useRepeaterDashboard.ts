@@ -38,6 +38,9 @@ import {
 import { detectedFirmwareVersion, isLoomGuardFirmware } from '../utils/loomguard';
 
 const MAX_RETRIES = 3;
+// Panes sent once, never retried. Each LoomGuard stats request spends the
+// repeater's guest budget (6 replies per 10 minutes, shared by every guest).
+const SINGLE_ATTEMPT_PANES: ReadonlySet<PaneName> = new Set<PaneName>(['loomguardStats']);
 const RETRY_DELAY_MS = 2000;
 const MAX_CACHED_REPEATERS = 20;
 
@@ -581,7 +584,8 @@ export function useRepeaterDashboard(
           setPaneStates((prev) => ({ ...prev, [pane]: refusedState }));
           return;
         }
-        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const maxAttempts = SINGLE_ATTEMPT_PANES.has(pane) ? 1 : MAX_RETRIES;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
           if (!mountedRef.current || activeIdRef.current !== conversationId) return;
 
           const loadingState = {
@@ -632,7 +636,7 @@ export function useRepeaterDashboard(
             // just floods the mesh with duplicate requests.
             const retryable = !(err instanceof ApiError && err.status >= 400 && err.status < 500);
 
-            if (attempt === MAX_RETRIES || !retryable) {
+            if (attempt === maxAttempts || !retryable) {
               const errorState = {
                 loading: false,
                 attempt,

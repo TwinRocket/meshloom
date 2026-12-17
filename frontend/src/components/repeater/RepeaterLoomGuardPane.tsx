@@ -305,8 +305,11 @@ export function LoomGuardStatsPane({
 }: {
   data: LoomGuardStatsResponse | null;
   state: PaneState;
-  /** Admin session (from the login, or the last reply's ADMIN_VIEW flag). */
-  isAdmin: boolean;
+  /**
+   * Admin session from the confirmed login role; `null` when no role is known, and
+   * then the last reply's ADMIN_VIEW flag decides.
+   */
+  isAdmin: boolean | null;
   disabled?: boolean;
   onLoad: (request: LoomGuardStatsRequest) => void;
 }) {
@@ -321,7 +324,9 @@ export function LoomGuardStatsPane({
   }, [held, heldUntil]);
 
   const slot = data?.slot_offset ?? 1;
-  const admin = isAdmin || data?.admin_view === true;
+  // A confirmed role wins: a guest login after an admin one must not be offered
+  // pages 2 and 8 on the strength of a remembered ADMIN_VIEW.
+  const admin = isAdmin ?? data?.admin_view === true;
   const pages = new Map((data?.pages ?? []).map((p) => [p.page, p]));
   const unbuilt = new Set(data?.unbuilt_pages ?? []);
   const page0 = pages.get(0);
@@ -656,7 +661,8 @@ export function LoomGuardBlock({
   statsState: PaneState;
   settings: LoomGuardSettingsResponse | null;
   settingsState: PaneState;
-  isAdmin: boolean;
+  /** Confirmed login role is admin; `null` when no role is known. */
+  isAdmin: boolean | null;
   showSettings: boolean;
   disabled?: boolean;
   onLoadStats: (request: LoomGuardStatsRequest) => void;

@@ -440,7 +440,9 @@ export function RepeaterDashboard({
                 statsState={paneStates.loomguardStats}
                 settings={paneData.loomguardSettings}
                 settingsState={paneStates.loomguardSettings}
-                isAdmin={sessionRole === 'admin'}
+                isAdmin={
+                  sessionRole == null || sessionRole === 'unknown' ? null : sessionRole === 'admin'
+                }
                 showSettings={!isKnownNonAdminRole(sessionRole)}
                 disabled={anyLoading}
                 onLoadStats={(request) => void loadLoomGuardStats(request)}

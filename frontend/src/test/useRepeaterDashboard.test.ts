@@ -812,6 +812,35 @@ describe('useRepeaterDashboard', () => {
       expect(mockApi.repeaterLoomGuardSettings).not.toHaveBeenCalled();
     });
 
+    it('loadAll never retries the LoomGuard stats after a server error', async () => {
+      mockOfficialPanes('v1.19.0-lg.1');
+      mockApi.repeaterLoomGuardStats.mockReset();
+      mockApi.repeaterLoomGuardStats
+        .mockRejectedValueOnce(new ApiError('Radio disconnected', 503))
+        .mockResolvedValue(lgStats);
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loadAll();
+      });
+
+      expect(mockApi.repeaterLoomGuardStats).toHaveBeenCalledTimes(1);
+      expect(result.current.paneStates.loomguardStats.error).toBe('Radio disconnected');
+      expect(result.current.paneData.loomguardStats).toBe(null);
+    });
+
+    it('refreshPane sends the LoomGuard stats once, even on a network error', async () => {
+      mockApi.repeaterLoomGuardStats.mockRejectedValueOnce(new Error('network'));
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.refreshPane('loomguardStats');
+      });
+
+      expect(mockApi.repeaterLoomGuardStats).toHaveBeenCalledTimes(1);
+      expect(result.current.paneStates.loomguardStats.error).toBe('network');
+    });
+
     it('loads one stats request without retrying', async () => {
       mockApi.repeaterLoomGuardStats.mockRejectedValueOnce(new Error('boom'));
       const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
