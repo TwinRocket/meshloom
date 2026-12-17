@@ -38,6 +38,7 @@ import {
   SETTINGS_SECTION_ICONS,
   type SettingsSection,
 } from './settings/settingsConstants';
+import { hasRememberedServerPassword } from '../hooks/useRememberedServerPassword';
 import type { Channel, Contact, Conversation } from '../types';
 import { CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM } from '../types';
 
@@ -516,7 +517,13 @@ function RepeaterGroup({
           <Waypoints className="text-muted-foreground" />
           <span>
             {displayName}{' '}
-            <span className="text-muted-foreground">{t('commandPalette.aclLogin')}</span>
+            <span className="text-muted-foreground">
+              {/* Says what the dashboard will do: the saved password when there is
+                  one, else a guest / ACL login, whose role the dashboard then shows. */}
+              {hasRememberedServerPassword('repeater', c.public_key)
+                ? t('commandPalette.loginLoadAll')
+                : t('commandPalette.guestLoginLoadAll')}
+            </span>
           </span>
         </CommandItem>,
       ])}

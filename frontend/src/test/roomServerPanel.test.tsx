@@ -184,6 +184,33 @@ describe('RoomServerPanel', () => {
     expect(screen.queryByText(i18n.t('room.retryExistingAccess'))).not.toBeInTheDocument();
     expect(mockToast.success).toHaveBeenCalledWith(i18n.t('room.loginConfirmed'));
   });
+  it('shows the granted role and keeps the console from waiting for a guest', async () => {
+    mockApi.roomLogin.mockResolvedValueOnce({
+      status: 'ok',
+      authenticated: true,
+      message: null,
+      role: 'guest',
+    });
+
+    render(<RoomServerPanel contact={roomContact} />);
+    fireEvent.click(screen.getByText(i18n.t('room.loginGuest')));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('server-login-role')).toHaveTextContent(i18n.t('room.roleGuest'));
+    });
+    expect(screen.getByRole('button', { name: i18n.t('repeater.logInAgain') })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(i18n.t('room.showTools')));
+    const input = await screen.findByRole('textbox');
+    fireEvent.change(input, { target: { value: 'ver' } });
+    fireEvent.submit(input.closest('form') as HTMLFormElement);
+
+    await waitFor(() => {
+      expect(screen.getByText(i18n.t('room.consoleAdminRequired'))).toBeInTheDocument();
+    });
+    expect(mockApi.sendRepeaterCommand).not.toHaveBeenCalled();
+  });
+
   it('auto-logs in once when a password is already remembered', async () => {
     localStorage.setItem(
       `meshloom-server-password:room:${roomContact.public_key}`,

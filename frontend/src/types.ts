@@ -2182,10 +2182,18 @@ export interface CommandResponse {
 
 // --- Granular repeater endpoint types ---
 
+/**
+ * Access a repeater or room server granted on login (`RepeaterLoginResponse.role`).
+ * Only `admin` runs CLI commands: the firmware drops them silently for any other role.
+ */
+export type ServerLoginRole = 'admin' | 'read_write' | 'read_only' | 'guest' | 'unknown';
+
 export interface RepeaterLoginResponse {
   status: string;
   authenticated: boolean;
   message: string | null;
+  /** Read from the server's login reply; `unknown` when unconfirmed or not reported. */
+  role?: ServerLoginRole;
 }
 
 export interface RepeaterStatusResponse {

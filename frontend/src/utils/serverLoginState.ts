@@ -1,5 +1,5 @@
 import i18n from '../i18n';
-import type { RepeaterLoginResponse } from '../types';
+import type { RepeaterLoginResponse, ServerLoginRole } from '../types';
 
 export type ServerLoginMethod = 'password' | 'blank';
 export type ServerLoginEntity = 'repeater' | 'room';
@@ -101,4 +101,38 @@ export function buildServerLoginAttemptFromError(
     heardBack: false,
     at: Date.now(),
   };
+}
+
+/**
+ * The role the dashboard shows and acts on after a login: what the server
+ * granted when it confirmed the login, `null` when nothing is known (no reply,
+ * refused, request failed). `null` never blocks anything.
+ */
+export function sessionRoleFromResponse(result: RepeaterLoginResponse): ServerLoginRole | null {
+  if (!result.authenticated) return null;
+  return result.role ?? 'unknown';
+}
+
+/**
+ * True for a role the firmware refuses CLI commands to (`ClientInfo::isAdmin()`):
+ * guest, read-only and read-write. `unknown` and `null` are not known refusals,
+ * so their commands are still sent.
+ */
+export function isKnownNonAdminRole(role: ServerLoginRole | null | undefined): boolean {
+  return role === 'guest' || role === 'read_only' || role === 'read_write';
+}
+
+const SERVER_LOGIN_ROLES: readonly ServerLoginRole[] = [
+  'admin',
+  'read_write',
+  'read_only',
+  'guest',
+  'unknown',
+];
+
+/** Narrows a stored value back to a role (anything else reads as unknown: `null`). */
+export function parseServerLoginRole(value: unknown): ServerLoginRole | null {
+  return typeof value === 'string' && (SERVER_LOGIN_ROLES as readonly string[]).includes(value)
+    ? (value as ServerLoginRole)
+    : null;
 }

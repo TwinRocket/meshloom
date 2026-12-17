@@ -1143,6 +1143,19 @@ key}`); they are not `Message.conversation_key`.
   do not add a client-side retry loop.
 - "Load All" runs the panes one after another, because the backend serializes
   radio calls under a lock.
+- The login answer's `role` (`sessionRoleFromResponse`, `utils/serverLoginState.ts`)
+  is the dashboard's `sessionRole`, persisted with the panes
+  (`utils/repeaterDashboardStore.ts`, `role`), so a resumed session shows it too;
+  an unconfirmed login or **Log in again** sets it to `null`.
+  `ServerLoginStatusBanner` stays on screen after a confirmed or resumed login with
+  the role (`{repeater,room}.role*`, slice `f`) and **Log in again**. With a known
+  non-admin role (`isKnownNonAdminRole`: guest, read-only, read-write) the
+  `ADMIN_ONLY_PANES` (node info, radio settings, advert intervals, ACL) and the
+  console fail at once with `*.adminRequired` / `*.consoleAdminRequired` instead of
+  reaching the radio; `unknown` and `null` block nothing. The room panel does the
+  same for its ACL and console. The command palette's repeater action logs in
+  with the remembered password when there is one (`hasRememberedServerPassword`),
+  else as guest / ACL, and its label says which.
 
 ### Updates UI
 

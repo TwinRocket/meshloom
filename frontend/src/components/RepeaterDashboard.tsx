@@ -74,6 +74,7 @@ export function RepeaterDashboard({
   const hasAdvertLocation = isValidLocation(contact?.lat ?? null, contact?.lon ?? null);
   const {
     loggedIn,
+    sessionRole,
     loginLoading,
     loginError,
     lastLoginAttempt,
@@ -146,14 +147,18 @@ export function RepeaterDashboard({
       .catch(() => {});
   }, [loggedIn, conversation.id]);
 
-  // Command palette "ACL login + load all" auto-action
+  // Command palette "login + load all": the remembered password when there is one
+  // (that is the admin login the user saved), else a guest / ACL login. The banner
+  // then shows which access the repeater granted, and admin-only panes skip the
+  // radio for a guest instead of timing out.
   const autoLoginConsumedRef = useRef(false);
+  const autoLoginPasswordRef = useRef(password);
   useEffect(() => {
     if (!autoLoginAndLoadAll || autoLoginConsumedRef.current) return;
     autoLoginConsumedRef.current = true;
     onAutoLoginConsumed?.();
-    void loginAsGuest().then(() => loadAll());
-  }, [autoLoginAndLoadAll, onAutoLoginConsumed, loginAsGuest, loadAll]);
+    void login(autoLoginPasswordRef.current).then(() => loadAll());
+  }, [autoLoginAndLoadAll, onAutoLoginConsumed, login, loadAll]);
 
   // Close the menus when switching repeater (adjusted during render).
   const [prevConversationId, setPrevConversationId] = useState(conversation.id);
@@ -340,6 +345,8 @@ export function RepeaterDashboard({
               onRetryBlank={handleRepeaterGuestLogin}
               onReenterPassword={handleReenterPassword}
               blankRetryLabel={t('repeater.retryExistingAccess')}
+              role={sessionRole}
+              entity="repeater"
             />
             {/* Top row: Telemetry + Radio Settings | Node Info + Neighbors */}
             <div className="repeater-dashboard-grid">
