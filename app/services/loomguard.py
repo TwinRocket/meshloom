@@ -314,21 +314,34 @@ def _merge(
     """Keep the cached pages of the same slot that this call did not refresh.
 
     A guest reads page 0, then other pages one at a time: each answer adds to
-    the block instead of replacing it. Pages of another boot, slot or offset go.
+    the block instead of replacing it. A call that got no page of its own (silence,
+    a rate limit) keeps what was shown. Pages of another boot, slot or offset go.
     """
-    if (
-        cached is None
-        or fresh.boot_id is None
-        or cached.boot_id != fresh.boot_id
-        or cached.slot_start_uptime_s != fresh.slot_start_uptime_s
-        or cached.slot_offset != fresh.slot_offset
+    if cached is None or cached.slot_offset != fresh.slot_offset:
+        return fresh
+    if fresh.boot_id is not None and (
+        cached.boot_id != fresh.boot_id
+        or (
+            fresh.slot_start_uptime_s is not None
+            and cached.slot_start_uptime_s != fresh.slot_start_uptime_s
+        )
     ):
         return fresh
     pages = {p.page: p for p in cached.pages if p.status == "ok"}
     for page in fresh.pages:
         if page.status == "ok" or page.page not in pages:
             pages[page.page] = page
-    return fresh.model_copy(update={"pages": [pages[p] for p in sorted(pages)]})
+    return fresh.model_copy(
+        update={
+            "pages": [pages[p] for p in sorted(pages)],
+            "boot_id": fresh.boot_id if fresh.boot_id is not None else cached.boot_id,
+            "slot_start_uptime_s": fresh.slot_start_uptime_s
+            if fresh.slot_start_uptime_s is not None
+            else cached.slot_start_uptime_s,
+            "spec_version": fresh.spec_version or cached.spec_version,
+            "admin_view": fresh.admin_view if fresh.admin_view is not None else cached.admin_view,
+        }
+    )
 
 
 async def _cached_stats(public_key: str) -> LoomGuardStatsResponse | None:

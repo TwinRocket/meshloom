@@ -201,6 +201,17 @@ class TestStats:
         assert [p.page for p in out.pages if p.status == "ok"] == [0, 1]
 
     @pytest.mark.asyncio
+    async def test_rate_limited_page_keeps_what_was_shown(self, test_db):
+        contact = await _insert_repeater()
+        _server_session_roles[KEY_R] = "guest"
+        await _fetch(contact, FakeRepeater({0: "page0_v3"}, guest=True), pages=[0])
+        limited = FakeRepeater({3: "rate_limited"})
+        out = await _fetch(contact, limited, slot=1, pages=[3])
+        assert out.outcome == "rate_limited"
+        assert {p.page: p.status for p in out.pages} == {0: "ok", 3: "rate_limited"}
+        assert out.boot_id == 305441741
+
+    @pytest.mark.asyncio
     async def test_rate_limited_holds_for_ten_minutes(self, test_db):
         contact = await _insert_repeater()
         fake = FakeRepeater({0: "rate_limited"})
