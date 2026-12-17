@@ -538,4 +538,164 @@ describe('useRepeaterDashboard', () => {
     const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
     expect(result.current.consoleHistory).toEqual([]);
   });
+  describe('session role', () => {
+    const guestLogin = { status: 'ok', authenticated: true, message: null, role: 'guest' };
+    const adminLogin = { status: 'ok', authenticated: true, message: null, role: 'admin' };
+
+    it('keeps the role a confirmed login granted', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin);
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loginAsGuest();
+      });
+
+      expect(result.current.sessionRole).toBe('guest');
+    });
+
+    it('fails an admin-only pane at once for a guest, without reaching the radio', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin);
+      mockApi.repeaterStatus.mockResolvedValueOnce({ battery_volts: 4.0 });
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loginAsGuest();
+      });
+      await act(async () => {
+        await result.current.refreshPane('nodeInfo');
+        await result.current.refreshPane('acl');
+        await result.current.refreshPane('status');
+      });
+
+      expect(mockApi.repeaterNodeInfo).not.toHaveBeenCalled();
+      expect(mockApi.repeaterAcl).not.toHaveBeenCalled();
+      expect(result.current.paneStates.nodeInfo.error).toBe(i18n.t('repeater.adminRequired'));
+      expect(result.current.paneStates.acl.error).toBe(i18n.t('repeater.adminRequired'));
+      expect(mockApi.repeaterStatus).toHaveBeenCalledTimes(1);
+      expect(mockToast.error).not.toHaveBeenCalled();
+    });
+
+    it('skips the node info prefetch of neighbours for a guest', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin);
+      mockApi.repeaterNeighbors.mockResolvedValueOnce({ neighbors: [] });
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loginAsGuest();
+      });
+      await act(async () => {
+        await result.current.refreshPane('neighbors');
+      });
+
+      expect(mockApi.repeaterNodeInfo).not.toHaveBeenCalled();
+      expect(mockApi.repeaterNeighbors).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send console commands for a guest', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin);
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loginAsGuest();
+      });
+      await act(async () => {
+        await result.current.sendConsoleCommand('ver');
+      });
+
+      expect(mockApi.sendRepeaterCommand).not.toHaveBeenCalled();
+      expect(
+        result.current.consoleHistory[result.current.consoleHistory.length - 1]?.response
+      ).toBe(i18n.t('repeater.consoleAdminRequired'));
+    });
+
+    it('fetches admin panes for an admin', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce(adminLogin);
+      mockApi.repeaterNodeInfo.mockResolvedValueOnce({ name: 'R', lat: null, lon: null });
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.login('secret');
+      });
+      await act(async () => {
+        await result.current.refreshPane('nodeInfo');
+      });
+
+      expect(result.current.sessionRole).toBe('admin');
+      expect(mockApi.repeaterNodeInfo).toHaveBeenCalledTimes(1);
+    });
+
+    it('still sends when the repeater did not report a role', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce({
+        status: 'ok',
+        authenticated: true,
+        message: null,
+      });
+      mockApi.repeaterNodeInfo.mockResolvedValueOnce({ name: 'R', lat: null, lon: null });
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loginAsGuest();
+      });
+      await act(async () => {
+        await result.current.refreshPane('nodeInfo');
+      });
+
+      expect(result.current.sessionRole).toBe('unknown');
+      expect(mockApi.repeaterNodeInfo).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the role when a later login is not confirmed', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin).mockResolvedValueOnce({
+        status: 'timeout',
+        authenticated: false,
+        message: 'no reply',
+        role: 'unknown',
+      });
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loginAsGuest();
+      });
+      await act(async () => {
+        await result.current.login('secret');
+      });
+
+      expect(result.current.sessionRole).toBe(null);
+    });
+
+    it('keeps the role of a resumed session after a reload', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin);
+      const firstMount = renderHook(() => useRepeaterDashboard(repeaterConversation));
+      await act(async () => {
+        await firstMount.result.current.loginAsGuest();
+      });
+      firstMount.unmount();
+      // A reload: the in-memory cache is gone, only localStorage is left.
+      resetRepeaterDashboardCacheForTests();
+
+      const secondMount = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      expect(secondMount.result.current.loggedIn).toBe(true);
+      expect(secondMount.result.current.lastLoginAttempt).toBe(null);
+      expect(secondMount.result.current.sessionRole).toBe('guest');
+      await act(async () => {
+        await secondMount.result.current.refreshPane('radioSettings');
+      });
+      expect(mockApi.repeaterRadioSettings).not.toHaveBeenCalled();
+    });
+
+    it('drops the role on log in again', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin);
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+      await act(async () => {
+        await result.current.loginAsGuest();
+      });
+
+      act(() => {
+        result.current.resetLogin();
+      });
+
+      expect(result.current.sessionRole).toBe(null);
+    });
+  });
 });

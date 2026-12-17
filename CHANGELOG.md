@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Fixed
+
+- **The repeater dashboard says which access you have.** After a sign-in it now shows whether the repeater granted administrator or guest access, and always offers **Log in again**. A guest login no longer makes the admin panes and the console wait 10 seconds per request for an answer that never comes: they say they need an administrator login. The room server tools do the same, and the search palette action uses the saved password when there is one.
+
+### Français
+
+#### Corrections
+
+- **Le tableau de bord du répéteur indique votre accès.** Après la connexion, il affiche si le répéteur a accordé l’accès administrateur ou invité, et propose toujours **Se reconnecter**. Une connexion invité ne fait plus attendre 10 secondes par demande les volets d’administration et la console pour une réponse qui ne vient jamais : ils indiquent qu’ils demandent une connexion administrateur. Les outils des serveurs de salon font de même, et l’action de la palette de recherche utilise le mot de passe mémorisé s’il y en a un.
+
 ---
 
 ## [5.0.0] - 2026-12-14

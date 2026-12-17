@@ -38,6 +38,14 @@ function loadInitialState(
   return { password: '', rememberPassword: false };
 }
 
+/**
+ * Whether a password is remembered for this server, in storage or for this tab.
+ * The repeater dashboard's login + load all uses it when there is one.
+ */
+export function hasRememberedServerPassword(kind: ServerLoginKind, publicKey: string): boolean {
+  return loadInitialState(kind, publicKey).password.length > 0;
+}
+
 export function resetRememberedServerPasswordsForTests() {
   inMemoryPasswords.clear();
 }

@@ -22,10 +22,13 @@ import type {
   RepeaterLppTelemetryResponse,
   RepeaterRegionsResponse,
   CommandResponse,
+  ServerLoginRole,
 } from '../types';
 import {
   buildServerLoginAttemptFromError,
   buildServerLoginAttemptFromResponse,
+  isKnownNonAdminRole,
+  sessionRoleFromResponse,
   type ServerLoginAttemptState,
 } from '../utils/serverLoginState';
 
@@ -46,6 +49,20 @@ const API_PANE_TO_STATE: Record<string, PaneName | undefined> = {
   regions: 'regions',
 };
 const MAX_STORED_CONSOLE_ENTRIES = 100;
+
+/**
+ * Panes the firmware answers only for an admin login: three are CLI batches and
+ * the ACL is a request `simple_repeater` serves to admins only. A guest gets no
+ * reply, so each used to wait out its timeouts. With a known non-admin role they
+ * fail at once with a hint instead of reaching the radio. Owner info and regions
+ * stay: their main request works for guests, and the backend skips their CLI part.
+ */
+export const ADMIN_ONLY_PANES: ReadonlySet<PaneName> = new Set<PaneName>([
+  'nodeInfo',
+  'radioSettings',
+  'advertIntervals',
+  'acl',
+]);
 
 export const REPEATER_CONSOLE_HISTORY_KEY_PREFIX = 'meshloom-repeater-console-history';
 
@@ -108,6 +125,7 @@ interface PaneData {
 
 interface RepeaterDashboardCacheEntry {
   loggedIn: boolean;
+  sessionRole: ServerLoginRole | null;
   loginError: string | null;
   lastLoginAttempt: ServerLoginAttemptState | null;
   paneData: PaneData;
@@ -205,6 +223,7 @@ function getCachedState(publicKey: string | null): RepeaterDashboardCacheEntry |
     if (!persisted) return null;
     return {
       loggedIn: persisted.loggedIn,
+      sessionRole: persisted.role,
       loginError: null,
       lastLoginAttempt: null,
       paneData: clonePaneData(persisted.paneData),
@@ -219,6 +238,7 @@ function getCachedState(publicKey: string | null): RepeaterDashboardCacheEntry |
 
   return {
     loggedIn: cached.loggedIn,
+    sessionRole: cached.sessionRole,
     loginError: cached.loginError,
     lastLoginAttempt: cached.lastLoginAttempt,
     paneData: clonePaneData(cached.paneData),
@@ -231,12 +251,14 @@ function cacheState(publicKey: string, entry: RepeaterDashboardCacheEntry) {
   // Pane values only: the console history already has its own storage.
   persistDashboard(publicKey, {
     loggedIn: entry.loggedIn,
+    role: entry.sessionRole,
     paneData: entry.paneData,
     paneStates: entry.paneStates,
   });
   repeaterDashboardCache.delete(publicKey);
   repeaterDashboardCache.set(publicKey, {
     loggedIn: entry.loggedIn,
+    sessionRole: entry.sessionRole,
     loginError: entry.loginError,
     lastLoginAttempt: entry.lastLoginAttempt,
     paneData: clonePaneData(entry.paneData),
@@ -282,6 +304,8 @@ function fetchPaneData(publicKey: string, pane: PaneName) {
 
 export interface UseRepeaterDashboardResult {
   loggedIn: boolean;
+  /** Role granted by the last confirmed login, kept with the session; `null` if unknown. */
+  sessionRole: ServerLoginRole | null;
   loginLoading: boolean;
   loginError: string | null;
   lastLoginAttempt: ServerLoginAttemptState | null;
@@ -321,6 +345,12 @@ export function useRepeaterDashboard(
   const [loggedIn, setLoggedIn] = useState(
     cachedState?.loggedIn ?? hasRememberedRepeaterSession(conversationId)
   );
+  const [sessionRole, setSessionRole] = useState<ServerLoginRole | null>(
+    cachedState?.sessionRole ?? null
+  );
+  // Read by refreshPane and the console, which can run right after a login in
+  // the same tick (the command palette's login + load all) and must see its role.
+  const sessionRoleRef = useRef<ServerLoginRole | null>(cachedState?.sessionRole ?? null);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(cachedState?.loginError ?? null);
   const [lastLoginAttempt, setLastLoginAttempt] = useState<ServerLoginAttemptState | null>(
@@ -409,6 +439,7 @@ export function useRepeaterDashboard(
     if (!conversationId) return;
     cacheState(conversationId, {
       loggedIn,
+      sessionRole,
       loginError,
       lastLoginAttempt,
       paneData,
@@ -420,6 +451,7 @@ export function useRepeaterDashboard(
     consoleHistory,
     conversationId,
     loggedIn,
+    sessionRole,
     loginError,
     lastLoginAttempt,
     paneData,
@@ -451,6 +483,9 @@ export function useRepeaterDashboard(
       try {
         const result = await api.repeaterLogin(publicKey, password);
         if (activeIdRef.current !== conversationId) return;
+        const role = sessionRoleFromResponse(result);
+        sessionRoleRef.current = role;
+        setSessionRole(role);
         setLastLoginAttempt(buildServerLoginAttemptFromResponse(method, result, 'repeater'));
         setLoggedIn(true);
         rememberRepeaterSession(publicKey);
@@ -462,6 +497,8 @@ export function useRepeaterDashboard(
       } catch (err) {
         if (activeIdRef.current !== conversationId) return;
         const msg = err instanceof Error ? err.message : i18n.t('toast.loginFailed');
+        sessionRoleRef.current = null;
+        setSessionRole(null);
         setLastLoginAttempt(buildServerLoginAttemptFromError(method, msg, 'repeater'));
         setLoggedIn(true);
         rememberRepeaterSession(publicKey);
@@ -484,6 +521,8 @@ export function useRepeaterDashboard(
 
   // Return to the login form (e.g. after a mistyped password).
   const resetLogin = useCallback(() => {
+    sessionRoleRef.current = null;
+    setSessionRole(null);
     setLoggedIn(false);
     setLoginError(null);
     setLastLoginAttempt(null);
@@ -496,9 +535,25 @@ export function useRepeaterDashboard(
       if (!publicKey) return;
       const conversationId = publicKey;
 
+      // A known guest (or read-only) session gets no reply to an admin-only pane:
+      // say so at once instead of three timed-out attempts.
+      const adminRefused = (pane: PaneName) =>
+        ADMIN_ONLY_PANES.has(pane) && isKnownNonAdminRole(sessionRoleRef.current);
+
       // Retry loop for one pane. A local function (not a recursive refreshPane call)
       // so the neighbors pane can prefetch nodeInfo through it first.
       const runAttempts = async (pane: PaneName) => {
+        if (adminRefused(pane)) {
+          const refusedState = {
+            loading: false,
+            attempt: 0,
+            error: i18n.t('repeater.adminRequired'),
+            fetched_at: paneStatesRef.current[pane].fetched_at ?? null,
+          };
+          paneStatesRef.current = { ...paneStatesRef.current, [pane]: refusedState };
+          setPaneStates((prev) => ({ ...prev, [pane]: refusedState }));
+          return;
+        }
         for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
           if (!mountedRef.current || activeIdRef.current !== conversationId) return;
 
@@ -580,7 +635,7 @@ export function useRepeaterDashboard(
         }
       };
 
-      if (pane === 'neighbors' && !options.hasAdvertLocation) {
+      if (pane === 'neighbors' && !options.hasAdvertLocation && !adminRefused('nodeInfo')) {
         const nodeInfoState = paneStatesRef.current.nodeInfo;
         const nodeInfoData = paneDataRef.current.nodeInfo;
         const needsNodeInfoPrefetch =
@@ -671,6 +726,21 @@ export function useRepeaterDashboard(
         { command, response: '', timestamp: now, outgoing: true },
       ]);
 
+      // The firmware ignores every CLI command from a non-admin login, so the
+      // console would only wait out its timeout. Say so instead of sending it.
+      if (isKnownNonAdminRole(sessionRoleRef.current)) {
+        setConsoleHistory((prev) => [
+          ...prev,
+          {
+            command,
+            response: i18n.t('repeater.consoleAdminRequired'),
+            timestamp: now,
+            outgoing: false,
+          },
+        ]);
+        return;
+      }
+
       setConsoleLoading(true);
       try {
         const result: CommandResponse = await api.sendRepeaterCommand(publicKey, command);
@@ -725,6 +795,7 @@ export function useRepeaterDashboard(
 
   return {
     loggedIn,
+    sessionRole,
     loginLoading,
     loginError,
     lastLoginAttempt,

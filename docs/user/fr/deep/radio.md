@@ -139,7 +139,17 @@ Sous les réglages du firmware, **Capteurs de la radio** montre ce que la radio 
 
 Chaque fois que Meshloom récupère la télémétrie d’un répéteur ou des capteurs d’un contact (depuis son volet, par l’API ou par le relevé automatique), il garde les lectures 30 jours, et au plus 1 000 échantillons par nœud. Le relevé automatique se règle dans **Réglages → Gestion radio-application** : l’intervalle, et les répéteurs et contacts relevés, 8 de chaque au plus pour ne pas encombrer le mesh.
 
-Sur un répéteur ou un serveur de salon, **Mémoriser le mot de passe** l’enregistre en clair dans le stockage de ce navigateur. Préférez une entrée ACL une fois la première connexion réussie.
+## Se connecter à un répéteur ou à un serveur de salon
+
+Le tableau de bord d’un répéteur, et les outils d’un serveur de salon, s’ouvrent après une connexion. **Connexion avec mot de passe** envoie le mot de passe saisi. **Connexion invité / ACL** envoie un mot de passe vide : le serveur accorde alors l’accès que son ACL prévoit pour votre radio, ou l’accès invité.
+
+Une fois connecté, une ligne au-dessus des volets indique l’accès accordé : administrateur, lecture-écriture, lecture seule ou invité. Seul un administrateur peut utiliser la console et les actions, et lire les volets qui passent par elle : informations du nœud, réglages radio, intervalles d’annonce et ACL (sur un serveur de salon, la console et l’ACL). Avec tout autre accès, le firmware ignore ces demandes sans répondre ; Meshloom ne les envoie donc pas : ces volets indiquent qu’ils demandent une connexion administrateur, et la console n’envoie rien. La télémétrie, les voisins, les capteurs, les informations du propriétaire et les régions autorisées par le répéteur restent accessibles en invité. **Se reconnecter** ramène au formulaire de connexion, pour utiliser un autre mot de passe. Si le firmware n’indique pas l’accès, cette ligne le dit, et tout est envoyé comme avant.
+
+L’accès est gardé avec la session dans ce navigateur : il s’affiche encore après un rechargement. Le serveur Meshloom retient aussi, jusqu’à son redémarrage, l’accès de la dernière connexion confirmée à chaque répéteur ou serveur de salon : pour un non-administrateur, il saute la partie console des informations du propriétaire (le mot de passe invité) et des régions.
+
+La palette de recherche (Ctrl/Cmd+K) propose, pour chaque répéteur, une action qui se connecte et charge tous les volets : avec le mot de passe mémorisé s’il y en a un, sinon en invité / ACL.
+
+**Mémoriser le mot de passe** l’enregistre en clair dans le stockage de ce navigateur. Préférez une entrée ACL une fois la première connexion réussie.
 
 ## Wi-Fi
 

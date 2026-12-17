@@ -8,6 +8,10 @@
  * what it already knew. Nothing here talks to the radio, and each pane keeps
  * showing its own `fetched_at`, so how old the values are stays visible.
  *
+ * The role the repeater granted on the last login (`role`, see
+ * `serverLoginState.ts`) is stored with the values, so a resumed session still
+ * says whether it is admin or guest. An entry written before it reads as `null`.
+ *
  * The console history is not stored here — it already has its own localStorage
  * entry in the dashboard hook.
  *
@@ -16,6 +20,9 @@
  * backend change, not a frontend one.
  */
 
+import type { ServerLoginRole } from '../types';
+import { parseServerLoginRole } from './serverLoginState';
+
 const STORAGE_KEY_PREFIX = 'meshloom-repeater-dashboard';
 /** Values older than this are dropped rather than shown as if they were current. */
 const TTL_MS = 24 * 60 * 60 * 1000;
@@ -23,6 +30,7 @@ const TTL_MS = 24 * 60 * 60 * 1000;
 interface PersistedEntry<TPaneData, TPaneStates> {
   savedAt: number;
   loggedIn: boolean;
+  role?: ServerLoginRole | null;
   paneData: TPaneData;
   paneStates: TPaneStates;
 }
@@ -33,7 +41,12 @@ function storageKey(publicKey: string): string {
 
 export function loadPersistedDashboard<TPaneData, TPaneStates>(
   publicKey: string | null
-): { loggedIn: boolean; paneData: TPaneData; paneStates: TPaneStates } | null {
+): {
+  loggedIn: boolean;
+  role: ServerLoginRole | null;
+  paneData: TPaneData;
+  paneStates: TPaneStates;
+} | null {
   if (!publicKey) return null;
   try {
     const raw = localStorage.getItem(storageKey(publicKey));
@@ -47,6 +60,7 @@ export function loadPersistedDashboard<TPaneData, TPaneStates>(
     if (!parsed.paneData || !parsed.paneStates) return null;
     return {
       loggedIn: parsed.loggedIn === true,
+      role: parseServerLoginRole(parsed.role),
       paneData: parsed.paneData,
       paneStates: parsed.paneStates,
     };
@@ -57,13 +71,19 @@ export function loadPersistedDashboard<TPaneData, TPaneStates>(
 
 export function persistDashboard<TPaneData, TPaneStates>(
   publicKey: string | null,
-  entry: { loggedIn: boolean; paneData: TPaneData; paneStates: TPaneStates }
+  entry: {
+    loggedIn: boolean;
+    role: ServerLoginRole | null;
+    paneData: TPaneData;
+    paneStates: TPaneStates;
+  }
 ): void {
   if (!publicKey) return;
   try {
     const payload: PersistedEntry<TPaneData, TPaneStates> = {
       savedAt: Date.now(),
       loggedIn: entry.loggedIn,
+      role: entry.role,
       paneData: entry.paneData,
       paneStates: entry.paneStates,
     };

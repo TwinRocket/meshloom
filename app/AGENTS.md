@@ -1275,6 +1275,16 @@ run as root).
   effective route, then exactly one flood retry, only on timeout and only when the
   route was not already flood. Deliberate: the server relearns the return path on
   a flood login. Do not reduce it to single-shot, and do not add a client retry.
+  The answer carries `role` (`admin`, `read_write`, `read_only`, `guest`,
+  `unknown`), read by `server_login_role()` from meshcore's `LOGIN_SUCCESS`
+  payload (`acl_permissions` low 2 bits, the firmware's ACL role; without it only
+  `is_admin: true` counts, as the legacy `"OK"` reply always says not admin). The
+  firmware runs text CLI commands for an admin client only and drops the rest
+  silently, so the role of the last confirmed login per contact is kept in
+  process memory (`_server_session_roles`, forgotten on any unconfirmed login) and
+  `batch_cli_fetch` sends nothing for a known non-admin role (every field `None`,
+  as after its timeouts). The single console command (`send_contact_cli_command`)
+  is not gated server side: the UI does it.
 
 ## Companion CLI and secrets in logs
 

@@ -19,6 +19,7 @@ const mockHook: {
   -readonly [K in keyof UseRepeaterDashboardResult]: UseRepeaterDashboardResult[K];
 } = {
   loggedIn: false,
+  sessionRole: null,
   loginLoading: false,
   loginError: null,
   lastLoginAttempt: null,
@@ -152,6 +153,7 @@ describe('RepeaterDashboard', () => {
     vi.clearAllMocks();
     // Reset mock hook state
     mockHook.loggedIn = false;
+    mockHook.sessionRole = null;
     mockHook.loginLoading = false;
     mockHook.loginError = null;
     mockHook.lastLoginAttempt = null;
@@ -269,6 +271,58 @@ describe('RepeaterDashboard', () => {
 
     expect(screen.getByPlaceholderText(i18n.t('repeater.passwordPlaceholder'))).toHaveValue('');
     expect(localStorage.getItem(storageKey)).toBe(null);
+  });
+
+  it('keeps a confirmed login on screen with its role and a log in again action', () => {
+    mockHook.loggedIn = true;
+    mockHook.sessionRole = 'guest';
+    mockHook.lastLoginAttempt = {
+      method: 'blank',
+      outcome: 'confirmed',
+      summary: i18n.t('repeater.loginConfirmedSummary'),
+      details: null,
+      heardBack: true,
+      at: Date.now(),
+    };
+    mockHook.resetLogin = vi.fn();
+
+    render(<RepeaterDashboard {...defaultProps} />);
+
+    expect(screen.getByTestId('server-login-role')).toHaveTextContent(i18n.t('repeater.roleGuest'));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('repeater.logInAgain') }));
+    expect(mockHook.resetLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs in with the saved password from the command palette action', async () => {
+    localStorage.setItem(
+      `meshloom-server-password:repeater:${REPEATER_KEY}`,
+      JSON.stringify({ password: 'admin-pw' })
+    );
+    mockHook.login = vi.fn().mockResolvedValue(undefined);
+    mockHook.loadAll = vi.fn().mockResolvedValue(undefined);
+    const onAutoLoginConsumed = vi.fn();
+
+    render(
+      <RepeaterDashboard
+        {...defaultProps}
+        autoLoginAndLoadAll
+        onAutoLoginConsumed={onAutoLoginConsumed}
+      />
+    );
+
+    await waitFor(() => expect(mockHook.loadAll).toHaveBeenCalledTimes(1));
+    expect(mockHook.login).toHaveBeenCalledWith('admin-pw');
+    expect(onAutoLoginConsumed).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs in as guest from the command palette action when no password is saved', async () => {
+    mockHook.login = vi.fn().mockResolvedValue(undefined);
+    mockHook.loadAll = vi.fn().mockResolvedValue(undefined);
+
+    render(<RepeaterDashboard {...defaultProps} autoLoginAndLoadAll />);
+
+    await waitFor(() => expect(mockHook.loadAll).toHaveBeenCalledTimes(1));
+    expect(mockHook.login).toHaveBeenCalledWith('');
   });
 
   it('shows pane error when fetch fails', () => {

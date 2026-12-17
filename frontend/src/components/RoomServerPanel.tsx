@@ -12,6 +12,7 @@ import type {
   RepeaterAclResponse,
   RepeaterLppTelemetryResponse,
   RepeaterStatusResponse,
+  ServerLoginRole,
 } from '../types';
 import { TelemetryPane } from './repeater/RepeaterTelemetryPane';
 import { AclPane } from './repeater/RepeaterAclPane';
@@ -23,6 +24,8 @@ import { useRememberedServerPassword } from '../hooks/useRememberedServerPasswor
 import {
   buildServerLoginAttemptFromError,
   buildServerLoginAttemptFromResponse,
+  isKnownNonAdminRole,
+  sessionRoleFromResponse,
   type ServerLoginAttemptState,
 } from '../utils/serverLoginState';
 
@@ -73,6 +76,7 @@ function createInitialPaneData(): RoomPaneData {
 
 interface RoomCacheEntry {
   authenticated: boolean;
+  sessionRole: ServerLoginRole | null;
   loginError: string | null;
   lastLoginAttempt: ServerLoginAttemptState | null;
   paneData: RoomPaneData;
@@ -140,6 +144,12 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(cached?.loginError ?? null);
   const [authenticated, setAuthenticated] = useState(cached?.authenticated ?? false);
+  // Role the room server granted on the last confirmed login (null: not known).
+  // Like the repeater, it runs CLI commands and serves its ACL to admins only.
+  const [sessionRole, setSessionRole] = useState<ServerLoginRole | null>(
+    cached?.sessionRole ?? null
+  );
+  const adminRefused = isKnownNonAdminRole(sessionRole);
   const [lastLoginAttempt, setLastLoginAttempt] = useState<ServerLoginAttemptState | null>(
     cached?.lastLoginAttempt ?? null
   );
@@ -157,6 +167,7 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
   useEffect(() => {
     setCachedRoom(contact.public_key, {
       authenticated,
+      sessionRole,
       loginError,
       lastLoginAttempt,
       paneData,
@@ -166,6 +177,7 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
   }, [
     contact.public_key,
     authenticated,
+    sessionRole,
     loginError,
     lastLoginAttempt,
     paneData,
@@ -223,6 +235,7 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
       setLoginError(null);
       try {
         const result = await api.roomLogin(contact.public_key, nextPassword);
+        setSessionRole(sessionRoleFromResponse(result));
         setLastLoginAttempt(buildServerLoginAttemptFromResponse(method, result, 'room'));
         setAuthenticated(true);
         if (result.authenticated) {
@@ -234,6 +247,7 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : i18n.t('toast.unknownError');
+        setSessionRole(null);
         setLastLoginAttempt(buildServerLoginAttemptFromError(method, message, 'room'));
         setAuthenticated(true);
         setLoginError(message);
@@ -273,6 +287,7 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
   // Return to the login form (e.g. after a mistyped password).
   const handleReenterPassword = useCallback(() => {
     forgetPassword();
+    setSessionRole(null);
     setAuthenticated(false);
     setLoginError(null);
     setLastLoginAttempt(null);
@@ -280,12 +295,25 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
 
   const handleConsoleCommand = useCallback(
     async (command: string) => {
-      setConsoleLoading(true);
       const timestamp = Date.now();
       setConsoleHistory((prev) => [
         ...prev,
         { command, response: command, timestamp, outgoing: true },
       ]);
+      // The firmware drops CLI commands from a non-admin login without a reply.
+      if (adminRefused) {
+        setConsoleHistory((prev) => [
+          ...prev,
+          {
+            command,
+            response: i18n.t('room.consoleAdminRequired'),
+            timestamp,
+            outgoing: false,
+          },
+        ]);
+        return;
+      }
+      setConsoleLoading(true);
       try {
         const response = await api.sendRepeaterCommand(contact.public_key, command);
         setConsoleHistory((prev) => [
@@ -312,12 +340,10 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
         setConsoleLoading(false);
       }
     },
-    [contact.public_key]
+    [contact.public_key, adminRefused]
   );
 
   const panelTitle = useMemo(() => contact.name || contact.public_key.slice(0, 12), [contact]);
-  const showLoginFailureState =
-    lastLoginAttempt !== null && lastLoginAttempt.outcome !== 'confirmed';
 
   if (!authenticated) {
     return (
@@ -360,17 +386,17 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
   return (
     <section className="border-b border-border bg-muted/20 px-4 py-3">
       <div className="space-y-3">
-        {showLoginFailureState ? (
-          <ServerLoginStatusBanner
-            attempt={lastLoginAttempt}
-            loading={loginLoading}
-            canRetryPassword={password.trim().length > 0}
-            onRetryPassword={() => handleLogin(password)}
-            onRetryBlank={handleLoginAsGuest}
-            onReenterPassword={handleReenterPassword}
-            blankRetryLabel={t('room.retryExistingAccess')}
-          />
-        ) : null}
+        <ServerLoginStatusBanner
+          attempt={lastLoginAttempt}
+          loading={loginLoading}
+          canRetryPassword={password.trim().length > 0}
+          onRetryPassword={() => handleLogin(password)}
+          onRetryBlank={handleLoginAsGuest}
+          onReenterPassword={handleReenterPassword}
+          blankRetryLabel={t('room.retryExistingAccess')}
+          role={sessionRole}
+          entity="room"
+        />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button
             type="button"
@@ -416,7 +442,14 @@ export function RoomServerPanel({ contact, onAuthenticatedChange }: RoomServerPa
               <AclPane
                 data={paneData.acl}
                 state={paneStates.acl}
-                onRefresh={() => refreshPane('acl', () => api.roomAcl(contact.public_key))}
+                onRefresh={() =>
+                  adminRefused
+                    ? setPaneStates((prev) => ({
+                        ...prev,
+                        acl: { ...prev.acl, loading: false, error: t('room.adminRequired') },
+                      }))
+                    : refreshPane('acl', () => api.roomAcl(contact.public_key))
+                }
               />
               <LppTelemetryPane
                 data={paneData.lppTelemetry}
