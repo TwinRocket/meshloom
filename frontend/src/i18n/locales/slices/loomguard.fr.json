@@ -24,7 +24,7 @@
     },
     "summary": {
       "hour": "Heure",
-      "partial": "Heure partielle : le répéteur a démarré pendant celle-ci.",
+      "partial": "Heure en cours : décompte provisoire.",
       "airtime": "Temps d'antenne émis / reçu",
       "duty": "Limite du rapport cyclique",
       "relayed": "Relayés flood / direct",

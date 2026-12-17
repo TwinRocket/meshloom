@@ -29,9 +29,9 @@ The first part, the summary, is always read first:
 | Battery | Lowest and highest battery voltage of the hour, when the board measures it. |
 | Modes | The LoomGuard modes running (limiter, suppression, congestion, shedding). |
 
-**Partial hour** means the repeater started during that hour. **No statistics for this hour** means it restarted since and lost it.
+**Hour in progress** means the hour is not over yet: its counts are provisional. **No statistics for this hour** means it restarted since and lost it.
 
-Below the summary, each detailed part opens on a click: by scope and hops, adverts and requests, by packet type and channel, entry repeaters, flood limiter, redundancy and duplicates, congestion, top talkers. They show the field names of the LoomGuard statistics specification, with their units: a name ending in `_ds` is in tenths of a second, `_ms` in milliseconds, `_permille` in thousandths (shown in seconds and percent). A part the firmware does not build is not shown, and Meshloom does not ask for it again until the repeater restarts.
+Below the summary, each detailed part opens on a click: by scope and hops, adverts and requests, by packet type and channel, entry repeaters, flood limiter, redundancy and duplicates, congestion, top talkers. They show the field names of the LoomGuard statistics specification, with their units: a name ending in `_ds` is in tenths of a second, `_ms` in milliseconds, `_permille` in thousandths (shown in seconds and percent). A part the firmware does not build is not shown, and Meshloom does not ask for it again until the repeater restarts. Within a part, the counters of a feature the firmware does not build yet are left out rather than shown as zeros.
 
 ### Administrator and guest
 

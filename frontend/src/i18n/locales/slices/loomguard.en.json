@@ -24,7 +24,7 @@
     },
     "summary": {
       "hour": "Hour",
-      "partial": "Partial hour: the repeater started during it.",
+      "partial": "Hour in progress: counts so far.",
       "airtime": "Airtime sent / received",
       "duty": "Duty cycle limit",
       "relayed": "Relayed flood / direct",

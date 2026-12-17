@@ -29,9 +29,9 @@ La première partie, le résumé, est toujours lue en premier :
 | Batterie | Tension de batterie la plus basse et la plus haute de l’heure, quand la carte la mesure. |
 | Modes | Les modes LoomGuard en marche (limiteur, suppression, congestion, délestage). |
 
-**Heure partielle** signifie que le répéteur a démarré pendant cette heure. **Pas de statistiques pour cette heure** signifie qu’il a redémarré depuis et l’a perdue.
+**Heure en cours** signifie que l’heure n’est pas finie : son décompte est provisoire. **Pas de statistiques pour cette heure** signifie qu’il a redémarré depuis et l’a perdue.
 
-Sous le résumé, chaque partie détaillée s’ouvre d’un clic : par portée et par sauts, annonces et requêtes, par type de paquet et par canal, répéteurs d’entrée, limiteur de flood, redondance et doublons, congestion, plus gros émetteurs. Elles affichent les noms de champs de la spécification des statistiques LoomGuard, avec leurs unités : un nom finissant par `_ds` est en dixièmes de seconde, `_ms` en millisecondes, `_permille` en millièmes (affichés en secondes et en pourcentage). Une partie que le firmware ne construit pas n’est pas affichée, et Meshloom ne la redemande pas avant un redémarrage du répéteur.
+Sous le résumé, chaque partie détaillée s’ouvre d’un clic : par portée et par sauts, annonces et requêtes, par type de paquet et par canal, répéteurs d’entrée, limiteur de flood, redondance et doublons, congestion, plus gros émetteurs. Elles affichent les noms de champs de la spécification des statistiques LoomGuard, avec leurs unités : un nom finissant par `_ds` est en dixièmes de seconde, `_ms` en millisecondes, `_permille` en millièmes (affichés en secondes et en pourcentage). Une partie que le firmware ne construit pas n’est pas affichée, et Meshloom ne la redemande pas avant un redémarrage du répéteur. Dans une partie, les compteurs d’une fonction que le firmware ne construit pas encore sont omis plutôt qu’affichés à zéro.
 
 ### Administrateur et invité
 
