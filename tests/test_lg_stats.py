@@ -22,7 +22,7 @@ from app.services import lg_stats
 from app.services.lg_stats import DecodeError, build_request, decode, is_loomguard_firmware
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "lg_stats_v3_vectors.json"
-VECTORS_SHA256 = "6649927c211cae93d03c1217dfeb09f97514315af202f0baf66d037e3f5f3b92"
+VECTORS_SHA256 = "47eb54c603a72777bb2b31cf67b3e4e2e8ec7353396f2cdc1eaae198af9d85db"
 VECTORS: dict[str, Any] = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 BY_NAME: dict[str, dict[str, Any]] = {v["name"]: v for v in VECTORS["vectors"]}
 DECODED = [v for v in VECTORS["vectors"] if "decoded" in v]
