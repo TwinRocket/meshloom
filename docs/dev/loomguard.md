@@ -18,8 +18,11 @@ never edit it.
   4-byte tag; the vectors keep it). Versions 2 and 3 decode fully; any other version
   returns the header only, so `RATE_LIMITED` and `PAGE_UNKNOWN` still read. Fixed pages
   are append-only: fields past `body_len` are absent, trailing unknown bytes are ignored.
-  A page header or list that overruns the body raises `DecodeError`. A `parts` bit at 0
-  means "not built": the field is absent, never a zero.
+  A page header or list that overruns the body raises `DecodeError`. `decode` keeps every
+  field, as the vectors do; `drop_unbuilt_parts` (applied by `fetch_stats` to every reply,
+  outside the reference port) removes the fields of each part of pages 5, 6 and 7 whose
+  `parts` bit is 0 (`PART_FIELDS`), because such a field is sent as 0 and means "not
+  built": the UI then shows nothing rather than zeros.
 - `app/services/loomguard_settings.py`: the settings catalogue (section 3 of the
   settings contract, retired keys left out, `powersaving` listed with the energy group
   because the contract asks so), `validate_value` (the server-side check before anything
@@ -38,7 +41,8 @@ never edit it.
     silences in a row end a sweep. A `RATE_LIMITED` reply holds the repeater for
     `RATE_LIMIT_HOLD_S` (600 s, the firmware's guest window): until then the route answers
     the cached pages with `outcome: rate_limited` without touching the radio. Holds,
-    unbuilt pages and the last `ADMIN_VIEW` live in process memory. The answer is merged
+    unbuilt pages and the last `ADMIN_VIEW` live in process memory. The confirmed login role
+    decides admin or not when it is known; the last `ADMIN_VIEW` only when it is `unknown`. The answer is merged
     with the cached pane of the same offset, boot and slot, so a guest's pages add up; a
     call that got no page keeps what was shown.
   - Page 8 talkers get `candidates` (`annotate_talkers`): contacts by key prefix (ADVERT 6
@@ -67,8 +71,9 @@ never edit it.
 - `hooks/useRepeaterDashboard.ts`: panes `loomguardStats` and `loomguardSettings`
   (`loomguardSettings` in `ADMIN_ONLY_PANES`). **Load All** appends them once the version
   read so far says LoomGuard (only the stats for a known non-admin role).
-  `loadLoomGuardStats(request)` sends one request without retry (each spends the guest
-  budget); `setLoomGuardSetting` updates the form and drops a key the firmware turns out
+  `loadLoomGuardStats(request)` and `refreshPane('loomguardStats')` (so **Load All** too)
+  send one request without retry, whatever the error (`SINGLE_ATTEMPT_PANES`: each request
+  spends the guest budget); `setLoomGuardSetting` updates the form and drops a key the firmware turns out
   not to know. A dashboard persisted before these panes existed is completed with
   defaults (`clonePaneData`, `normalizePaneStates`).
 - `components/repeater/RepeaterLoomGuardPane.tsx`: `LoomGuardBlock`, rendered above the

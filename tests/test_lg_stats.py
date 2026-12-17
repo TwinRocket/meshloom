@@ -204,3 +204,90 @@ def test_is_loomguard_firmware(version: str | None, expected: bool) -> None:
 
 def test_admin_pages_constant() -> None:
     assert {2, 8} == lg_stats.ADMIN_PAGES
+
+
+# --- parts: a bit at 0 means "not built", so its fields are dropped -----------------
+
+PARTS_OFFSET = lg_stats.HDR.size  # first body byte, with the tag included
+
+
+def _with_parts(name: str, parts: int) -> bytes:
+    raw = bytearray(_raw(name))
+    raw[PARTS_OFFSET] = parts
+    return bytes(raw)
+
+
+def test_decode_itself_keeps_every_field_of_an_unbuilt_part() -> None:
+    # The reference decoder is unchanged: the vectors stay the source of truth.
+    out = decode(_with_parts("page6", 0x01))
+    assert out["parts"] == 1
+    assert "eligible" in out and "copies_before_tx" in out
+
+
+def test_every_part_field_is_a_decoded_field() -> None:
+    for vector, page in (("page5", 5), ("page6", 6), ("page7", 7)):
+        decoded = decode(_raw(vector))
+        for names in lg_stats.PART_FIELDS[page].values():
+            assert set(names) <= set(decoded), (vector, set(names) - set(decoded))
+
+
+def test_page6_with_dedup_only() -> None:
+    out = lg_stats.drop_unbuilt_parts(decode(_with_parts("page6", 0x01)))
+    assert out["part_names"] == ["dedup"]
+    for name in ("dedup_size", "dedup_ttl_min", "dedup_ttl_expiries", "dedup_oldest_min"):
+        assert name in out
+    for name in (
+        "bridge_nbrs",
+        "relays_tracked",
+        "copies_before_tx",
+        "copies_3s",
+        "eligible",
+        "would_cancel_2",
+        "would_cancel_3_ds",
+        "same_suppressed",
+        "taken_up",
+        "local_relays",
+        "bridge_nbrs_seen",
+        "bridge_max_permille",
+        "sector_copies_ignored",
+    ):
+        assert name not in out, name
+
+
+def test_page7_with_txq_expiry_only() -> None:
+    out = lg_stats.drop_unbuilt_parts(decode(_with_parts("page7", 0x01)))
+    assert out["part_names"] == ["txq_expiry"]
+    for name in ("cfg_txq_expiry_s", "expiry_drops", "expiry_drops_ds", "expiry_drops_far"):
+        assert name in out
+    for name in (
+        "cfg_reserve",
+        "reserve_hits",
+        "reserve_refused",
+        "evicted_for_rx",
+        "budget_bite_s",
+        "shares",
+        "shed_l1_s",
+        "shed_did_ds",
+        "occ_avg_permille",
+        "occ_max_permille",
+        "shed_thr1_permille",
+        "shed_thr2_permille",
+    ):
+        assert name not in out, name
+
+
+def test_page7_with_congestion_but_no_shedding() -> None:
+    out = lg_stats.drop_unbuilt_parts(decode(_with_parts("page7", 0x03)))
+    assert "shares" in out and "cfg_reserve" in out
+    assert "shed_would" not in out and "occ_avg_permille" not in out
+
+
+def test_page5_limiter_not_built() -> None:
+    out = lg_stats.drop_unbuilt_parts(decode(_with_parts("page5", 0x00)))
+    assert out["part_names"] == []
+    assert "flows_now" not in out and "oop_by_kind" not in out and "cfg_bucket_s" not in out
+
+
+@pytest.mark.parametrize("name", ["page0_v3", "page5", "page6", "page7", "page8_admin"])
+def test_fully_built_pages_are_left_alone(name: str) -> None:
+    assert lg_stats.drop_unbuilt_parts(decode(_raw(name))) == decode(_raw(name))

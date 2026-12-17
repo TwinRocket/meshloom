@@ -104,7 +104,16 @@ def _reply_timeout(contact: Contact) -> float:
 
 
 def _session_is_admin(public_key: str) -> bool:
-    return server_session_role(public_key) == "admin" or _admin_view.get(public_key.lower(), False)
+    """The confirmed login role when known; the last ``ADMIN_VIEW`` only otherwise.
+
+    A guest login after an admin one must not inherit the remembered admin view:
+    pages 2 and 8 would be asked and answered ``PAGE_FORBIDDEN``, which still
+    counts against the guest limit.
+    """
+    role = server_session_role(public_key)
+    if role != "unknown":
+        return role == "admin"
+    return _admin_view.get(public_key.lower(), False)
 
 
 def _known_unbuilt(public_key: str) -> set[int]:
@@ -171,11 +180,13 @@ async def _request_page(mc, contact: Contact, slot_offset: int, page: int) -> di
 
 
 def _decode(data_hex: str) -> dict[str, Any] | None:
+    """Decode a reply and drop the fields of the parts this firmware does not build."""
     try:
-        return lg_stats.decode(bytes.fromhex(data_hex), tag_included=False)
+        decoded = lg_stats.decode(bytes.fromhex(data_hex), tag_included=False)
     except (ValueError, lg_stats.DecodeError) as exc:
         logger.info("Undecodable LG_STATS reply: %s", exc)
         return None
+    return lg_stats.drop_unbuilt_parts(decoded)
 
 
 async def fetch_stats(

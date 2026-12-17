@@ -32,9 +32,17 @@ VECTORS = {
 }
 
 
-def _reply(name: str, *, guest: bool = False, version: int | None = None) -> str:
+def _reply(
+    name: str,
+    *,
+    guest: bool = False,
+    version: int | None = None,
+    parts: dict[str, int] | None = None,
+) -> str:
     """A vector as the meshcore library hands it over: hex without the 4-byte tag."""
     raw = bytearray(bytes.fromhex(VECTORS[name]["hex"]))
+    if parts and name in parts:
+        raw[lg_stats.HDR.size] = parts[name]  # the `parts` byte of pages 5 to 7
     if guest:
         flags = struct.unpack_from("<H", raw, 10)[0] & ~lg_stats.FLAG_ADMIN_VIEW
         struct.pack_into("<H", raw, 10, flags)
@@ -160,6 +168,41 @@ class TestStats:
         assert [p.status for p in out.pages] == ["ok"] * 9
         cached = await RepeaterPaneCacheRepository.get_all(KEY_R)
         assert "loomguard_stats" in cached
+
+    @pytest.mark.asyncio
+    async def test_unbuilt_parts_show_nothing_rather_than_zeros(self, test_db):
+        # The lot 6 follow-up firmware: page 6 dedup only, page 7 txq.expiry only.
+        contact = await _insert_repeater()
+        fake = FakeRepeater(ALL_PAGES, parts={"page6": 0x01, "page7": 0x01})
+        out = await _fetch(contact, fake, pages=[6, 7])
+        by_page = {p.page: p.data or {} for p in out.pages}
+        assert "dedup_ttl_expiries" in by_page[6]
+        assert "copies_before_tx" not in by_page[6]
+        assert "would_cancel_3" not in by_page[6]
+        assert "bridge_nbrs" not in by_page[6]
+        assert "expiry_drops" in by_page[7]
+        assert "shares" not in by_page[7]
+        assert "reserve_hits" not in by_page[7]
+        assert "shed_would" not in by_page[7]
+        assert "occ_avg_permille" not in by_page[7]
+
+    @pytest.mark.asyncio
+    async def test_confirmed_guest_login_wins_over_a_remembered_admin_view(self, test_db):
+        contact = await _insert_repeater()
+        await _fetch(contact, FakeRepeater(ALL_PAGES), pages=[0])  # ADMIN_VIEW remembered
+        _server_session_roles[KEY_R] = "guest"
+        fake = FakeRepeater(ALL_PAGES, guest=True)
+        out = await _fetch(contact, fake, pages=[2, 3])
+        assert [p for _, p in fake.asked] == [3]
+        assert {p.page: p.skip_reason for p in out.pages}[2] == "admin_only"
+
+    @pytest.mark.asyncio
+    async def test_remembered_admin_view_counts_without_a_known_role(self, test_db):
+        contact = await _insert_repeater()
+        await _fetch(contact, FakeRepeater(ALL_PAGES), pages=[0])
+        fake = FakeRepeater(ALL_PAGES)
+        await _fetch(contact, fake, pages=[2])
+        assert [p for _, p in fake.asked] == [2]
 
     @pytest.mark.asyncio
     async def test_guest_reads_page_0_only(self, test_db):

@@ -454,6 +454,68 @@ def decode(buf: bytes, tag_included: bool = True) -> dict[str, Any]:
     return out
 
 
+# Fields of each ``parts`` bit of pages 5, 6 and 7 (spec sections 2.6 to 2.8). A
+# field of a part whose bit is 0 is sent as 0 but means "not built", not "zero".
+# Page 6 bit 2 (lot 12) will append its own fields; none are recorded yet.
+PART_FIELDS: dict[int, dict[int, tuple[str, ...]]] = {
+    5: {0: tuple(n for n, _ in P5_FIELDS if n not in ("parts", "reserved")) + ("oop_by_kind",)},
+    6: {
+        0: (
+            "dedup_size",
+            "dedup_ttl_min",
+            "dedup_ttl_expiries",
+            "dedup_lru_evictions",
+            "dedup_oldest_min",
+        ),
+        1: ("bridge_nbrs", "relays_tracked", "copies_before_tx", "copies_3s")
+        + tuple(n for n, _ in P6_TAIL if n != "reserved" and not n.startswith("dedup_")),
+    },
+    7: {
+        0: ("cfg_txq_expiry_s", "expiry_drops", "expiry_drops_ds", "expiry_drops_far"),
+        1: (
+            "cfg_reserve",
+            "reserve_hits",
+            "reserve_refused",
+            "reserve_refused_ds",
+            "evicted_for_rx",
+            "budget_bite_s",
+            "shares",
+        ),
+        2: (
+            "shed_l1_s",
+            "shed_l2_s",
+            "shed_would",
+            "shed_would_ds",
+            "shed_did",
+            "shed_did_ds",
+            "occ_avg_permille",
+            "occ_max_permille",
+            "shed_thr1_permille",
+            "shed_thr2_permille",
+        ),
+    },
+}
+
+
+def drop_unbuilt_parts(decoded: dict[str, Any]) -> dict[str, Any]:
+    """Remove the fields of every part whose ``parts`` bit is 0 (pages 5, 6 and 7).
+
+    Not part of the reference decoder: ``decode`` keeps every field, as the golden
+    vectors do. Callers that show a page apply this step so that a part the firmware
+    does not build reads as absent rather than as zeros. Changes ``decoded`` in place
+    and returns it.
+    """
+    parts = decoded.get("parts")
+    groups = PART_FIELDS.get(decoded.get("page", -1))
+    if groups is None or not isinstance(parts, int):
+        return decoded
+    for bit, names in groups.items():
+        if not parts >> bit & 1:
+            for name in names:
+                decoded.pop(name, None)
+    return decoded
+
+
 def is_loomguard_firmware(firmware_version: str | None) -> bool:
     """A LoomGuard firmware reports a version containing ``-lg.``."""
     return bool(firmware_version) and "-lg." in str(firmware_version)
