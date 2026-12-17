@@ -818,6 +818,98 @@ class RepeaterRegionsResponse(BaseModel):
     )
 
 
+# --- LoomGuard repeaters (firmware version containing "-lg.") -------------------
+
+LoomGuardPageStatus = Literal[
+    "ok",
+    "slot_missing",
+    "forbidden",
+    "unknown",
+    "rate_limited",
+    "no_reply",
+    "decode_error",
+    "skipped",
+]
+LoomGuardSkipReason = Literal["admin_only", "flood_guest", "unbuilt", "stopped"]
+
+
+class LoomGuardStatsRequest(BaseModel):
+    """Which slot and pages of ``LG_STATS`` to read.
+
+    ``pages`` omitted: page 0 first, then every other page the session may read
+    (all of them for an admin session, none for a guest, who asks for the rest one
+    page at a time).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    slot_offset: int = Field(default=1, ge=0, le=2)
+    pages: list[Annotated[int, Field(ge=0, le=8)]] | None = Field(default=None, max_length=9)
+
+
+class LoomGuardStatsPage(BaseModel):
+    page: int
+    status: LoomGuardPageStatus
+    skip_reason: LoomGuardSkipReason | None = None
+    # The decoded page (``app/services/lg_stats.py``), with contact candidates
+    # added to page 8 talkers. Null unless a reply was decoded.
+    data: dict[str, Any] | None = None
+    fetched_at: int | None = None
+
+
+class LoomGuardStatsResponse(BaseModel):
+    outcome: Literal["ok", "partial", "no_reply", "rate_limited"]
+    slot_offset: int
+    # Slot identity from the replies: pages of another boot or slot are not merged.
+    boot_id: int | None = None
+    slot_start_uptime_s: int | None = None
+    spec_version: int | None = None
+    admin_view: bool | None = None
+    pages: list[LoomGuardStatsPage] = Field(default_factory=list)
+    # Pages this firmware does not build (PAGE_UNKNOWN, or a version 2 firmware).
+    unbuilt_pages: list[int] = Field(default_factory=list)
+    # Unix time until which the repeater's guest limit holds refreshes back.
+    rate_limited_until: int | None = None
+    fetched_at: int
+
+
+class LoomGuardSetting(BaseModel):
+    key: str
+    group: Literal["limiter", "redundancy", "congestion", "dedup", "stats", "energy"]
+    kind: Literal["enum", "int", "int0", "list", "ro"]
+    value: str
+    values: list[str] = Field(default_factory=list)
+    minimum: int | None = None
+    maximum: int | None = None
+    default: str | None = None
+    unit: str | None = None
+    operator_only_values: list[str] = Field(default_factory=list)
+    operator_only_key: bool = False
+
+
+class LoomGuardSettingsResponse(BaseModel):
+    source: Literal["lg_list", "get"]
+    settings: list[LoomGuardSetting] = Field(default_factory=list)
+    # Keys that did not answer at all: neither shown nor known to be absent.
+    unanswered: list[str] = Field(default_factory=list)
+
+
+class LoomGuardSettingUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(min_length=1, max_length=40)
+    value: str = Field(max_length=80)
+
+
+class LoomGuardSettingUpdateResponse(BaseModel):
+    key: str
+    outcome: Literal["ok", "error", "absent", "unavailable", "no_reply"]
+    # The firmware's note (`OK - <note>`) or error text, as sent.
+    message: str | None = None
+    # Values read back after the change (the key, and gps.sched after powersaving).
+    settings: list[LoomGuardSetting] = Field(default_factory=list)
+
+
 class LppSensor(BaseModel):
     """A single CayenneLPP sensor reading from req_telemetry_sync."""
 

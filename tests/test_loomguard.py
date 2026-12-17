@@ -1,0 +1,511 @@
+"""LoomGuard block of the repeater dashboard: stats fetching rules, settings, routes."""
+
+from __future__ import annotations
+
+import json
+import struct
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from fastapi import HTTPException
+from meshcore import EventType
+
+from app.models import LoomGuardSettingUpdate, LoomGuardStatsRequest
+from app.radio import radio_manager
+from app.repository import ChannelRepository, ContactRepository, RepeaterPaneCacheRepository
+from app.routers import repeater_loomguard as routes
+from app.routers.server_control import (
+    _server_session_roles,
+    reset_server_session_roles_for_tests,
+)
+from app.services import lg_stats, loomguard
+from app.services import loomguard_settings as lgs
+
+KEY_R = "ab" * 32
+VECTORS = {
+    v["name"]: v
+    for v in json.loads(
+        (Path(__file__).parent / "fixtures" / "lg_stats_v3_vectors.json").read_text("utf-8")
+    )["vectors"]
+}
+
+
+def _reply(name: str, *, guest: bool = False, version: int | None = None) -> str:
+    """A vector as the meshcore library hands it over: hex without the 4-byte tag."""
+    raw = bytearray(bytes.fromhex(VECTORS[name]["hex"]))
+    if guest:
+        flags = struct.unpack_from("<H", raw, 10)[0] & ~lg_stats.FLAG_ADMIN_VIEW
+        struct.pack_into("<H", raw, 10, flags)
+    if version is not None:
+        raw[6] = version
+    return bytes(raw[4:]).hex()
+
+
+def _page_of(vector: str) -> int:
+    return VECTORS[vector]["decoded"]["page"]
+
+
+def _result(event_type=EventType.OK, payload=None):
+    result = MagicMock()
+    result.type = event_type
+    result.payload = payload or {}
+    return result
+
+
+def _mock_mc():
+    mc = MagicMock()
+    mc.commands = MagicMock()
+    mc.commands.add_contact = AsyncMock(return_value=_result(EventType.OK))
+    mc.commands.send_binary_req = AsyncMock(
+        return_value=_result(EventType.MSG_SENT, {"expected_ack": b"\x01\x02\x03\x04"})
+    )
+    mc.wait_for_event = AsyncMock(return_value=None)
+    mc.stop_auto_message_fetching = AsyncMock()
+    mc.start_auto_message_fetching = AsyncMock()
+    return mc
+
+
+async def _insert_repeater(public_key: str = KEY_R, direct: bool = True, name: str = "LG"):
+    await ContactRepository.upsert(
+        {
+            "public_key": public_key,
+            "name": name,
+            "type": 2,
+            "flags": 0,
+            "direct_path": "" if direct else None,
+            "direct_path_len": 0 if direct else -1,
+            "direct_path_hash_mode": 0 if direct else -1,
+            "last_advert": None,
+            "lat": None,
+            "lon": None,
+            "last_seen": None,
+            "on_radio": False,
+            "last_contacted": None,
+            "first_seen": None,
+        }
+    )
+    contact = await ContactRepository.get_by_key(public_key)
+    assert contact is not None
+    return contact
+
+
+@pytest.fixture(autouse=True)
+def _reset():
+    prev = radio_manager._meshcore
+    loomguard.reset_loomguard_state_for_tests()
+    reset_server_session_roles_for_tests()
+    yield
+    radio_manager._meshcore = prev
+    loomguard.reset_loomguard_state_for_tests()
+    reset_server_session_roles_for_tests()
+
+
+class FakeRepeater:
+    """Answers ``_request_page`` from a table page -> vector name (None = silence)."""
+
+    def __init__(self, answers: dict[int, str | None], **reply_kwargs: Any) -> None:
+        self.answers = answers
+        self.reply_kwargs = reply_kwargs
+        self.asked: list[tuple[int, int]] = []
+
+    async def __call__(self, mc, contact, slot_offset: int, page: int):
+        self.asked.append((slot_offset, page))
+        name = self.answers.get(page)
+        if name is None:
+            return None
+        return {"data": _reply(name, **self.reply_kwargs)}
+
+
+def _run(fake: FakeRepeater):
+    mc = _mock_mc()
+    return (
+        patch.object(radio_manager, "_meshcore", mc),
+        patch("app.services.loomguard._request_page", new=fake),
+        patch("app.services.loomguard.asyncio.sleep", new_callable=AsyncMock),
+    )
+
+
+ALL_PAGES = {
+    0: "page0_v3",
+    1: "page1",
+    2: "page2_admin",
+    3: "page3",
+    4: "page4",
+    5: "page5",
+    6: "page6",
+    7: "page7",
+    8: "page8_admin",
+}
+
+
+async def _fetch(contact, fake, slot=1, pages=None):
+    a, b, c = _run(fake)
+    with a, b, c:
+        return await loomguard.fetch_stats(contact, slot, pages)
+
+
+class TestStats:
+    @pytest.mark.asyncio
+    async def test_admin_reads_every_page_after_page_0(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater(ALL_PAGES)
+        out = await _fetch(contact, fake)
+        assert [p for _, p in fake.asked] == list(range(9))
+        assert out.outcome == "ok"
+        assert out.admin_view is True
+        assert out.boot_id == 305441741
+        assert out.slot_start_uptime_s == 7200
+        assert [p.status for p in out.pages] == ["ok"] * 9
+        cached = await RepeaterPaneCacheRepository.get_all(KEY_R)
+        assert "loomguard_stats" in cached
+
+    @pytest.mark.asyncio
+    async def test_guest_reads_page_0_only(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater(ALL_PAGES, guest=True)
+        out = await _fetch(contact, fake)
+        assert fake.asked == [(1, 0)]
+        assert out.admin_view is False
+        assert [p.page for p in out.pages] == [0]
+
+    @pytest.mark.asyncio
+    async def test_guest_never_asks_admin_pages(self, test_db):
+        contact = await _insert_repeater()
+        _server_session_roles[KEY_R] = "guest"
+        fake = FakeRepeater(ALL_PAGES, guest=True)
+        out = await _fetch(contact, fake, pages=[2, 3, 8])
+        assert [p for _, p in fake.asked] == [3]
+        by_page = {p.page: p for p in out.pages}
+        assert by_page[2].skip_reason == "admin_only"
+        assert by_page[8].skip_reason == "admin_only"
+        assert by_page[3].status == "ok"
+
+    @pytest.mark.asyncio
+    async def test_guest_by_flood_gets_page_0_only(self, test_db):
+        contact = await _insert_repeater(direct=False)
+        _server_session_roles[KEY_R] = "guest"
+        fake = FakeRepeater(ALL_PAGES, guest=True)
+        out = await _fetch(contact, fake, pages=[0, 1])
+        assert [p for _, p in fake.asked] == [0]
+        assert {p.page: p.skip_reason for p in out.pages}[1] == "flood_guest"
+
+    @pytest.mark.asyncio
+    async def test_guest_pages_merge_into_the_same_slot(self, test_db):
+        contact = await _insert_repeater()
+        _server_session_roles[KEY_R] = "guest"
+        fake = FakeRepeater(ALL_PAGES, guest=True)
+        await _fetch(contact, fake, pages=[0])
+        out = await _fetch(contact, fake, pages=[1])
+        assert [p.page for p in out.pages if p.status == "ok"] == [0, 1]
+
+    @pytest.mark.asyncio
+    async def test_rate_limited_holds_for_ten_minutes(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater({0: "rate_limited"})
+        out = await _fetch(contact, fake, slot=0)
+        assert out.outcome == "rate_limited"
+        assert out.rate_limited_until is not None
+        held = loomguard.rate_limited_until(KEY_R)
+        assert held == out.rate_limited_until
+
+        again = FakeRepeater(ALL_PAGES)
+        out2 = await _fetch(contact, again)
+        assert again.asked == []
+        assert out2.outcome == "rate_limited"
+        assert out2.rate_limited_until == held
+
+        assert loomguard.rate_limited_until(KEY_R, now=held + 1) is None
+
+    @pytest.mark.asyncio
+    async def test_rate_limited_stops_the_sweep(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater({0: "page0_v3", 1: "rate_limited"})
+        out = await _fetch(contact, fake)
+        assert [p for _, p in fake.asked] == [0, 1]
+        assert {p.page: p.skip_reason for p in out.pages}[2] == "stopped"
+
+    @pytest.mark.asyncio
+    async def test_page_unknown_is_not_asked_again_in_the_same_boot(self, test_db):
+        contact = await _insert_repeater()
+        answers = {**ALL_PAGES, 5: "page_unknown"}
+        fake = FakeRepeater(answers)
+        out = await _fetch(contact, fake)
+        assert 5 in out.unbuilt_pages
+        fake.asked.clear()
+        out2 = await _fetch(contact, fake)
+        assert 5 not in [p for _, p in fake.asked]
+        assert {p.page: p.skip_reason for p in out2.pages}[5] == "unbuilt"
+
+    @pytest.mark.asyncio
+    async def test_v2_firmware_skips_pages_5_to_8(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater(
+            {0: "page0_v2_same_slot", 1: "page1", 2: "page2_admin", 3: "page3", 4: "page4"}
+        )
+        out = await _fetch(contact, fake)
+        assert [p for _, p in fake.asked] == [0, 1, 2, 3, 4]
+        assert out.spec_version == 2
+        assert set(out.unbuilt_pages) >= {5, 6, 7, 8}
+
+    @pytest.mark.asyncio
+    async def test_unknown_version_is_header_only(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater({0: "page0_v3"}, version=9)
+        out = await _fetch(contact, fake, pages=[0])
+        assert out.pages[0].status == "decode_error"
+        assert out.pages[0].data is not None and out.pages[0].data["version"] == 9
+
+    @pytest.mark.asyncio
+    async def test_silence(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater({})
+        out = await _fetch(contact, fake)
+        assert out.outcome == "no_reply"
+        assert fake.asked == [(1, 0)]
+
+    @pytest.mark.asyncio
+    async def test_two_silences_end_the_sweep(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater({0: "page0_v3"})
+        out = await _fetch(contact, fake)
+        assert [p for _, p in fake.asked] == [0, 1, 2]
+        assert out.outcome == "partial"
+
+    @pytest.mark.asyncio
+    async def test_request_bytes_and_type(self, test_db):
+        contact = await _insert_repeater()
+        mc = _mock_mc()
+        mc.wait_for_event = AsyncMock(
+            return_value=_result(
+                EventType.BINARY_RESPONSE, {"tag": "01020304", "data": _reply("page0_v3")}
+            )
+        )
+        with (
+            patch.object(radio_manager, "_meshcore", mc),
+            patch("app.services.loomguard.asyncio.sleep", new_callable=AsyncMock),
+        ):
+            out = await loomguard.fetch_stats(contact, 2, [0])
+        assert out.pages[0].status == "ok"
+        call = mc.commands.send_binary_req.await_args
+        assert call.args[1].value == 0xA0
+        data = call.kwargs["data"]
+        assert len(data) == 7 and data[:5] == b"LG\x03\x02\x00"
+        assert mc.wait_for_event.await_args.kwargs["attribute_filters"] == {"tag": "01020304"}
+
+
+class TestTalkers:
+    @pytest.mark.asyncio
+    async def test_candidates(self, test_db):
+        await _insert_repeater("55" + "00" * 31, name="Dest")
+        await _insert_repeater("66" + "11" * 31, name="Src")
+        await _insert_repeater("c1c2" + "22" * 30, name="FirstHop")
+        page8 = lg_stats.decode(bytes.fromhex(VECTORS["page8_admin"]["hex"]))
+        with patch.object(ChannelRepository, "get_all", AsyncMock(return_value=[])):
+            await loomguard.annotate_talkers(page8)
+        txt = page8["talkers"][0]
+        assert [c["name"] for c in txt["candidates"]["destination"]] == ["Dest"]
+        assert [c["name"] for c in txt["candidates"]["source"]] == ["Src"]
+        grp = page8["talkers"][2]
+        assert [c["name"] for c in grp["candidates"]["first_repeater"]] == ["FirstHop"]
+
+
+class TestSettingsCatalogue:
+    @pytest.mark.parametrize(
+        ("key", "value", "expected"),
+        [
+            ("flood.limit", "SOFT", "soft"),
+            ("flood.limit.bucket", "15", "15"),
+            ("txq.expiry", "0", "0"),
+            ("txq.expiry", "30", "30"),
+            ("gps.minbatt", "0", "0"),
+            ("flood.colocated", "a1,B2C3,a1", "a1,b2c3"),
+            ("flood.colocated", "none", "none"),
+            ("powersaving", "on", "on"),
+        ],
+    )
+    def test_valid(self, key, value, expected):
+        assert lgs.validate_value(key, value) == expected
+
+    @pytest.mark.parametrize(
+        ("key", "value", "code"),
+        [
+            ("flood.limit", "hard", "loomguard_setting_invalid"),
+            ("flood.limit.bucket", "4", "loomguard_setting_invalid"),
+            ("flood.limit.bucket", "15 x", "loomguard_setting_invalid"),
+            ("txq.expiry", "10", "loomguard_setting_invalid"),
+            ("flood.colocated", "abc", "loomguard_setting_invalid"),
+            ("flood.colocated", "a1,a2,a3,a4,a5,a6,a7", "loomguard_setting_invalid"),
+            ("flood.dedup", "1", "loomguard_setting_read_only"),
+            ("flood.unknown", "1", "loomguard_setting_unknown"),
+            ("flood.limit", "soft\nreboot", "loomguard_setting_invalid"),
+        ],
+    )
+    def test_invalid(self, key, value, code):
+        with pytest.raises(lgs.SettingValueError) as exc:
+            lgs.validate_value(key, value)
+        assert exc.value.code == code
+
+    def test_commands(self):
+        assert lgs.set_command("flood.limit", "soft") == "set flood.limit soft"
+        assert lgs.set_command("powersaving", "on") == "powersaving on"
+        assert lgs.read_command("powersaving") == "powersaving"
+
+    @pytest.mark.parametrize(
+        ("key", "reply", "expected"),
+        [
+            ("flood.limit", "> soft", ("value", "soft")),
+            ("gps.sched", "auto (on)", ("value", "auto (on)")),
+            ("flood.limit", "??: flood.limit", ("absent", None)),
+            (
+                "flood.shed",
+                "Error, flood.shed not available on this firmware",
+                ("unavailable", None),
+            ),
+            ("powersaving", "on", ("value", "on")),
+            ("powersaving", "Unknown command", ("absent", None)),
+            ("flood.limit", None, ("no_reply", None)),
+        ],
+    )
+    def test_classify_read(self, key, reply, expected):
+        assert lgs.classify_read(key, reply) == expected
+
+    @pytest.mark.parametrize(
+        ("reply", "expected"),
+        [
+            ("OK", ("ok", None)),
+            ("OK - takes effect after reboot", ("ok", "takes effect after reboot")),
+            ("Error, out of range", ("error", "Error, out of range")),
+            ("unknown config: flood.shed", ("absent", "unknown config: flood.shed")),
+            ("on - Immediate effect", ("ok", "Immediate effect")),
+            ("off", ("ok", None)),
+            ("(no response - command may have been processed)", ("no_reply", None)),
+        ],
+    )
+    def test_classify_set(self, reply, expected):
+        assert lgs.classify_set(reply) == expected
+
+    def test_lg_list(self):
+        page = lgs.parse_lg_list("12 vars\nflood.limit=soft\nflood.limit.bucket=15\n... next:2")
+        assert page is not None
+        assert page.total == 12
+        assert page.values == {"flood.limit": "soft", "flood.limit.bucket": "15"}
+        assert page.next_index == 2
+        assert lgs.parse_lg_list("no vars") == lgs.LgListPage(0, {}, None)
+        assert lgs.parse_lg_list("Unknown command") is None
+
+    def test_form_value(self):
+        assert lgs.form_value("gps.sched", "auto (on)") == "auto"
+
+
+def _cli(replies: dict[str, str | None]):
+    async def fake(contact, operation_name, commands):
+        return {field: replies.get(cmd) for cmd, field in commands}
+
+    return fake
+
+
+class TestSettingsService:
+    @pytest.mark.asyncio
+    async def test_lg_list_hides_unknown_keys(self, test_db):
+        contact = await _insert_repeater()
+        replies = {
+            "lg list": "3 vars\nflood.limit=soft\nflood.limit.bucket=15\n... next:2",
+            "lg list 2": "3 vars\nflood.dedup.ttl=30",
+            "powersaving": "off",
+        }
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)):
+            out = await loomguard.read_settings(contact)
+        assert out.source == "lg_list"
+        keys = [s.key for s in out.settings]
+        assert keys == ["flood.limit", "flood.limit.bucket", "flood.dedup.ttl", "powersaving"]
+        assert "flood.shed" not in keys
+
+    @pytest.mark.asyncio
+    async def test_get_fallback(self, test_db):
+        contact = await _insert_repeater()
+        replies: dict[str, str | None] = {"lg list": "Unknown command"}
+        for spec in lgs.CATALOGUE:
+            replies[lgs.read_command(spec.key)] = f"??: {spec.key}"
+        replies["get flood.limit"] = "> strict"
+        replies["get flood.shed"] = "Error, flood.shed not available on this firmware"
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)):
+            out = await loomguard.read_settings(contact)
+        assert out.source == "get"
+        assert [(s.key, s.value) for s in out.settings] == [("flood.limit", "strict")]
+        assert out.settings[0].operator_only_values == ["strict"]
+
+    @pytest.mark.asyncio
+    async def test_non_admin_is_refused(self, test_db):
+        contact = await _insert_repeater()
+        _server_session_roles[KEY_R] = "guest"
+        with pytest.raises(HTTPException) as exc:
+            await loomguard.read_settings(contact)
+        assert exc.value.status_code == 403
+        with pytest.raises(HTTPException):
+            await loomguard.write_setting(contact, "flood.limit", "soft")
+
+    @pytest.mark.asyncio
+    async def test_write_validates_before_the_radio(self, test_db):
+        contact = await _insert_repeater()
+        send = AsyncMock()
+        with patch("app.services.loomguard.send_contact_cli_command", send):
+            with pytest.raises(HTTPException) as exc:
+                await loomguard.write_setting(contact, "flood.limit.bucket", "1000")
+        assert exc.value.status_code == 400
+        send.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_write_powersaving_rereads_gps_sched(self, test_db):
+        contact = await _insert_repeater()
+        send = AsyncMock(return_value=MagicMock(response="on - Immediate effect"))
+        replies = {"powersaving": "on", "get gps.sched": "> auto (on)"}
+        with (
+            patch("app.services.loomguard.send_contact_cli_command", send),
+            patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)),
+            patch("app.services.loomguard.asyncio.sleep", new_callable=AsyncMock),
+        ):
+            out = await loomguard.write_setting(contact, "powersaving", "on")
+        assert send.await_args.args[1] == "powersaving on"
+        assert out.outcome == "ok"
+        assert out.message == "Immediate effect"
+        assert [(s.key, s.value) for s in out.settings] == [
+            ("powersaving", "on"),
+            ("gps.sched", "auto (on)"),
+        ]
+
+
+class TestRoutes:
+    @pytest.mark.asyncio
+    async def test_not_a_repeater(self, test_db):
+        await ContactRepository.upsert({"public_key": "cd" * 32, "name": "x", "type": 1})
+        with (
+            patch("app.routers.repeater_loomguard.radio_manager.require_connected"),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await routes.repeater_loomguard_stats("cd" * 32, LoomGuardStatsRequest())
+        assert exc.value.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_held_refresh_needs_no_radio(self, test_db):
+        await _insert_repeater()
+        loomguard._rate_limited_until[KEY_R] = 2**31
+        connected = MagicMock(side_effect=AssertionError("radio touched"))
+        with patch("app.routers.repeater_loomguard.radio_manager.require_connected", connected):
+            out = await routes.repeater_loomguard_stats(KEY_R, None)
+        assert out.outcome == "rate_limited"
+
+    def test_request_model_bounds(self):
+        with pytest.raises(ValueError):
+            LoomGuardStatsRequest(slot_offset=3)
+        with pytest.raises(ValueError):
+            LoomGuardStatsRequest(pages=[9])
+        with pytest.raises(ValueError):
+            LoomGuardSettingUpdate(key="flood.limit", value="x" * 81)
+
+    def test_routes(self):
+        """Their permission is checked for every route by test_auth_route_coverage."""
+        paths = {getattr(r, "path", "") for r in routes.router.routes}
+        for suffix in ("loomguard-stats", "loomguard-settings", "loomguard-settings/set"):
+            assert f"/contacts/{{public_key}}/repeater/{suffix}" in paths

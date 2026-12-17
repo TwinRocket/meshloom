@@ -19,6 +19,8 @@ CACHEABLE_PANES = frozenset(
         "owner_info",
         "lpp_telemetry",
         "regions",
+        "loomguard_stats",
+        "loomguard_settings",
     }
 )
 

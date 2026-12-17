@@ -101,6 +101,7 @@ from app.routers import (
     radio_wifi,
     read_state,
     remote,
+    repeater_loomguard,
     repeaters,
     rooms,
     settings,
@@ -693,6 +694,7 @@ app.include_router(contact_groups.router, prefix="/api")
 app.include_router(directory.router, prefix="/api")
 app.include_router(locate.router, prefix="/api")
 app.include_router(repeaters.router, prefix="/api")
+app.include_router(repeater_loomguard.router, prefix="/api")
 app.include_router(rooms.router, prefix="/api")
 app.include_router(channels.router, prefix="/api")
 app.include_router(messages.router, prefix="/api")
