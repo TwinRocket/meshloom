@@ -151,6 +151,8 @@ La palette de recherche (Ctrl/Cmd+K) propose, pour chaque répéteur, une action
 
 **Mémoriser le mot de passe** l’enregistre en clair dans le stockage de ce navigateur. Préférez une entrée ACL une fois la première connexion réussie.
 
+Un répéteur sous firmware LoomGuard (version contenant `-lg.`) affiche un bloc **LoomGuard** au-dessus de la console, avec ses statistiques horaires et, pour un administrateur, ses réglages : voir [Répéteurs LoomGuard](/docs/deep/loomguard/).
+
 ## Wi-Fi
 
 Les radios dotées du firmware compagnon 1.18 ou plus récent, compilé avec le Wi-Fi, ont une interface Wi-Fi que Meshloom lit et règle par la ligne de commande compagnon de la radio. Cela couvre les versions officielles Bluetooth + Wi-Fi et les versions Wi-Fi produites par le flasheur Meshloom. **Réglages → Radio → Connexion** montre alors un groupe **Wi-Fi** : le nom du réseau (SSID), si le Wi-Fi est activé, si la radio est connectée et son adresse, et **Identifiants enregistrés dans la radio** (oui ou non). Le nom affiché est celui enregistré, ou celui intégré au firmware quand rien n’est enregistré : la radio ne sait pas dire lequel. Le groupe est masqué quand le firmware n’a pas de ligne de commande (antérieur à 1.18, ou radio jointe par le proxy radio d’un autre Meshloom) ou pas de Wi-Fi.

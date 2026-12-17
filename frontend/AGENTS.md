@@ -1156,6 +1156,15 @@ key}`); they are not `Message.conversation_key`.
   same for its ACL and console. The command palette's repeater action logs in
   with the remembered password when there is one (`hasRememberedServerPassword`),
   else as guest / ACL, and its label says which.
+- **LoomGuard block** (`components/repeater/RepeaterLoomGuardPane.tsx`): above the
+  console, only when owner info or radio settings report a `-lg.` firmware
+  (`utils/loomguard.ts`). Panes `loomguardStats` (guest rules: page 0, then one page
+  at a time, one request without retry on any path, **Load All** included:
+  `SINGLE_ATTEMPT_PANES`; refreshes off while the repeater's guest limit holds; a
+  confirmed login role decides admin pages, the last `admin_view` only without one)
+  and `loomguardSettings` (in `ADMIN_ONLY_PANES`); **Load All** appends them once the
+  version says LoomGuard. Slice `loomguard`. Details:
+  `docs/dev/loomguard.md`.
 
 ### Updates UI
 

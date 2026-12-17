@@ -21,6 +21,10 @@ import type {
   RepeaterOwnerInfoResponse,
   RepeaterLppTelemetryResponse,
   RepeaterRegionsResponse,
+  LoomGuardStatsRequest,
+  LoomGuardStatsResponse,
+  LoomGuardSettingsResponse,
+  LoomGuardSettingUpdateResponse,
   CommandResponse,
   ServerLoginRole,
 } from '../types';
@@ -31,8 +35,12 @@ import {
   sessionRoleFromResponse,
   type ServerLoginAttemptState,
 } from '../utils/serverLoginState';
+import { detectedFirmwareVersion, isLoomGuardFirmware } from '../utils/loomguard';
 
 const MAX_RETRIES = 3;
+// Panes sent once, never retried. Each LoomGuard stats request spends the
+// repeater's guest budget (6 replies per 10 minutes, shared by every guest).
+const SINGLE_ATTEMPT_PANES: ReadonlySet<PaneName> = new Set<PaneName>(['loomguardStats']);
 const RETRY_DELAY_MS = 2000;
 const MAX_CACHED_REPEATERS = 20;
 
@@ -47,6 +55,8 @@ const API_PANE_TO_STATE: Record<string, PaneName | undefined> = {
   owner_info: 'ownerInfo',
   lpp_telemetry: 'lppTelemetry',
   regions: 'regions',
+  loomguard_stats: 'loomguardStats',
+  loomguard_settings: 'loomguardSettings',
 };
 const MAX_STORED_CONSOLE_ENTRIES = 100;
 
@@ -56,13 +66,29 @@ const MAX_STORED_CONSOLE_ENTRIES = 100;
  * reply, so each used to wait out its timeouts. With a known non-admin role they
  * fail at once with a hint instead of reaching the radio. Owner info and regions
  * stay: their main request works for guests, and the backend skips their CLI part.
+ * LoomGuard settings are CLI keys too; LoomGuard stats follow the guest rules.
  */
 export const ADMIN_ONLY_PANES: ReadonlySet<PaneName> = new Set<PaneName>([
   'nodeInfo',
   'radioSettings',
   'advertIntervals',
   'acl',
+  'loomguardSettings',
 ]);
+
+const PANE_NAMES: readonly PaneName[] = [
+  'status',
+  'nodeInfo',
+  'neighbors',
+  'acl',
+  'radioSettings',
+  'advertIntervals',
+  'ownerInfo',
+  'lppTelemetry',
+  'regions',
+  'loomguardStats',
+  'loomguardSettings',
+];
 
 export const REPEATER_CONSOLE_HISTORY_KEY_PREFIX = 'meshloom-repeater-console-history';
 
@@ -121,6 +147,8 @@ interface PaneData {
   ownerInfo: RepeaterOwnerInfoResponse | null;
   lppTelemetry: RepeaterLppTelemetryResponse | null;
   regions: RepeaterRegionsResponse | null;
+  loomguardStats: LoomGuardStatsResponse | null;
+  loomguardSettings: LoomGuardSettingsResponse | null;
 }
 
 interface RepeaterDashboardCacheEntry {
@@ -136,17 +164,10 @@ interface RepeaterDashboardCacheEntry {
 const INITIAL_PANE_STATE: PaneState = { loading: false, attempt: 0, error: null, fetched_at: null };
 
 function createInitialPaneStates(): Record<PaneName, PaneState> {
-  return {
-    status: { ...INITIAL_PANE_STATE },
-    nodeInfo: { ...INITIAL_PANE_STATE },
-    neighbors: { ...INITIAL_PANE_STATE },
-    acl: { ...INITIAL_PANE_STATE },
-    radioSettings: { ...INITIAL_PANE_STATE },
-    advertIntervals: { ...INITIAL_PANE_STATE },
-    ownerInfo: { ...INITIAL_PANE_STATE },
-    lppTelemetry: { ...INITIAL_PANE_STATE },
-    regions: { ...INITIAL_PANE_STATE },
-  };
+  return Object.fromEntries(PANE_NAMES.map((pane) => [pane, { ...INITIAL_PANE_STATE }])) as Record<
+    PaneName,
+    PaneState
+  >;
 }
 
 function createInitialPaneData(): PaneData {
@@ -160,6 +181,8 @@ function createInitialPaneData(): PaneData {
     ownerInfo: null,
     lppTelemetry: null,
     regions: null,
+    loomguardStats: null,
+    loomguardSettings: null,
   };
 }
 
@@ -186,24 +209,21 @@ const PANE_LABEL_KEYS: Record<PaneName, string> = {
   ownerInfo: 'repeater.ownerInfo',
   lppTelemetry: 'repeater.lppSensors',
   regions: 'repeater.regions',
+  loomguardStats: 'loomguard.title',
+  loomguardSettings: 'loomguard.settings.title',
 };
 
-function clonePaneData(data: PaneData): PaneData {
-  return { ...data };
+// A dashboard persisted by an older version lacks the panes added since: fill them in.
+function clonePaneData(data: Partial<PaneData>): PaneData {
+  return { ...createInitialPaneData(), ...data };
 }
 
-function normalizePaneStates(paneStates: Record<PaneName, PaneState>): Record<PaneName, PaneState> {
-  return {
-    status: { ...paneStates.status, loading: false },
-    nodeInfo: { ...paneStates.nodeInfo, loading: false },
-    neighbors: { ...paneStates.neighbors, loading: false },
-    acl: { ...paneStates.acl, loading: false },
-    radioSettings: { ...paneStates.radioSettings, loading: false },
-    advertIntervals: { ...paneStates.advertIntervals, loading: false },
-    ownerInfo: { ...paneStates.ownerInfo, loading: false },
-    lppTelemetry: { ...paneStates.lppTelemetry, loading: false },
-    regions: { ...paneStates.regions, loading: false },
-  };
+function normalizePaneStates(
+  paneStates: Partial<Record<PaneName, PaneState>>
+): Record<PaneName, PaneState> {
+  return Object.fromEntries(
+    PANE_NAMES.map((pane) => [pane, { ...INITIAL_PANE_STATE, ...paneStates[pane], loading: false }])
+  ) as Record<PaneName, PaneState>;
 }
 
 function cloneConsoleHistory(consoleHistory: ConsoleEntry[]): ConsoleEntry[] {
@@ -279,7 +299,7 @@ export function resetRepeaterDashboardCacheForTests() {
 }
 
 // Maps pane name to the API call
-function fetchPaneData(publicKey: string, pane: PaneName) {
+function fetchPaneData(publicKey: string, pane: PaneName, current: PaneData) {
   switch (pane) {
     case 'status':
       return api.repeaterStatus(publicKey);
@@ -299,6 +319,13 @@ function fetchPaneData(publicKey: string, pane: PaneName) {
       return api.repeaterLppTelemetry(publicKey);
     case 'regions':
       return api.repeaterRegions(publicKey);
+    case 'loomguardStats':
+      // A refresh keeps the hour the block shows.
+      return api.repeaterLoomGuardStats(publicKey, {
+        slot_offset: current.loomguardStats?.slot_offset ?? 1,
+      });
+    case 'loomguardSettings':
+      return api.repeaterLoomGuardSettings(publicKey);
   }
 }
 
@@ -326,6 +353,9 @@ export interface UseRepeaterDashboardResult {
   sendFloodAdvert: () => Promise<void>;
   rebootRepeater: () => Promise<void>;
   syncClock: () => Promise<void>;
+  /** LG_STATS pages of one hour; pages omitted reads page 0, then all for an admin. */
+  loadLoomGuardStats: (request: LoomGuardStatsRequest) => Promise<void>;
+  setLoomGuardSetting: (key: string, value: string) => Promise<LoomGuardSettingUpdateResponse>;
 }
 
 interface UseRepeaterDashboardOptions {
@@ -554,7 +584,8 @@ export function useRepeaterDashboard(
           setPaneStates((prev) => ({ ...prev, [pane]: refusedState }));
           return;
         }
-        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const maxAttempts = SINGLE_ATTEMPT_PANES.has(pane) ? 1 : MAX_RETRIES;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
           if (!mountedRef.current || activeIdRef.current !== conversationId) return;
 
           const loadingState = {
@@ -573,7 +604,7 @@ export function useRepeaterDashboard(
           }));
 
           try {
-            const data = await fetchPaneData(publicKey, pane);
+            const data = await fetchPaneData(publicKey, pane, paneDataRef.current);
             if (!mountedRef.current || activeIdRef.current !== conversationId) return;
 
             paneDataRef.current = {
@@ -605,7 +636,7 @@ export function useRepeaterDashboard(
             // just floods the mesh with duplicate requests.
             const retryable = !(err instanceof ApiError && err.status >= 400 && err.status < 500);
 
-            if (attempt === MAX_RETRIES || !retryable) {
+            if (attempt === maxAttempts || !retryable) {
               const errorState = {
                 loading: false,
                 attempt,
@@ -669,7 +700,7 @@ export function useRepeaterDashboard(
   }, []);
 
   const loadAll = useCallback(async () => {
-    const panes: PaneName[] = [
+    const basePanes: PaneName[] = [
       'status',
       'nodeInfo',
       'neighbors',
@@ -680,6 +711,15 @@ export function useRepeaterDashboard(
       'lppTelemetry',
       'regions',
     ];
+    // The LoomGuard panes join once owner info or radio settings named a LoomGuard
+    // firmware: known before the run, or learnt by the panes just read.
+    const loomGuardPanes = (): PaneName[] => {
+      if (!isLoomGuardFirmware(detectedFirmwareVersion(paneDataRef.current))) return [];
+      return isKnownNonAdminRole(sessionRoleRef.current)
+        ? ['loomguardStats']
+        : ['loomguardStats', 'loomguardSettings'];
+    };
+    const panes: PaneName[] = [...basePanes, ...loomGuardPanes()];
     const markQueued = (pending: PaneName[]) => {
       const pendingSet = new Set(pending);
       const next = { ...paneStatesRef.current };
@@ -702,6 +742,9 @@ export function useRepeaterDashboard(
         setQueuedPanes(pending);
         markQueued(pending);
         await refreshPane(panes[i]);
+        if (i === basePanes.length - 1 && panes.length === basePanes.length) {
+          panes.push(...loomGuardPanes());
+        }
         setLoadAllProgress({ done: i + 1, total: panes.length });
       }
     } finally {
@@ -776,6 +819,61 @@ export function useRepeaterDashboard(
     [getPublicKey]
   );
 
+  const loadLoomGuardStats = useCallback(
+    async (request: LoomGuardStatsRequest) => {
+      const publicKey = getPublicKey();
+      if (!publicKey) return;
+      const conversationId = publicKey;
+      const setState = (state: PaneState) => {
+        paneStatesRef.current = { ...paneStatesRef.current, loomguardStats: state };
+        setPaneStates((prev) => ({ ...prev, loomguardStats: state }));
+      };
+      const previousFetchedAt = paneStatesRef.current.loomguardStats.fetched_at ?? null;
+      setState({ loading: true, attempt: 1, error: null, fetched_at: previousFetchedAt });
+      try {
+        // One attempt: every LG_STATS request spends the repeater's guest budget.
+        const data = await api.repeaterLoomGuardStats(publicKey, request);
+        if (!mountedRef.current || activeIdRef.current !== conversationId) return;
+        paneDataRef.current = { ...paneDataRef.current, loomguardStats: data };
+        setPaneData((prev) => ({ ...prev, loomguardStats: data }));
+        setState({ loading: false, attempt: 1, error: null, fetched_at: Date.now() });
+      } catch (err) {
+        if (!mountedRef.current || activeIdRef.current !== conversationId) return;
+        const msg = err instanceof Error ? err.message : i18n.t('toast.requestFailed');
+        setState({ loading: false, attempt: 1, error: msg, fetched_at: previousFetchedAt });
+        toast.error(i18n.t('toast.fetchPaneFailed', { pane: i18n.t('loomguard.title') }), {
+          description: formatApiError(err, i18n.t) || msg,
+        });
+      }
+    },
+    [getPublicKey]
+  );
+
+  const setLoomGuardSetting = useCallback(
+    async (key: string, value: string): Promise<LoomGuardSettingUpdateResponse> => {
+      const publicKey = getPublicKey();
+      if (!publicKey) throw new Error(i18n.t('toast.requestFailed'));
+      const result = await api.repeaterLoomGuardSetSetting(publicKey, key, value);
+      if (activeIdRef.current !== publicKey) return result;
+      const current = paneDataRef.current.loomguardSettings;
+      // A key this build turns out not to know (or cannot run) leaves the form.
+      const gone = result.outcome === 'absent' || result.outcome === 'unavailable';
+      if (current && (gone || result.settings.length > 0)) {
+        const updated = new Map(result.settings.map((setting) => [setting.key, setting]));
+        const next: LoomGuardSettingsResponse = {
+          ...current,
+          settings: current.settings
+            .filter((setting) => !(gone && setting.key === key))
+            .map((setting) => updated.get(setting.key) ?? setting),
+        };
+        paneDataRef.current = { ...paneDataRef.current, loomguardSettings: next };
+        setPaneData((prev) => ({ ...prev, loomguardSettings: next }));
+      }
+      return result;
+    },
+    [getPublicKey]
+  );
+
   const sendZeroHopAdvert = useCallback(async () => {
     await sendConsoleCommand('advert.zerohop');
   }, [sendConsoleCommand]);
@@ -816,5 +914,7 @@ export function useRepeaterDashboard(
     sendFloodAdvert,
     rebootRepeater,
     syncClock,
+    loadLoomGuardStats,
+    setLoomGuardSetting,
   };
 }

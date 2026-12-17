@@ -33,6 +33,8 @@ const mockHook: {
     ownerInfo: null,
     lppTelemetry: null,
     regions: null,
+    loomguardStats: null,
+    loomguardSettings: null,
   },
   paneStates: {
     status: { loading: false, attempt: 0, error: null },
@@ -44,6 +46,8 @@ const mockHook: {
     ownerInfo: { loading: false, attempt: 0, error: null },
     lppTelemetry: { loading: false, attempt: 0, error: null },
     regions: { loading: false, attempt: 0, error: null },
+    loomguardStats: { loading: false, attempt: 0, error: null },
+    loomguardSettings: { loading: false, attempt: 0, error: null },
   },
   consoleHistory: [],
   consoleLoading: false,
@@ -60,6 +64,8 @@ const mockHook: {
   sendFloodAdvert: vi.fn(),
   rebootRepeater: vi.fn(),
   syncClock: vi.fn(),
+  loadLoomGuardStats: vi.fn(),
+  setLoomGuardSetting: vi.fn(),
 };
 
 vi.mock('../hooks/useRepeaterDashboard', () => ({
@@ -168,6 +174,8 @@ describe('RepeaterDashboard', () => {
       ownerInfo: null,
       lppTelemetry: null,
       regions: null,
+      loomguardStats: null,
+      loomguardSettings: null,
     };
     mockHook.paneStates = {
       status: { loading: false, attempt: 0, error: null },
@@ -179,6 +187,8 @@ describe('RepeaterDashboard', () => {
       ownerInfo: { loading: false, attempt: 0, error: null },
       lppTelemetry: { loading: false, attempt: 0, error: null },
       regions: { loading: false, attempt: 0, error: null },
+      loomguardStats: { loading: false, attempt: 0, error: null },
+      loomguardSettings: { loading: false, attempt: 0, error: null },
     };
     mockHook.consoleHistory = [];
     mockHook.consoleLoading = false;
@@ -1162,6 +1172,61 @@ describe('RepeaterDashboard', () => {
       expect(mockHook.cancelLoadAll).toHaveBeenCalled();
 
       mockHook.loadAllProgress = null;
+    });
+  });
+  describe('LoomGuard block', () => {
+    const owner = (firmware: string | null) => ({
+      owner_info: null,
+      firmware_version: firmware,
+      name: null,
+      guest_password: null,
+    });
+
+    it('is hidden for an official firmware', () => {
+      mockHook.loggedIn = true;
+      mockHook.paneData = { ...mockHook.paneData, ownerInfo: owner('v1.15.0') };
+      render(<RepeaterDashboard {...defaultProps} />);
+      expect(screen.queryByTestId('loomguard-block')).not.toBeInTheDocument();
+    });
+
+    it('is hidden while the firmware is unknown', () => {
+      mockHook.loggedIn = true;
+      render(<RepeaterDashboard {...defaultProps} />);
+      expect(screen.queryByTestId('loomguard-block')).not.toBeInTheDocument();
+    });
+
+    it('shows above the console for a LoomGuard firmware', () => {
+      mockHook.loggedIn = true;
+      mockHook.sessionRole = 'admin';
+      mockHook.paneData = { ...mockHook.paneData, ownerInfo: owner('v1.19.0-lg.1') };
+      render(<RepeaterDashboard {...defaultProps} />);
+      const block = screen.getByTestId('loomguard-block');
+      expect(within(block).getByText(i18n.t('loomguard.settings.title'))).toBeInTheDocument();
+      const consoleInput = screen.getByPlaceholderText(i18n.t('repeater.consolePlaceholder'));
+      expect(
+        block.compareDocumentPosition(consoleInput) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it('detects LoomGuard from radio settings too, and hides settings from a guest', () => {
+      mockHook.loggedIn = true;
+      mockHook.sessionRole = 'guest';
+      mockHook.paneData = {
+        ...mockHook.paneData,
+        radioSettings: {
+          firmware_version: 'v1.18.0-lg.3',
+          radio: null,
+          tx_power: null,
+          airtime_factor: null,
+          duty_cycle_limit: null,
+          repeat_enabled: null,
+          flood_max: null,
+        },
+      };
+      render(<RepeaterDashboard {...defaultProps} />);
+      const block = screen.getByTestId('loomguard-block');
+      expect(within(block).getByText(i18n.t('loomguard.title'))).toBeInTheDocument();
+      expect(within(block).queryByText(i18n.t('loomguard.settings.title'))).not.toBeInTheDocument();
     });
   });
 });

@@ -151,6 +151,8 @@ The search palette (Ctrl/Cmd+K) offers, for each repeater, an action that signs 
 
 **Remember password** stores the password in plain text in this browser's storage. Prefer an ACL entry once the first sign-in has worked.
 
+A repeater running the LoomGuard firmware (version containing `-lg.`) gets a **LoomGuard** block above the console, with its hourly statistics and, for an administrator, its settings: see [LoomGuard repeaters](/en/docs/deep/loomguard/).
+
 ## Wi-Fi
 
 Radios with companion firmware 1.18 or later built with Wi-Fi have a Wi-Fi interface that Meshloom reads and sets through the radio's companion command line. That covers the official Bluetooth + Wi-Fi builds and the Wi-Fi builds made by the Meshloom flasher. **Settings → Radio → Connection** then shows a **Wi-Fi** group: the network name (SSID), whether Wi-Fi is on, whether the radio is connected and its address, and **Credentials stored in the radio** (yes or no). The network name shown is the stored one, or the one built into the firmware when nothing is stored: the radio cannot tell which. The group is hidden when the firmware has no command line (older than 1.18, or a radio reached through another Meshloom's radio proxy) or no Wi-Fi.

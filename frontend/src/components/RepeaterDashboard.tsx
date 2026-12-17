@@ -23,6 +23,9 @@ import { OwnerInfoPane } from './repeater/RepeaterOwnerInfoPane';
 import { RegionsPane } from './repeater/RepeaterRegionsPane';
 import { ActionsPane } from './repeater/RepeaterActionsPane';
 import { ConsolePane } from './repeater/RepeaterConsolePane';
+import { LoomGuardBlock } from './repeater/RepeaterLoomGuardPane';
+import { detectedFirmwareVersion, isLoomGuardFirmware } from '../utils/loomguard';
+import { isKnownNonAdminRole } from '../utils/serverLoginState';
 import { TelemetryHistoryPane } from './repeater/RepeaterTelemetryHistoryPane';
 import { ContactPathDiscoveryModal } from './ContactPathDiscoveryModal';
 
@@ -94,7 +97,11 @@ export function RepeaterDashboard({
     sendFloodAdvert,
     rebootRepeater,
     syncClock,
+    loadLoomGuardStats,
+    setLoomGuardSetting,
   } = useRepeaterDashboard(conversation, { hasAdvertLocation });
+  // Shown only for a LoomGuard firmware: official repeaters never answer its requests.
+  const isLoomGuard = isLoomGuardFirmware(detectedFirmwareVersion(paneData));
   const {
     password,
     setPassword,
@@ -426,6 +433,23 @@ export function RepeaterDashboard({
                 />
               </div>
             </div>
+
+            {isLoomGuard && (
+              <LoomGuardBlock
+                stats={paneData.loomguardStats}
+                statsState={paneStates.loomguardStats}
+                settings={paneData.loomguardSettings}
+                settingsState={paneStates.loomguardSettings}
+                isAdmin={
+                  sessionRole == null || sessionRole === 'unknown' ? null : sessionRole === 'admin'
+                }
+                showSettings={!isKnownNonAdminRole(sessionRole)}
+                disabled={anyLoading}
+                onLoadStats={(request) => void loadLoomGuardStats(request)}
+                onRefreshSettings={() => refreshPane('loomguardSettings')}
+                onSaveSetting={setLoomGuardSetting}
+              />
+            )}
 
             {/* Console — full width */}
             <ConsolePane

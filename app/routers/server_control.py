@@ -574,9 +574,13 @@ class _RepeaterBinaryReqType(Enum):
     The firmware serves it from ``handleRequest`` with no admin gate, so any
     logged-in client — including a guest — can fetch it, unlike the CLI
     ``get owner.info`` / ``ver`` path which the firmware only routes for admins.
+
+    ``LG_STATS`` (0xA0) is the hourly statistics request of LoomGuard repeaters
+    (``app/services/lg_stats.py``); official repeaters never answer it.
     """
 
     OWNER_INFO = 0x07
+    LG_STATS = 0xA0
 
 
 def _parse_owner_info_payload(data_hex: str) -> dict[str, str | None] | None:

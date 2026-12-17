@@ -1,0 +1,54 @@
+---
+title: Répéteurs LoomGuard
+description: Les statistiques horaires et les réglages d’un répéteur sous firmware LoomGuard.
+level: deep
+order: 15.5
+---
+
+LoomGuard est un firmware de répéteur construit sur MeshCore. Il garde un répéteur utilisable quand du trafic automatique inonde le mesh, sans limiter le réseau, économise l’énergie et tient des statistiques horaires lisibles à distance. Sa version contient `-lg.`, par exemple `v1.19.0-lg.1`.
+
+Quand la version du firmware lue sur le tableau de bord d’un répéteur (dans **Infos propriétaire** ou **Réglages radio**) contient `-lg.`, un bloc **LoomGuard** apparaît au-dessus de la console. Les répéteurs officiels ne répondent jamais à ses requêtes : le bloc reste donc caché pour eux. Connectez-vous d’abord, comme décrit dans [Se connecter à un répéteur ou à un serveur de salon](/docs/deep/radio/#se-connecter-à-un-répéteur-ou-à-un-serveur-de-salon) ; **Tout charger** lit aussi le bloc LoomGuard une fois la version connue.
+
+## Statistiques horaires
+
+Le répéteur garde un jeu de statistiques par heure de fonctionnement, pour l’heure en cours et les deux précédentes. Les boutons **Heure en cours**, **Dernière heure** et **Heure d’avant** choisissent celle que le bloc lit ; le bouton d’actualisation relit la même heure. Meshloom ne demande que quand vous cliquez : il ne collecte pas ces statistiques de lui-même.
+
+La première partie, le résumé, est toujours lue en premier :
+
+| Ligne | Sens |
+|---|---|
+| Heure | Début de l’heure, quand l’horloge du répéteur est réglée. |
+| Temps d’antenne émis / reçu | Secondes d’émission et de réception pendant l’heure. |
+| Limite du rapport cyclique | La part de temps d’antenne que le répéteur s’autorise. |
+| Relayés flood / direct | Paquets que le répéteur a retransmis pour les autres. |
+| Reçus flood / direct | Paquets qu’il a entendus. |
+| Doublons entendus | Copies de paquets flood qu’il avait déjà vus. |
+| Retenus par LoomGuard | Paquets que LoomGuard n’a pas relayés tout de suite (firmware aux statistiques en version 3). |
+| Abandonnés | Paquets perdus : expirés, files pleines, échecs d’émission. |
+| Bruit min / moy. / max | Bruit de fond mesuré sur le canal radio, en dBm. |
+| Batterie | Tension de batterie la plus basse et la plus haute de l’heure, quand la carte la mesure. |
+| Modes | Les modes LoomGuard en marche (limiteur, suppression, congestion, délestage). |
+
+**Heure en cours** signifie que l’heure n’est pas finie : son décompte est provisoire. **Pas de statistiques pour cette heure** signifie qu’il a redémarré depuis et l’a perdue.
+
+Sous le résumé, chaque partie détaillée s’ouvre d’un clic : par portée et par sauts, annonces et requêtes, par type de paquet et par canal, répéteurs d’entrée, limiteur de flood, redondance et doublons, congestion, plus gros émetteurs. Elles affichent les noms de champs de la spécification des statistiques LoomGuard, avec leurs unités : un nom finissant par `_ds` est en dixièmes de seconde, `_ms` en millisecondes, `_permille` en millièmes (affichés en secondes et en pourcentage). Une partie que le firmware ne construit pas n’est pas affichée, et Meshloom ne la redemande pas avant un redémarrage du répéteur. Dans une partie, les compteurs d’une fonction que le firmware ne construit pas encore sont omis plutôt qu’affichés à zéro.
+
+### Administrateur et invité
+
+- **Connexion administrateur** : l’actualisation lit toutes les parties de l’heure, l’une après l’autre, à environ une seconde d’intervalle.
+- **Connexion invité** (ou lecture seule, lecture-écriture) : l’actualisation ne lit que le résumé. Ouvrez une partie et cliquez sur **Charger** pour la lire. **Annonces et requêtes** et **Plus gros émetteurs** nomment des émetteurs : le répéteur les réserve aux administrateurs et le bloc ne les montre pas à un invité.
+- Sans route directe vers le répéteur (la route est en flood), un invité n’obtient que le résumé : le répéteur ne répond rien d’autre.
+
+Le répéteur limite les lectures invitées : quelques réponses toutes les dix minutes, partagées par tous les invités. Quand il refuse, le bloc indique jusqu’à quand, et toute actualisation LoomGuard de ce répéteur reste coupée jusque-là, pour que Meshloom n’épuise pas ce budget pour rien. Cette attente dure jusqu’à l’heure affichée ou jusqu’au redémarrage du serveur Meshloom.
+
+### Plus gros émetteurs
+
+Pour un administrateur, **Plus gros émetteurs** liste les émetteurs qui ont occupé le plus de temps d’antenne pendant l’heure : type de paquet, préfixe de clé gardé par le répéteur, paquets et temps d’antenne. Un point après le type signifie que LoomGuard a limité cet émetteur. La colonne **Peut-être** liste les contacts, répéteurs et canaux connus de Meshloom dont la clé commence par ce préfixe : vers, de, via le premier répéteur, ou le canal. Un préfixe d’un octet correspond en général à plusieurs nœuds : ce sont des candidats, pas une certitude. Un canal n’est nommé que s’il figure dans votre liste de canaux.
+
+## Réglages
+
+Avec une connexion administrateur, un panneau **Réglages LoomGuard** affiche les réglages que ce firmware connaît, groupés en limiteur de flood, redondance, congestion, doublons, statistiques et énergie. Un réglage que le firmware n’a pas (une version plus ancienne, ou une fonction que la carte ne peut pas faire tourner) n’est pas affiché.
+
+Chaque champ vérifie la valeur avant qu’elle parte : une liste de choix, ou un nombre avec ses limites et sa valeur par défaut. **Enregistrer** envoie le changement, qui s’applique tout de suite sur le répéteur, puis relit le réglage et affiche la réponse du répéteur. Les valeurs marquées `*`, et les réglages de répéteurs co-localisés (`flood.colocated`, `flood.colocated.mode`), sont réservés à l’opérateur du répéteur : ne les changez qu’en connaissance de cause. `flood.dedup` est en lecture seule. **powersaving** active ou coupe l’économie d’énergie de la carte ; `gps.sched` est relu après ce changement, car il en dépend.
+
+La référence de chaque réglage est la documentation des réglages LoomGuard publiée avec le firmware.

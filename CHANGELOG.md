@@ -1,10 +1,18 @@
 ## [Unreleased]
 
+### Added
+
+- **LoomGuard repeaters get their own block.** When a repeater runs the LoomGuard firmware, its dashboard shows its hourly statistics above the console, read when you ask: everything for an administrator, the summary then one part at a time for a guest. An administrator can also read and change its LoomGuard settings. See [LoomGuard repeaters](https://meshloom.app/en/docs/deep/loomguard/).
+
 ### Fixed
 
 - **The repeater dashboard says which access you have.** After a sign-in it now shows whether the repeater granted administrator or guest access, and always offers **Log in again**. A guest login no longer makes the admin panes and the console wait 10 seconds per request for an answer that never comes: they say they need an administrator login. The room server tools do the same, and the search palette action uses the saved password when there is one.
 
 ### Français
+
+#### Ajouts
+
+- **Les répéteurs LoomGuard ont leur propre bloc.** Quand un répéteur tourne sous firmware LoomGuard, son tableau de bord affiche ses statistiques horaires au-dessus de la console, lues à la demande : tout pour un administrateur, le résumé puis une partie à la fois pour un invité. Un administrateur peut aussi lire et changer ses réglages LoomGuard. Voir [Répéteurs LoomGuard](https://meshloom.app/docs/deep/loomguard/).
 
 #### Corrections
 

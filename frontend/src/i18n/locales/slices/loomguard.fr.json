@@ -1,0 +1,110 @@
+{
+  "loomguard": {
+    "title": "LoomGuard",
+    "note": "Statistiques horaires de ce répéteur LoomGuard.",
+    "slot": "Heure affichée",
+    "slots": {
+      "0": "Heure en cours",
+      "1": "Dernière heure",
+      "2": "Heure d'avant"
+    },
+    "rateLimited": "Le répéteur limite les lectures invitées. Réessayez après {{time}}.",
+    "noReply": "Le répéteur n'a pas répondu. Réessayez plus tard.",
+    "slotMissing": "Pas de statistiques pour cette heure (le répéteur a redémarré depuis).",
+    "loadPage": "Charger",
+    "pages": {
+      "1": "Par portée et par sauts",
+      "2": "Annonces et requêtes",
+      "3": "Par type de paquet et par canal",
+      "4": "Répéteurs d'entrée",
+      "5": "Limiteur de flood",
+      "6": "Redondance et doublons",
+      "7": "Congestion",
+      "8": "Plus gros émetteurs"
+    },
+    "summary": {
+      "hour": "Heure",
+      "partial": "Heure en cours : décompte provisoire.",
+      "airtime": "Temps d'antenne émis / reçu",
+      "duty": "Limite du rapport cyclique",
+      "relayed": "Relayés flood / direct",
+      "received": "Reçus flood / direct",
+      "duplicates": "Doublons entendus",
+      "withheld": "Retenus par LoomGuard",
+      "drops": "Abandonnés",
+      "noise": "Bruit min / moy. / max",
+      "battery": "Batterie",
+      "modes": "Modes"
+    },
+    "status": {
+      "ok": "Chargée.",
+      "slot_missing": "Pas de statistiques pour cette heure.",
+      "forbidden": "Connexion administrateur uniquement.",
+      "unknown": "Absente de ce firmware.",
+      "rate_limited": "Refusée : limite invité atteinte.",
+      "no_reply": "Pas de réponse.",
+      "decode_error": "Réponse illisible pour cette version de Meshloom."
+    },
+    "skip": {
+      "admin_only": "Connexion administrateur uniquement.",
+      "flood_guest": "Sans route directe, un invité n'obtient que le résumé.",
+      "unbuilt": "Absente de ce firmware.",
+      "stopped": "Non demandée : le répéteur ne répondait plus."
+    },
+    "talkers": {
+      "type": "Type",
+      "key": "Clé",
+      "packets": "Paquets",
+      "airtime": "Temps d'antenne",
+      "maybe": "Peut-être",
+      "limited": "Limité par LoomGuard",
+      "roles": {
+        "node": "nœud",
+        "destination": "vers",
+        "source": "de",
+        "channel": "canal",
+        "first_repeater": "via"
+      }
+    },
+    "settings": {
+      "title": "Réglages LoomGuard",
+      "note": "Les changements s'appliquent tout de suite sur le répéteur.",
+      "none": "Ce firmware n'a aucun réglage LoomGuard à afficher.",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "range": "{{min}} à {{max}} {{unit}}",
+      "range0": "0 (désactivé) ou {{min}} à {{max}} {{unit}}",
+      "default": "par défaut {{value}}",
+      "invalid": {
+        "enum": "Choisissez une valeur de la liste.",
+        "number": "Saisissez un nombre entier.",
+        "range": "Hors limites.",
+        "list": "none, ou jusqu'à 6 préfixes hexadécimaux séparés par des virgules.",
+        "readOnly": "Lecture seule."
+      },
+      "operatorOnly": "Réservé à l'opérateur du répéteur : ne le changez qu'en connaissance de cause.",
+      "outcome": {
+        "ok": "Enregistré.",
+        "error": "Le répéteur a refusé la valeur.",
+        "absent": "Ce firmware ne connaît pas ce réglage.",
+        "unavailable": "Ce firmware ne peut pas faire tourner cette fonction.",
+        "no_reply": "Pas de réponse : vérifiez la valeur plus tard."
+      },
+      "groups": {
+        "limiter": "Limiteur de flood",
+        "redundancy": "Redondance",
+        "congestion": "Congestion",
+        "dedup": "Doublons",
+        "stats": "Statistiques",
+        "energy": "Énergie"
+      }
+    }
+  },
+  "errors": {
+    "loomguard_setting_unknown": "Réglage LoomGuard inconnu.",
+    "loomguard_setting_read_only": "Ce réglage est en lecture seule.",
+    "loomguard_setting_invalid": "Valeur invalide pour ce réglage.",
+    "loomguard_admin_required": "Les réglages LoomGuard demandent une connexion administrateur sur le répéteur.",
+    "loomguard_no_reply": "Le répéteur n'a pas répondu."
+  }
+}
