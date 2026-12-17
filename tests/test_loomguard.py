@@ -38,9 +38,15 @@ def _reply(
     guest: bool = False,
     version: int | None = None,
     parts: dict[str, int] | None = None,
+    slot_start: int | None = None,
+    boot_id: int | None = None,
 ) -> str:
     """A vector as the meshcore library hands it over: hex without the 4-byte tag."""
     raw = bytearray(bytes.fromhex(VECTORS[name]["hex"]))
+    if boot_id is not None:
+        struct.pack_into("<I", raw, 12, boot_id)
+    if slot_start is not None:
+        struct.pack_into("<I", raw, 16, slot_start)
     if parts and name in parts:
         raw[lg_stats.HDR.size] = parts[name]  # the `parts` byte of pages 5 to 7
     if guest:
@@ -113,8 +119,14 @@ def _reset():
 class FakeRepeater:
     """Answers ``_request_page`` from a table page -> vector name (None = silence)."""
 
-    def __init__(self, answers: dict[int, str | None], **reply_kwargs: Any) -> None:
+    def __init__(
+        self,
+        answers: dict[int, str | None],
+        per_page: dict[int, dict[str, Any]] | None = None,
+        **reply_kwargs: Any,
+    ) -> None:
         self.answers = answers
+        self.per_page = per_page or {}
         self.reply_kwargs = reply_kwargs
         self.asked: list[tuple[int, int]] = []
 
@@ -123,7 +135,7 @@ class FakeRepeater:
         name = self.answers.get(page)
         if name is None:
             return None
-        return {"data": _reply(name, **self.reply_kwargs)}
+        return {"data": _reply(name, **{**self.reply_kwargs, **self.per_page.get(page, {})})}
 
 
 def _run(fake: FakeRepeater):
@@ -145,6 +157,7 @@ ALL_PAGES = {
     6: "page6",
     7: "page7",
     8: "page8_admin",
+    9: "page9",
 }
 
 
@@ -160,12 +173,13 @@ class TestStats:
         contact = await _insert_repeater()
         fake = FakeRepeater(ALL_PAGES)
         out = await _fetch(contact, fake)
-        assert [p for _, p in fake.asked] == list(range(9))
+        assert [p for _, p in fake.asked] == list(range(10))
         assert out.outcome == "ok"
         assert out.admin_view is True
         assert out.boot_id == 305441741
         assert out.slot_start_uptime_s == 7200
-        assert [p.status for p in out.pages] == ["ok"] * 9
+        assert [p.status for p in out.pages] == ["ok"] * 10
+        assert [n["hash"] for n in out.pages[9].data["nbrs"]] == [0x3C, 0xA1, 0x52, 0x07]
         cached = await RepeaterPaneCacheRepository.get_all(KEY_R)
         assert "loomguard_stats" in cached
 
@@ -224,6 +238,15 @@ class TestStats:
         assert by_page[2].skip_reason == "admin_only"
         assert by_page[8].skip_reason == "admin_only"
         assert by_page[3].status == "ok"
+
+    @pytest.mark.asyncio
+    async def test_guest_reads_page_9_in_direct(self, test_db):
+        contact = await _insert_repeater()
+        _server_session_roles[KEY_R] = "guest"
+        fake = FakeRepeater(ALL_PAGES, guest=True)
+        out = await _fetch(contact, fake, pages=[9])
+        assert [p for _, p in fake.asked] == [9]
+        assert out.pages[0].status == "ok"
 
     @pytest.mark.asyncio
     async def test_guest_by_flood_gets_page_0_only(self, test_db):
@@ -293,7 +316,7 @@ class TestStats:
         assert {p.page: p.skip_reason for p in out2.pages}[5] == "unbuilt"
 
     @pytest.mark.asyncio
-    async def test_v2_firmware_skips_pages_5_to_8(self, test_db):
+    async def test_v2_firmware_skips_pages_5_to_9(self, test_db):
         contact = await _insert_repeater()
         fake = FakeRepeater(
             {0: "page0_v2_same_slot", 1: "page1", 2: "page2_admin", 3: "page3", 4: "page4"}
@@ -301,7 +324,88 @@ class TestStats:
         out = await _fetch(contact, fake)
         assert [p for _, p in fake.asked] == [0, 1, 2, 3, 4]
         assert out.spec_version == 2
-        assert set(out.unbuilt_pages) >= {5, 6, 7, 8}
+        assert set(out.unbuilt_pages) >= {5, 6, 7, 8, 9}
+
+    @pytest.mark.asyncio
+    async def test_firmware_without_page_9(self, test_db):
+        contact = await _insert_repeater()
+        fake = FakeRepeater({**ALL_PAGES, 9: "page_unknown"})
+        out = await _fetch(contact, fake)
+        assert out.outcome == "ok"
+        assert 9 in out.unbuilt_pages
+        assert {p.page: p.status for p in out.pages}[9] == "unknown"
+
+    # --- the slot rolls over between two pages (spec 1.6 and 3.4) ---------------
+
+    @pytest.mark.asyncio
+    async def test_slot_roll_over_inside_a_sweep(self, test_db):
+        contact = await _insert_repeater()
+        later = {"slot_start": 10800}
+        fake = FakeRepeater(ALL_PAGES, per_page=dict.fromkeys(range(4, 10), later))
+        out = await _fetch(contact, fake)
+        # Page 4 tells the slot changed; the pages after it are not asked.
+        assert [p for _, p in fake.asked] == [0, 1, 2, 3, 4]
+        assert out.outcome == "partial"
+        assert out.slot_start_uptime_s == 7200
+        by_page = {p.page: p for p in out.pages}
+        assert [by_page[p].status for p in range(4)] == ["ok"] * 4
+        assert by_page[4].status == "slot_changed" and by_page[4].data is None
+        assert {by_page[p].skip_reason for p in range(5, 10)} == {"slot_changed"}
+        for page in out.pages:
+            if page.data:
+                assert (page.data["boot_id"], page.data["slot_start_uptime_s"]) == (
+                    305441741,
+                    7200,
+                )
+        cached = await loomguard._cached_stats(KEY_R)
+        assert cached is not None
+        assert {p.page for p in cached.pages if p.status == "ok"} == {0, 1, 2, 3}
+
+    @pytest.mark.asyncio
+    async def test_restart_inside_a_sweep(self, test_db):
+        contact = await _insert_repeater()
+        rebooted = {"boot_id": 0x0BADF00D}
+        fake = FakeRepeater(ALL_PAGES, per_page=dict.fromkeys(range(2, 10), rebooted))
+        out = await _fetch(contact, fake)
+        assert [p for _, p in fake.asked] == [0, 1, 2]
+        assert out.boot_id == 305441741
+        assert {p.page: p.status for p in out.pages}[2] == "slot_changed"
+
+    @pytest.mark.asyncio
+    async def test_a_page_of_the_next_hour_replaces_the_cached_hour(self, test_db):
+        contact = await _insert_repeater()
+        _server_session_roles[KEY_R] = "guest"
+        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), pages=[0, 1])
+        later = FakeRepeater(ALL_PAGES, guest=True, slot_start=10800)
+        out = await _fetch(contact, later, pages=[3])
+        assert out.slot_start_uptime_s == 10800
+        assert [p.page for p in out.pages] == [3]
+
+    @pytest.mark.asyncio
+    async def test_merge_checks_each_cached_page_by_its_own_header(self, test_db):
+        # A cache written before this check: the response says slot 10800 but
+        # pages 0 and 1 carry slot 7200 in their headers.
+        contact = await _insert_repeater()
+        _server_session_roles[KEY_R] = "guest"
+        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), pages=[0, 1])
+        cached = await loomguard._cached_stats(KEY_R)
+        assert cached is not None
+        mixed = cached.model_copy(update={"slot_start_uptime_s": 10800})
+        await RepeaterPaneCacheRepository.put(KEY_R, loomguard.STATS_PANE, mixed.model_dump())
+        later = FakeRepeater(ALL_PAGES, guest=True, slot_start=10800)
+        out = await _fetch(contact, later, pages=[3])
+        assert [p.page for p in out.pages] == [3]
+
+    @pytest.mark.asyncio
+    async def test_a_silent_call_keeps_only_pages_of_the_cached_slot(self, test_db):
+        contact = await _insert_repeater()
+        _server_session_roles[KEY_R] = "guest"
+        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), pages=[0])
+        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), pages=[1])
+        out = await _fetch(contact, FakeRepeater({}), pages=[3])
+        assert out.outcome == "no_reply"
+        assert out.slot_start_uptime_s == 7200
+        assert [p.page for p in out.pages if p.status == "ok"] == [0, 1]
 
     @pytest.mark.asyncio
     async def test_unknown_version_is_header_only(self, test_db):
@@ -554,7 +658,10 @@ class TestRoutes:
         with pytest.raises(ValueError):
             LoomGuardStatsRequest(slot_offset=3)
         with pytest.raises(ValueError):
-            LoomGuardStatsRequest(pages=[9])
+            LoomGuardStatsRequest(pages=[10])
+        with pytest.raises(ValueError):
+            LoomGuardStatsRequest(pages=list(range(10)) + [0])
+        assert LoomGuardStatsRequest(pages=list(range(10))).pages == list(range(10))
         with pytest.raises(ValueError):
             LoomGuardSettingUpdate(key="flood.limit", value="x" * 81)
 

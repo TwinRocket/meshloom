@@ -13,11 +13,17 @@ Two things, both on demand from the dashboard (no automatic collection):
 Rules that come from the firmware and its specification:
 
 - A guest never asks for pages 2 and 8 (they identify senders), and by flood a
-  guest only gets page 0, so other pages are not sent at all then.
+  guest only gets page 0, so other pages are not sent at all then. Page 9
+  (neighbours, by the first byte of their hash) is open to guests in direct.
 - A ``RATE_LIMITED`` reply (the guest limit: 6 replies per 10 minutes, shared by
   every guest) holds this repeater's refreshes for ``RATE_LIMIT_HOLD_S``.
 - ``PAGE_UNKNOWN`` means "not built in this firmware": the page is not asked again
   for the same boot (a firmware change always reboots, and ``boot_id`` changes).
+- Pages are kept by the slot their own header names, ``(boot_id,
+  slot_start_uptime_s)``, never by the request sent: the slot may roll over (or the
+  repeater restart) between two pages. A read keeps the slot of its first page with
+  data; a page of another slot is answered ``slot_changed`` without its data and
+  ends the sweep, and only cached pages of the kept slot are merged.
 
 The holds live in process memory, like the login roles of ``server_control``.
 """
@@ -216,12 +222,14 @@ async def fetch_stats(
     def skip(page: int, reason: LoomGuardSkipReason) -> None:
         results[page] = LoomGuardStatsPage(page=page, status="skipped", skip_reason=reason)
 
-    boot_id: int | None = None
-    slot_start: int | None = None
+    # (boot_id, slot_start_uptime_s) of the first page with data: the slot this read keeps.
+    kept: tuple[int, int] | None = None
+    missing_boot_id: int | None = None
     version: int | None = None
     admin_view: bool | None = None
     unbuilt = _known_unbuilt(public_key)
     rate_limited = False
+    slot_changed = False
     answered = 0
     silences = 0
 
@@ -242,6 +250,9 @@ async def fetch_stats(
                 continue
             if page in unbuilt:
                 skip(page, "unbuilt")
+                continue
+            if slot_changed:
+                skip(page, "slot_changed")
                 continue
             if rate_limited or silences >= MAX_CONSECUTIVE_SILENCES:
                 skip(page, "stopped")
@@ -276,11 +287,34 @@ async def fetch_stats(
                 unbuilt.add(page)
             if decoded.get("version") == 2:
                 unbuilt.update(lg_stats.V3_ONLY_PAGES)
-            if status in ("ok", "slot_missing") and decoded.get("version") in lg_stats.VERSIONS:
-                boot_id = decoded.get("boot_id") or boot_id
-                slot_start = decoded.get("slot_start_uptime_s") if status == "ok" else slot_start
-                if version is None or page == 0:
-                    version = decoded.get("version")
+            if status == "ok":
+                identity = (decoded["boot_id"], decoded["slot_start_uptime_s"])
+                if kept is None:
+                    kept = identity
+                elif identity != kept:
+                    # The hour rolled over (or the repeater restarted) since the
+                    # first page: this page belongs to another slot, and so would
+                    # every page after it.
+                    logger.info(
+                        "LG_STATS slot of %s changed during a read (page %d): %s, kept %s",
+                        public_key[:12],
+                        page,
+                        identity,
+                        kept,
+                    )
+                    slot_changed = True
+                    results[page] = LoomGuardStatsPage(
+                        page=page, status="slot_changed", fetched_at=fetched_at
+                    )
+                    continue
+            if status == "slot_missing" and decoded.get("boot_id"):
+                missing_boot_id = decoded["boot_id"]
+            if (
+                status in ("ok", "slot_missing")
+                and decoded.get("version") in lg_stats.VERSIONS
+                and (version is None or page == 0)
+            ):
+                version = decoded.get("version")
             if page == 8 and status == "ok":
                 await annotate_talkers(decoded)
             results[page] = LoomGuardStatsPage(
@@ -296,7 +330,7 @@ async def fetch_stats(
         outcome = "rate_limited"
     elif answered == 0:
         outcome = "no_reply"
-    elif any(r.status == "no_reply" for r in results.values()):
+    elif any(r.status in ("no_reply", "slot_changed") for r in results.values()):
         outcome = "partial"
     else:
         outcome = "ok"
@@ -304,8 +338,8 @@ async def fetch_stats(
     response = LoomGuardStatsResponse(
         outcome=outcome,
         slot_offset=slot_offset,
-        boot_id=boot_id,
-        slot_start_uptime_s=slot_start,
+        boot_id=kept[0] if kept else missing_boot_id,
+        slot_start_uptime_s=kept[1] if kept else None,
         spec_version=version,
         admin_view=admin_view,
         pages=[results[p] for p in sorted(results)],
@@ -319,6 +353,12 @@ async def fetch_stats(
     return merged
 
 
+def _page_slot(page: LoomGuardStatsPage) -> tuple[int | None, int | None]:
+    """The slot a page's own header names: ``(boot_id, slot_start_uptime_s)``."""
+    data = page.data or {}
+    return data.get("boot_id"), data.get("slot_start_uptime_s")
+
+
 def _merge(
     cached: LoomGuardStatsResponse | None, fresh: LoomGuardStatsResponse
 ) -> LoomGuardStatsResponse:
@@ -326,29 +366,33 @@ def _merge(
 
     A guest reads page 0, then other pages one at a time: each answer adds to
     the block instead of replacing it. A call that got no page of its own (silence,
-    a rate limit) keeps what was shown. Pages of another boot, slot or offset go.
+    a rate limit) keeps what was shown. Each cached page is checked against the
+    slot by the header it was received with, never by the response it was stored
+    in: pages of another boot, slot or offset go.
     """
     if cached is None or cached.slot_offset != fresh.slot_offset:
         return fresh
-    if fresh.boot_id is not None and (
-        cached.boot_id != fresh.boot_id
-        or (
-            fresh.slot_start_uptime_s is not None
-            and cached.slot_start_uptime_s != fresh.slot_start_uptime_s
-        )
-    ):
-        return fresh
-    pages = {p.page: p for p in cached.pages if p.status == "ok"}
+    if fresh.boot_id is None:
+        boot_id, slot_start = cached.boot_id, cached.slot_start_uptime_s
+    else:
+        boot_id = fresh.boot_id
+        slot_start = fresh.slot_start_uptime_s
+        if slot_start is None and cached.boot_id == fresh.boot_id:
+            slot_start = cached.slot_start_uptime_s
+
+    def same_slot(page: LoomGuardStatsPage) -> bool:
+        page_boot, page_start = _page_slot(page)
+        return page_boot == boot_id and (slot_start is None or page_start == slot_start)
+
+    pages = {p.page: p for p in cached.pages if p.status == "ok" and same_slot(p)}
     for page in fresh.pages:
         if page.status == "ok" or page.page not in pages:
             pages[page.page] = page
     return fresh.model_copy(
         update={
             "pages": [pages[p] for p in sorted(pages)],
-            "boot_id": fresh.boot_id if fresh.boot_id is not None else cached.boot_id,
-            "slot_start_uptime_s": fresh.slot_start_uptime_s
-            if fresh.slot_start_uptime_s is not None
-            else cached.slot_start_uptime_s,
+            "boot_id": boot_id,
+            "slot_start_uptime_s": slot_start,
             "spec_version": fresh.spec_version or cached.spec_version,
             "admin_view": fresh.admin_view if fresh.admin_view is not None else cached.admin_view,
         }

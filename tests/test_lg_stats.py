@@ -73,7 +73,11 @@ def test_request_refuses_out_of_range() -> None:
     with pytest.raises(ValueError):
         build_request(3, 0, 1)
     with pytest.raises(ValueError):
-        build_request(0, 9, 1)
+        build_request(0, 10, 1)
+
+
+def test_request_accepts_page_9() -> None:
+    assert build_request(1, 9, 1)[5] == 9
 
 
 def test_v2_and_v3_replies_of_the_same_slot() -> None:
@@ -180,11 +184,68 @@ def test_appended_fields_are_ignored() -> None:
     assert out == dict(decode(_raw("page7")), body_len=raw[9])
 
 
-def test_pages_5_to_8_are_v3_only() -> None:
-    raw = bytearray(_raw("page5"))
+@pytest.mark.parametrize(("name", "key"), [("page5", "parts"), ("page9", "nbrs")])
+def test_pages_5_to_9_are_v3_only(name: str, key: str) -> None:
+    raw = bytearray(_raw(name))
     raw[6] = 2
     out = decode(bytes(raw))
-    assert "parts" not in out
+    assert key not in out
+
+
+def test_v3_only_pages_constant() -> None:
+    assert frozenset({5, 6, 7, 8, 9}) == lg_stats.V3_ONLY_PAGES
+    assert tuple(range(10)) == lg_stats.PAGES
+
+
+# --- page 9: neighbours (spec section 2.9b) ------------------------------------------
+
+P9_N_NBRS = lg_stats.HDR.size  # n_nbrs, the first body byte
+
+
+def _page9_with(n_nbrs: int, *, truncated: bool = False) -> bytes:
+    raw = bytearray(_raw("page9"))
+    body_len = lg_stats.P9H.size + n_nbrs * lg_stats.NBR.size
+    raw[P9_N_NBRS] = n_nbrs
+    raw[9] = body_len
+    if truncated:
+        flags = struct.unpack_from("<H", raw, 10)[0] | 1 << 4  # TRUNCATED
+        struct.pack_into("<H", raw, 10, flags)
+    return bytes(raw[: lg_stats.HDR.size + body_len])
+
+
+def test_page9_complete() -> None:
+    out = decode(_raw("page9"))
+    assert out["n_tracked"] == 4 and out["frames_untracked"] == 0
+    assert [n["hash"] for n in out["nbrs"]] == [0x3C, 0xA1, 0x52, 0x07]
+    assert [n["bridge"] for n in out["nbrs"]] == [False, False, True, False]
+    assert out["nbrs"][1]["colocated_peer"] is True
+    assert (out["nbrs"][0]["snr_min"], out["nbrs"][0]["rssi_max"]) == (7.5, -95)
+
+
+def test_page9_truncated_keeps_the_first_neighbours() -> None:
+    out = decode(_page9_with(2, truncated=True))
+    assert "TRUNCATED" in out["flag_names"]
+    assert out["nbrs"] == decode(_raw("page9"))["nbrs"][:2]
+
+
+def test_page9_empty() -> None:
+    out = decode(_page9_with(0))
+    assert out["nbrs"] == []
+    assert out["n_tracked"] == 4
+
+
+def test_page9_overrunning_list() -> None:
+    raw = bytearray(_raw("page9"))
+    raw[P9_N_NBRS] = 5  # one neighbour beyond the body
+    with pytest.raises(DecodeError):
+        decode(bytes(raw))
+
+
+def test_page9_shorter_than_its_header() -> None:
+    raw = bytearray(_raw("page9"))
+    raw[9] = 2
+    with pytest.raises(DecodeError):
+        decode(bytes(raw[:22]))
 
 
 @pytest.mark.parametrize(

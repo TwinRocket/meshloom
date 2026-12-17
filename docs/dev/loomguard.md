@@ -5,7 +5,8 @@ reads its hourly statistics (`LG_STATS`) and its CLI settings from the repeater
 dashboard. User page: `docs/user/{en,fr}/deep/loomguard.md`.
 
 Two firmware contracts apply, both published with the firmware: the `LG_STATS`
-specification (binary request `0xA0`, spec versions 2 and 3, golden vectors) and the CLI
+specification (binary request `0xA0`, spec versions 2 and 3, pages 0 to 9 in v3, golden
+vectors) and the CLI
 settings contract (keys, values, ranges, replies). Meshloom holds a byte-for-byte copy of
 the vectors, `tests/fixtures/lg_stats_v3_vectors.json`, pinned by sha256 in
 `tests/test_lg_stats.py`. Refresh it from the specification in a `CONTRACTS:` commit,
@@ -18,7 +19,10 @@ never edit it.
   4-byte tag; the vectors keep it). Versions 2 and 3 decode fully; any other version
   returns the header only, so `RATE_LIMITED` and `PAGE_UNKNOWN` still read. Fixed pages
   are append-only: fields past `body_len` are absent, trailing unknown bytes are ignored.
-  A page header or list that overruns the body raises `DecodeError`. `decode` keeps every
+  A page header or list that overruns the body raises `DecodeError`. Page 9 (neighbours:
+  first byte of the hash, co-located peer and bridge bits, copies, copies via us, SNR and
+  RSSI min/avg/max) joined v3 under the specification's "new page" rule, so a firmware
+  without it answers `PAGE_UNKNOWN`. `decode` keeps every
   field, as the vectors do; `drop_unbuilt_parts` (applied by `fetch_stats` to every reply,
   outside the reference port) removes the fields of each part of pages 5, 6 and 7 whose
   `parts` bit is 0 (`PART_FIELDS`), because such a field is sent as 0 and means "not
@@ -34,17 +38,25 @@ never edit it.
   - `fetch_stats(contact, slot_offset, pages)`: all pages of a call inside one
     `radio_operation`, sequential, `PAGE_SPACING_S` (1.2 s) apart, because the firmware
     drops a request whose timestamp (whole seconds) is not above the client's previous one.
-    `pages=None` reads page 0, then pages 1-8 only when page 0 came back with `ADMIN_VIEW`.
+    `pages=None` reads page 0, then pages 1-9 only when page 0 came back with `ADMIN_VIEW`.
     Never sent: pages 2 and 8 for a non-admin session, any page but 0 for a guest whose
     route is flood (the firmware answers nothing), a page remembered `PAGE_UNKNOWN` for the
-    same `boot_id` (a firmware change reboots), pages 5-8 after a version 2 page 0. Two
-    silences in a row end a sweep. A `RATE_LIMITED` reply holds the repeater for
+    same `boot_id` (a firmware change reboots), pages 5-9 after a version 2 page 0. Two
+    silences in a row end a sweep. Pages are kept by the slot their own header names,
+    `(boot_id, slot_start_uptime_s)`, never by the request sent (specification 1.6 and
+    3.4): the hour can roll over, or the repeater restart, between two pages of a sweep. A
+    call keeps the slot of its first page with data; a later page of another slot is
+    answered `slot_changed` without its data, the rest of the sweep is skipped
+    (`skip_reason: slot_changed`) and the outcome is `partial`.
+    A `RATE_LIMITED` reply holds the repeater for
     `RATE_LIMIT_HOLD_S` (600 s, the firmware's guest window): until then the route answers
     the cached pages with `outcome: rate_limited` without touching the radio. Holds,
     unbuilt pages and the last `ADMIN_VIEW` live in process memory. The confirmed login role
     decides admin or not when it is known; the last `ADMIN_VIEW` only when it is `unknown`. The answer is merged
-    with the cached pane of the same offset, boot and slot, so a guest's pages add up; a
-    call that got no page keeps what was shown.
+    with the cached pane of the same offset, so a guest's pages add up; a call that got no
+    page keeps what was shown. `_merge` checks each cached page against the slot by the
+    header that page was received with, not by the response it was stored in, and drops
+    the pages of another boot or slot.
   - Page 8 talkers get `candidates` (`annotate_talkers`): contacts by key prefix (ADVERT 6
     bytes; REQ/RESPONSE/TXT_MSG/PATH destination and source hash; ANON_REQ destination and
     5 sender bytes), channels by `SHA256(key)[0]` against the stored channels (names only),
@@ -56,7 +68,7 @@ never edit it.
     key. A write re-reads the key (and `gps.sched` after `powersaving`).
 - Routes (`app/routers/repeater_loomguard.py`, permission `repeater_admin`):
   `POST /api/contacts/{key}/repeater/loomguard-stats` (body `{slot_offset: 0-2 = 1,
-  pages: [0-8] | null}`, always 200 with an `outcome`), `.../loomguard-settings` and
+  pages: [0-9] | null}`, always 200 with an `outcome`), `.../loomguard-settings` and
   `.../loomguard-settings/set` (body `{key, value}`, 400 `loomguard_setting_*` on a value
   the contract refuses). Both panes are cached (`repeater_pane_cache`, panes
   `loomguard_stats` and `loomguard_settings`).
@@ -78,7 +90,8 @@ never edit it.
   defaults (`clonePaneData`, `normalizePaneStates`).
 - `components/repeater/RepeaterLoomGuardPane.tsx`: `LoomGuardBlock`, rendered above the
   console by `RepeaterDashboard` only for a LoomGuard version. Slot buttons, summary of page
-  0, one `<details>` per page (pages 2 and 8 hidden from a guest, unbuilt pages hidden), a
+  0, one `<details>` per page 1 to 9 (pages 2 and 8 hidden from a guest, unbuilt pages
+  hidden; one-byte hashes such as page 9 `hash` and page 3 `chan_hash` shown in hex), a
   **Load** button per page, the hold message with its end time (refreshes disabled until
   then), the talkers table, and the settings form for a session that is not a known
   non-admin (a local check, `settingValueError`, mirrors the server's).

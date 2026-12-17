@@ -23,15 +23,15 @@ La première partie, le résumé, est toujours lue en premier :
 | Relayés flood / direct | Paquets que le répéteur a retransmis pour les autres. |
 | Reçus flood / direct | Paquets qu’il a entendus. |
 | Doublons entendus | Copies de paquets flood qu’il avait déjà vus. |
-| Retenus par LoomGuard | Paquets que LoomGuard n’a pas relayés tout de suite (firmware aux statistiques en version 3). |
+| Retenus par LoomGuard | Paquets flood que LoomGuard a décidé de ne pas relayer du tout : annulés parce qu’une copie relayée par un autre répéteur a été entendue d’abord, écartés par le limiteur en mode strict, laissés à un répéteur co-localisé, ou délestés quand le canal était encombré (firmware aux statistiques en version 3). Les paquets seulement retardés, puis envoyés, ne sont pas comptés. |
 | Abandonnés | Paquets perdus : expirés, files pleines, échecs d’émission. |
 | Bruit min / moy. / max | Bruit de fond mesuré sur le canal radio, en dBm. |
 | Batterie | Tension de batterie la plus basse et la plus haute de l’heure, quand la carte la mesure. |
 | Modes | Les modes LoomGuard en marche (limiteur, suppression, congestion, délestage). |
 
-**Heure en cours** signifie que l’heure n’est pas finie : son décompte est provisoire. **Pas de statistiques pour cette heure** signifie qu’il a redémarré depuis et l’a perdue.
+**Heure en cours** signifie que l’heure n’est pas finie : son décompte est provisoire. **Pas de statistiques pour cette heure** signifie qu’il a redémarré depuis et l’a perdue. **L’heure a changé pendant la lecture** signifie que l’heure a basculé, ou que le répéteur a redémarré, pendant la lecture des parties : le bloc ne garde que les parties de l’heure par laquelle il a commencé, et le bouton d’actualisation relit l’heure.
 
-Sous le résumé, chaque partie détaillée s’ouvre d’un clic : par portée et par sauts, annonces et requêtes, par type de paquet et par canal, répéteurs d’entrée, limiteur de flood, redondance et doublons, congestion, plus gros émetteurs. Elles affichent les noms de champs de la spécification des statistiques LoomGuard, avec leurs unités : un nom finissant par `_ds` est en dixièmes de seconde, `_ms` en millisecondes, `_permille` en millièmes (affichés en secondes et en pourcentage). Une partie que le firmware ne construit pas n’est pas affichée, et Meshloom ne la redemande pas avant un redémarrage du répéteur. Dans une partie, les compteurs d’une fonction que le firmware ne construit pas encore sont omis plutôt qu’affichés à zéro.
+Sous le résumé, chaque partie détaillée s’ouvre d’un clic : par portée et par sauts, annonces et requêtes, par type de paquet et par canal, répéteurs d’entrée, limiteur de flood, redondance et doublons, congestion, plus gros émetteurs, voisins. Elles affichent les noms de champs de la spécification des statistiques LoomGuard, avec leurs unités : un nom finissant par `_ds` est en dixièmes de seconde, `_ms` en millisecondes, `_permille` en millièmes (affichés en secondes et en pourcentage) ; les hashs d’un octet des répéteurs et des canaux sont affichés en hexadécimal. Une partie que le firmware ne construit pas n’est pas affichée, et Meshloom ne la redemande pas avant un redémarrage du répéteur. Dans une partie, les compteurs d’une fonction que le firmware ne construit pas encore sont omis plutôt qu’affichés à zéro.
 
 ### Administrateur et invité
 
@@ -44,6 +44,10 @@ Le répéteur limite les lectures invitées : quelques réponses toutes les dix 
 ### Plus gros émetteurs
 
 Pour un administrateur, **Plus gros émetteurs** liste les émetteurs qui ont occupé le plus de temps d’antenne pendant l’heure : type de paquet, préfixe de clé gardé par le répéteur, paquets et temps d’antenne. Un point après le type signifie que LoomGuard a limité cet émetteur. La colonne **Peut-être** liste les contacts, répéteurs et canaux connus de Meshloom dont la clé commence par ce préfixe : vers, de, via le premier répéteur, ou le canal. Un préfixe d’un octet correspond en général à plusieurs nœuds : ce sont des candidats, pas une certitude. Un canal n’est nommé que s’il figure dans votre liste de canaux.
+
+### Voisins
+
+**Voisins** liste les répéteurs que celui-ci a entendus relayer des paquets flood pendant l’heure, par le premier octet de leur hash : `copies` entendues de chacun, `via_us` les copies de paquets que ce répéteur lui avait relayés, et le signal de ces copies (`snr_*` en dB, `rssi_*` en dBm : minimum, moyenne, maximum). `colocated_peer` marque un répéteur déclaré co-localisé (`flood.colocated`). `bridge` marque un voisin qui relaie surtout ce qu’il a reçu de ce répéteur (au moins 10 copies, dont 80 % via ce répéteur) : ce répéteur est probablement son lien avec le reste du mesh. Les répéteurs dont le hash commence par le même octet sont comptés ensemble. Le répéteur ne remplit cette partie que si son réglage `flood.suppress` vaut `observe` ; sinon elle est vide. Un invité peut la lire avec une route directe.
 
 ## Réglages
 

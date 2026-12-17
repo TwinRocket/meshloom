@@ -128,6 +128,51 @@ describe('LoomGuardBlock', () => {
     expect(onLoadStats).toHaveBeenCalledWith({ slot_offset: 1, pages: [3] });
   });
 
+  it('offers the neighbours page to a guest', () => {
+    const { onLoadStats } = renderBlock();
+    const page9 = screen.getByText(i18n.t('loomguard.pages.9')).closest('details')!;
+    fireEvent.click(within(page9).getByText(i18n.t('loomguard.loadPage')));
+    expect(onLoadStats).toHaveBeenCalledWith({ slot_offset: 1, pages: [9] });
+  });
+
+  it('shows the neighbours with their hash in hex', () => {
+    const page9 = {
+      page: 9,
+      status: 'ok' as const,
+      data: {
+        n_tracked: 4,
+        frames_untracked: 0,
+        nbrs: [
+          {
+            hash: 60,
+            colocated_peer: false,
+            bridge: true,
+            copies: 40,
+            via_us: 6,
+            snr_avg: 8,
+            snr_min: 7.5,
+            snr_max: 8.5,
+            rssi_avg: -97,
+            rssi_min: -99,
+            rssi_max: -95,
+          },
+        ],
+      },
+    };
+    renderBlock({ stats: stats({ pages: [page0, page9] }) });
+    expect(screen.getByText('3c')).toBeInTheDocument();
+    expect(screen.getByText('7.5')).toBeInTheDocument();
+    expect(screen.getByText('-95')).toBeInTheDocument();
+  });
+
+  it('says when the hour changed during the read', () => {
+    const page4 = { page: 4, status: 'slot_changed' as const };
+    const page5 = { page: 5, status: 'skipped' as const, skip_reason: 'slot_changed' as const };
+    renderBlock({ stats: stats({ outcome: 'partial', pages: [page0, page4, page5] }) });
+    expect(screen.getByText(i18n.t('loomguard.status.slot_changed'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('loomguard.skip.slot_changed'))).toBeInTheDocument();
+  });
+
   it('trusts a confirmed guest login over a remembered admin view', () => {
     renderBlock({ stats: stats({ admin_view: true }), isAdmin: false });
     expect(screen.queryByText(i18n.t('loomguard.pages.2'))).not.toBeInTheDocument();
@@ -141,9 +186,10 @@ describe('LoomGuardBlock', () => {
   });
 
   it('hides pages this firmware does not build', () => {
-    renderBlock({ stats: stats({ unbuilt_pages: [5, 6, 7, 8] }), isAdmin: true });
+    renderBlock({ stats: stats({ unbuilt_pages: [5, 6, 7, 8, 9] }), isAdmin: true });
     expect(screen.getByText(i18n.t('loomguard.pages.4'))).toBeInTheDocument();
     expect(screen.queryByText(i18n.t('loomguard.pages.5'))).not.toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('loomguard.pages.9'))).not.toBeInTheDocument();
   });
 
   it('switches the hour shown', () => {

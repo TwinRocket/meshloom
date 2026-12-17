@@ -19,7 +19,7 @@ import { Button } from '../ui/button';
 import { KvRow, NotFetched, RepeaterPane } from './repeaterPaneShared';
 
 const DOCS_PAGE = 'deep/loomguard';
-const DETAIL_PAGES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+const DETAIL_PAGES = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 const ADMIN_PAGES = new Set([2, 8]);
 const SLOT_OFFSETS = [0, 1, 2] as const;
 const SETTING_GROUPS: LoomGuardSettingGroup[] = [
@@ -50,6 +50,9 @@ function flagNames(data: Data | null | undefined): string[] {
 /** A value as the page gives it, with the units the specification uses in names. */
 function formatField(key: string, value: unknown): string {
   if (typeof value === 'number') {
+    // One-byte repeater and channel hashes, in hex like the keys of the top talkers.
+    if ((key === 'hash' || key.endsWith('_hash')) && Number.isInteger(value))
+      return value.toString(16).padStart(2, '0');
     if (key.endsWith('_ds')) return `${(value / 10).toFixed(1)} s`;
     if (key.endsWith('_ms')) return `${(value / 1000).toFixed(1)} s`;
     if (key.endsWith('_permille')) return `${(value / 10).toFixed(1)} %`;
