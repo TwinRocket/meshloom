@@ -1,0 +1,927 @@
+{
+ "spec": "loomguard/spec-lg-stats.md",
+ "spec_version": 3,
+ "note": "Synthetic values. hex = whole response, tag included (the request entry is the 8-byte payload after the timestamp). Generated with the reference decoder of section 2.13.",
+ "vectors": [
+  {
+   "name": "request_p5_slot1",
+   "len": 8,
+   "hex": "a04c47030105efbe"
+  },
+  {
+   "name": "page0_v3",
+   "len": 114,
+   "hex": "3e2d1c6b4c470300015e0300cdab3412201c000000ff1c6b100ef40108086a18a80100008a90980240771b004c941a0000000000801f010094e0030084021f003d0019006a0005000900000000000000000000000000250000000e0006000000ae0111000c010b00480f09100204c600c400",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 0,
+    "slot_offset": 1,
+    "body_len": 94,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "slot_start_unix": 1797062400,
+    "slot_len_s": 3600,
+    "duty_permille": 500,
+    "sf": 8,
+    "cr": 8,
+    "bw_10hz": 6250,
+    "features": 424,
+    "txq_expiry_s": 0,
+    "noise_min_dbm": -118,
+    "noise_avg_dbm": -112,
+    "noise_max_dbm": -104,
+    "entry_prefixes": 2,
+    "budget_start_ms": 1800000,
+    "budget_min_ms": 1741900,
+    "budget_blocked_ms": 0,
+    "tx_air_ms": 73600,
+    "rx_air_ms": 254100,
+    "tx_relay_flood_ds": 644,
+    "tx_relay_direct_ds": 31,
+    "tx_self_ds": 61,
+    "tx_lgstats_ds": 25,
+    "n_tx_relay_flood": 106,
+    "n_tx_relay_direct": 5,
+    "n_tx_self": 9,
+    "drop_expired": 0,
+    "drop_expired_ds": 0,
+    "drop_rx_pool_full": 0,
+    "drop_self_alloc": 0,
+    "drop_class_quota": 0,
+    "drop_pool_evicted": 0,
+    "lg_withheld": 37,
+    "tx_fail": 0,
+    "cad_wait_ds": 14,
+    "cad_events": 6,
+    "cad_timeouts": 0,
+    "rx_flood": 430,
+    "rx_direct": 17,
+    "rx_flood_dups": 268,
+    "rx_crc_errors": 11,
+    "batt_min_mv": 3912,
+    "batt_max_mv": 4105,
+    "slots_avail": 2,
+    "queue_max": 4,
+    "lg_modes": 198,
+    "lg_withheld_ds": 196,
+    "feature_names": [
+     "powersaving",
+     "cad",
+     "loop_detect",
+     "dedup_long"
+    ],
+    "bw_khz": 62.5,
+    "budget_max_ms": 1800000,
+    "refill_ms": 1800000,
+    "modes": {
+     "limit": "soft",
+     "suppress": "observe",
+     "colocated": false,
+     "colocated_mode": "sector",
+     "congestion": true,
+     "shed": "observe"
+    }
+   }
+  },
+  {
+   "name": "page0_v2_same_slot",
+   "len": 110,
+   "hex": "3e2d1c6b4c470200015a0300cdab3412201c000000ff1c6b100ef40108086a18a80100008a90980240771b004c941a0000000000801f010094e0030084021f003d0019006a0005000900000000000000000000000000000000000e0006000000ae0111000c010b00480f09100204",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 2,
+    "page": 0,
+    "slot_offset": 1,
+    "body_len": 90,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "slot_start_unix": 1797062400,
+    "slot_len_s": 3600,
+    "duty_permille": 500,
+    "sf": 8,
+    "cr": 8,
+    "bw_10hz": 6250,
+    "features": 424,
+    "txq_expiry_s": 0,
+    "noise_min_dbm": -118,
+    "noise_avg_dbm": -112,
+    "noise_max_dbm": -104,
+    "entry_prefixes": 2,
+    "budget_start_ms": 1800000,
+    "budget_min_ms": 1741900,
+    "budget_blocked_ms": 0,
+    "tx_air_ms": 73600,
+    "rx_air_ms": 254100,
+    "tx_relay_flood_ds": 644,
+    "tx_relay_direct_ds": 31,
+    "tx_self_ds": 61,
+    "tx_lgstats_ds": 25,
+    "n_tx_relay_flood": 106,
+    "n_tx_relay_direct": 5,
+    "n_tx_self": 9,
+    "drop_expired": 0,
+    "drop_expired_ds": 0,
+    "drop_rx_pool_full": 0,
+    "drop_self_alloc": 0,
+    "drop_data_quota": 0,
+    "drop_pool_evicted": 0,
+    "drop_fair": 0,
+    "tx_fail": 0,
+    "cad_wait_ds": 14,
+    "cad_events": 6,
+    "cad_timeouts": 0,
+    "rx_flood": 430,
+    "rx_direct": 17,
+    "rx_flood_dups": 268,
+    "rx_crc_errors": 11,
+    "batt_min_mv": 3912,
+    "batt_max_mv": 4105,
+    "slots_avail": 2,
+    "queue_max": 4,
+    "feature_names": [
+     "powersaving",
+     "cad",
+     "loop_detect",
+     "dedup_long"
+    ],
+    "bw_khz": 62.5,
+    "budget_max_ms": 1800000,
+    "refill_ms": 1800000
+   }
+  },
+  {
+   "name": "page1",
+   "len": 128,
+   "hex": "3e2d1c6b4c470301016c0300cdab3412201c00000307660062021b008f00060f0a002900e6000a003500050b04000c004600000000000000000012005f000000000004092800ee0008002a00060f330024010f004f00060d1800960009003100050a0a00410005001a00050805001f0000000000010209003d00000000000001",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 1,
+    "slot_offset": 1,
+    "body_len": 108,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "by_scope": {
+     "REGION": {
+      "dem": 102,
+      "dem_ds": 610,
+      "lost": 27,
+      "lost_ds": 143,
+      "wait_avg_q": 6,
+      "wait_max_q": 15,
+      "lost_far": 10
+     },
+     "UNSCOPED": {
+      "dem": 41,
+      "dem_ds": 230,
+      "lost": 10,
+      "lost_ds": 53,
+      "wait_avg_q": 5,
+      "wait_max_q": 11,
+      "lost_far": 4
+     },
+     "OTHER": {
+      "dem": 12,
+      "dem_ds": 70,
+      "lost": 0,
+      "lost_ds": 0,
+      "wait_avg_q": 0,
+      "wait_max_q": 0,
+      "lost_far": 0
+     }
+    },
+    "by_hops": {
+     "F0": {
+      "dem": 18,
+      "dem_ds": 95,
+      "lost": 0,
+      "lost_ds": 0,
+      "wait_avg_q": 4,
+      "wait_max_q": 9
+     },
+     "F1": {
+      "dem": 40,
+      "dem_ds": 238,
+      "lost": 8,
+      "lost_ds": 42,
+      "wait_avg_q": 6,
+      "wait_max_q": 15
+     },
+     "F2_3": {
+      "dem": 51,
+      "dem_ds": 292,
+      "lost": 15,
+      "lost_ds": 79,
+      "wait_avg_q": 6,
+      "wait_max_q": 13
+     },
+     "F4_7": {
+      "dem": 24,
+      "dem_ds": 150,
+      "lost": 9,
+      "lost_ds": 49,
+      "wait_avg_q": 5,
+      "wait_max_q": 10
+     },
+     "F8P": {
+      "dem": 10,
+      "dem_ds": 65,
+      "lost": 5,
+      "lost_ds": 26,
+      "wait_avg_q": 5,
+      "wait_max_q": 8
+     },
+     "DIRECT": {
+      "dem": 5,
+      "dem_ds": 31,
+      "lost": 0,
+      "lost_ds": 0,
+      "wait_avg_q": 1,
+      "wait_max_q": 2
+     },
+     "SELF": {
+      "dem": 9,
+      "dem_ds": 61,
+      "lost": 0,
+      "lost_ds": 0,
+      "wait_avg_q": 0,
+      "wait_max_q": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "page2_admin",
+   "len": 62,
+   "hex": "3e2d1c6b4c470302012a0300cdab3412201c00000201000000000000000001000c000200180003002400a1a2a3a4a5a60400b1b2b3b4b5b6020011220400",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 2,
+    "slot_offset": 1,
+    "body_len": 42,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "adv_err": 0,
+    "req_err": 0,
+    "adv_lru_evictions": 0,
+    "advert_intervals": {
+     "lt_10min": {
+      "count": 0,
+      "ds": 0
+     },
+     "lt_1h": {
+      "count": 1,
+      "ds": 12
+     },
+     "lt_6h": {
+      "count": 2,
+      "ds": 24
+     },
+     "ge_6h_or_unknown": {
+      "count": 3,
+      "ds": 36
+     }
+    },
+    "adverts": [
+     {
+      "pubkey_prefix": "a1a2a3a4a5a6",
+      "count": 4
+     },
+     {
+      "pubkey_prefix": "b1b2b3b4b5b6",
+      "count": 2
+     }
+    ],
+    "reqs": [
+     {
+      "dst_hash": 17,
+      "src_hash": 34,
+      "count": 4
+     }
+    ]
+   }
+  },
+  {
+   "name": "page3",
+   "len": 84,
+   "hex": "3e2d1c6b4c47030301400300cdab3412201c00000d020000280000005c000000a3011c000c00000062000000780000005a0009001500000028000000000000000000000000000000000000003300780044015a00",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 3,
+    "slot_offset": 1,
+    "body_len": 64,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "chan_err_ds": 0,
+    "by_type": {
+     "0": {
+      "dem_ds": 40,
+      "lost": 0
+     },
+     "1": {
+      "dem_ds": 92,
+      "lost": 0
+     },
+     "2": {
+      "dem_ds": 419,
+      "lost": 28
+     },
+     "3": {
+      "dem_ds": 12,
+      "lost": 0
+     },
+     "4": {
+      "dem_ds": 98,
+      "lost": 0
+     },
+     "5": {
+      "dem_ds": 120,
+      "lost": 0
+     },
+     "6": {
+      "dem_ds": 90,
+      "lost": 9
+     },
+     "7": {
+      "dem_ds": 21,
+      "lost": 0
+     },
+     "8": {
+      "dem_ds": 40,
+      "lost": 0
+     },
+     "9": {
+      "dem_ds": 0,
+      "lost": 0
+     },
+     "10": {
+      "dem_ds": 0,
+      "lost": 0
+     },
+     "11": {
+      "dem_ds": 0,
+      "lost": 0
+     },
+     "12": {
+      "dem_ds": 0,
+      "lost": 0
+     }
+    },
+    "channels": [
+     {
+      "chan_hash": 51,
+      "kind": "GRP_TXT",
+      "dem_ds": 120
+     },
+     {
+      "chan_hash": 68,
+      "kind": "GRP_DATA",
+      "dem_ds": 90
+     }
+    ]
+   }
+  },
+  {
+   "name": "page4",
+   "len": 44,
+   "hex": "3e2d1c6b4c47030401180300cdab3412201c0000020000005f003d001f00a403c1c20002e001d10000010901",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 4,
+    "slot_offset": 1,
+    "body_len": 24,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "err_bound_ds": 0,
+    "hop0_ds": 95,
+    "self_ds": 61,
+    "direct_ds": 31,
+    "total_ds": 932,
+    "entries": [
+     {
+      "hash": "c1c2",
+      "hash_len": 2,
+      "dem_ds": 480
+     },
+     {
+      "hash": "d1",
+      "hash_len": 1,
+      "dem_ds": 265
+     }
+    ]
+   }
+  },
+  {
+   "name": "page5",
+   "len": 96,
+   "hex": "3e2d1c6b4c470305014c0300cdab3412201c0000010f5802fa003c004a0051001d0000000000020012005f005500150204002800d400030010002500c4000000000000000000070d000000001f00a500000000000000000009002f0000000000",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 5,
+    "slot_offset": 1,
+    "body_len": 76,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "parts": 1,
+    "cfg_bucket_s": 15,
+    "cfg_refill_s": 600,
+    "cfg_wait_pct": 250,
+    "cfg_newflows": 60,
+    "flows_now": 74,
+    "flows_max": 81,
+    "flows_created": 29,
+    "flows_new_empty": 0,
+    "flows_evicted": 0,
+    "flows_limited": 2,
+    "exempt": 18,
+    "exempt_ds": 95,
+    "in_profile": 85,
+    "in_profile_ds": 533,
+    "data_bucket2": 4,
+    "out_profile": 40,
+    "out_profile_ds": 212,
+    "fallback_sent": 3,
+    "fallback_sent_ds": 16,
+    "fallback_cancelled": 37,
+    "fallback_cancelled_ds": 196,
+    "strict_dropped": 0,
+    "strict_dropped_ds": 0,
+    "refunds": 0,
+    "refund_ds": 0,
+    "fallback_wait_avg_q": 7,
+    "fallback_wait_max_q": 13,
+    "oop_by_kind": {
+     "ADVERT": {
+      "count": 0,
+      "ds": 0
+     },
+     "PEER": {
+      "count": 31,
+      "ds": 165
+     },
+     "ANON_REQ": {
+      "count": 0,
+      "ds": 0
+     },
+     "GRP_TXT": {
+      "count": 0,
+      "ds": 0
+     },
+     "GRP_DATA": {
+      "count": 9,
+      "ds": 47
+     },
+     "OTHER": {
+      "count": 0,
+      "ds": 0
+     }
+    },
+    "part_names": [
+     "limiter"
+    ]
+   }
+  },
+  {
+   "name": "page6",
+   "len": 90,
+   "hex": "3e2d1c6b4c47030601460300cdab3412201c000003006a0031001e0010000700030001001a00210018000c00070004005800120065000700280000000000000000006a004a0012000f000600ae01000000041e00aa0000001e00",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 6,
+    "slot_offset": 1,
+    "body_len": 70,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "parts": 3,
+    "bridge_nbrs": 0,
+    "relays_tracked": 106,
+    "copies_before_tx": {
+     "c0": 49,
+     "c1": 30,
+     "c2": 16,
+     "c3": 7,
+     "c4": 3,
+     "c5p": 1
+    },
+    "copies_3s": {
+     "c0": 26,
+     "c1": 33,
+     "c2": 24,
+     "c3": 12,
+     "c4": 7,
+     "c5p": 4
+    },
+    "eligible": 88,
+    "would_cancel_2": 18,
+    "would_cancel_2_ds": 101,
+    "would_cancel_3": 7,
+    "would_cancel_3_ds": 40,
+    "same_suppressed": 0,
+    "same_suppressed_ds": 0,
+    "same_suppressed_hop0": 0,
+    "same_peer_not_relayed": 0,
+    "taken_up_tracked": 106,
+    "taken_up": 74,
+    "local_relays": 18,
+    "local_other_first_hop": 15,
+    "bridge_nbrs_seen": 6,
+    "bridge_max_permille": 430,
+    "sector_copies_ignored": 0,
+    "dedup_size": 1024,
+    "dedup_ttl_min": 30,
+    "dedup_ttl_expiries": 170,
+    "dedup_lru_evictions": 0,
+    "dedup_oldest_min": 30,
+    "part_names": [
+     "dedup",
+     "redundancy_observe"
+    ]
+   }
+  },
+  {
+   "name": "page7",
+   "len": 80,
+   "hex": "3e2d1c6b4c470307013c0300cdab3412201c00000708000000000000000000000000000000000000000000000000000000000000000000000000000000000000000055008e00be000000000000000000",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 7,
+    "slot_offset": 1,
+    "body_len": 60,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "parts": 7,
+    "cfg_reserve": 8,
+    "cfg_txq_expiry_s": 0,
+    "reserve_hits": 0,
+    "reserve_refused": 0,
+    "reserve_refused_ds": 0,
+    "evicted_for_rx": 0,
+    "budget_bite_s": 0,
+    "shares": {
+     "CHAT": {
+      "sent_ds": 0,
+      "deferred": 0
+     },
+     "REQ": {
+      "sent_ds": 0,
+      "deferred": 0
+     },
+     "ADVERT": {
+      "sent_ds": 0,
+      "deferred": 0
+     },
+     "DATA": {
+      "sent_ds": 0,
+      "deferred": 0
+     },
+     "OTHER": {
+      "sent_ds": 0,
+      "deferred": 0
+     }
+    },
+    "shed_l1_s": 0,
+    "shed_l2_s": 0,
+    "shed_would": 0,
+    "shed_would_ds": 0,
+    "shed_did": 0,
+    "shed_did_ds": 0,
+    "occ_avg_permille": 85,
+    "occ_max_permille": 142,
+    "shed_thr1_permille": 190,
+    "shed_thr2_permille": 0,
+    "expiry_drops": 0,
+    "expiry_drops_ds": 0,
+    "expiry_drops_far": 0,
+    "part_names": [
+     "txq_expiry",
+     "congestion",
+     "shedding"
+    ]
+   }
+  },
+  {
+   "name": "page8_admin",
+   "len": 124,
+   "hex": "3e2d1c6b4c47030801680300cdab3412201c00000700000048030222556600000000e3002a001f0006214400000000005a0011000900051333c1c200000050000c0000000406a1a2a3a4a5a630000400000000021122000000001a00040000000406b1b2b3b4b5b6180002000000074677f1f2f3f4f5150003000000",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 8,
+    "slot_offset": 1,
+    "body_len": 104,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "err_bound_ds": 0,
+    "total_ds": 840,
+    "talkers": [
+     {
+      "payload_type": 2,
+      "key": "5566",
+      "key_len": 2,
+      "path_hash_size": 0,
+      "limited": true,
+      "exempt_seen": false,
+      "dem_ds": 227,
+      "pkts": 42,
+      "oop": 31
+     },
+     {
+      "payload_type": 6,
+      "key": "44",
+      "key_len": 1,
+      "path_hash_size": 0,
+      "limited": true,
+      "exempt_seen": false,
+      "dem_ds": 90,
+      "pkts": 17,
+      "oop": 9
+     },
+     {
+      "payload_type": 5,
+      "key": "33c1c2",
+      "key_len": 3,
+      "path_hash_size": 2,
+      "limited": false,
+      "exempt_seen": false,
+      "dem_ds": 80,
+      "pkts": 12,
+      "oop": 0
+     },
+     {
+      "payload_type": 4,
+      "key": "a1a2a3a4a5a6",
+      "key_len": 6,
+      "path_hash_size": 0,
+      "limited": false,
+      "exempt_seen": false,
+      "dem_ds": 48,
+      "pkts": 4,
+      "oop": 0
+     },
+     {
+      "payload_type": 0,
+      "key": "1122",
+      "key_len": 2,
+      "path_hash_size": 0,
+      "limited": false,
+      "exempt_seen": false,
+      "dem_ds": 26,
+      "pkts": 4,
+      "oop": 0
+     },
+     {
+      "payload_type": 4,
+      "key": "b1b2b3b4b5b6",
+      "key_len": 6,
+      "path_hash_size": 0,
+      "limited": false,
+      "exempt_seen": false,
+      "dem_ds": 24,
+      "pkts": 2,
+      "oop": 0
+     },
+     {
+      "payload_type": 7,
+      "key": "77f1f2f3f4f5",
+      "key_len": 6,
+      "path_hash_size": 0,
+      "limited": false,
+      "exempt_seen": true,
+      "dem_ds": 21,
+      "pkts": 3,
+      "oop": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "page8_truncated",
+   "len": 96,
+   "hex": "3e2d1c6b4c470308014c1300cdab3412201c00000500000048030222556600000000e3002a001f0006214400000000005a0011000900051333c1c200000050000c0000000406a1a2a3a4a5a630000400000000021122000000001a0004000000",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 8,
+    "slot_offset": 1,
+    "body_len": 76,
+    "flags": 19,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID",
+     "TRUNCATED"
+    ],
+    "err_bound_ds": 0,
+    "total_ds": 840,
+    "talkers": [
+     {
+      "payload_type": 2,
+      "key": "5566",
+      "key_len": 2,
+      "path_hash_size": 0,
+      "limited": true,
+      "exempt_seen": false,
+      "dem_ds": 227,
+      "pkts": 42,
+      "oop": 31
+     },
+     {
+      "payload_type": 6,
+      "key": "44",
+      "key_len": 1,
+      "path_hash_size": 0,
+      "limited": true,
+      "exempt_seen": false,
+      "dem_ds": 90,
+      "pkts": 17,
+      "oop": 9
+     },
+     {
+      "payload_type": 5,
+      "key": "33c1c2",
+      "key_len": 3,
+      "path_hash_size": 2,
+      "limited": false,
+      "exempt_seen": false,
+      "dem_ds": 80,
+      "pkts": 12,
+      "oop": 0
+     },
+     {
+      "payload_type": 4,
+      "key": "a1a2a3a4a5a6",
+      "key_len": 6,
+      "path_hash_size": 0,
+      "limited": false,
+      "exempt_seen": false,
+      "dem_ds": 48,
+      "pkts": 4,
+      "oop": 0
+     },
+     {
+      "payload_type": 0,
+      "key": "1122",
+      "key_len": 2,
+      "path_hash_size": 0,
+      "limited": false,
+      "exempt_seen": false,
+      "dem_ds": 26,
+      "pkts": 4,
+      "oop": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "rate_limited",
+   "len": 20,
+   "hex": "3e2d1c6b4c47030300000a02cdab3412302a0000",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 3,
+    "slot_offset": 0,
+    "body_len": 0,
+    "flags": 522,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 10800,
+    "flag_names": [
+     "CLOCK_VALID",
+     "SLOT_PARTIAL",
+     "RATE_LIMITED"
+    ]
+   }
+  },
+  {
+   "name": "page_forbidden",
+   "len": 20,
+   "hex": "3e2d1c6b4c47030801002200cdab3412201c0000",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 8,
+    "slot_offset": 1,
+    "body_len": 0,
+    "flags": 34,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "CLOCK_VALID",
+     "PAGE_FORBIDDEN"
+    ]
+   }
+  },
+  {
+   "name": "slot_missing",
+   "len": 20,
+   "hex": "3e2d1c6b4c47030002000500cdab341200000000",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 0,
+    "slot_offset": 2,
+    "body_len": 0,
+    "flags": 5,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 0,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "SLOT_MISSING"
+    ]
+   }
+  },
+  {
+   "name": "page_unknown",
+   "len": 20,
+   "hex": "3e2d1c6b4c47030501000304cdab3412201c0000",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 5,
+    "slot_offset": 1,
+    "body_len": 0,
+    "flags": 1027,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID",
+     "PAGE_UNKNOWN"
+    ]
+   }
+  }
+ ]
+}
