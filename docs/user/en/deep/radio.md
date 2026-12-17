@@ -139,7 +139,17 @@ Below the firmware settings, **Radio sensors** shows what the radio itself repor
 
 Each time Meshloom fetches the telemetry of a repeater or of a contact's sensors (from its pane, through the API, or by automatic polling), it keeps the readings for 30 days, and at most 1,000 samples per node. Automatic polling is set in **Settings → Radio-App Management**: the interval, and the repeaters and contacts polled, 8 of each at most so the mesh stays uncongested.
 
-On a repeater or room server, **Remember password** stores the password in plain text in this browser's storage. Prefer an ACL entry once the first sign-in has worked.
+## Signing in to a repeater or room server
+
+A repeater's dashboard, and a room server's tools, open after a sign-in. **Login with Password** sends the password you type. **Login as Guest / ACLs** sends an empty password: the server then grants the access its ACL holds for your radio, or guest access.
+
+Once signed in, a line above the panes says which access the server granted: administrator, read-write, read-only or guest. Only an administrator can use the console and the actions, and read the panes that go through it: node info, radio settings, advert intervals and the ACL (on a room server, the console and the ACL). With any other access the firmware ignores these requests without answering, so Meshloom does not send them: those panes say they need an administrator login, and the console sends nothing. Telemetry, neighbours, sensors, owner info and the regions the repeater allows still work for a guest. **Log in again** goes back to the sign-in form, to use another password. A firmware that does not report the access says so on that line, and everything is sent as before.
+
+The access is kept with the session in this browser, so it shows again after a reload. The Meshloom server also remembers, until it restarts, the access of the last confirmed sign-in to each repeater or room server: for a non-administrator it skips the console part of owner info (the guest password) and of the regions.
+
+The search palette (Ctrl/Cmd+K) offers, for each repeater, an action that signs in and loads every pane: with the saved password when there is one, otherwise as guest / ACL.
+
+**Remember password** stores the password in plain text in this browser's storage. Prefer an ACL entry once the first sign-in has worked.
 
 ## Wi-Fi
 
