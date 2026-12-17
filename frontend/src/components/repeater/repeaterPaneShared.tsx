@@ -211,7 +211,7 @@ export function NotFetched() {
   return <p className="text-sm italic text-muted-foreground">{t('repeater.notFetched')}</p>;
 }
 
-export function KvRow({ label, value }: { label: string; value: ReactNode }) {
+export function KvRow({ label, value }: { label: ReactNode; value: ReactNode }) {
   return (
     <div className="flex justify-between items-center text-sm py-0.5">
       <span className="text-muted-foreground">{label}</span>

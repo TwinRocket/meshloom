@@ -166,6 +166,10 @@ import type {
   RepeaterOwnerInfoResponse,
   RepeaterRadioSettingsResponse,
   RepeaterRegionsResponse,
+  LoomGuardStatsRequest,
+  LoomGuardStatsResponse,
+  LoomGuardSettingsResponse,
+  LoomGuardSettingUpdateResponse,
   RepeaterStatusResponse,
   TelemetryHistoryEntry,
   TelemetrySchedule,
@@ -1534,6 +1538,20 @@ export const api = {
     fetchJson<RepeaterRegionsResponse>(`/contacts/${publicKey}/repeater/regions`, {
       method: 'POST',
     }),
+  repeaterLoomGuardStats: (publicKey: string, request: LoomGuardStatsRequest = {}) =>
+    fetchJson<LoomGuardStatsResponse>(`/contacts/${publicKey}/repeater/loomguard-stats`, {
+      method: 'POST',
+      body: JSON.stringify(request),
+    }),
+  repeaterLoomGuardSettings: (publicKey: string) =>
+    fetchJson<LoomGuardSettingsResponse>(`/contacts/${publicKey}/repeater/loomguard-settings`, {
+      method: 'POST',
+    }),
+  repeaterLoomGuardSetSetting: (publicKey: string, key: string, value: string) =>
+    fetchJson<LoomGuardSettingUpdateResponse>(
+      `/contacts/${publicKey}/repeater/loomguard-settings/set`,
+      { method: 'POST', body: JSON.stringify({ key, value }) }
+    ),
   repeaterLppTelemetry: (publicKey: string) =>
     fetchJson<RepeaterLppTelemetryResponse>(`/contacts/${publicKey}/repeater/lpp-telemetry`, {
       method: 'POST',

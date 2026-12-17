@@ -1,0 +1,110 @@
+{
+  "loomguard": {
+    "title": "LoomGuard",
+    "note": "Hourly statistics of this LoomGuard repeater.",
+    "slot": "Hour shown",
+    "slots": {
+      "0": "This hour",
+      "1": "Last hour",
+      "2": "Hour before"
+    },
+    "rateLimited": "The repeater limits guest reads. Try again after {{time}}.",
+    "noReply": "The repeater did not answer. Try again later.",
+    "slotMissing": "No statistics for this hour (the repeater restarted since).",
+    "loadPage": "Load",
+    "pages": {
+      "1": "By scope and hops",
+      "2": "Adverts and requests",
+      "3": "By packet type and channel",
+      "4": "Entry repeaters",
+      "5": "Flood limiter",
+      "6": "Redundancy and duplicates",
+      "7": "Congestion",
+      "8": "Top talkers"
+    },
+    "summary": {
+      "hour": "Hour",
+      "partial": "Partial hour: the repeater started during it.",
+      "airtime": "Airtime sent / received",
+      "duty": "Duty cycle limit",
+      "relayed": "Relayed flood / direct",
+      "received": "Received flood / direct",
+      "duplicates": "Duplicates heard",
+      "withheld": "Held back by LoomGuard",
+      "drops": "Dropped",
+      "noise": "Noise min / avg / max",
+      "battery": "Battery",
+      "modes": "Modes"
+    },
+    "status": {
+      "ok": "Loaded.",
+      "slot_missing": "No statistics for this hour.",
+      "forbidden": "Administrator login only.",
+      "unknown": "Not built in this firmware.",
+      "rate_limited": "Refused: guest limit reached.",
+      "no_reply": "No answer.",
+      "decode_error": "Answer this version of Meshloom cannot read."
+    },
+    "skip": {
+      "admin_only": "Administrator login only.",
+      "flood_guest": "Without a direct route, a guest only gets the summary.",
+      "unbuilt": "Not built in this firmware.",
+      "stopped": "Not asked: the repeater stopped answering."
+    },
+    "talkers": {
+      "type": "Type",
+      "key": "Key",
+      "packets": "Packets",
+      "airtime": "Airtime",
+      "maybe": "Possibly",
+      "limited": "Limited by LoomGuard",
+      "roles": {
+        "node": "node",
+        "destination": "to",
+        "source": "from",
+        "channel": "channel",
+        "first_repeater": "via"
+      }
+    },
+    "settings": {
+      "title": "LoomGuard settings",
+      "note": "Changes apply on the repeater at once.",
+      "none": "This firmware has no LoomGuard setting to show.",
+      "save": "Save",
+      "saving": "Saving…",
+      "range": "{{min}} to {{max}} {{unit}}",
+      "range0": "0 (off) or {{min}} to {{max}} {{unit}}",
+      "default": "default {{value}}",
+      "invalid": {
+        "enum": "Pick a value from the list.",
+        "number": "Enter a whole number.",
+        "range": "Out of range.",
+        "list": "none, or up to 6 hex prefixes separated by commas.",
+        "readOnly": "Read-only."
+      },
+      "operatorOnly": "For the repeater's operator only: change it only if you know why.",
+      "outcome": {
+        "ok": "Saved.",
+        "error": "The repeater refused the value.",
+        "absent": "This firmware does not know this setting.",
+        "unavailable": "This firmware cannot run this feature.",
+        "no_reply": "No answer: check the value later."
+      },
+      "groups": {
+        "limiter": "Flood limiter",
+        "redundancy": "Redundancy",
+        "congestion": "Congestion",
+        "dedup": "Duplicates",
+        "stats": "Statistics",
+        "energy": "Energy"
+      }
+    }
+  },
+  "errors": {
+    "loomguard_setting_unknown": "Unknown LoomGuard setting.",
+    "loomguard_setting_read_only": "This setting is read-only.",
+    "loomguard_setting_invalid": "Invalid value for this setting.",
+    "loomguard_admin_required": "LoomGuard settings need an administrator login on the repeater.",
+    "loomguard_no_reply": "The repeater did not answer."
+  }
+}

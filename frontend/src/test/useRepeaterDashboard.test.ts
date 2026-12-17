@@ -31,6 +31,9 @@ vi.mock('../api', async (importOriginal) => ({
     repeaterOwnerInfo: vi.fn(),
     repeaterLppTelemetry: vi.fn(),
     repeaterRegions: vi.fn(),
+    repeaterLoomGuardStats: vi.fn(),
+    repeaterLoomGuardSettings: vi.fn(),
+    repeaterLoomGuardSetSetting: vi.fn(),
     sendRepeaterCommand: vi.fn(),
   },
 }));
@@ -403,6 +406,9 @@ describe('useRepeaterDashboard', () => {
     expect(mockApi.repeaterOwnerInfo).toHaveBeenCalledTimes(1);
     expect(mockApi.repeaterLppTelemetry).toHaveBeenCalledTimes(1);
     expect(mockApi.repeaterRegions).toHaveBeenCalledTimes(1);
+    // An official firmware: the LoomGuard panes are never asked.
+    expect(mockApi.repeaterLoomGuardStats).not.toHaveBeenCalled();
+    expect(mockApi.repeaterLoomGuardSettings).not.toHaveBeenCalled();
   });
 
   it('refreshing neighbors fetches node info first', async () => {
@@ -696,6 +702,185 @@ describe('useRepeaterDashboard', () => {
       });
 
       expect(result.current.sessionRole).toBe(null);
+    });
+  });
+  describe('LoomGuard panes', () => {
+    const lgStats = {
+      outcome: 'ok',
+      slot_offset: 1,
+      boot_id: 1,
+      slot_start_uptime_s: 7200,
+      spec_version: 3,
+      admin_view: true,
+      pages: [],
+      unbuilt_pages: [],
+      rate_limited_until: null,
+      fetched_at: 1,
+    };
+    const lgSettings = {
+      source: 'lg_list',
+      unanswered: [],
+      settings: [
+        {
+          key: 'flood.limit',
+          group: 'limiter',
+          kind: 'enum',
+          value: 'soft',
+          values: ['off', 'observe', 'soft', 'strict'],
+          default: 'soft',
+          operator_only_values: ['strict'],
+          operator_only_key: false,
+        },
+        {
+          key: 'flood.shed',
+          group: 'congestion',
+          kind: 'enum',
+          value: 'observe',
+          values: ['off', 'observe', 'on'],
+          default: 'observe',
+          operator_only_values: [],
+          operator_only_key: false,
+        },
+      ],
+    };
+
+    function mockOfficialPanes(firmware: string) {
+      mockApi.repeaterStatus.mockResolvedValue({ battery_volts: 4.0 });
+      mockApi.repeaterNodeInfo.mockResolvedValue({
+        name: null,
+        lat: null,
+        lon: null,
+        clock_utc: null,
+      });
+      mockApi.repeaterRadioSettings.mockResolvedValue({ firmware_version: firmware });
+      mockApi.repeaterNeighbors.mockResolvedValue({ neighbors: [] });
+      mockApi.repeaterAcl.mockResolvedValue({ acl: [] });
+      mockApi.repeaterAdvertIntervals.mockResolvedValue({
+        advert_interval: null,
+        flood_advert_interval: null,
+      });
+      mockApi.repeaterOwnerInfo.mockResolvedValue({
+        owner_info: null,
+        firmware_version: firmware,
+        name: null,
+        guest_password: null,
+      });
+      mockApi.repeaterLppTelemetry.mockResolvedValue({ sensors: [] });
+      mockApi.repeaterRegions.mockResolvedValue({
+        regions: [],
+        raw: null,
+        truncated: false,
+        source: 'cli',
+      });
+      mockApi.repeaterLoomGuardStats.mockResolvedValue(lgStats);
+      mockApi.repeaterLoomGuardSettings.mockResolvedValue(lgSettings);
+    }
+
+    it('loadAll adds both LoomGuard panes once the firmware says LoomGuard', async () => {
+      mockOfficialPanes('v1.19.0-lg.1');
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loadAll();
+      });
+
+      expect(mockApi.repeaterLoomGuardStats).toHaveBeenCalledWith(REPEATER_KEY, {
+        slot_offset: 1,
+      });
+      expect(mockApi.repeaterLoomGuardSettings).toHaveBeenCalledTimes(1);
+      expect(result.current.paneData.loomguardStats).toEqual(lgStats);
+    });
+
+    it('loadAll reads only the LoomGuard stats for a guest', async () => {
+      mockApi.repeaterLogin.mockResolvedValueOnce({
+        status: 'ok',
+        authenticated: true,
+        message: null,
+        role: 'guest',
+      });
+      mockOfficialPanes('v1.19.0-lg.1');
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+      await act(async () => {
+        await result.current.loginAsGuest();
+      });
+
+      await act(async () => {
+        await result.current.loadAll();
+      });
+
+      expect(mockApi.repeaterLoomGuardStats).toHaveBeenCalledTimes(1);
+      expect(mockApi.repeaterLoomGuardSettings).not.toHaveBeenCalled();
+    });
+
+    it('loads one stats request without retrying', async () => {
+      mockApi.repeaterLoomGuardStats.mockRejectedValueOnce(new Error('boom'));
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.loadLoomGuardStats({ slot_offset: 2, pages: [3] });
+      });
+
+      expect(mockApi.repeaterLoomGuardStats).toHaveBeenCalledTimes(1);
+      expect(mockApi.repeaterLoomGuardStats).toHaveBeenCalledWith(REPEATER_KEY, {
+        slot_offset: 2,
+        pages: [3],
+      });
+      expect(result.current.paneStates.loomguardStats.error).toBe('boom');
+    });
+
+    it('drops a setting the firmware turns out not to know', async () => {
+      mockOfficialPanes('v1.19.0-lg.1');
+      mockApi.repeaterLoomGuardSetSetting.mockResolvedValueOnce({
+        key: 'flood.shed',
+        outcome: 'absent',
+        message: 'unknown config: flood.shed',
+        settings: [],
+      });
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+      await act(async () => {
+        await result.current.refreshPane('loomguardSettings');
+      });
+
+      await act(async () => {
+        await result.current.setLoomGuardSetting('flood.shed', 'on');
+      });
+
+      expect(result.current.paneData.loomguardSettings?.settings.map((s) => s.key)).toEqual([
+        'flood.limit',
+      ]);
+    });
+
+    it('opens a dashboard stored before the LoomGuard panes existed', () => {
+      const states = Object.fromEntries(
+        [
+          'status',
+          'nodeInfo',
+          'neighbors',
+          'acl',
+          'radioSettings',
+          'advertIntervals',
+          'ownerInfo',
+          'lppTelemetry',
+          'regions',
+        ].map((pane) => [pane, { loading: false, attempt: 0, error: null, fetched_at: null }])
+      );
+      const data = Object.fromEntries(Object.keys(states).map((pane) => [pane, null]));
+      localStorage.setItem(
+        `meshloom-repeater-dashboard:${REPEATER_KEY}`,
+        JSON.stringify({
+          savedAt: Date.now(),
+          loggedIn: true,
+          role: 'admin',
+          paneData: data,
+          paneStates: states,
+        })
+      );
+
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      expect(result.current.paneData.loomguardStats).toBe(null);
+      expect(result.current.paneStates.loomguardStats.loading).toBe(false);
+      expect(result.current.paneStates.loomguardSettings.error).toBe(null);
     });
   });
 });

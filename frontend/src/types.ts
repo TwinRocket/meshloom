@@ -2311,6 +2311,77 @@ export interface TrackedTelemetryContactsResponse {
   schedule: TelemetrySchedule;
 }
 
+/** LoomGuard repeaters (firmware version containing "-lg."): `LG_STATS` pages. */
+export interface LoomGuardStatsRequest {
+  /** 0 = the hour in progress, 1 = the last full hour, 2 = the one before. */
+  slot_offset?: number;
+  /** Omitted: page 0, then every page an admin session may read. */
+  pages?: number[] | null;
+}
+
+export type LoomGuardPageStatus =
+  | 'ok'
+  | 'slot_missing'
+  | 'forbidden'
+  | 'unknown'
+  | 'rate_limited'
+  | 'no_reply'
+  | 'decode_error'
+  | 'skipped';
+
+export interface LoomGuardStatsPage {
+  page: number;
+  status: LoomGuardPageStatus;
+  skip_reason?: 'admin_only' | 'flood_guest' | 'unbuilt' | 'stopped' | null;
+  /** The decoded page, field names of the LG_STATS specification. */
+  data?: Record<string, unknown> | null;
+  fetched_at?: number | null;
+}
+
+export interface LoomGuardStatsResponse {
+  outcome: 'ok' | 'partial' | 'no_reply' | 'rate_limited';
+  slot_offset: number;
+  boot_id?: number | null;
+  slot_start_uptime_s?: number | null;
+  spec_version?: number | null;
+  admin_view?: boolean | null;
+  pages: LoomGuardStatsPage[];
+  unbuilt_pages: number[];
+  /** Unix seconds until which the repeater's guest limit holds refreshes. */
+  rate_limited_until?: number | null;
+  fetched_at: number;
+}
+
+export type LoomGuardSettingGroup =
+  'limiter' | 'redundancy' | 'congestion' | 'dedup' | 'stats' | 'energy';
+
+export interface LoomGuardSetting {
+  key: string;
+  group: LoomGuardSettingGroup;
+  kind: 'enum' | 'int' | 'int0' | 'list' | 'ro';
+  value: string;
+  values: string[];
+  minimum?: number | null;
+  maximum?: number | null;
+  default?: string | null;
+  unit?: string | null;
+  operator_only_values: string[];
+  operator_only_key: boolean;
+}
+
+export interface LoomGuardSettingsResponse {
+  source: 'lg_list' | 'get';
+  settings: LoomGuardSetting[];
+  unanswered: string[];
+}
+
+export interface LoomGuardSettingUpdateResponse {
+  key: string;
+  outcome: 'ok' | 'error' | 'absent' | 'unavailable' | 'no_reply';
+  message?: string | null;
+  settings: LoomGuardSetting[];
+}
+
 export type PaneName =
   | 'status'
   | 'nodeInfo'
@@ -2320,7 +2391,9 @@ export type PaneName =
   | 'advertIntervals'
   | 'ownerInfo'
   | 'lppTelemetry'
-  | 'regions';
+  | 'regions'
+  | 'loomguardStats'
+  | 'loomguardSettings';
 
 export interface PaneState {
   loading: boolean;

@@ -1,0 +1,32 @@
+/**
+ * LoomGuard is a MeshCore repeater firmware: its version string carries `-lg.`
+ * (for example `v1.19.0-lg.1`). The repeater dashboard shows its block only then.
+ */
+export function isLoomGuardFirmware(version: string | null | undefined): boolean {
+  return typeof version === 'string' && version.includes('-lg.');
+}
+
+/** The firmware version the dashboard knows, from owner info or radio settings. */
+export function detectedFirmwareVersion(data: {
+  ownerInfo: { firmware_version: string | null } | null;
+  radioSettings: { firmware_version: string | null } | null;
+}): string | null {
+  return data.ownerInfo?.firmware_version ?? data.radioSettings?.firmware_version ?? null;
+}
+
+/** MeshCore payload type names, for the top talkers of `LG_STATS` page 8. */
+export const PAYLOAD_TYPE_NAMES: Record<number, string> = {
+  0: 'REQ',
+  1: 'RESPONSE',
+  2: 'TXT_MSG',
+  3: 'ACK',
+  4: 'ADVERT',
+  5: 'GRP_TXT',
+  6: 'GRP_DATA',
+  7: 'ANON_REQ',
+  8: 'PATH',
+  9: 'TRACE',
+  10: 'MULTIPART',
+  11: 'CONTROL',
+  15: 'RAW_CUSTOM',
+};
