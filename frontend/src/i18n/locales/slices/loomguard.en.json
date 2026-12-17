@@ -20,7 +20,8 @@
       "5": "Flood limiter",
       "6": "Redundancy and duplicates",
       "7": "Congestion",
-      "8": "Top talkers"
+      "8": "Top talkers",
+      "9": "Neighbours"
     },
     "summary": {
       "hour": "Hour",
@@ -43,13 +44,15 @@
       "unknown": "Not built in this firmware.",
       "rate_limited": "Refused: guest limit reached.",
       "no_reply": "No answer.",
-      "decode_error": "Answer this version of Meshloom cannot read."
+      "decode_error": "Answer this version of Meshloom cannot read.",
+      "slot_changed": "The hour changed during the read: load it again."
     },
     "skip": {
       "admin_only": "Administrator login only.",
       "flood_guest": "Without a direct route, a guest only gets the summary.",
       "unbuilt": "Not built in this firmware.",
-      "stopped": "Not asked: the repeater stopped answering."
+      "stopped": "Not asked: the repeater stopped answering.",
+      "slot_changed": "Not asked: the hour changed during the read."
     },
     "talkers": {
       "type": "Type",

@@ -842,6 +842,82 @@
    }
   },
   {
+   "name": "page9",
+   "len": 72,
+   "hex": "3e2d1c6b4c47030901340300cdab3412201c0000040400003c0028000600201e229f9da1a10119000000303030c4c4c452020c000b00f4f2f68e8c900700030000000605079b999c",
+   "decoded": {
+    "tag": 1797008702,
+    "magic": "4c47",
+    "version": 3,
+    "page": 9,
+    "slot_offset": 1,
+    "body_len": 52,
+    "flags": 3,
+    "boot_id": 305441741,
+    "slot_start_uptime_s": 7200,
+    "flag_names": [
+     "ADMIN_VIEW",
+     "CLOCK_VALID"
+    ],
+    "n_tracked": 4,
+    "frames_untracked": 0,
+    "nbrs": [
+     {
+      "hash": 60,
+      "colocated_peer": false,
+      "bridge": false,
+      "copies": 40,
+      "via_us": 6,
+      "snr_avg": 8.0,
+      "snr_min": 7.5,
+      "snr_max": 8.5,
+      "rssi_avg": -97,
+      "rssi_min": -99,
+      "rssi_max": -95
+     },
+     {
+      "hash": 161,
+      "colocated_peer": true,
+      "bridge": false,
+      "copies": 25,
+      "via_us": 0,
+      "snr_avg": 12.0,
+      "snr_min": 12.0,
+      "snr_max": 12.0,
+      "rssi_avg": -60,
+      "rssi_min": -60,
+      "rssi_max": -60
+     },
+     {
+      "hash": 82,
+      "colocated_peer": false,
+      "bridge": true,
+      "copies": 12,
+      "via_us": 11,
+      "snr_avg": -3.0,
+      "snr_min": -3.5,
+      "snr_max": -2.5,
+      "rssi_avg": -114,
+      "rssi_min": -116,
+      "rssi_max": -112
+     },
+     {
+      "hash": 7,
+      "colocated_peer": false,
+      "bridge": false,
+      "copies": 3,
+      "via_us": 0,
+      "snr_avg": 1.5,
+      "snr_min": 1.25,
+      "snr_max": 1.75,
+      "rssi_avg": -101,
+      "rssi_min": -103,
+      "rssi_max": -100
+     }
+    ]
+   }
+  },
+  {
    "name": "rate_limited",
    "len": 20,
    "hex": "3e2d1c6b4c47030300000a02cdab3412302a0000",

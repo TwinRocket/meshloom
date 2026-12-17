@@ -828,9 +828,12 @@ LoomGuardPageStatus = Literal[
     "rate_limited",
     "no_reply",
     "decode_error",
+    # The reply was for another slot than the one this read kept (the hour rolled
+    # over or the repeater restarted between two pages): its data is dropped.
+    "slot_changed",
     "skipped",
 ]
-LoomGuardSkipReason = Literal["admin_only", "flood_guest", "unbuilt", "stopped"]
+LoomGuardSkipReason = Literal["admin_only", "flood_guest", "unbuilt", "stopped", "slot_changed"]
 
 
 class LoomGuardStatsRequest(BaseModel):
@@ -844,7 +847,7 @@ class LoomGuardStatsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     slot_offset: int = Field(default=1, ge=0, le=2)
-    pages: list[Annotated[int, Field(ge=0, le=8)]] | None = Field(default=None, max_length=9)
+    pages: list[Annotated[int, Field(ge=0, le=9)]] | None = Field(default=None, max_length=10)
 
 
 class LoomGuardStatsPage(BaseModel):
@@ -860,7 +863,8 @@ class LoomGuardStatsPage(BaseModel):
 class LoomGuardStatsResponse(BaseModel):
     outcome: Literal["ok", "partial", "no_reply", "rate_limited"]
     slot_offset: int
-    # Slot identity from the replies: pages of another boot or slot are not merged.
+    # Slot identity from the replies: every page with data carries this identity in
+    # its own header; pages of another boot or slot are neither kept nor merged.
     boot_id: int | None = None
     slot_start_uptime_s: int | None = None
     spec_version: int | None = None

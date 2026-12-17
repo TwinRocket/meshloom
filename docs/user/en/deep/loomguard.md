@@ -23,15 +23,15 @@ The first part, the summary, is always read first:
 | Relayed flood / direct | Packets the repeater sent on for others. |
 | Received flood / direct | Packets it heard. |
 | Duplicates heard | Copies of flood packets it had already seen. |
-| Held back by LoomGuard | Packets LoomGuard did not relay at once (firmware with statistics version 3). |
+| Held back by LoomGuard | Flood packets LoomGuard decided not to relay at all: cancelled because a copy relayed by another repeater was heard first, dropped by the strict limiter, left to a co-located repeater, or shed when the channel was congested (firmware with statistics version 3). Packets it only delayed, then sent, are not counted. |
 | Dropped | Packets lost: expired, full queues, transmission failures. |
 | Noise min / avg / max | Background noise measured on the channel, in dBm. |
 | Battery | Lowest and highest battery voltage of the hour, when the board measures it. |
 | Modes | The LoomGuard modes running (limiter, suppression, congestion, shedding). |
 
-**Hour in progress** means the hour is not over yet: its counts are provisional. **No statistics for this hour** means it restarted since and lost it.
+**Hour in progress** means the hour is not over yet: its counts are provisional. **No statistics for this hour** means it restarted since and lost it. **The hour changed during the read** means the hour rolled over, or the repeater restarted, while the parts were being read: the block keeps only the parts of the hour it started with, and the refresh button reads the hour again.
 
-Below the summary, each detailed part opens on a click: by scope and hops, adverts and requests, by packet type and channel, entry repeaters, flood limiter, redundancy and duplicates, congestion, top talkers. They show the field names of the LoomGuard statistics specification, with their units: a name ending in `_ds` is in tenths of a second, `_ms` in milliseconds, `_permille` in thousandths (shown in seconds and percent). A part the firmware does not build is not shown, and Meshloom does not ask for it again until the repeater restarts. Within a part, the counters of a feature the firmware does not build yet are left out rather than shown as zeros.
+Below the summary, each detailed part opens on a click: by scope and hops, adverts and requests, by packet type and channel, entry repeaters, flood limiter, redundancy and duplicates, congestion, top talkers, neighbours. They show the field names of the LoomGuard statistics specification, with their units: a name ending in `_ds` is in tenths of a second, `_ms` in milliseconds, `_permille` in thousandths (shown in seconds and percent); one-byte repeater and channel hashes are shown in hex. A part the firmware does not build is not shown, and Meshloom does not ask for it again until the repeater restarts. Within a part, the counters of a feature the firmware does not build yet are left out rather than shown as zeros.
 
 ### Administrator and guest
 
@@ -44,6 +44,10 @@ The repeater limits guest reads: a few answers every ten minutes, shared by ever
 ### Top talkers
 
 For an administrator, **Top talkers** lists the senders that used the most airtime during the hour: packet type, the key prefix the repeater kept, packets and airtime. A dot after the type means LoomGuard limited that sender. The **Possibly** column lists the contacts, repeaters and channels Meshloom knows whose key starts with that prefix: to, from, via the first repeater, or the channel. A one-byte prefix usually matches several nodes, so these are candidates, not a certainty. A channel is named only when it is in your channel list.
+
+### Neighbours
+
+**Neighbours** lists the repeaters this one heard relaying flood packets during the hour, by the first byte of their hash: `copies` heard from each, `via_us` the copies of packets this repeater had relayed to it, and the signal of those copies (`snr_*` in dB, `rssi_*` in dBm: lowest, average, highest). `colocated_peer` marks a repeater declared as co-located (`flood.colocated`). `bridge` marks a neighbour that mostly relays what it got from this repeater (at least 10 copies, 80 % of them via this repeater): this repeater is probably its link to the rest of the mesh. Repeaters whose hash starts with the same byte are counted together. The repeater fills this part only while its `flood.suppress` setting is `observe`; otherwise it is empty. A guest can read it with a direct route.
 
 ## Settings
 

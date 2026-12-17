@@ -20,7 +20,8 @@
       "5": "Limiteur de flood",
       "6": "Redondance et doublons",
       "7": "Congestion",
-      "8": "Plus gros émetteurs"
+      "8": "Plus gros émetteurs",
+      "9": "Voisins"
     },
     "summary": {
       "hour": "Heure",
@@ -43,13 +44,15 @@
       "unknown": "Absente de ce firmware.",
       "rate_limited": "Refusée : limite invité atteinte.",
       "no_reply": "Pas de réponse.",
-      "decode_error": "Réponse illisible pour cette version de Meshloom."
+      "decode_error": "Réponse illisible pour cette version de Meshloom.",
+      "slot_changed": "L'heure a changé pendant la lecture : rechargez-la."
     },
     "skip": {
       "admin_only": "Connexion administrateur uniquement.",
       "flood_guest": "Sans route directe, un invité n'obtient que le résumé.",
       "unbuilt": "Absente de ce firmware.",
-      "stopped": "Non demandée : le répéteur ne répondait plus."
+      "stopped": "Non demandée : le répéteur ne répondait plus.",
+      "slot_changed": "Non demandée : l'heure a changé pendant la lecture."
     },
     "talkers": {
       "type": "Type",

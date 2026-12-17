@@ -2327,12 +2327,14 @@ export type LoomGuardPageStatus =
   | 'rate_limited'
   | 'no_reply'
   | 'decode_error'
+  /** A reply for another slot (the hour rolled over or the repeater restarted mid-read). */
+  | 'slot_changed'
   | 'skipped';
 
 export interface LoomGuardStatsPage {
   page: number;
   status: LoomGuardPageStatus;
-  skip_reason?: 'admin_only' | 'flood_guest' | 'unbuilt' | 'stopped' | null;
+  skip_reason?: 'admin_only' | 'flood_guest' | 'unbuilt' | 'stopped' | 'slot_changed' | null;
   /** The decoded page, field names of the LG_STATS specification. */
   data?: Record<string, unknown> | null;
   fetched_at?: number | null;

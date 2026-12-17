@@ -27,11 +27,13 @@ VERSIONS = (2, 3)
 # The version this client asks for: the firmware answers the highest version it
 # implements that is not above it (a lot 5 firmware answers in version 2).
 REQUEST_VERSION = 3
-PAGES = tuple(range(9))
+# Page 9 joined v3 under the specification's "new page" rule (lot 9): a firmware
+# without it answers PAGE_UNKNOWN.
+PAGES = tuple(range(10))
 # Pages that identify senders: the firmware serves them to admin sessions only.
 ADMIN_PAGES = frozenset({2, 8})
 # Pages that exist from spec_version 3 on; a version 2 firmware has none of them.
-V3_ONLY_PAGES = frozenset({5, 6, 7, 8})
+V3_ONLY_PAGES = frozenset({5, 6, 7, 8, 9})
 MAX_SLOT_OFFSET = 2
 
 REQ = struct.Struct("<B2sBBBH")  # 8 bytes: request payload, after the 4-byte timestamp
@@ -272,6 +274,9 @@ P7_PARTS = ("txq_expiry", "congestion", "shedding")
 P8H = struct.Struct("<BBHH")  # 6 bytes
 TALKER = struct.Struct("<BB6sHHH")  # 14 bytes
 
+P9H = struct.Struct("<BBH")  # 4 bytes
+NBR = struct.Struct("<BBHHbbbbbb")  # 12 bytes
+
 
 def _st(fields: Fields) -> struct.Struct:
     return struct.Struct("<" + "".join(f for _, f in fields))
@@ -450,6 +455,26 @@ def decode(buf: bytes, tag_included: bool = True) -> dict[str, Any]:
                 "oop": o,
             }
             for t, m, k, d, p, o in rows
+        ]
+    elif v >= 3 and page == 9:
+        n, n_tracked, untracked = _head(body, P9H)
+        out.update(n_tracked=n_tracked, frames_untracked=untracked)
+        rows, off = _list(body, P9H.size, n, NBR)
+        out["nbrs"] = [
+            {
+                "hash": h,
+                "colocated_peer": bool(f & 1),
+                "bridge": bool(f >> 1 & 1),
+                "copies": c,
+                "via_us": u,
+                "snr_avg": sa / 4,
+                "snr_min": sn / 4,
+                "snr_max": sx / 4,
+                "rssi_avg": ra,
+                "rssi_min": rn,
+                "rssi_max": rx,
+            }
+            for h, f, c, u, sa, sn, sx, ra, rn, rx in rows
         ]
     return out
 
