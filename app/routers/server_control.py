@@ -13,6 +13,7 @@ from app.models import (
     CommandResponse,
     Contact,
     RepeaterLoginResponse,
+    ServerLoginRole,
 )
 from app.radio_sync import (
     _store_pending_channel_message,
@@ -28,6 +29,71 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 SERVER_LOGIN_RESPONSE_TIMEOUT_SECONDS = 5.0
+
+# Firmware ACL roles (``ClientACL.h``: ``PERM_ACL_ROLE_MASK`` is the low 2 bits).
+# Only ``PERM_ACL_ADMIN`` passes ``ClientInfo::isAdmin()``, and the repeater and
+# room firmware run a text CLI command only for an admin client: anything else
+# is dropped without a reply.
+_ACL_ROLE_MASK = 0x03
+_ACL_ROLES: dict[int, ServerLoginRole] = {
+    0: "guest",
+    1: "read_only",
+    2: "read_write",
+    3: "admin",
+}
+_NON_ADMIN_ROLES: frozenset[ServerLoginRole] = frozenset({"guest", "read_only", "read_write"})
+
+# Role the last confirmed login on each server contact granted, keyed by the
+# lowercase public key. The server's ACL is keyed by this radio's identity, so
+# the role belongs to the radio, not to a browser or an account. In memory only:
+# after a restart nothing is known and every CLI command is sent as before.
+_server_session_roles: dict[str, ServerLoginRole] = {}
+
+
+def server_login_role(payload: object) -> ServerLoginRole:
+    """Read the granted role from a ``LOGIN_SUCCESS`` payload (meshcore 2.3.17).
+
+    The firmware's new-style login reply carries ``is_admin`` (``reply_data[6]``)
+    and, since the ACL permissions landed, the client's permission byte
+    (``reply_data[7]``, ``acl_permissions`` here), whose low 2 bits are the role.
+    Without ``acl_permissions`` only an admin flag can be trusted: the legacy
+    ``"OK"`` reply always says not admin, so a non-admin flag there is unknown.
+    """
+    if not isinstance(payload, dict):
+        return "unknown"
+    acl = payload.get("acl_permissions")
+    if isinstance(acl, int) and not isinstance(acl, bool):
+        return _ACL_ROLES[acl & _ACL_ROLE_MASK]
+    if payload.get("is_admin") is True:
+        return "admin"
+    return "unknown"
+
+
+def _record_login_outcome(public_key: str, response: RepeaterLoginResponse) -> None:
+    """Remember the role of a confirmed login; forget it on any other outcome.
+
+    An unconfirmed login may still have changed the server's ACL (the reply can
+    be lost in transit), so it must not leave an older role behind.
+    """
+    key = public_key.lower()
+    if response.authenticated and response.role != "unknown":
+        _server_session_roles[key] = response.role
+    else:
+        _server_session_roles.pop(key, None)
+
+
+def server_session_role(public_key: str) -> ServerLoginRole:
+    """Role of the last confirmed login on this contact, ``unknown`` if none."""
+    return _server_session_roles.get(public_key.lower(), "unknown")
+
+
+def server_cli_refused(public_key: str) -> bool:
+    """True when the last confirmed login granted a role the firmware refuses CLI to."""
+    return server_session_role(public_key) in _NON_ADMIN_ROLES
+
+
+def reset_server_session_roles_for_tests() -> None:
+    _server_session_roles.clear()
 
 
 def _monotonic() -> float:
@@ -251,7 +317,11 @@ async def _attempt_server_login(
     loop = asyncio.get_running_loop()
     login_future = loop.create_future()
 
-    def _resolve_login(event_type: EventType, message: str | None = None) -> None:
+    def _resolve_login(
+        event_type: EventType,
+        message: str | None = None,
+        role: ServerLoginRole = "unknown",
+    ) -> None:
         if login_future.done():
             return
         login_future.set_result(
@@ -259,12 +329,16 @@ async def _attempt_server_login(
                 status="ok" if event_type == EventType.LOGIN_SUCCESS else "error",
                 authenticated=event_type == EventType.LOGIN_SUCCESS,
                 message=message,
+                role=role,
             )
         )
 
     success_subscription = mc.subscribe(
         EventType.LOGIN_SUCCESS,
-        lambda _event: _resolve_login(EventType.LOGIN_SUCCESS),
+        lambda event: _resolve_login(
+            EventType.LOGIN_SUCCESS,
+            role=server_login_role(getattr(event, "payload", None)),
+        ),
         attribute_filters={"pubkey_prefix": pubkey_prefix},
     )
     failed_subscription = mc.subscribe(
@@ -313,6 +387,25 @@ async def prepare_authenticated_contact_connection(
     *,
     label: str | None = None,
     response_timeout: float = SERVER_LOGIN_RESPONSE_TIMEOUT_SECONDS,
+) -> RepeaterLoginResponse:
+    """Log in to a server-capable contact and remember the role it granted.
+
+    The role feeds ``server_cli_refused`` (see ``batch_cli_fetch``).
+    """
+    response = await _login_with_flood_retry(
+        mc, contact, password, label=label, response_timeout=response_timeout
+    )
+    _record_login_outcome(contact.public_key, response)
+    return response
+
+
+async def _login_with_flood_retry(
+    mc,
+    contact: Contact,
+    password: str,
+    *,
+    label: str | None,
+    response_timeout: float,
 ) -> RepeaterLoginResponse:
     """Prepare connection to a server-capable contact by adding it to the radio and logging in.
 
@@ -423,8 +516,21 @@ async def batch_cli_fetch(
 
     Each command acquires and releases the radio lock independently so that
     other operations (sends, syncs) can slip in between commands.
+
+    When the last confirmed login on this contact granted a non-admin role, the
+    firmware would drop every command without a reply, so nothing is sent and
+    every field reads ``None`` at once, as it would after each 10 s timeout.
     """
     results: dict[str, str | None] = {field: None for _, field in commands}
+
+    if server_cli_refused(contact.public_key):
+        logger.info(
+            "Skipping %s for %s: the last login granted %s access, which runs no CLI",
+            operation_name,
+            contact.public_key[:12],
+            server_session_role(contact.public_key),
+        )
+        return results
 
     for index, (cmd, field) in enumerate(commands):
         if index > 0:

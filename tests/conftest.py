@@ -230,6 +230,16 @@ def _reset_notification_test_limiters():
 
 
 @pytest.fixture(autouse=True)
+def _reset_server_session_roles():
+    """The role of the last repeater/room login is process memory: start each test empty."""
+    from app.routers.server_control import reset_server_session_roles_for_tests
+
+    reset_server_session_roles_for_tests()
+    yield
+    reset_server_session_roles_for_tests()
+
+
+@pytest.fixture(autouse=True)
 def _reset_remote_domain_test_limiter():
     """The Remote custom domain test allows one test every few seconds, instance-wide."""
     from app.services.remote import reset_domain_test_limiter

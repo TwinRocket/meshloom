@@ -683,6 +683,10 @@ class RepeaterLoginRequest(BaseModel):
     )
 
 
+ServerLoginRole = Literal["admin", "read_write", "read_only", "guest", "unknown"]
+"""Access a repeater or room server granted on login (firmware ACL role, low 2 bits)."""
+
+
 class RepeaterLoginResponse(BaseModel):
     """Response from repeater login."""
 
@@ -691,6 +695,14 @@ class RepeaterLoginResponse(BaseModel):
     message: str | None = Field(
         default=None,
         description="Optional warning or error message when authentication was not confirmed",
+    )
+    role: ServerLoginRole = Field(
+        default="unknown",
+        description=(
+            "Access the server granted, read from its login reply: admin, read_write, "
+            "read_only or guest. Only admin can run CLI commands. 'unknown' when the "
+            "login was not confirmed or the firmware does not report the role."
+        ),
     )
 
 
