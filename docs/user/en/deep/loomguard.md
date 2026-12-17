@@ -1,0 +1,54 @@
+---
+title: LoomGuard repeaters
+description: The hourly statistics and the settings of a repeater running the LoomGuard firmware.
+level: deep
+order: 15.5
+---
+
+LoomGuard is a repeater firmware built on MeshCore. It keeps a repeater usable when automated traffic floods the mesh, without limiting the network, saves energy, and keeps hourly statistics that can be read over the air. Its version string carries `-lg.`, for example `v1.19.0-lg.1`.
+
+When the firmware version read on a repeater's dashboard (from **Owner Info** or **Radio Settings**) carries `-lg.`, a **LoomGuard** block appears above the console. Official repeaters never answer its requests, so the block stays hidden for them. Sign in first, as described in [Signing in to a repeater or room server](/en/docs/deep/radio/#signing-in-to-a-repeater-or-room-server); **Load All** reads the LoomGuard block too once the version is known.
+
+## Hourly statistics
+
+The repeater keeps one set of statistics per hour of uptime, for the hour in progress and the two before. The buttons **This hour**, **Last hour** and **Hour before** choose which one the block reads; the refresh button reads the same hour again. Meshloom asks only when you click: it does not collect these statistics on its own.
+
+The first part, the summary, is always read first:
+
+| Line | Meaning |
+|---|---|
+| Hour | Start of the hour, when the repeater's clock was set. |
+| Airtime sent / received | Seconds of transmission and of reception during the hour. |
+| Duty cycle limit | The airtime share the repeater allows itself. |
+| Relayed flood / direct | Packets the repeater sent on for others. |
+| Received flood / direct | Packets it heard. |
+| Duplicates heard | Copies of flood packets it had already seen. |
+| Held back by LoomGuard | Packets LoomGuard did not relay at once (firmware with statistics version 3). |
+| Dropped | Packets lost: expired, full queues, transmission failures. |
+| Noise min / avg / max | Background noise measured on the channel, in dBm. |
+| Battery | Lowest and highest battery voltage of the hour, when the board measures it. |
+| Modes | The LoomGuard modes running (limiter, suppression, congestion, shedding). |
+
+**Partial hour** means the repeater started during that hour. **No statistics for this hour** means it restarted since and lost it.
+
+Below the summary, each detailed part opens on a click: by scope and hops, adverts and requests, by packet type and channel, entry repeaters, flood limiter, redundancy and duplicates, congestion, top talkers. They show the field names of the LoomGuard statistics specification, with their units: a name ending in `_ds` is in tenths of a second, `_ms` in milliseconds, `_permille` in thousandths (shown in seconds and percent). A part the firmware does not build is not shown, and Meshloom does not ask for it again until the repeater restarts.
+
+### Administrator and guest
+
+- **Administrator login**: the refresh reads every part of the hour, one after the other, about a second apart.
+- **Guest login** (or read-only, read-write): the refresh reads the summary only. Open a part and click **Load** to read it. **Adverts and requests** and **Top talkers** name senders, so the repeater keeps them for administrators and the block does not show them to a guest.
+- Without a direct route to the repeater (the route is flood), a guest gets the summary only: the repeater answers nothing else.
+
+The repeater limits guest reads: a few answers every ten minutes, shared by every guest. When it refuses, the block says until when, and every LoomGuard refresh of that repeater stays off until then, so Meshloom does not use up the budget for nothing. This hold lasts until the time shown or until the Meshloom server restarts.
+
+### Top talkers
+
+For an administrator, **Top talkers** lists the senders that used the most airtime during the hour: packet type, the key prefix the repeater kept, packets and airtime. A dot after the type means LoomGuard limited that sender. The **Possibly** column lists the contacts, repeaters and channels Meshloom knows whose key starts with that prefix: to, from, via the first repeater, or the channel. A one-byte prefix usually matches several nodes, so these are candidates, not a certainty. A channel is named only when it is in your channel list.
+
+## Settings
+
+With an administrator login, a **LoomGuard settings** pane shows the settings this firmware knows, grouped as flood limiter, redundancy, congestion, duplicates, statistics and energy. A setting the firmware does not have (an older build, or a feature the board cannot run) is not shown.
+
+Each field checks the value before it leaves: a list of choices, or a number with its range and default. **Save** sends the change, which applies on the repeater at once, then reads the setting back and shows the repeater's answer. Values marked `*`, and the co-located repeater settings (`flood.colocated`, `flood.colocated.mode`), are for the repeater's operator: change them only if you know why. `flood.dedup` is read-only. **powersaving** turns the board's power saving on or off; `gps.sched` is read again after it changes, since it depends on it.
+
+The firmware's own reference for each setting is the LoomGuard settings documentation published with the firmware.

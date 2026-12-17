@@ -27,6 +27,7 @@ Developer reference, `docs/dev/`:
 - `device-pairing.md`: device pairing codes and the QR payload, the contract a pairing phone app follows.
 - `remote.md`: Meshloom Remote on the instance (identity, registration, device passes, enrolment, access requests, revocation, the relay link interface).
 - `radio-bench.md`: the opt-in live-radio suite.
+- `loomguard.md`: LoomGuard repeaters (the `LG_STATS` decoder and its vectors, the settings catalogue, the fetching rules, the dashboard block).
 - `plugins.md`, `plugins-security.md`, `plugins/`: the plugin system and its isolation.
 
 User docs: `docs/user/` (en, fr). Environment variables for users:
@@ -45,7 +46,9 @@ User docs: `docs/user/` (en, fr). Environment variables for users:
   Community API contract. Meshloom holds copies, such as
   `tests/fixtures/community_golden_vectors.json`, a byte-for-byte copy of the
   contract's golden vectors pinned by sha256 in
-  `tests/test_community_golden_vectors.py`. Change a contract, or its copy here, in a dedicated commit prefixed `CONTRACTS:` and call it out in the PR description.
+  `tests/test_community_golden_vectors.py`. The LoomGuard firmware's `LG_STATS`
+  vectors (`tests/fixtures/lg_stats_v3_vectors.json`, `tests/test_lg_stats.py`)
+  follow the same rule. Change a contract, or its copy here, in a dedicated commit prefixed `CONTRACTS:` and call it out in the PR description.
   Refresh copies, never edit them to make a test pass.
 - **No tracker keys in this public repo.** No issue keys of the private tracker, no
   maintainers' hosts, LAN addresses or test stack, no private repository names, no task
