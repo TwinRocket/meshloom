@@ -86,7 +86,7 @@
         "readOnly": "Read-only."
       },
       "help": {
-        "flood_limit": "observe counts what on would refuse. on refuses the excess of a flow over its airtime quota; channel messages are never refused."
+        "flood_limit": "on refuses the excess of a flow over its airtime quota; off leaves the flow alone. Channel messages are never refused."
       },
       "operatorOnly": "For the repeater's operator only: change it only if you know why.",
       "outcome": {

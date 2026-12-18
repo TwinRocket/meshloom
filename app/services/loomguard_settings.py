@@ -57,8 +57,8 @@ class SettingSpec:
     # A key of firmware up to ``-lg.2`` (``flood.limit.wait``): never read on a
     # firmware that answers ``unknown config``, shown only when the firmware has it.
     legacy_key: bool = False
-    # Values only a firmware up to ``-lg.2`` takes (``flood.limit``: ``soft``,
-    # ``strict``). Accepted by ``validate_value``, offered by ``setting_view`` only
+    # Values only a firmware up to ``-lg.2`` takes (``flood.limit``: ``observe``,
+    # ``soft``, ``strict``; from ``-lg.3`` it takes ``off`` and ``on`` only). Accepted by ``validate_value``, offered by ``setting_view`` only
     # to a firmware that is known to be that old.
     legacy_values: tuple[str, ...] = ()
 
@@ -69,9 +69,9 @@ CATALOGUE: tuple[SettingSpec, ...] = (
         "flood.limit",
         "limiter",
         "enum",
-        values=("off", "observe", "on"),
-        default="observe",
-        legacy_values=("soft", "strict"),
+        values=("off", "on"),
+        default="on",
+        legacy_values=("observe", "soft", "strict"),
     ),
     SettingSpec(
         "flood.limit.bucket", "limiter", "int", minimum=5, maximum=120, default="15", unit="s"
@@ -132,9 +132,12 @@ CATALOGUE: tuple[SettingSpec, ...] = (
 )
 BY_KEY: dict[str, SettingSpec] = {spec.key: spec for spec in CATALOGUE}
 
-# ``flood.limit`` before ``-lg.3``: ``soft`` and ``strict`` instead of ``on``, the
-# operator-only ``strict``, and the ``flood.limit.wait`` key. From ``-lg.3`` the
-# firmware retires them (``Error, soft and strict are retired, use on``).
+# ``flood.limit`` before ``-lg.3``: ``observe``, ``soft`` and ``strict`` instead of
+# ``on``, the operator-only ``strict``, and the ``flood.limit.wait`` key. From
+# ``-lg.3`` the firmware retires them (``Error, soft and strict are retired, use
+# on``, ``Error, observe is retired, use on or off``); a stored value loads as
+# ``on``. The pre-release ``-lg.3-rc.1`` may still report ``observe``: it is shown
+# as read, not offered.
 LEGACY_LIMIT_VALUES: tuple[str, ...] = ("off", "observe", "soft", "strict")
 LEGACY_LIMIT_DEFAULT = "soft"
 LEGACY_LIMIT_OPERATOR_ONLY: tuple[str, ...] = ("strict",)
@@ -146,7 +149,7 @@ def is_legacy_limiter(values: dict[str, str]) -> bool:
     The settings layer does not know the firmware version, so it reads it from
     the firmware's own answers: ``flood.limit.wait`` exists, or ``flood.limit``
     holds ``soft`` or ``strict``. A legacy firmware that holds ``off`` or
-    ``observe`` is told apart by ``flood.limit.wait`` alone, which a firmware
+    ``observe`` (so does ``-lg.3-rc.1``) is told apart by ``flood.limit.wait`` alone, which a firmware
     from ``-lg.3`` answers ``unknown config`` (so it is absent from the values).
     """
     return "flood.limit.wait" in values or values.get("flood.limit") in ("soft", "strict")

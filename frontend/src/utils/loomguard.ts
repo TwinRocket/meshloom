@@ -14,7 +14,9 @@ export function loomGuardLot(version: string | null | undefined): number | null 
 
 /**
  * The limiter mode `lg_modes` names. The decoder labels bits 0-1 = 2 `soft`, the
- * reference decoder knowing no version; from `-lg.3` that value means `on`.
+ * reference decoder knowing no version; from `-lg.3` that value means `on` (0 is `off`).
+ * The final `-lg.3` never sends 1 (`observe`, retired); the pre-release `-lg.3-rc.1`
+ * may, so the label stays harmless.
  */
 export function limiterModeLabel(mode: unknown, version: string | null | undefined): unknown {
   const lot = loomGuardLot(version);
