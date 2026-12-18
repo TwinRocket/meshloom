@@ -90,7 +90,7 @@ CATALOGUE: tuple[SettingSpec, ...] = (
         unit="%",
         legacy_key=True,
     ),
-    # 3.2 redundancy (lot 9, `on` from lot 12)
+    # 3.2 redundancy (lot 9 to -lg.3-rc.3: removed in -lg.3-rc.4, then hidden)
     SettingSpec(
         "flood.suppress", "redundancy", "enum", values=("off", "observe", "on"), default="observe"
     ),
@@ -104,7 +104,8 @@ CATALOGUE: tuple[SettingSpec, ...] = (
         default="sector",
         operator_only_key=True,
     ),
-    # 3.3 congestion (lot 10; txq.expiry and flood.dataprio exist today)
+    # 3.3 congestion (lot 10). From -lg.3-rc.4 only flood.congestion is left: the other
+    # keys are for older firmware, hidden when the repeater does not know them.
     SettingSpec("flood.congestion", "congestion", "enum", values=("off", "on"), default="on"),
     SettingSpec(
         "flood.congestion.reserve", "congestion", "int", minimum=0, maximum=16, default="8"

@@ -617,6 +617,26 @@ class TestSettingsService:
         assert "flood.limit.wait" not in [s.key for s in out.settings]
 
     @pytest.mark.asyncio
+    async def test_keys_removed_in_lg3_rc4_are_hidden(self, test_db):
+        """From -lg.3-rc.4 these keys answer like any unknown key: no row, no error."""
+        contact = await _insert_repeater()
+        removed = (
+            "flood.suppress",
+            "flood.colocated",
+            "flood.colocated.mode",
+            "flood.congestion.reserve",
+            "flood.shed",
+            "txq.expiry",
+        )
+        replies = {"lg list": "Unknown command", "powersaving": "off"}
+        replies |= {f"get {spec.key}": f"??: {spec.key}" for spec in lgs.CATALOGUE}
+        replies |= {"get flood.limit": "> on", "get flood.congestion": "> on"}
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)):
+            out = await loomguard.read_settings(contact)
+        assert [s.key for s in out.settings] == ["flood.limit", "flood.congestion", "powersaving"]
+        assert not {s.key for s in out.settings} & set(removed)
+
+    @pytest.mark.asyncio
     async def test_legacy_limiter_detected_by_the_wait_key(self, test_db):
         contact = await _insert_repeater()
         replies = {
