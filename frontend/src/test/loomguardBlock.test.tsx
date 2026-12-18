@@ -9,7 +9,7 @@ import type {
   LoomGuardStatsResponse,
   PaneState,
 } from '../types';
-import { isLoomGuardFirmware } from '../utils/loomguard';
+import { isLoomGuardFirmware, limiterModeLabel, loomGuardLot } from '../utils/loomguard';
 
 const idle: PaneState = { loading: false, attempt: 0, error: null };
 
@@ -109,9 +109,39 @@ describe('LoomGuard detection', () => {
     expect(isLoomGuardFirmware('v1.19.0')).toBe(false);
     expect(isLoomGuardFirmware(null)).toBe(false);
   });
+
+  it('reads the lot, and labels the limiter mode 2 as on from -lg.3', () => {
+    expect(loomGuardLot('v1.19.0-lg.3-rc.1')).toBe(3);
+    expect(loomGuardLot('v1.19.0')).toBeNull();
+    expect(limiterModeLabel('soft', 'v1.19.0-lg.3')).toBe('on');
+    expect(limiterModeLabel('soft', 'v1.19.0-lg.2')).toBe('soft');
+    expect(limiterModeLabel('soft', null)).toBe('soft');
+    expect(limiterModeLabel('observe', 'v1.19.0-lg.3')).toBe('observe');
+  });
 });
 
 describe('LoomGuardBlock', () => {
+  it('shows the limiter mode 2 as on from -lg.3 and as soft before', () => {
+    const { unmount } = render(
+      <LoomGuardBlock
+        stats={stats()}
+        statsState={idle}
+        settings={null}
+        settingsState={idle}
+        isAdmin={false}
+        firmwareVersion="v1.19.0-lg.3"
+        showSettings={false}
+        onLoadStats={vi.fn()}
+        onRefreshSettings={vi.fn()}
+        onSaveSetting={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/limit=on/)).toBeInTheDocument();
+    unmount();
+    renderBlock({ firmwareVersion: 'v1.19.0-lg.2' });
+    expect(screen.getByText(/limit=soft/)).toBeInTheDocument();
+  });
+
   it('shows the page 0 summary', () => {
     renderBlock();
     expect(screen.getByText(i18n.t('loomguard.summary.withheld'))).toBeInTheDocument();

@@ -34,6 +34,20 @@ never edit it.
   command lines and the reply parsers (`lg list` pages, `get` and `set` replies,
   `??:` / `unknown config:` = key unknown, `Error, <name> not available on this firmware`
   = feature off: both hidden).
+  `flood.limit` is `off|observe|on` (default `observe`) from `-lg.3`; up to `-lg.2` it was
+  `off|observe|soft|strict` (default `soft`, `strict` operator-only) with a
+  `flood.limit.wait` key. The settings layer does not know the firmware version, so it
+  reads it from the replies (`is_legacy_limiter`: `flood.limit.wait` answers, or
+  `flood.limit` holds `soft`/`strict`) and then offers the old choices
+  (`setting_view`); otherwise `soft` and `strict` are only accepted by
+  `validate_value` (the firmware refuses them with `Error, soft and strict are retired,
+  use on`). `flood.limit.wait` is shown only when the firmware has it.
+  `lg_modes` bits 0-1 decode to `soft` for 2 and `strict` for 3, as the vectors do (the
+  decoder is the reference one and knows no version); from `-lg.3` the value 2 means
+  `on` and 3 is no longer sent, so the dashboard (which knows the firmware version)
+  shows 2 as `on` (`frontend/src/utils/loomguard.ts`). Page 5 from `-lg.3`:
+  `strict_dropped` = refused, `fallback_*` always 0, `out_profile` = over the quota of a
+  refusable type.
 - `app/services/loomguard.py`: the radio work.
   - `fetch_stats(contact, slot_offset, pages)`: all pages of a call inside one
     `radio_operation`, sequential, `PAGE_SPACING_S` (1.2 s) apart, because the firmware

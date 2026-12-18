@@ -13,7 +13,7 @@ import type {
   LoomGuardStatsResponse,
   PaneState,
 } from '../../types';
-import { PAYLOAD_TYPE_NAMES } from '../../utils/loomguard';
+import { limiterModeLabel, PAYLOAD_TYPE_NAMES } from '../../utils/loomguard';
 import { LearnMoreLink } from '../settings/LearnMoreLink';
 import { Button } from '../ui/button';
 import { KvRow, NotFetched, RepeaterPane } from './repeaterPaneShared';
@@ -209,7 +209,13 @@ function TalkersTable({ data }: { data: Data }) {
   );
 }
 
-function Summary({ page }: { page: LoomGuardStatsPage }) {
+function Summary({
+  page,
+  firmwareVersion,
+}: {
+  page: LoomGuardStatsPage;
+  firmwareVersion?: string | null;
+}) {
   const { t } = useTranslation();
   const data = page.data ?? {};
   const flags = flagNames(data);
@@ -280,7 +286,10 @@ function Summary({ page }: { page: LoomGuardStatsPage }) {
           value={
             <span className="font-mono text-xs">
               {Object.entries(modes)
-                .map(([k, v]) => `${k}=${formatField(k, v)}`)
+                .map(
+                  ([k, v]) =>
+                    `${k}=${formatField(k, k === 'limit' ? limiterModeLabel(v, firmwareVersion) : v)}`
+                )
                 .join(' ')}
             </span>
           }
@@ -303,6 +312,7 @@ export function LoomGuardStatsPane({
   data,
   state,
   isAdmin,
+  firmwareVersion,
   disabled,
   onLoad,
 }: {
@@ -313,6 +323,8 @@ export function LoomGuardStatsPane({
    * then the last reply's ADMIN_VIEW flag decides.
    */
   isAdmin: boolean | null;
+  /** Firmware version, to read the `lg_modes` limiter value (2 is `on` from `-lg.3`). */
+  firmwareVersion?: string | null;
   disabled?: boolean;
   onLoad: (request: LoomGuardStatsRequest) => void;
 }) {
@@ -384,7 +396,7 @@ export function LoomGuardStatsPane({
             {page0 && page0.status !== 'ok' && page0.status !== 'slot_missing' ? (
               <PageStatusLine page={page0} />
             ) : (
-              page0 && <Summary page={page0} />
+              page0 && <Summary page={page0} firmwareVersion={firmwareVersion} />
             )}
             <div className="space-y-1">
               {DETAIL_PAGES.filter((n) => !unbuilt.has(n) && (admin || !ADMIN_PAGES.has(n))).map(
@@ -484,6 +496,9 @@ function SettingRow({
   const error = setting.kind === 'ro' ? null : settingValueError(setting, draft);
   const operatorOnly =
     setting.operator_only_key || setting.operator_only_values.includes(draft.trim().toLowerCase());
+  const help = t(`loomguard.settings.help.${setting.key.replace(/\./g, '_')}`, {
+    defaultValue: '',
+  });
   const id = `lg-setting-${setting.key.replace(/\./g, '-')}`;
 
   const save = async () => {
@@ -570,6 +585,7 @@ function SettingRow({
           {t(`loomguard.settings.invalid.${error}`)}
         </p>
       )}
+      {help && <p className="text-[0.6875rem] text-muted-foreground">{help}</p>}
       {operatorOnly && (
         <p className="text-[0.6875rem] text-warning">{t('loomguard.settings.operatorOnly')}</p>
       )}
@@ -654,6 +670,7 @@ export function LoomGuardBlock({
   settings,
   settingsState,
   isAdmin,
+  firmwareVersion,
   showSettings,
   disabled,
   onLoadStats,
@@ -666,6 +683,7 @@ export function LoomGuardBlock({
   settingsState: PaneState;
   /** Confirmed login role is admin; `null` when no role is known. */
   isAdmin: boolean | null;
+  firmwareVersion?: string | null;
   showSettings: boolean;
   disabled?: boolean;
   onLoadStats: (request: LoomGuardStatsRequest) => void;
@@ -679,6 +697,7 @@ export function LoomGuardBlock({
           data={stats}
           state={statsState}
           isAdmin={isAdmin}
+          firmwareVersion={firmwareVersion}
           disabled={disabled}
           onLoad={onLoadStats}
         />

@@ -23,7 +23,7 @@ La première partie, le résumé, est toujours lue en premier :
 | Relayés flood / direct | Paquets que le répéteur a retransmis pour les autres. |
 | Reçus flood / direct | Paquets qu’il a entendus. |
 | Doublons entendus | Copies de paquets flood qu’il avait déjà vus. |
-| Retenus par LoomGuard | Paquets flood que LoomGuard a décidé de ne pas relayer du tout : annulés parce qu’une copie relayée par un autre répéteur a été entendue d’abord, écartés par le limiteur en mode strict, laissés à un répéteur co-localisé, ou délestés quand le canal était encombré (firmware aux statistiques en version 3). Les paquets seulement retardés, puis envoyés, ne sont pas comptés. |
+| Retenus par LoomGuard | Paquets flood que LoomGuard a décidé de ne pas relayer du tout : annulés parce qu’une copie relayée par un autre répéteur a été entendue d’abord, refusés par le limiteur de flood (`flood.limit` à `on` ; `strict` jusqu’à `-lg.2`), laissés à un répéteur co-localisé, ou délestés quand le canal était encombré (firmware aux statistiques en version 3). Les paquets seulement retardés, puis envoyés, ne sont pas comptés. |
 | Abandonnés | Paquets perdus : expirés, files pleines, échecs d’émission. |
 | Bruit min / moy. / max | Bruit de fond mesuré sur le canal radio, en dBm. |
 | Batterie | Tension de batterie la plus basse et la plus haute de l’heure, quand la carte la mesure. |
@@ -52,6 +52,8 @@ Pour un administrateur, **Plus gros émetteurs** liste les émetteurs qui ont oc
 ## Réglages
 
 Avec une connexion administrateur, un panneau **Réglages LoomGuard** affiche les réglages que ce firmware connaît, groupés en limiteur de flood, redondance, congestion, doublons, statistiques et énergie. Un réglage que le firmware n’a pas (une version plus ancienne, ou une fonction que la carte ne peut pas faire tourner) n’est pas affiché.
+
+Le limiteur de flood (`flood.limit`) a trois modes depuis le firmware `-lg.3` : `off` (aucune limite), `observe` (le défaut : il compte ce que `on` refuserait, et ne refuse rien) et `on` (un flux qui dépasse son quota de temps d’antenne est refusé pour les types refusables : annonces, données, messages directs, requêtes, réponses et chemins ; les messages de canal, les accusés de réception et les autres types sont seulement comptés et toujours relayés). `soft` et `strict`, ainsi que le réglage `flood.limit.wait`, sont ceux des firmwares jusqu’à `-lg.2` : ils ne sont proposés que si le répéteur répond comme un tel firmware, et le répéteur les refuse lui-même dès `-lg.3` (`soft and strict are retired, use on`). Dans les statistiques, le mode `soft` du limiteur d’un firmware `-lg.3` ou plus récent est affiché `on`.
 
 Chaque champ vérifie la valeur avant qu’elle parte : une liste de choix, ou un nombre avec ses limites et sa valeur par défaut. **Enregistrer** envoie le changement, qui s’applique tout de suite sur le répéteur, puis relit le réglage et affiche la réponse du répéteur. Les valeurs marquées `*`, et les réglages de répéteurs co-localisés (`flood.colocated`, `flood.colocated.mode`), sont réservés à l’opérateur du répéteur : ne les changez qu’en connaissance de cause. `flood.dedup` est en lecture seule. **powersaving** active ou coupe l’économie d’énergie de la carte ; `gps.sched` est relu après ce changement, car il en dépend.
 

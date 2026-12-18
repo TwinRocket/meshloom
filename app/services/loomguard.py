@@ -492,19 +492,20 @@ def _require_admin_cli(public_key: str) -> None:
         )
 
 
-def _setting(key: str, value: str) -> LoomGuardSetting:
+def _setting(key: str, value: str, legacy_limiter: bool = False) -> LoomGuardSetting:
     spec = lgs.BY_KEY[key]
+    view = lgs.setting_view(spec, legacy_limiter)
     return LoomGuardSetting(
         key=key,
         group=spec.group,
         kind=spec.kind,
         value=value,
-        values=list(spec.values),
+        values=view["values"],  # type: ignore[arg-type]
         minimum=spec.minimum,
         maximum=spec.maximum,
-        default=spec.default,
+        default=view["default"],  # type: ignore[arg-type]
         unit=spec.unit,
-        operator_only_values=list(spec.operator_only_values),
+        operator_only_values=view["operator_only_values"],  # type: ignore[arg-type]
         operator_only_key=spec.operator_only_key,
     )
 
@@ -561,8 +562,9 @@ async def read_settings(contact: Contact) -> LoomGuardSettingsResponse:
         source = "get"
         values, unanswered = await _read_keys(contact, [s.key for s in lgs.CATALOGUE])
 
+    legacy = lgs.is_legacy_limiter(values)
     settings = [
-        _setting(spec.key, values[spec.key]) for spec in lgs.CATALOGUE if spec.key in values
+        _setting(spec.key, values[spec.key], legacy) for spec in lgs.CATALOGUE if spec.key in values
     ]
     response = LoomGuardSettingsResponse(
         source=source,  # type: ignore[arg-type]
@@ -587,11 +589,15 @@ async def write_setting(contact: Contact, key: str, value: str) -> LoomGuardSett
     )
     outcome, message = lgs.classify_set(result.response)
     reread = [key, "gps.sched"] if key == "powersaving" else [key]
+    if key == "flood.limit":
+        # `flood.limit.wait` answers only up to -lg.2: it tells which choices to offer.
+        reread.append("flood.limit.wait")
     await asyncio.sleep(0.25)
     values, _ = await _read_keys(contact, reread)
+    legacy = lgs.is_legacy_limiter(values)
     return LoomGuardSettingUpdateResponse(
         key=key,
         outcome=outcome,
         message=message,
-        settings=[_setting(k, values[k]) for k in reread if k in values],
+        settings=[_setting(k, values[k], legacy) for k in reread if k in values],
     )

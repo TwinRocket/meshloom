@@ -473,7 +473,9 @@ class TestSettingsCatalogue:
     @pytest.mark.parametrize(
         ("key", "value", "expected"),
         [
-            ("flood.limit", "SOFT", "soft"),
+            ("flood.limit", "ON", "on"),
+            ("flood.limit", "observe", "observe"),
+            ("flood.limit", "SOFT", "soft"),  # accepted, a firmware up to lg.2 takes it
             ("flood.limit.bucket", "15", "15"),
             ("txq.expiry", "0", "0"),
             ("txq.expiry", "30", "30"),
@@ -593,6 +595,61 @@ class TestSettingsService:
         assert out.source == "get"
         assert [(s.key, s.value) for s in out.settings] == [("flood.limit", "strict")]
         assert out.settings[0].operator_only_values == ["strict"]
+        assert out.settings[0].values == ["off", "observe", "soft", "strict"]
+        assert out.settings[0].default == "soft"
+
+    @pytest.mark.asyncio
+    async def test_lg3_limiter_choices(self, test_db):
+        contact = await _insert_repeater()
+        replies = {
+            "lg list": "2 vars\nflood.limit=observe\nflood.limit.bucket=15",
+            "powersaving": "off",
+        }
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)):
+            out = await loomguard.read_settings(contact)
+        limit = out.settings[0]
+        assert (limit.key, limit.value) == ("flood.limit", "observe")
+        assert limit.values == ["off", "observe", "on"]
+        assert limit.default == "observe"
+        assert limit.operator_only_values == []
+        assert "flood.limit.wait" not in [s.key for s in out.settings]
+
+    @pytest.mark.asyncio
+    async def test_legacy_limiter_detected_by_the_wait_key(self, test_db):
+        contact = await _insert_repeater()
+        replies = {
+            "lg list": "3 vars\nflood.limit=observe\nflood.limit.wait=250",
+            "powersaving": "off",
+        }
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)):
+            out = await loomguard.read_settings(contact)
+        by_key = {s.key: s for s in out.settings}
+        assert by_key["flood.limit"].values == ["off", "observe", "soft", "strict"]
+        assert by_key["flood.limit.wait"].value == "250"
+
+    @pytest.mark.asyncio
+    async def test_write_limiter_reads_the_wait_key_back(self, test_db):
+        contact = await _insert_repeater()
+        sent = AsyncMock(return_value=MagicMock(response="OK"))
+        replies = {
+            "get flood.limit": "> on",
+            "get flood.limit.wait": "unknown config: flood.limit.wait",
+        }
+        with (
+            patch("app.services.loomguard.send_contact_cli_command", sent),
+            patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)),
+        ):
+            out = await loomguard.write_setting(contact, "flood.limit", "on")
+        assert sent.await_args.args[1] == "set flood.limit on"
+        assert out.outcome == "ok"
+        assert [s.key for s in out.settings] == ["flood.limit"]
+        assert out.settings[0].values == ["off", "observe", "on"]
+
+    def test_retired_values_reply_is_an_error(self):
+        assert lgs.classify_set("Error, soft and strict are retired, use on") == (
+            "error",
+            "Error, soft and strict are retired, use on",
+        )
 
     @pytest.mark.asyncio
     async def test_non_admin_is_refused(self, test_db):
