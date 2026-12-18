@@ -23,7 +23,7 @@ The first part, the summary, is always read first:
 | Relayed flood / direct | Packets the repeater sent on for others. |
 | Received flood / direct | Packets it heard. |
 | Duplicates heard | Copies of flood packets it had already seen. |
-| Held back by LoomGuard | Flood packets LoomGuard decided not to relay at all: cancelled because a copy relayed by another repeater was heard first, dropped by the strict limiter, left to a co-located repeater, or shed when the channel was congested (firmware with statistics version 3). Packets it only delayed, then sent, are not counted. |
+| Held back by LoomGuard | Flood packets LoomGuard decided not to relay at all: cancelled because a copy relayed by another repeater was heard first, refused by the flood limiter (`flood.limit` set to `on`; `strict` up to `-lg.2`), left to a co-located repeater, or shed when the channel was congested (firmware with statistics version 3). Packets it only delayed, then sent, are not counted. |
 | Dropped | Packets lost: expired, full queues, transmission failures. |
 | Noise min / avg / max | Background noise measured on the channel, in dBm. |
 | Battery | Lowest and highest battery voltage of the hour, when the board measures it. |
@@ -52,6 +52,8 @@ For an administrator, **Top talkers** lists the senders that used the most airti
 ## Settings
 
 With an administrator login, a **LoomGuard settings** pane shows the settings this firmware knows, grouped as flood limiter, redundancy, congestion, duplicates, statistics and energy. A setting the firmware does not have (an older build, or a feature the board cannot run) is not shown.
+
+The flood limiter (`flood.limit`) has three modes from firmware `-lg.3`: `off` (no limit), `observe` (the default: it counts what `on` would refuse, and refuses nothing) and `on` (a flow that goes over its airtime quota is refused for the types that can be refused: adverts, data, direct messages, requests, responses and paths; channel messages, acknowledgements and the other types are only counted and still relayed). `soft` and `strict`, and the `flood.limit.wait` setting, belong to firmware up to `-lg.2`: they are offered only when the repeater answers like such a firmware, and the repeater itself refuses them from `-lg.3` (`soft and strict are retired, use on`). In the statistics, the limiter mode `soft` of a firmware from `-lg.3` is shown as `on`.
 
 Each field checks the value before it leaves: a list of choices, or a number with its range and default. **Save** sends the change, which applies on the repeater at once, then reads the setting back and shows the repeater's answer. Values marked `*`, and the co-located repeater settings (`flood.colocated`, `flood.colocated.mode`), are for the repeater's operator: change them only if you know why. `flood.dedup` is read-only. **powersaving** turns the board's power saving on or off; `gps.sched` is read again after it changes, since it depends on it.
 

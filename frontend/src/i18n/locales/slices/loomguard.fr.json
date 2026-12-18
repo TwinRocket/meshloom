@@ -85,6 +85,9 @@
         "list": "none, ou jusqu'à 6 préfixes hexadécimaux séparés par des virgules.",
         "readOnly": "Lecture seule."
       },
+      "help": {
+        "flood_limit": "observe compte ce que on refuserait. on refuse l’excédent d’un flux au-delà de son quota de temps d’antenne ; les messages de canal ne sont jamais refusés."
+      },
       "operatorOnly": "Réservé à l'opérateur du répéteur : ne le changez qu'en connaissance de cause.",
       "outcome": {
         "ok": "Enregistré.",

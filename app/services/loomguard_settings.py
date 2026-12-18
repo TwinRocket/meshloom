@@ -2,7 +2,8 @@
 
 The catalogue follows the LoomGuard CLI settings contract (v1): one entry per key
 of its section 3, in its order, grouped as there (``limiter``, ``redundancy``,
-``congestion``, ``dedup``, ``stats``, ``energy``). Retired keys are left out.
+``congestion``, ``dedup``, ``stats``, ``energy``). Retired keys are left out, except those of firmware up to ``-lg.2`` that are still
+shown when the firmware has them (``flood.limit.wait``, ``soft`` and ``strict``).
 ``powersaving`` is an upstream command, not a ``get``/``set`` key, but the
 contract asks to show it with ``gps.sched``, so it is listed in ``energy`` with
 its own commands.
@@ -53,6 +54,13 @@ class SettingSpec:
     operator_only_key: bool = False
     # Written with ``powersaving <value>`` and read with ``powersaving``.
     upstream_command: bool = False
+    # A key of firmware up to ``-lg.2`` (``flood.limit.wait``): never read on a
+    # firmware that answers ``unknown config``, shown only when the firmware has it.
+    legacy_key: bool = False
+    # Values only a firmware up to ``-lg.2`` takes (``flood.limit``: ``soft``,
+    # ``strict``). Accepted by ``validate_value``, offered by ``setting_view`` only
+    # to a firmware that is known to be that old.
+    legacy_values: tuple[str, ...] = ()
 
 
 CATALOGUE: tuple[SettingSpec, ...] = (
@@ -61,9 +69,9 @@ CATALOGUE: tuple[SettingSpec, ...] = (
         "flood.limit",
         "limiter",
         "enum",
-        values=("off", "observe", "soft", "strict"),
-        default="soft",
-        operator_only_values=("strict",),
+        values=("off", "observe", "on"),
+        default="observe",
+        legacy_values=("soft", "strict"),
     ),
     SettingSpec(
         "flood.limit.bucket", "limiter", "int", minimum=5, maximum=120, default="15", unit="s"
@@ -73,7 +81,14 @@ CATALOGUE: tuple[SettingSpec, ...] = (
     ),
     SettingSpec("flood.limit.newflows", "limiter", "int", minimum=10, maximum=250, default="60"),
     SettingSpec(
-        "flood.limit.wait", "limiter", "int", minimum=150, maximum=400, default="250", unit="%"
+        "flood.limit.wait",
+        "limiter",
+        "int",
+        minimum=150,
+        maximum=400,
+        default="250",
+        unit="%",
+        legacy_key=True,
     ),
     # 3.2 redundancy (lot 9, `on` from lot 12)
     SettingSpec(
@@ -116,6 +131,42 @@ CATALOGUE: tuple[SettingSpec, ...] = (
     SettingSpec("gps.moved", "energy", "int", minimum=0, maximum=10000, default="50", unit="m"),
 )
 BY_KEY: dict[str, SettingSpec] = {spec.key: spec for spec in CATALOGUE}
+
+# ``flood.limit`` before ``-lg.3``: ``soft`` and ``strict`` instead of ``on``, the
+# operator-only ``strict``, and the ``flood.limit.wait`` key. From ``-lg.3`` the
+# firmware retires them (``Error, soft and strict are retired, use on``).
+LEGACY_LIMIT_VALUES: tuple[str, ...] = ("off", "observe", "soft", "strict")
+LEGACY_LIMIT_DEFAULT = "soft"
+LEGACY_LIMIT_OPERATOR_ONLY: tuple[str, ...] = ("strict",)
+
+
+def is_legacy_limiter(values: dict[str, str]) -> bool:
+    """True when the replies show a firmware up to ``-lg.2``.
+
+    The settings layer does not know the firmware version, so it reads it from
+    the firmware's own answers: ``flood.limit.wait`` exists, or ``flood.limit``
+    holds ``soft`` or ``strict``. A legacy firmware that holds ``off`` or
+    ``observe`` is told apart by ``flood.limit.wait`` alone, which a firmware
+    from ``-lg.3`` answers ``unknown config`` (so it is absent from the values).
+    """
+    return "flood.limit.wait" in values or values.get("flood.limit") in ("soft", "strict")
+
+
+def setting_view(spec: SettingSpec, legacy_limiter: bool) -> dict[str, object]:
+    """The choices of a setting for the form: ``values``, ``default``, operator-only values."""
+    if spec.key == "flood.limit" and legacy_limiter:
+        return {
+            "values": list(LEGACY_LIMIT_VALUES),
+            "default": LEGACY_LIMIT_DEFAULT,
+            "operator_only_values": list(LEGACY_LIMIT_OPERATOR_ONLY),
+        }
+    return {
+        "values": list(spec.values),
+        "default": spec.default,
+        "operator_only_values": list(spec.operator_only_values),
+    }
+
+
 # Keys read with `get <key>` (lg list does not list `powersaving`).
 GET_KEYS: tuple[str, ...] = tuple(s.key for s in CATALOGUE if not s.upstream_command)
 
@@ -148,7 +199,7 @@ def validate_value(key: str, value: str) -> str:
         raise SettingValueError("loomguard_setting_read_only", f"{key} is read-only")
     if spec.kind == "enum":
         text = text.lower()
-        if text not in spec.values:
+        if text not in spec.values and text not in spec.legacy_values:
             raise SettingValueError(
                 "loomguard_setting_invalid", f"{key}: expected one of {spec.values}"
             )

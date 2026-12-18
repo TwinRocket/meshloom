@@ -6,6 +6,21 @@ export function isLoomGuardFirmware(version: string | null | undefined): boolean
   return typeof version === 'string' && version.includes('-lg.');
 }
 
+/** The LoomGuard lot number of a version (`v1.19.0-lg.3-rc.1` gives 3), or null. */
+export function loomGuardLot(version: string | null | undefined): number | null {
+  const match = typeof version === 'string' ? /-lg\.(\d+)/.exec(version) : null;
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * The limiter mode `lg_modes` names. The decoder labels bits 0-1 = 2 `soft`, the
+ * reference decoder knowing no version; from `-lg.3` that value means `on`.
+ */
+export function limiterModeLabel(mode: unknown, version: string | null | undefined): unknown {
+  const lot = loomGuardLot(version);
+  return mode === 'soft' && lot != null && lot >= 3 ? 'on' : mode;
+}
+
 /** The firmware version the dashboard knows, from owner info or radio settings. */
 export function detectedFirmwareVersion(data: {
   ownerInfo: { firmware_version: string | null } | null;

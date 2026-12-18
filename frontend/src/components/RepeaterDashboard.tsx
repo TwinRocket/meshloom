@@ -443,6 +443,7 @@ export function RepeaterDashboard({
                 isAdmin={
                   sessionRole == null || sessionRole === 'unknown' ? null : sessionRole === 'admin'
                 }
+                firmwareVersion={detectedFirmwareVersion(paneData)}
                 showSettings={!isKnownNonAdminRole(sessionRole)}
                 disabled={anyLoading}
                 onLoadStats={(request) => void loadLoomGuardStats(request)}
