@@ -124,7 +124,7 @@ CATALOGUE: tuple[SettingSpec, ...] = (
     SettingSpec("lgstats", "stats", "enum", values=("off", "admin", "on"), default="on"),
     # 3.6 energy
     SettingSpec("powersaving", "energy", "enum", values=("on", "off"), upstream_command=True),
-    SettingSpec("gps.sched", "energy", "enum", values=("on", "off", "auto"), default="auto"),
+    SettingSpec("gps.sched", "energy", "enum", values=("on", "off", "auto"), default="on"),
     SettingSpec("gps.periodmode", "energy", "enum", values=("time", "fix", "3d"), default="time"),
     SettingSpec("gps.timeout", "energy", "int", minimum=1, maximum=120, default="10", unit="min"),
     # Board default (2850 mV on the SenseCAP Solar): no "restore default" for it.
