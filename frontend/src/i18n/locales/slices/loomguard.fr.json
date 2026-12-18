@@ -86,7 +86,7 @@
         "readOnly": "Lecture seule."
       },
       "help": {
-        "flood_limit": "off : aucune limite. observe : compte ce que on refuserait, ne refuse rien. on : refuse un flux qui dépasse son quota de temps d’antenne (annonces, données, messages directs, requêtes) ; les messages de canal sont seulement comptés."
+        "flood_limit": "observe compte ce que on refuserait. on refuse l’excédent d’un flux au-delà de son quota de temps d’antenne ; les messages de canal ne sont jamais refusés."
       },
       "operatorOnly": "Réservé à l'opérateur du répéteur : ne le changez qu'en connaissance de cause.",
       "outcome": {
