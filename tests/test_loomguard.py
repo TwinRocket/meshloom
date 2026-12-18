@@ -474,7 +474,8 @@ class TestSettingsCatalogue:
         ("key", "value", "expected"),
         [
             ("flood.limit", "ON", "on"),
-            ("flood.limit", "observe", "observe"),
+            ("flood.limit", "off", "off"),
+            ("flood.limit", "observe", "observe"),  # a firmware up to lg.2 takes it
             ("flood.limit", "SOFT", "soft"),  # accepted, a firmware up to lg.2 takes it
             ("flood.limit.bucket", "15", "15"),
             ("txq.expiry", "0", "0"),
@@ -608,9 +609,10 @@ class TestSettingsService:
         with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)):
             out = await loomguard.read_settings(contact)
         limit = out.settings[0]
+        # A pre-release -lg.3-rc.1 may still report observe: shown as read, not offered.
         assert (limit.key, limit.value) == ("flood.limit", "observe")
-        assert limit.values == ["off", "observe", "on"]
-        assert limit.default == "observe"
+        assert limit.values == ["off", "on"]
+        assert limit.default == "on"
         assert limit.operator_only_values == []
         assert "flood.limit.wait" not in [s.key for s in out.settings]
 
@@ -643,7 +645,7 @@ class TestSettingsService:
         assert sent.await_args.args[1] == "set flood.limit on"
         assert out.outcome == "ok"
         assert [s.key for s in out.settings] == ["flood.limit"]
-        assert out.settings[0].values == ["off", "observe", "on"]
+        assert out.settings[0].values == ["off", "on"]
 
     def test_retired_values_reply_is_an_error(self):
         assert lgs.classify_set("Error, soft and strict are retired, use on") == (

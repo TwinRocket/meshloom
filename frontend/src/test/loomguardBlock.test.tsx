@@ -116,7 +116,8 @@ describe('LoomGuard detection', () => {
     expect(limiterModeLabel('soft', 'v1.19.0-lg.3')).toBe('on');
     expect(limiterModeLabel('soft', 'v1.19.0-lg.2')).toBe('soft');
     expect(limiterModeLabel('soft', null)).toBe('soft');
-    expect(limiterModeLabel('observe', 'v1.19.0-lg.3')).toBe('observe');
+    expect(limiterModeLabel('observe', 'v1.19.0-lg.3')).toBe('observe'); // rc.1 may still send it
+    expect(limiterModeLabel('off', 'v1.19.0-lg.3')).toBe('off');
   });
 });
 
