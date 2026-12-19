@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Recovery tool: push the X.Y.Z or X.Y.Z-rc.N tag when scripts/build/publish.sh
 # pushed the release commit but not the tag (a failed tag push, an interrupted run).
-# A normal release does not need it: publish.sh pushes the branch, then the tag.
+# A normal release does not need it: publish.sh pushes main, then the tag.
 #
-# Run on a clean main equal to origin/main (an rc: main or preversion-5). Refuses
-# unless HEAD carries the version in every version source, has a CHANGELOG section for it, has the
+# Run on a clean main equal to origin/main. Refuses unless HEAD carries the version in every version source, has a CHANGELOG section for it, has the
 # `all-quality` check green, and the tag exists neither locally nor on origin. Then creates an
 # annotated (unsigned) X.Y.Z tag and, after confirmation, pushes it. The tag
 # starts release.yml and docker.yml; nothing is built here.
@@ -34,7 +33,7 @@ usage() {
     cat <<'EOF'
 Usage: scripts/build/tag_release.sh X.Y.Z|X.Y.Z-rc.N [options]
 
-Recovery only: creates and pushes the annotated tag on the release branch's HEAD
+Recovery only: creates and pushes the annotated tag on main's HEAD
 when scripts/build/publish.sh pushed the release commit but not the tag.
 
 Options:
@@ -78,7 +77,7 @@ echo -e "${YELLOW}=== Meshloom release: tag $VERSION (recovery) ===${NC}"
 
 # 1. A clean branch, equal to its origin: the tag must point at what was pushed.
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-release_check_branch "$VERSION" "$BRANCH"
+release_check_branch "$BRANCH"
 [ -z "$(git status --porcelain)" ] || release_die "The working tree is not clean; commit or stash first."
 git fetch --quiet origin "$BRANCH"
 HEAD_SHA="$(git rev-parse HEAD)"

@@ -58,7 +58,7 @@ User docs: `docs/user/` (en, fr). Environment variables for users:
   - Plugins: the marketplace (Store, in progress). The plugin host, bundled and local extensions are in, and the bots' `exec` is gone (`docs/dev/plugins.md`, `docs/dev/plugins-security.md`); custom repositories (GitHub `owner/name`, tier `custom`, unsigned) are in; the index Store and updates from a store are not started.
   - Radio proxy authentication. The proxy must keep binding to `0.0.0.0`.
 
-  On `preversion-5` every `/api` route needs a signed-in account
+  Every `/api` route needs a signed-in account
   (`app/auth/middleware.py`, `docs/dev/auth.md`) and declares the permission
   its role must hold (`app/auth/permissions.py`, default deny); CORS is
   same-origin plus the Allowed origins list and unsafe cross-site requests are
@@ -91,8 +91,7 @@ scripts/build/        publish.sh (release), tag_release.sh (recovery); see CONTR
 scripts/setup/        install.sh and the embeds it carries (sync_installer_embeds.py)
 docs/user/            user docs, published by meshloom.app from the latest X.Y.Z tag, not from main
 docker-compose.dev.yaml  runs ghcr.io/twinrocket/meshloom:edge (never builds; see below)
-.github/workflows/    docker.yml (:edge from main, :next from preversion-5, release images),
-                      forward-merge.yml (main into preversion-5); see docs/dev/releasing.md;
+.github/workflows/    docker.yml (:edge from main, release images); see docs/dev/releasing.md
 tests/radio_bench/    opt-in live-radio suite (marker `radio`), docs/dev/radio-bench.md
 ```
 
@@ -166,8 +165,8 @@ cd frontend && npm ci && npm run dev      # Vite on :5173, proxies /api to :8000
 `eslint --fix`, `prettier --write`), so it may leave edits behind: commit them.
 Then it runs `pyright app/ meshloom_plugin/`, `pytest tests/`, `vitest run`, `tsc` and `vite build`.
 CI (`.github/workflows/all-quality.yml`, aggregate job `all-quality`) runs the
-same checks in check mode, on every pull request and on pushes to `main` and
-`preversion-5` (a branch without a pull request gets no CI), so an unformatted
+same checks in check mode, on every pull request and on pushes to `main`
+(a branch without a pull request gets no CI), so an unformatted
 file passes locally and fails in CI if you do not commit the autofix. Prettier checks every file under
 `frontend/src/`, Markdown included.
 
@@ -246,10 +245,7 @@ MESHLOOM_RADIO_BENCH_URL=http://host:8010 MESHLOOM_RADIO_BENCH_PROXY=host:5011 \
 1. Outside contributors open or reuse an issue first (`CONTRIBUTING.md`). The
    repository owners may open a PR directly.
 2. Branch off up-to-date `origin/main`, one branch per lot (`fix/…`, `docs/…`, `feat/…`).
-   **5.0.0 work** branches off `origin/preversion-5` and its PR targets
-   `preversion-5`, the integration branch; `main` stays the 4.18.x line
-   (hotfixes, CI, docs). At the 5.0.0 cut, `preversion-5` is squash-merged into
-   `main` and deleted. Branches and images: `docs/dev/releasing.md`, "Branches".
+   Branches and images: `docs/dev/releasing.md`, "Branches".
 3. Small, atomic commits that each pass the tests: history is kept, bisect relies on it.
 4. Get `./scripts/quality/all_quality.sh` green locally.
 5. Open a PR that links the issue (`Closes #N`, when there is one) and states
@@ -257,13 +253,9 @@ MESHLOOM_RADIO_BENCH_URL=http://host:8010 MESHLOOM_RADIO_BENCH_PROXY=host:5011 \
 6. `main` is protected by a ruleset: PR required, checks `all-quality`,
    `analyze (python)` and `analyze (javascript-typescript)` green, merge commit
    only, no deletion or force-push. Admins bypass it (that is how `publish.sh`
-   pushes the release commit). `preversion-5` gets the same rules. The
+   pushes the release commit). The
    `release-tags` ruleset reserves `X.Y.Z` and `X.Y.Z-rc.N` tags to admins. No workflow pushes
-   `main` or creates a tag; the only workflow that writes a branch is
-   `forward-merge.yml`: every push to `main` reaches `preversion-5` through a PR
-   `main → preversion-5` it opens (or reuses) and auto-merges (merge commit,
-   never a rebase or a force push), then it dispatches `docker.yml` and
-   `codeql.yml` on `preversion-5`. A conflict leaves that PR open and the run red.
+   a branch or creates a tag.
 7. Merge with a **merge commit**, only after a human approves (a convention: the
    ruleset requires no review).
 
@@ -275,8 +267,8 @@ MESHLOOM_RADIO_BENCH_URL=http://host:8010 MESHLOOM_RADIO_BENCH_PROXY=host:5011 \
   publishes everything. Never bump versions or push tags by hand
   (`scripts/build/tag_release.sh` is the recovery tool). The whole chain is in
   `docs/dev/releasing.md`; the key procedure is in `pkg/keys/README.md`.
-- A release candidate is `scripts/build/publish.sh X.Y.Z-rc.N`, on `main` or
-  `preversion-5`: a signed GitHub pre-release, `:X.Y.Z-rc.N`, and the apt/dnf
+- A release candidate is `scripts/build/publish.sh X.Y.Z-rc.N`, on `main`:
+  a signed GitHub pre-release, `:X.Y.Z-rc.N`, and the apt/dnf
   `testing` suite. Testers install it through `get.meshloom.app/next`
   (`docs/dev/releasing.md`). It must reach no stable user: no `:latest`, no `:X.Y`, no
   `stable` suite, no add-on bump, no site rebuild, no armhf. Keep that true, and

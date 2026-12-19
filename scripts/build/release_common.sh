@@ -27,16 +27,9 @@ release_validate_version() {
         || release_die "Version must be in format X.Y.Z or X.Y.Z-rc.N"
 }
 
-# X.Y.Z comes from main only. An rc comes from main or from the integration branch
-# of the next version; it pushes that branch, and never touches main from there.
+# Releases and release candidates come from main only.
 release_check_branch() {
-    local version="$1" branch="$2"
-    if release_is_rc "$version"; then
-        case "$branch" in
-            main | preversion-5) return 0 ;;
-        esac
-        release_die "Release candidates are cut from main or preversion-5; you are on '$branch'."
-    fi
+    local branch="$1"
     [ "$branch" = "main" ] || release_die "Releases are cut from main; you are on '$branch'."
 }
 

@@ -14,10 +14,9 @@
 # The tag is pushed only once main is. If main went out but the tag did not,
 # finish with scripts/build/tag_release.sh X.Y.Z.
 #
-# A release candidate is scripts/build/publish.sh X.Y.Z-rc.N, on main or on
-# preversion-5, and pushes that branch. It bumps pyproject.toml, frontend/package.json,
-# frontend/package-lock.json and uv.lock only: the Home Assistant add-on reads config.yaml from the default
-# branch, so an rc leaves it and the FROM tag of meshloom/Dockerfile alone.
+# A release candidate is scripts/build/publish.sh X.Y.Z-rc.N, on main too. It bumps
+# pyproject.toml, frontend/package.json, frontend/package-lock.json and uv.lock only:
+# the Home Assistant add-on reads config.yaml from the default branch, so an rc leaves it and the FROM tag of meshloom/Dockerfile alone.
 #
 # The tag is deliberately not GPG-signed: the artifacts it produces are signed by
 # the release key (pkg/keys), which is what clients verify.
@@ -53,8 +52,8 @@ annotated X.Y.Z tag. An uncommitted CHANGELOG.md edit (the [X.Y.Z] section
 written by hand) is committed with the release; any other local change is
 refused.
 
-X.Y.Z-rc.N does the same from main or preversion-5, pushing that branch and
-leaving the Home Assistant add-on on its stable version. CI then publishes a
+X.Y.Z-rc.N does the same, leaving the Home Assistant add-on on its stable
+version. CI then publishes a
 signed pre-release that reaches no stable user (docs/dev/releasing.md).
 
 Options:
@@ -110,16 +109,13 @@ fi
 
 # A release is cut from an up-to-date main: the commit below is pushed to main and
 # the tag points at it. Anything else would push unrelated work or tag a commit
-# that is not on main, so refuse before changing anything. Which branches are valid
-# depends on the version: once it is known, release_check_branch has the last word.
+# that is not on main, so refuse before changing anything.
 RELEASE_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 if [ -n "$VERSION" ]; then
     VERSION="$(release_trim "$VERSION")"
     release_validate_version "$VERSION"
-    release_check_branch "$VERSION" "$RELEASE_BRANCH"
-elif [ "$RELEASE_BRANCH" != "main" ] && [ "$RELEASE_BRANCH" != "preversion-5" ]; then
-    release_die "Releases are cut from main; you are on '$RELEASE_BRANCH'."
 fi
+release_check_branch "$RELEASE_BRANCH"
 # The release notes are the one local change a release may carry.
 if ! release_tree_clean_but_changelog; then
     git status --short >&2
@@ -146,7 +142,6 @@ if [ -z "$VERSION" ]; then
 fi
 VERSION="$(release_trim "$VERSION")"
 release_validate_version "$VERSION"
-release_check_branch "$VERSION" "$RELEASE_BRANCH"
 
 # The tag must be new, here and on origin.
 if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then

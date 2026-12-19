@@ -581,7 +581,7 @@ Residual risks, accepted:
 `_resolve` in `app/net/egress_guard.py` calls `getaddrinfo`, so a `lan_hosts` name
 resolves only if the process's own resolver (`/etc/nsswitch.conf`, then
 `/etc/resolv.conf`) can. Meshloom does no mDNS itself. Measured on 2026-10-25
-with the published `ghcr.io/twinrocket/meshloom:next` image (`python:3.14-slim`,
+with a published image of the 5.0 development line (`python:3.14-slim`,
 Debian trixie) in throwaway containers on a Debian host (systemd-resolved with
 mDNS off, no avahi), resolving a peer's name (`<mac>.local`, advertised by a
 macOS laptop on the same LAN) and the host's own name:

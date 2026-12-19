@@ -20,8 +20,6 @@ name: Publish Linux apt/dnf repo
 # exports.
 #
 # The key and the Pages token are in separate jobs: `build` signs, `deploy` deploys.
-# A version of this file without the testing suite (main, until preversion-5 merges)
-# drops that suite when it runs: see docs/dev/releasing.md for the recovery.
 #
 # Existing clients (trusted=yes / gpgcheck=0) ignore all of that and keep
 # working; see pkg/keys/README.md ("Why publishing a signed repository cannot
