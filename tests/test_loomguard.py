@@ -461,12 +461,42 @@ class TestTalkers:
         await _insert_repeater("c1c2" + "22" * 30, name="FirstHop")
         page8 = lg_stats.decode(bytes.fromhex(VECTORS["page8_admin"]["hex"]))
         with patch.object(ChannelRepository, "get_all", AsyncMock(return_value=[])):
-            await loomguard.annotate_talkers(page8)
+            await loomguard.annotate_page(page8)
         txt = page8["talkers"][0]
         assert [c["name"] for c in txt["candidates"]["destination"]] == ["Dest"]
         assert [c["name"] for c in txt["candidates"]["source"]] == ["Src"]
         grp = page8["talkers"][2]
         assert [c["name"] for c in grp["candidates"]["first_repeater"]] == ["FirstHop"]
+
+    @pytest.mark.asyncio
+    async def test_other_pages_name_nodes_and_channels(self, test_db):
+        await _insert_repeater("c1c2" + "22" * 30, name="FirstHop")
+        await _insert_repeater("a1a2a3a4a5a6" + "33" * 26, name="Advertiser")
+        await _insert_repeater("11" + "44" * 31, name="Dest")
+        await _insert_repeater("3c" + "55" * 31, name="Neighbour")
+        pages = {
+            name: lg_stats.decode(bytes.fromhex(VECTORS[name]["hex"]))
+            for name in ("page1", "page2_admin", "page3", "page4", "page9")
+        }
+        channel = MagicMock(key="00" * 16)
+        channel.name = "#demo"
+        hash_byte = f"{pages['page3']['channels'][0]['chan_hash']:02x}"
+        with (
+            patch.object(ChannelRepository, "get_all", AsyncMock(return_value=[channel])),
+            patch("app.services.loomguard.channel_key_hash_byte", return_value=hash_byte),
+        ):
+            for decoded in pages.values():
+                await loomguard.annotate_page(decoded)
+
+        def names(row, role):
+            return [c["name"] for c in row["candidates"][role]]
+
+        assert names(pages["page2_admin"]["adverts"][0], "node") == ["Advertiser"]
+        assert names(pages["page2_admin"]["reqs"][0], "destination") == ["Dest"]
+        assert names(pages["page3"]["channels"][0], "channel") == ["#demo"]
+        assert names(pages["page3"]["channels"][1], "channel") == []
+        assert names(pages["page4"]["entries"][0], "first_repeater") == ["FirstHop"]
+        assert names(pages["page9"]["nbrs"][0], "node") == ["Neighbour"]
 
 
 class TestSettingsCatalogue:

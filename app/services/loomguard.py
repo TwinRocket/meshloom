@@ -78,6 +78,7 @@ _TIMEOUT_BASE_S = 10.0
 _TIMEOUT_PER_HOP_S = 4.0
 _TIMEOUT_MAX_S = 30.0
 _MAX_CANDIDATES = 8
+_MAX_PREFIX_MATCHES = 500
 _LG_LIST_MAX_PAGES = 8
 
 # public key (lowercase) -> Unix time until which refreshes are held.
@@ -315,8 +316,8 @@ async def fetch_stats(
                 and (version is None or page == 0)
             ):
                 version = decoded.get("version")
-            if page == 8 and status == "ok":
-                await annotate_talkers(decoded)
+            if status == "ok":
+                await annotate_page(decoded)
             results[page] = LoomGuardStatsPage(
                 page=page, status=status, data=decoded, fetched_at=fetched_at
             )
@@ -416,7 +417,7 @@ async def _cache(public_key: str, pane: str, data: dict) -> None:
         logger.debug("Could not cache pane %s for %s: %s", pane, public_key[:12], exc)
 
 
-# --- Page 8: top talkers, matched to what Meshloom knows ------------------------
+# --- Hashes and key prefixes, matched to what Meshloom knows ---------------------
 
 
 def _contact_ref(contact: Contact) -> dict[str, str]:
@@ -426,31 +427,69 @@ def _contact_ref(contact: Contact) -> dict[str, str]:
 async def _contacts_with_prefix(prefix_hex: str, repeaters_only: bool = False) -> list[dict]:
     if not prefix_hex:
         return []
-    found = await ContactRepository.list_by_key_prefix(prefix_hex.lower(), limit=_MAX_CANDIDATES)
+    # Filter before the cap: a one-byte hash may match many companions first.
+    limit = _MAX_PREFIX_MATCHES if repeaters_only else _MAX_CANDIDATES
+    found = await ContactRepository.list_by_key_prefix(prefix_hex.lower(), limit=limit)
     if repeaters_only:
         found = [c for c in found if c.type == CONTACT_TYPE_REPEATER]
-    return [_contact_ref(c) for c in found]
+    return [_contact_ref(c) for c in found[:_MAX_CANDIDATES]]
 
 
-async def annotate_talkers(page8: dict[str, Any]) -> None:
-    """Add ``candidates`` to each talker: known nodes and channels its key may name.
-
-    Candidates, never a guess shown as certain: a one-byte hash usually matches
-    several contacts. Channel names only (never a key).
-    """
-    talkers = page8.get("talkers") or []
-    if not talkers:
-        return
-    channels_by_hash: dict[str, list[str]] = {}
+async def _channel_names_by_hash() -> dict[str, list[str]]:
+    """Stored channel names by the one-byte hash the air carries (never a key)."""
+    names: dict[str, list[str]] = {}
     try:
         for channel in await ChannelRepository.get_all():
             try:
                 hb = channel_key_hash_byte(bytes.fromhex(channel.key))
             except ValueError:
                 continue
-            channels_by_hash.setdefault(hb, []).append(channel.name)
+            names.setdefault(hb, []).append(channel.name)
     except Exception as exc:
-        logger.debug("No channel list for LoomGuard talkers: %s", exc)
+        logger.debug("No channel list for the LoomGuard statistics: %s", exc)
+    return names
+
+
+async def annotate_page(decoded: dict[str, Any]) -> None:
+    """Add ``candidates`` to each row that names a node or a channel by a few bytes.
+
+    Pages 2 (adverts, requests), 3 (channels), 4 (entry repeaters), 8 (talkers) and
+    9 (neighbours). Candidates, never a guess shown as certain: a one-byte hash
+    usually matches several contacts. Channel names only (never a key).
+    """
+    page = decoded.get("page")
+    if page == 2:
+        for advert in decoded.get("adverts") or []:
+            advert["candidates"] = {"node": await _contacts_with_prefix(advert["pubkey_prefix"])}
+        for req in decoded.get("reqs") or []:
+            req["candidates"] = {
+                "destination": await _contacts_with_prefix(f"{req['dst_hash']:02x}"),
+                "source": await _contacts_with_prefix(f"{req['src_hash']:02x}"),
+            }
+    elif page == 3 and decoded.get("channels"):
+        names = await _channel_names_by_hash()
+        for row in decoded["channels"]:
+            found = names.get(f"{row['chan_hash']:02x}", [])
+            row["candidates"] = {"channel": [{"name": n} for n in found]}
+    elif page == 4:
+        for entry in decoded.get("entries") or []:
+            entry["candidates"] = {
+                "first_repeater": await _contacts_with_prefix(entry["hash"], repeaters_only=True)
+            }
+    elif page == 8:
+        await _annotate_talkers(decoded)
+    elif page == 9:
+        for nbr in decoded.get("nbrs") or []:
+            nbr["candidates"] = {
+                "node": await _contacts_with_prefix(f"{nbr['hash']:02x}", repeaters_only=True)
+            }
+
+
+async def _annotate_talkers(page8: dict[str, Any]) -> None:
+    talkers = page8.get("talkers") or []
+    if not talkers:
+        return
+    channels_by_hash = await _channel_names_by_hash()
 
     for talker in talkers:
         key: str = talker.get("key", "")
