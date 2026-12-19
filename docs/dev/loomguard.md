@@ -134,7 +134,7 @@ never edit it.
   reading is never looked up by offset. `hourTabs` works out when the repeater started: from
   the latest of its uptime in the status pane and the length of its hour in progress, else
   from its clock when it trusts it and the replies allow it. Each reply bounds the start
-  within an hour; a later status outside these bounds is a restart, and the readings go.
+  within an hour; a later status that gives a start after these bounds is a restart, and the readings go.
   Without an exact start it takes the latest one the bounds allow: no time is shown, the
   buttons use words, and a reading may keep its place up to an hour too long, never leave it
   too soon. Hours before an exact start are known to be missing without a request.

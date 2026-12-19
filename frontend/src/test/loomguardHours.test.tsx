@@ -129,6 +129,14 @@ describe('LoomGuard hours', () => {
     expect(tabs[0].reading).toBeNull();
   });
 
+  it('sees a restart in the first hour too', () => {
+    const current = read(0, at(14, 45));
+    const uptime = { seconds: 240, atMs: at(14, 50) };
+    const tabs = hourTabs(answer([current], current), uptime, at(14, 51));
+    expect(tabs[0].startMs).toBe(at(14, 46));
+    expect(tabs[0].reading).toBeNull();
+  });
+
   it('does not trust an uptime read before a restart', () => {
     // The status dates from 14:20, before the start at 14:25 these replies come from.
     const uptime = { seconds: 3600, atMs: at(14, 20) };

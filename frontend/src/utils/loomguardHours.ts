@@ -93,8 +93,12 @@ function boundsOf(hours: LoomGuardStatsHour[]): Bounds {
       if (fetched_at == null || offset == null) continue;
       const atMs = fetched_at * 1000;
       bounds.newestMs = Math.max(bounds.newestMs, atMs);
-      bounds.low = Math.max(bounds.low, atMs - (start + HOUR_S * (offset + 1)) * 1000);
-      bounds.high = Math.min(bounds.high, atMs - (start + HOUR_S * offset) * 1000);
+      // The hour in progress says how long it has run, which leaves no doubt.
+      const length = isPartial(data) ? num(data, 'slot_len_s') : null;
+      const least = length ?? HOUR_S * offset;
+      const most = length ?? HOUR_S * (offset + 1);
+      bounds.low = Math.max(bounds.low, atMs - (start + most) * 1000);
+      bounds.high = Math.min(bounds.high, atMs - (start + least) * 1000);
     }
   }
   return bounds;
