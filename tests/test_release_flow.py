@@ -309,7 +309,7 @@ def test_docker_pr_build_runs_but_pushes_nothing() -> None:
     # `quality` is skipped on branch pushes too; publication must not skip with it.
     assert "needs.build.result == 'success'" in gate
     assert "!cancelled()" in gate
-    # Only version tags and manual runs (the forward-merge dispatch) run `quality`.
+    # Only version tags and manual runs run `quality`.
     quality = docker[docker.index("\n  quality:\n") : docker.index("\n  matrix:\n")]
     assert (
         "github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')"
@@ -1179,7 +1179,7 @@ def test_the_repo_script_refuses_an_empty_stable_directory(tmp_path: Path) -> No
     assert not (tmp_path / "public" / "apt" / "dists").exists()
 
 
-# The scripts: an rc from preversion-5, with the add-on and main left alone.
+# The scripts: an rc from main, with the add-on left alone.
 
 
 def _check_versions(repo: Path, version: str) -> subprocess.CompletedProcess[str]:
@@ -1253,16 +1253,6 @@ def test_version_check_refuses_other_pre_releases(rc_tree: Path, version: str) -
     assert _check_versions(rc_tree, version).returncode == 2
 
 
-@pytest.fixture
-def rc_repo(release_repo) -> tuple[Path, Path, dict[str, str]]:
-    """The same repository, on preversion-5 at origin/preversion-5."""
-    repo, origin, env = release_repo
-    _git(repo, env, "switch", "-q", "-c", "preversion-5")
-    _git(repo, env, "push", "-q", "origin", "preversion-5")
-    _git(repo, env, "fetch", "-q", "origin")
-    return repo, origin, env
-
-
 def _write_rc_notes(repo: Path) -> None:
     old = (repo / "CHANGELOG.md").read_text()
     (repo / "CHANGELOG.md").write_text(
@@ -1270,9 +1260,8 @@ def _write_rc_notes(repo: Path) -> None:
     )
 
 
-def test_publish_cuts_an_rc_from_preversion5_and_leaves_the_addon_alone(rc_repo) -> None:
-    repo, _, env = rc_repo
-    main_before = _git(repo, env, "rev-parse", "origin/main")
+def test_publish_cuts_an_rc_from_main_and_leaves_the_addon_alone(release_repo) -> None:
+    repo, _, env = release_repo
     addon_before = _git(repo, env, "show", "HEAD:meshloom/config.yaml")
     dockerfile_before = _git(repo, env, "show", "HEAD:meshloom/Dockerfile")
     _write_rc_notes(repo)
@@ -1281,8 +1270,7 @@ def test_publish_cuts_an_rc_from_preversion5_and_leaves_the_addon_alone(rc_repo)
     assert result.returncode == 0, result.stdout + result.stderr
 
     head = _git(repo, env, "rev-parse", "HEAD")
-    assert _git(repo, env, "ls-remote", "origin", "refs/heads/preversion-5").split()[0] == head
-    assert _git(repo, env, "ls-remote", "origin", "refs/heads/main").split()[0] == main_before
+    assert _git(repo, env, "ls-remote", "origin", "refs/heads/main").split()[0] == head
     changed = _git(repo, env, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD")
     assert set(changed.splitlines()) == RC_RELEASE_FILES
     assert _git(repo, env, "show", "HEAD:meshloom/config.yaml") == addon_before
@@ -1305,17 +1293,6 @@ def test_publish_still_cuts_a_stable_release_from_main_with_the_addon(release_re
     assert ":latest" in result.stdout
 
 
-def test_publish_refuses_a_stable_release_from_preversion5(rc_repo) -> None:
-    repo, _, env = rc_repo
-    head = _git(repo, env, "rev-parse", "HEAD")
-    _write_notes(repo)
-    result = _publish(repo, env, NEXT)
-    assert result.returncode != 0
-    assert "Releases are cut from main" in result.stderr
-    assert _git(repo, env, "rev-parse", "HEAD") == head
-    assert _remote_tags(repo, env) == ""
-
-
 def test_publish_refuses_an_rc_from_another_branch(release_repo) -> None:
     repo, _, env = release_repo
     _git(repo, env, "switch", "-q", "-c", "feature")
@@ -1326,22 +1303,9 @@ def test_publish_refuses_an_rc_from_another_branch(release_repo) -> None:
     assert _remote_tags(repo, env) == ""
 
 
-def test_publish_refuses_preversion5_behind_origin(rc_repo) -> None:
-    repo, _, env = rc_repo
-    _git(repo, env, "switch", "-q", "-c", "upstream")
-    _git(repo, env, "commit", "-q", "--allow-empty", "-m", "merged elsewhere")
-    _git(repo, env, "push", "-q", "origin", "upstream:preversion-5")
-    _git(repo, env, "switch", "-q", "preversion-5")
-    _write_rc_notes(repo)
-    result = _publish(repo, env, RC)
-    assert result.returncode != 0
-    assert "preversion-5 is behind origin/preversion-5" in result.stderr
-    assert _remote_tags(repo, env) == ""
-
-
 @pytest.mark.parametrize("version", ["9.8.8-beta.1", "9.8.8-rc.0", "9.8.8-rc"])
-def test_publish_refuses_other_pre_releases(rc_repo, version: str) -> None:
-    repo, _, env = rc_repo
+def test_publish_refuses_other_pre_releases(release_repo, version: str) -> None:
+    repo, _, env = release_repo
     result = _publish(repo, env, version)
     assert result.returncode != 0
     assert "X.Y.Z or X.Y.Z-rc.N" in result.stderr
@@ -1353,27 +1317,20 @@ def _commit_rc(repo: Path, env: dict[str, str]) -> None:
     _write_rc_notes(repo)
     _git(repo, env, "add", "-A")
     _git(repo, env, "commit", "-q", "-m", f"Updating changelog + build for {RC}")
-    _git(repo, env, "push", "-q", "origin", "preversion-5")
+    _git(repo, env, "push", "-q", "origin", "main")
     _git(repo, env, "fetch", "-q", "origin")
 
 
-def test_tag_release_recovers_an_rc_on_preversion5(rc_repo) -> None:
-    repo, _, env = rc_repo
+def test_tag_release_recovers_an_rc_on_main(release_repo) -> None:
+    repo, _, env = release_repo
     _commit_rc(repo, env)
     result = _tag_release(repo, env, RC, "--yes")
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"refs/tags/{RC}" in _remote_tags(repo, env)
 
 
-def test_tag_release_refuses_a_stable_tag_on_preversion5(rc_repo) -> None:
-    repo, _, env = rc_repo
-    result = _tag_release(repo, env, VERSION, "--dry-run")
-    assert result.returncode != 0
-    assert "cut from main" in result.stderr
-
-
-def test_tag_release_refuses_an_rc_from_another_branch(rc_repo) -> None:
-    repo, _, env = rc_repo
+def test_tag_release_refuses_an_rc_from_another_branch(release_repo) -> None:
+    repo, _, env = release_repo
     _commit_rc(repo, env)
     _git(repo, env, "switch", "-q", "-c", "feature")
     result = _tag_release(repo, env, RC, "--dry-run")
@@ -1428,9 +1385,9 @@ def _create_release_of(
 
 
 def test_an_rc_release_is_a_prerelease_and_never_latest_at_every_step(
-    rc_repo, tmp_path: Path
+    release_repo, tmp_path: Path
 ) -> None:
-    repo, _, env = rc_repo
+    repo, _, env = release_repo
     _commit_rc(repo, env)
     _git(repo, env, "tag", "-a", RC, "-m", "x")
     _git(repo, env, "push", "-q", "origin", RC)
@@ -1445,8 +1402,8 @@ def test_an_rc_release_is_a_prerelease_and_never_latest_at_every_step(
     assert "--draft=false" in edit
 
 
-def test_refreshing_a_published_rc_keeps_it_a_prerelease(rc_repo, tmp_path: Path) -> None:
-    repo, _, env = rc_repo
+def test_refreshing_a_published_rc_keeps_it_a_prerelease(release_repo, tmp_path: Path) -> None:
+    repo, _, env = release_repo
     _commit_rc(repo, env)
     _git(repo, env, "tag", "-a", RC, "-m", "x")
     _git(repo, env, "push", "-q", "origin", RC)
