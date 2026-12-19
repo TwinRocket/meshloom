@@ -10,7 +10,12 @@ import type {
   PaneState,
 } from '../../types';
 import { formatNumber } from '../../utils/formatNumber';
-import { limiterModeLabel, loomGuardLot, refusesManagement } from '../../utils/loomguard';
+import {
+  directMessagesExempt,
+  limiterModeLabel,
+  loomGuardLot,
+  refusesManagement,
+} from '../../utils/loomguard';
 import {
   candidatesOf,
   formatSeconds,
@@ -561,10 +566,13 @@ function CountRow({ label, packets, ds }: { label: string; packets: number; ds: 
 function LimiterView({
   data,
   mode,
+  directExempt,
   version,
 }: {
   data: Data;
   mode: string | null;
+  /** The repeater never refuses direct messages (`flood.limit.dm off`). */
+  directExempt: boolean;
   version: string | null | undefined;
 }) {
   const { t } = useTranslation();
@@ -587,7 +595,11 @@ function LimiterView({
   return (
     <>
       {mode && (
-        <p className="text-sm">{t(`loomguard.limiter.mode.${mode}`, { defaultValue: '' })}</p>
+        <p className="text-sm">
+          {t(`loomguard.limiter.mode.${mode === 'on' && directExempt ? 'onExceptDirect' : mode}`, {
+            defaultValue: '',
+          })}
+        </p>
       )}
       {bucket != null && refill != null && refill > 0 && (
         <Note>
@@ -969,7 +981,14 @@ export function LoomGuardStatsPane({
       parts: [
         {
           page: 5,
-          render: (d) => <LimiterView data={d} mode={mode} version={firmwareVersion} />,
+          render: (d) => (
+            <LimiterView
+              data={d}
+              mode={mode}
+              directExempt={directMessagesExempt(num(summary, 'lg_modes'))}
+              version={firmwareVersion}
+            />
+          ),
         },
       ],
     },

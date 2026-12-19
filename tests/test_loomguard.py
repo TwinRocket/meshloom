@@ -505,6 +505,7 @@ class TestSettingsCatalogue:
         [
             ("flood.limit", "ON", "on"),
             ("flood.limit", "off", "off"),
+            ("flood.limit.dm", "off", "off"),
             ("flood.limit", "observe", "observe"),  # a firmware up to lg.2 takes it
             ("flood.limit", "SOFT", "soft"),  # accepted, a firmware up to lg.2 takes it
             ("flood.limit.bucket", "15", "15"),
@@ -691,6 +692,31 @@ class TestSettingsService:
         by_key = {s.key: s for s in out.settings}
         assert by_key["gps.sched"].values == values
         assert by_key["gps.sched"].default == ("auto" if "auto" in values else "on")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("replies", "shown"),
+        [
+            ({"flood.limit": "on", "flood.limit.dm": "off"}, "off"),  # from -lg.3-rc.5
+            ({"flood.limit": "on"}, None),  # -lg.3-rc.4: an unknown key
+            # -lg.2 answers the value of flood.limit to any flood.limit.* key it lacks.
+            ({"flood.limit": "off", "flood.limit.wait": "250", "flood.limit.dm": "off"}, None),
+            ({"flood.limit": "soft", "flood.limit.dm": "soft"}, None),
+        ],
+    )
+    async def test_dm_limit_is_shown_only_by_a_firmware_that_has_it(self, test_db, replies, shown):
+        contact = await _insert_repeater()
+        cli: dict[str, str | None] = {"lg list": "Unknown command", "powersaving": "off"}
+        cli |= {f"get {spec.key}": f"??: {spec.key}" for spec in lgs.CATALOGUE}
+        cli |= {f"get {key}": f"> {value}" for key, value in replies.items()}
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(cli)):
+            out = await loomguard.read_settings(contact)
+        by_key = {s.key: s for s in out.settings}
+        if shown is None:
+            assert "flood.limit.dm" not in by_key
+        else:
+            setting = by_key["flood.limit.dm"]
+            assert (setting.value, setting.values, setting.default) == (shown, ["off", "on"], "on")
 
     @pytest.mark.asyncio
     async def test_legacy_limiter_detected_by_the_wait_key(self, test_db):

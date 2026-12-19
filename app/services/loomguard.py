@@ -602,6 +602,9 @@ async def read_settings(contact: Contact) -> LoomGuardSettingsResponse:
         source = "get"
         values, unanswered = await _read_keys(contact, [s.key for s in lgs.CATALOGUE])
 
+    if lgs.lacks_dm_limit(values):
+        values.pop("flood.limit.dm", None)
+        unanswered = [key for key in unanswered if key != "flood.limit.dm"]
     settings = [_setting(spec.key, values) for spec in lgs.CATALOGUE if spec.key in values]
     response = LoomGuardSettingsResponse(
         source=source,  # type: ignore[arg-type]

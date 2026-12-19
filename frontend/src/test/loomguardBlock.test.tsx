@@ -155,6 +155,15 @@ describe('LoomGuardBlock', () => {
     expect(screen.getByText(i18n.t('loomguard.limiter.mode.soft'))).toBeInTheDocument();
   });
 
+  it('says when direct messages are never refused', () => {
+    const exempt = { ...page0, data: { ...page0.data, lg_modes: 0x0242 } };
+    renderBlock({
+      stats: stats({ pages: [exempt, vectorPage('page5')] }),
+      firmwareVersion: 'v1.19.0-lg.3-rc.5',
+    });
+    expect(screen.getByText(i18n.t('loomguard.limiter.mode.onExceptDirect'))).toBeInTheDocument();
+  });
+
   it('opens on a plain summary', () => {
     renderBlock();
     expect(screen.getByText(i18n.t('loomguard.verdict.healthy'))).toBeInTheDocument();

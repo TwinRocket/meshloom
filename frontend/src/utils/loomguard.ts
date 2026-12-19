@@ -34,6 +34,11 @@ export function limiterModeLabel(mode: unknown, version: string | null | undefin
   return mode === 'soft' && lot != null && lot >= 3 ? 'on' : mode;
 }
 
+/** `lg_modes` bit 9, from `-lg.3-rc.5`: `flood.limit.dm off`, direct messages are never refused. */
+export function directMessagesExempt(modes: number | null): boolean {
+  return modes != null && (modes & 0x0200) !== 0;
+}
+
 /** The firmware version the dashboard knows, from owner info or radio settings. */
 export function detectedFirmwareVersion(data: {
   ownerInfo: { firmware_version: string | null } | null;

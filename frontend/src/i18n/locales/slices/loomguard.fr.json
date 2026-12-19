@@ -157,6 +157,7 @@
     "limiter": {
       "mode": {
         "on": "Au-delà de son quota, un émetteur voit ses annonces, données de canal et messages directs refusés. Les messages de canal passent toujours.",
+        "onExceptDirect": "Au-delà de son quota, un émetteur voit ses annonces et données de canal refusées. Les messages directs et les messages de canal passent toujours.",
         "off": "Le limiteur est désactivé : rien n'est refusé.",
         "observe": "Le limiteur observe seulement : il compte et ne refuse rien.",
         "soft": "Au-delà du quota, un paquet n'est relayé que si aucun autre répéteur ne l'a déjà fait.",
@@ -269,6 +270,7 @@
       },
       "help": {
         "flood_limit": "Refuse ce qu'un émetteur demande au-delà de son quota. Les messages de canal passent toujours.",
+        "flood_limit_dm": "Désactivé : les messages directs ne sont jamais refusés.",
         "flood_congestion": "Quand la file se remplit, les paquets proches et les messages passent d'abord.",
         "lgstats": "Les listes des émetteurs restent réservées aux administrateurs.",
         "gps_sched": "S'allume brièvement pour régler l'horloge, puis se rendort.",
@@ -292,6 +294,7 @@
       },
       "labels": {
         "flood_limit": "Limiteur de temps d'antenne",
+        "flood_limit_dm": "Limiter aussi les messages directs",
         "flood_limit_bucket": "Quota par émetteur",
         "flood_limit_refill": "Temps pour regagner 1 s",
         "flood_limit_newflows": "Nouveaux émetteurs en 10 minutes",

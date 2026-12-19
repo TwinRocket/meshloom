@@ -157,6 +157,7 @@
     "limiter": {
       "mode": {
         "on": "Beyond its quota, a sender has its adverts, channel data and direct messages refused. Channel messages always go through.",
+        "onExceptDirect": "Beyond its quota, a sender has its adverts and channel data refused. Direct messages and channel messages always go through.",
         "off": "The limiter is off: nothing is refused.",
         "observe": "The limiter only watches: it counts, and refuses nothing.",
         "soft": "Beyond its quota, a packet is relayed only if no other repeater already did it.",
@@ -269,6 +270,7 @@
       },
       "help": {
         "flood_limit": "Refuses what one sender asks beyond its quota. Channel messages always go through.",
+        "flood_limit_dm": "Off: direct messages are never refused.",
         "flood_congestion": "When the queue fills up, nearby packets and messages go first.",
         "lgstats": "The lists of senders stay reserved for administrators.",
         "gps_sched": "Turns on briefly to set the clock, then goes back to sleep.",
@@ -292,6 +294,7 @@
       },
       "labels": {
         "flood_limit": "Airtime limiter",
+        "flood_limit_dm": "Limit direct messages too",
         "flood_limit_bucket": "Quota per sender",
         "flood_limit_refill": "Time to earn 1 s back",
         "flood_limit_newflows": "New senders in 10 minutes",

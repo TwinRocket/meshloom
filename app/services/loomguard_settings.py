@@ -74,6 +74,8 @@ CATALOGUE: tuple[SettingSpec, ...] = (
         default="on",
         legacy_values=("observe", "soft", "strict"),
     ),
+    # From -lg.3-rc.5: `off` never refuses direct messages (see `lacks_dm_limit`).
+    SettingSpec("flood.limit.dm", "limiter", "enum", values=("off", "on"), default="on"),
     SettingSpec(
         "flood.limit.bucket", "limiter", "int", minimum=5, maximum=120, default="15", unit="s"
     ),
@@ -167,6 +169,20 @@ def has_gps_auto(values: dict[str, str]) -> bool:
     Such a firmware also has ``gps.periodmode``, which a later one does not know.
     """
     return "gps.periodmode" in values or values.get("gps.sched", "").startswith("auto")
+
+
+def lacks_dm_limit(values: dict[str, str]) -> bool:
+    """True when the replies show a firmware up to ``-lg.3-rc.3``, without ``flood.limit.dm``.
+
+    ``-lg.2`` matches ``get flood.limit.dm`` by its prefix and answers the value of
+    ``flood.limit``: that answer must not be shown. Those firmwares have the other
+    ``flood.limit.*`` keys, removed before ``flood.limit.dm`` appeared.
+    """
+    older = ("flood.limit.wait", "flood.limit.bucket", "flood.limit.refill", "flood.limit.newflows")
+    return any(key in values for key in older) or values.get("flood.limit.dm", "on") not in (
+        "on",
+        "off",
+    )
 
 
 def setting_view(spec: SettingSpec, values: dict[str, str]) -> dict[str, object]:
