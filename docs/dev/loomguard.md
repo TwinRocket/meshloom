@@ -52,7 +52,13 @@ never edit it.
   page 7 keeps only the `parts` it still builds.
   The `gps.sched` default shown is the one of `-lg.3-rc.4` (`on`; `auto` before).
   `auto` is offered only to a firmware up to `-lg.3-rc.3`, recognised by `gps.periodmode` or a
-  stored `auto`. `-lg.3-rc.4` keeps four settings: the other keys are hidden as unknown.
+  stored `auto`. `-lg.3-rc.4` keeps four settings, and `-lg.3-rc.5` adds
+  `flood.limit.dm` (`off|on`, default `on`; `off` = direct messages are never refused): the
+  other keys are hidden as unknown. `-lg.2` matches `get flood.limit.dm` by its prefix and
+  answers the value of `flood.limit`, so `read_settings` drops the key when the other
+  replies show such a firmware (`lacks_dm_limit`). In `lg_modes`, bit 9 (`0x0200`) means
+  `flood.limit.dm off`; the reference decoder leaves it in the raw `lg_modes`, and the
+  dashboard reads it there.
   `lg_modes` bits 0-1 decode to `soft` for 2 and `strict` for 3, as the vectors do (the
   decoder is the reference one and knows no version); from `-lg.3` the value 0 is `off`,
   2 means `on`, 1 (`observe`) is no longer sent (only `-lg.3-rc.1` may) and 3 neither, so the dashboard (which knows the firmware version)
@@ -82,10 +88,16 @@ never edit it.
     page keeps what was shown. `_merge` checks each cached page against the slot by the
     header that page was received with, not by the response it was stored in, and drops
     the pages of another boot or slot.
-  - Page 8 talkers get `candidates` (`annotate_talkers`): contacts by key prefix (ADVERT 6
+  - `annotate_page` adds `candidates` to the rows that name a node or a channel by a few
+    bytes: page 2 adverts (6 bytes) and requests (destination and source hash), page 3
+    channels, page 4 entry repeaters, page 9 neighbours, and page 8 talkers (ADVERT 6
     bytes; REQ/RESPONSE/TXT_MSG/PATH destination and source hash; ANON_REQ destination and
-    5 sender bytes), channels by `SHA256(key)[0]` against the stored channels (names only),
-    the first repeater for flood packets with a path. Candidates, never a match.
+    5 sender bytes; the first repeater for flood packets with a path). Contacts match by
+    key prefix, channels by `SHA256(key)[0]` against the stored channels (names only).
+    Pages 4 and 9, and the first repeater, only take contacts of type repeater.
+    Candidates, never a match: the 8 most recently heard, with the number of matches in
+    `candidate_totals`. This runs once the radio is released, and a failed lookup only
+    costs the names.
   - `read_settings` / `write_setting`: through `batch_cli_fetch` and
     `send_contact_cli_command`, so the CLI rules of `server_control` apply. Refused (403
     `loomguard_admin_required`) when the last login is a known non-admin role. `lg list
@@ -114,12 +126,33 @@ never edit it.
   not to know. A dashboard persisted before these panes existed is completed with
   defaults (`clonePaneData`, `normalizePaneStates`).
 - `components/repeater/RepeaterLoomGuardPane.tsx`: `LoomGuardBlock`, rendered above the
-  console by `RepeaterDashboard` only for a LoomGuard version. Slot buttons, summary of page
-  0, one `<details>` per page 1 to 9 (pages 2 and 8 hidden from a guest, unbuilt pages
-  hidden; one-byte hashes such as page 9 `hash` and page 3 `chan_hash` shown in hex), a
-  **Load** button per page, the hold message with its end time (refreshes disabled until
-  then), the talkers table, and the settings form for a session that is not a known
-  non-admin (a local check, `settingValueError`, mirrors the server's).
+  console by `RepeaterDashboard` only for a LoomGuard version. It holds the two panes:
+  - `RepeaterLoomGuardStatsPane.tsx`: hour buttons, the summary (page 0), then one
+    `<details>` per question, not per page: airtime (3), senders (8 and 2, hidden from a
+    guest), limiter (5), origins (1 and 4), busy moments (7), repeaters around (6 and 9,
+    offered only up to `-lg.3-rc.3`, since a guest pays for a `PAGE_UNKNOWN` answer),
+    radio (0). Unbuilt pages are hidden. **Load** asks only
+    for the pages a section misses; a page without data shows its status, never zeros.
+    While a guest limit holds, its end time is shown and refreshes are off.
+  - `RepeaterLoomGuardSettingsPane.tsx`: the settings form, for a session that is not a
+    known non-admin. Each setting has a plain label and its console key in small print; a
+    local check, `settingValueError`, mirrors the server's.
+- `utils/loomguardStats.ts`: pure readers from a decoded page to what is shown
+  (`readOverview`, `verdictOf`, `readTypes`, ...). No wire field name or bare packet type
+  reaches the screen: a test renders every golden vector and checks it. Things that are
+  easy to get wrong:
+  - `lost` on pages 1 and 3 includes the packets the limiter refused, so it is labelled
+    "not sent"; only the page 0 drop counters are "lost".
+  - Refused (a choice), lost (dropped) and send failures (radio) stay three figures. The
+    verdict ignores refusals and asks for a look from `MANY_LOST_SHARE` (5 %).
+  - `drop_rx_pool_full` also counts copies of packets already seen, so "lost" is an upper
+    bound. Losses to a full queue are on page 0 only: page 7 alone cannot say "all quiet".
+  - `lg_modes` is the state at the end of the hour: with the limiter off, refusals made
+    earlier are still shown. In `observe`, `fallback_*` are hypothetical and not shown.
+    A mode changed during the hour cannot be split: the summary says a setting changed.
+  - "Channel busy" is sent plus decoded reception, so it is a lower bound.
+  - On page 5, `exempt` means never limited up to `-lg.2`, and over the quota but relayed
+    from `-lg.3`.
 - Strings: slice `loomguard` (`loomguard.*`, `errors.loomguard_*`). Tests:
   `src/test/loomguardBlock.test.tsx`, the LoomGuard cases of `repeaterDashboard.test.tsx`
   and `useRepeaterDashboard.test.ts`; backend `tests/test_lg_stats.py`,

@@ -12,6 +12,29 @@ export function loomGuardLot(version: string | null | undefined): number | null 
   return match ? Number(match[1]) : null;
 }
 
+/** The lot and the pre-release number (null for a final version), or null. */
+function parseBuild(version: string | null | undefined): { lot: number; rc: number | null } | null {
+  const match = typeof version === 'string' ? /-lg\.(\d+)(?:-rc\.(\d+))?/.exec(version) : null;
+  return match ? { lot: Number(match[1]), rc: match[2] == null ? null : Number(match[2]) } : null;
+}
+
+/** Up to `-lg.3-rc.3` the repeater measured the copies and the repeaters around it. */
+export function measuresOtherRepeaters(version: string | null | undefined): boolean {
+  const build = parseBuild(version);
+  if (!build) return true;
+  return build.lot < 3 || (build.lot === 3 && build.rc != null && build.rc <= 3);
+}
+
+/**
+ * Up to `-lg.3-rc.2` the limiter also refused management packets (logins, requests,
+ * responses, paths), counted together with direct messages.
+ */
+export function refusesManagement(version: string | null | undefined): boolean {
+  const build = parseBuild(version);
+  if (!build) return false;
+  return build.lot < 3 || (build.lot === 3 && build.rc != null && build.rc <= 2);
+}
+
 /**
  * The limiter mode `lg_modes` names. The decoder labels bits 0-1 = 2 `soft`, the
  * reference decoder knowing no version; from `-lg.3` that value means `on` (0 is `off`).
@@ -23,6 +46,11 @@ export function limiterModeLabel(mode: unknown, version: string | null | undefin
   return mode === 'soft' && lot != null && lot >= 3 ? 'on' : mode;
 }
 
+/** `lg_modes` bit 9, from `-lg.3-rc.5`: `flood.limit.dm off`, direct messages are never refused. */
+export function directMessagesExempt(modes: number | null): boolean {
+  return modes != null && (modes & 0x0200) !== 0;
+}
+
 /** The firmware version the dashboard knows, from owner info or radio settings. */
 export function detectedFirmwareVersion(data: {
   ownerInfo: { firmware_version: string | null } | null;
@@ -30,20 +58,3 @@ export function detectedFirmwareVersion(data: {
 }): string | null {
   return data.ownerInfo?.firmware_version ?? data.radioSettings?.firmware_version ?? null;
 }
-
-/** MeshCore payload type names, for the top talkers of `LG_STATS` page 8. */
-export const PAYLOAD_TYPE_NAMES: Record<number, string> = {
-  0: 'REQ',
-  1: 'RESPONSE',
-  2: 'TXT_MSG',
-  3: 'ACK',
-  4: 'ADVERT',
-  5: 'GRP_TXT',
-  6: 'GRP_DATA',
-  7: 'ANON_REQ',
-  8: 'PATH',
-  9: 'TRACE',
-  10: 'MULTIPART',
-  11: 'CONTROL',
-  15: 'RAW_CUSTOM',
-};

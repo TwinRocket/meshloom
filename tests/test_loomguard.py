@@ -461,12 +461,72 @@ class TestTalkers:
         await _insert_repeater("c1c2" + "22" * 30, name="FirstHop")
         page8 = lg_stats.decode(bytes.fromhex(VECTORS["page8_admin"]["hex"]))
         with patch.object(ChannelRepository, "get_all", AsyncMock(return_value=[])):
-            await loomguard.annotate_talkers(page8)
+            await loomguard.annotate_page(page8)
         txt = page8["talkers"][0]
         assert [c["name"] for c in txt["candidates"]["destination"]] == ["Dest"]
         assert [c["name"] for c in txt["candidates"]["source"]] == ["Src"]
         grp = page8["talkers"][2]
         assert [c["name"] for c in grp["candidates"]["first_repeater"]] == ["FirstHop"]
+
+    @pytest.mark.asyncio
+    async def test_other_pages_name_nodes_and_channels(self, test_db):
+        await _insert_repeater("c1c2" + "22" * 30, name="FirstHop")
+        await _insert_repeater("a1a2a3a4a5a6" + "33" * 26, name="Advertiser")
+        await _insert_repeater("11" + "44" * 31, name="Dest")
+        await _insert_repeater("3c" + "55" * 31, name="Neighbour")
+        pages = {
+            name: lg_stats.decode(bytes.fromhex(VECTORS[name]["hex"]))
+            for name in ("page1", "page2_admin", "page3", "page4", "page9")
+        }
+        channel = MagicMock(key="00" * 16)
+        channel.name = "#demo"
+        hash_byte = f"{pages['page3']['channels'][0]['chan_hash']:02x}"
+        with (
+            patch.object(ChannelRepository, "get_all", AsyncMock(return_value=[channel])),
+            patch("app.services.loomguard.channel_key_hash_byte", return_value=hash_byte),
+        ):
+            for decoded in pages.values():
+                await loomguard.annotate_page(decoded)
+
+        def names(row, role):
+            return [c["name"] for c in row["candidates"][role]]
+
+        assert names(pages["page2_admin"]["adverts"][0], "node") == ["Advertiser"]
+        assert names(pages["page2_admin"]["reqs"][0], "destination") == ["Dest"]
+        assert names(pages["page3"]["channels"][0], "channel") == ["#demo"]
+        assert names(pages["page3"]["channels"][1], "channel") == []
+        assert names(pages["page4"]["entries"][0], "first_repeater") == ["FirstHop"]
+        assert names(pages["page9"]["nbrs"][0], "node") == ["Neighbour"]
+
+    @pytest.mark.asyncio
+    async def test_many_matches_keep_their_total_and_the_latest_heard(self, test_db):
+        for i in range(12):
+            key = f"55{i:02x}" + "00" * 30
+            await _insert_repeater(key, name=f"Node {i}")
+            await ContactRepository.upsert(
+                {"public_key": key, "name": f"Node {i}", "type": 2, "last_seen": 1000 + i}
+            )
+        page4 = {"page": 4, "entries": [{"hash": "55"}, {"hash": "55"}]}
+        with patch.object(
+            ContactRepository,
+            "list_by_key_prefix",
+            AsyncMock(side_effect=ContactRepository.list_by_key_prefix),
+        ) as lookup:
+            await loomguard.annotate_page(page4)
+        assert lookup.await_count == 1
+        entry = page4["entries"][1]
+        names = [c["name"] for c in entry["candidates"]["first_repeater"]]
+        assert names == [f"Node {i}" for i in range(11, 3, -1)]
+        assert entry["candidate_totals"]["first_repeater"] == 12
+
+    @pytest.mark.asyncio
+    async def test_a_failed_lookup_keeps_the_figures(self, test_db):
+        page4 = {"page": 4, "entries": [{"hash": "55", "dem_ds": 3}]}
+        with patch.object(
+            ContactRepository, "list_by_key_prefix", AsyncMock(side_effect=RuntimeError("locked"))
+        ):
+            await loomguard._annotate([page4])
+        assert page4["entries"][0]["dem_ds"] == 3
 
 
 class TestSettingsCatalogue:
@@ -475,6 +535,7 @@ class TestSettingsCatalogue:
         [
             ("flood.limit", "ON", "on"),
             ("flood.limit", "off", "off"),
+            ("flood.limit.dm", "off", "off"),
             ("flood.limit", "observe", "observe"),  # a firmware up to lg.2 takes it
             ("flood.limit", "SOFT", "soft"),  # accepted, a firmware up to lg.2 takes it
             ("flood.limit.bucket", "15", "15"),
@@ -663,6 +724,31 @@ class TestSettingsService:
         assert by_key["gps.sched"].default == ("auto" if "auto" in values else "on")
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("replies", "shown"),
+        [
+            ({"flood.limit": "on", "flood.limit.dm": "off"}, "off"),  # from -lg.3-rc.5
+            ({"flood.limit": "on"}, None),  # -lg.3-rc.4: an unknown key
+            # -lg.2 answers the value of flood.limit to any flood.limit.* key it lacks.
+            ({"flood.limit": "off", "flood.limit.wait": "250", "flood.limit.dm": "off"}, None),
+            ({"flood.limit": "soft", "flood.limit.dm": "soft"}, None),
+        ],
+    )
+    async def test_dm_limit_is_shown_only_by_a_firmware_that_has_it(self, test_db, replies, shown):
+        contact = await _insert_repeater()
+        cli: dict[str, str | None] = {"lg list": "Unknown command", "powersaving": "off"}
+        cli |= {f"get {spec.key}": f"??: {spec.key}" for spec in lgs.CATALOGUE}
+        cli |= {f"get {key}": f"> {value}" for key, value in replies.items()}
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(cli)):
+            out = await loomguard.read_settings(contact)
+        by_key = {s.key: s for s in out.settings}
+        if shown is None:
+            assert "flood.limit.dm" not in by_key
+        else:
+            setting = by_key["flood.limit.dm"]
+            assert (setting.value, setting.values, setting.default) == (shown, ["off", "on"], "on")
+
+    @pytest.mark.asyncio
     async def test_legacy_limiter_detected_by_the_wait_key(self, test_db):
         contact = await _insert_repeater()
         replies = {
@@ -718,6 +804,20 @@ class TestSettingsService:
                 await loomguard.write_setting(contact, "flood.limit.bucket", "1000")
         assert exc.value.status_code == 400
         send.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_write_of_an_unknown_key_reads_nothing_back(self, test_db):
+        contact = await _insert_repeater()
+        send = AsyncMock(return_value=MagicMock(response="unknown config: flood.limit.dm off"))
+        read = AsyncMock()
+        with (
+            patch("app.services.loomguard.send_contact_cli_command", send),
+            patch("app.services.loomguard.batch_cli_fetch", read),
+        ):
+            out = await loomguard.write_setting(contact, "flood.limit.dm", "off")
+        assert out.outcome == "absent"
+        assert out.settings == []
+        read.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_write_powersaving_rereads_gps_sched(self, test_db):

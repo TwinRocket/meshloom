@@ -11,52 +11,65 @@ When the firmware version read on a repeater's dashboard (from **Owner Info** or
 
 ## Hourly statistics
 
-The repeater keeps one set of statistics per hour of uptime, for the hour in progress and the two before. The buttons **This hour**, **Last hour** and **Hour before** choose which one the block reads; the refresh button reads the same hour again. Meshloom asks only when you click: it does not collect these statistics on its own.
+The repeater keeps one set of statistics per hour of uptime, for the hour in progress and the two before. **This hour**, **Last hour** and **Hour before** choose which one the block reads; the refresh button reads the same hour again. Meshloom asks only when you click: it does not collect these statistics on its own.
 
-The first part, the summary, is always read first:
+### The summary
+
+The first line says how the hour went. It asks you to take a look only when at least 5 % of the packets the repeater had to send did not get out. Below it:
 
 | Line | Meaning |
 |---|---|
-| Hour | Start of the hour, when the repeater's clock was set. |
-| Airtime sent / received | Seconds of transmission and of reception during the hour. |
-| Duty cycle limit | The airtime share the repeater allows itself. |
-| Relayed flood / direct | Packets the repeater sent on for others. |
-| Received flood / direct | Packets it heard. |
-| Duplicates heard | Copies of flood packets it had already seen. |
-| Held back by LoomGuard | Flood packets LoomGuard decided not to relay at all: cancelled because a copy relayed by another repeater was heard first, refused by the flood limiter (`flood.limit` set to `on`; `strict` up to `-lg.2`), left to a co-located repeater, or shed when the channel was congested (firmware with statistics version 3). Packets it only delayed, then sent, are not counted. |
-| Dropped | Packets lost: expired, full queues, transmission failures. |
-| Noise min / avg / max | Background noise measured on the channel, in dBm. |
-| Battery | Lowest and highest battery voltage of the hour, when the board measures it. |
-| Modes | The LoomGuard modes running (limiter, suppression, congestion, shedding). |
+| Channel busy | Share of the hour this repeater spent sending or receiving. Transmissions it could not decode are not counted. |
+| Relayed | Packets sent on for others. |
+| Refused | Packets LoomGuard chose not to relay, mostly because their sender went over its share of the airtime. This is the firmware doing its job, not a fault. |
+| Lost | Packets the repeater meant to send but had to drop, mostly because its queue was full. The reasons are listed just below. |
+| Send failures | Transmissions the radio could not complete. |
+| Battery | Lowest and highest voltage of the hour, when the board measures it. |
+| Power saving, GPS on only when needed | Whether each one is on. |
 
-**Hour in progress** means the hour is not over yet: its counts are provisional. **No statistics for this hour** means it restarted since and lost it. **The hour changed during the read** means the hour rolled over, or the repeater restarted, while the parts were being read: the block keeps only the parts of the hour it started with, and the refresh button reads the hour again.
+**In progress** means the hour is not over yet. **No statistics for this hour** means the repeater was not running yet, or restarted since. If the hour changes while the block is being read, some parts say so: refresh to read the hour again.
 
-Below the summary, each detailed part opens on a click: by scope and hops, adverts and requests, by packet type and channel, entry repeaters, flood limiter, redundancy and duplicates, congestion, top talkers, neighbours. They show the field names of the LoomGuard statistics specification, with their units: a name ending in `_ds` is in tenths of a second, `_ms` in milliseconds, `_permille` in thousandths (shown in seconds and percent); one-byte repeater and channel hashes are shown in hex. A part the firmware does not build is not shown, and Meshloom does not ask for it again until the repeater restarts. Within a part, the counters of a feature the firmware does not build yet are left out rather than shown as zeros.
+### The details
+
+Each section opens on a click:
+
+- **What takes the airtime**: the airtime asked for by each kind of packet, then by channel. "Not sent" counts the packets refused, lost or failed.
+- **Who sends the most**: the senders and channels that used the most airtime, the nodes that advertised, and who sent requests to whom. Administrators only.
+- **What was refused, and why**: what the limiter does, the quota, and how many packets were within it, over it but relayed anyway, or refused.
+- **Where the packets come from**: the distance they travelled, their region, and the repeaters that brought them in.
+- **How it coped with busy moments**: what happened when the queue filled up or airtime ran short.
+- **Repeaters around**: how often other repeaters relayed the same packets, and how well they are heard. Only up to firmware `-lg.3-rc.3`.
+- **Radio details**: airtime, packets received, background noise and radio settings.
+
+Lines with nothing to report are left out, and so is what the firmware does not measure. A part that did not arrive says why, and is never shown as zero.
+
+### Names
+
+The repeater keeps only the first bytes of a key, often a single one. Meshloom shows the contacts, repeaters and channels it knows that match, so a name is a likely match, not a certainty: "or 2 others" means several nodes fit. An unknown node or channel shows those first bytes instead. A channel is named only when it is in your channel list.
 
 ### Administrator and guest
 
-- **Administrator login**: the refresh reads every part of the hour, one after the other, about a second apart.
-- **Guest login** (or read-only, read-write): the refresh reads the summary only. Open a part and click **Load** to read it. **Adverts and requests** and **Top talkers** name senders, so the repeater keeps them for administrators and the block does not show them to a guest.
-- Without a direct route to the repeater (the route is flood), a guest gets the summary only: the repeater answers nothing else.
+- **Administrator login**: the refresh reads every part of the hour, about a second apart.
+- **Guest login** (or read-only, read-write): the refresh reads the summary only. Open a section and click **Load** to read it. **Who sends the most** names senders, so the repeater keeps it for administrators.
+- Without a known route to the repeater, a guest gets the summary only.
 
-The repeater limits guest reads: a few answers every ten minutes, shared by every guest. When it refuses, the block says until when, and every LoomGuard refresh of that repeater stays off until then, so Meshloom does not use up the budget for nothing. This hold lasts until the time shown or until the Meshloom server restarts.
-
-### Top talkers
-
-For an administrator, **Top talkers** lists the senders that used the most airtime during the hour: packet type, the key prefix the repeater kept, packets and airtime. A dot after the type means LoomGuard limited that sender. The **Possibly** column lists the contacts, repeaters and channels Meshloom knows whose key starts with that prefix: to, from, via the first repeater, or the channel. A one-byte prefix usually matches several nodes, so these are candidates, not a certainty. A channel is named only when it is in your channel list.
-
-### Neighbours
-
-**Neighbours** lists the repeaters this one heard relaying flood packets during the hour, by the first byte of their hash: `copies` heard from each, `via_us` the copies of packets this repeater had relayed to it, and the signal of those copies (`snr_*` in dB, `rssi_*` in dBm: lowest, average, highest). `colocated_peer` marks a repeater declared as co-located (`flood.colocated`). `bridge` marks a neighbour that mostly relays what it got from this repeater (at least 10 copies, 80 % of them via this repeater): this repeater is probably its link to the rest of the mesh. Repeaters whose hash starts with the same byte are counted together. The repeater fills this part only while its `flood.suppress` setting is `observe`; otherwise it is empty. From firmware `-lg.3-rc.4` this part and **redundancy and duplicates** no longer exist, so they are not shown. A guest can read it with a direct route.
+The repeater gives guests a few answers every ten minutes, shared by all of them. When it refuses, the block says when to try again, and the refresh stays off until then, or until the Meshloom server restarts.
 
 ## Settings
 
-With an administrator login, a **LoomGuard settings** pane shows the settings this firmware knows, grouped as flood limiter, redundancy, congestion, duplicates, statistics and energy. A setting the firmware does not have (an older build, or a feature the board cannot run) is not shown.
+With an administrator login, the **LoomGuard settings** pane shows the settings this firmware has. **Save** applies the change on the repeater at once, then reads the setting back. The name of each setting on the repeater's console is written under it.
 
-From firmware `-lg.3-rc.4`, `flood.suppress`, `flood.colocated`, `flood.colocated.mode`, `flood.shed`, `txq.expiry` and `flood.congestion.reserve` no longer exist (the reserve is always 8 packets): they are shown only for an older firmware.
+| Setting | On the console | What it does |
+|---|---|---|
+| Airtime limiter | `flood.limit` | Gives each sender a share of the airtime and refuses what goes beyond it. On by default. |
+| Limit direct messages too | `flood.limit.dm` | On by default. When off, direct messages are never refused. From firmware `-lg.3-rc.5`. |
+| Protection for busy moments | `flood.congestion` | When the queue fills up, nearby packets and messages go first. |
+| Who can read the statistics | `lgstats` | Everyone, administrators only, or nobody. The lists of senders stay reserved for administrators. |
+| Power saving | `powersaving` | The board sleeps between packets. |
+| GPS on only when needed | `gps.sched` | The GPS turns on briefly to set the clock after a power cut, then once a day. |
 
-The flood limiter (`flood.limit`) has two modes from firmware `-lg.3`: `off` (no limit) and `on` (the default: a flow that goes over its airtime quota is refused for the types that can be refused: adverts, data and direct messages; channel messages, acknowledgements, repeater management (logins, requests, responses, paths) and the other types are only counted and still relayed; the first two `-lg.3` pre-releases also refused management packets). `observe`, `soft` and `strict`, and the `flood.limit.wait` setting, belong to firmware up to `-lg.2`: they are offered only when the repeater answers like such a firmware, and the repeater itself refuses them from `-lg.3` (a value it had stored loads as `on`). In the statistics, the limiter mode `soft` of a firmware from `-lg.3` is shown as `on`.
+The limiter can refuse only adverts, channel data and direct messages. Channel messages, acknowledgements and repeater management (logins, requests, responses, routes) are always relayed; the first two `-lg.3` pre-releases also refused management.
 
-Each field checks the value before it leaves: a list of choices, or a number with its range and default. **Save** sends the change, which applies on the repeater at once, then reads the setting back and shows the repeater's answer. Values marked `*`, and the co-located repeater settings (`flood.colocated`, `flood.colocated.mode`), are for the repeater's operator: change them only if you know why. `flood.dedup` is read-only. **powersaving** turns the board's power saving on or off; `gps.sched` is read again after it changes, since its `auto` value follows it. From firmware `-lg.3-rc.4`, `gps.sched` defaults to `on` (the GPS turns on briefly to set the clock after a power cut, then once a day; `auto` before), and **powersaving** defaults to `on` on nRF52 boards; a saved `on` or `off` is kept, and a saved `auto` becomes `on`. This firmware keeps only four LoomGuard settings (`flood.limit`, `flood.congestion`, `lgstats`, `gps.sched`): the other fields appear only with an older one.
+An older firmware has more settings, and other choices for the limiter: they appear when the repeater has them. Those marked as reserved for the repeater's operator should be changed only if you know why.
 
 The firmware's own reference for each setting is the LoomGuard settings documentation published with the firmware.
