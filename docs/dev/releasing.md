@@ -16,53 +16,10 @@ rotation steps are in `pkg/keys/README.md`.
 
 ## Branches
 
-- `main` is the stable line (4.18.x until the 5.0.0 cut, then 5.0.x): hotfixes,
-  CI, docs. Releases are cut from it (below) and it publishes the `:edge` image.
-- `preversion-5` is the 5.0.0 integration branch: 5.0.0 PRs branch off it and
-  target it, under the same rules as `main` (PR, the three required checks,
-  merge commit only). It publishes the `:next` image. At the 5.0.0 cut it is
-  squash-merged into `main` and deleted ("Cutting 5.0.0"). No stable release is ever
-  cut from it, only release candidates (below).
-- `forward-merge.yml` keeps `preversion-5` up to date: every push to `main`
-  that `preversion-5` does not already contain (compare API) reaches it through
-  a PR `main → preversion-5`. The job opens it with `GITHUB_TOKEN`, or reuses
-  the open one from `TwinRocket:main`, and enables auto-merge with the merge
-  method (a merge commit, never a rebase or a force push). It does nothing
-  while `preversion-5` does not exist (a 404); any other lookup error is a red
-  run.
-- Why a PR: the `preversion-5` ruleset (the same rules and checks as
-  `main`, admin bypass only) requires one, and GitHub refuses GitHub Actions as
-  a bypass actor on a repository ruleset (organisation rulesets need GitHub
-  Team). The required checks are read on the PR head, which is `main`'s
-  commit: the push run on `main` reports `all-quality` and the two `analyze`
-  checks there. A PR opened with `GITHUB_TOKEN` starts no `pull_request`
-  workflow, and needs none.
-- A merge made with `GITHUB_TOKEN` (auto-merge included, since the job enabled
-  it) starts no push workflow on `preversion-5`. So the job waits for the merge
-  (polling, at most 60 minutes), then dispatches `docker.yml` (quality,
-  `:next`, deploy) and `codeql.yml` on `preversion-5`. A failed dispatch is a
-  red run.
-- The run goes red, with a comment on the PR, when the PR has conflicts, when
-  auto-merge cannot be enabled or GitHub switches it off (a failed merge), when
-  the PR is closed, or when it is not merged within the wait (a required check
-  red on `main`). If the PR merges later, after the wait, dispatch `docker.yml`
-  and `codeql.yml` on `preversion-5` by hand (`gh workflow run docker.yml
-  --ref preversion-5`).
-- Resolve a conflict on a branch of your own: `git switch -c fm/main
-  origin/main && git merge origin/preversion-5`, keep `preversion-5`'s side
-  for 5.0.0 content and `main`'s for the 4.18.x lines, push, open a PR into
-  `preversion-5` (merge commit). Never use the web conflict editor on the
-  `main → preversion-5` PR: it would commit the resolution to `main`. Once your
-  PR is merged, the `main → preversion-5` PR has nothing left and GitHub marks
-  it merged. Expect conflicts from release commits (`publish.sh`: the version
-  files, `uv.lock`, `CHANGELOG.md`, `LICENSES.md`) whenever `preversion-5` has
-  changed the same lines. A `main` commit touching `.github/workflows/` may
-  also be refused at merge time (GitHub limits what `GITHUB_TOKEN` may change
-  there): auto-merge is switched off, the run goes red, and an admin merges
-  the PR by hand.
-- What an admin configures, outside the repository files: the `preversion-5`
-  ruleset; "Allow GitHub Actions to create and approve pull requests" and
-  "Allow auto-merge" (Settings); the `EDGE_DEPLOY_WEBHOOKS` secret (below).
+- `main` is the only long-lived branch: every PR targets it, releases and release
+  candidates are cut from it (below), and it publishes the `:edge` image.
+- What an admin configures, outside the repository files: the `main` and `release-tags`
+  rulesets and the `EDGE_DEPLOY_WEBHOOKS` secret (below).
 
 ## Chain
 
@@ -90,10 +47,10 @@ rotation steps are in `pkg/keys/README.md`.
    - After publishing, press **Refresh latest release** in the ops console:
      instances learn the version from Community, which otherwise reads GitHub
      only every 24 h.
-   - Do not publish a 4.18.x around 5.0.0. The app shows and holds on what
+   - Do not publish a 4.18.x any more. The app shows and holds on what
      Community says, but the root helpers resolve their target themselves: an
-     instance applying a 4.18.x while 5.0.0 is the newest release installs
-     5.0.0, across the hold (`app/AGENTS.md`, Updates).
+     instance applying a 4.18.x while a 5.x is the newest release installs
+     that 5.x, across the hold (`app/AGENTS.md`, Updates).
 2. A tag `X.Y.Z` triggers `release.yml` (`workflow_dispatch` only re-publishes
    an existing tag: `gh workflow run release.yml --ref X.Y.Z`; the workflow and
    `create_github_release.sh` never create a tag). That workflow runs the quality gate,
@@ -125,12 +82,10 @@ rotation steps are in `pkg/keys/README.md`.
      tag. A doc change merged on `main` reaches the site only with the next
      release; `workflow_dispatch` on `docs-site.yml` rebuilds it by hand.
 3. `docker.yml`, triggered by the same tag push, builds the multi-arch GHCR
-   image (amd64, arm64, armv7): `:edge` and `:main` on `main`; `:next` and
-   `:preversion-5` on `preversion-5`; `:latest`, `:X.Y.Z` and `:X.Y` on `X.Y.Z`
+   image (amd64, arm64, armv7): `:edge` and `:main` on `main`; `:latest`, `:X.Y.Z` and `:X.Y` on `X.Y.Z`
    tags; `:X.Y.Z-rc.N` alone on `X.Y.Z-rc.N` tags; `:sha-<short>` on all of them. Its `Deploy` job then calls the
    maintainers' deploy webhooks, which live in secrets: on `main` those in
-   `EDGE_DEPLOY_WEBHOOKS` (stacks on `docker-compose.dev.yaml`), on `preversion-5`
-   those in `NEXT_DEPLOY_WEBHOOKS`. It runs on `ubuntu-latest` and, when
+   `EDGE_DEPLOY_WEBHOOKS` (stacks on `docker-compose.dev.yaml`). It runs on `ubuntu-latest` and, when
    `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` are set, sends that service
    token for webhooks behind an access gate; a self-hosted runner is not an option
    on a public repository (a fork pull request could run code on a maintainer's
@@ -145,9 +100,9 @@ rotation steps are in `pkg/keys/README.md`.
 
 ## Release candidates
 
-`scripts/build/publish.sh X.Y.Z-rc.N`, by an admin on `main` or `preversion-5`
-equal to its origin, after writing the `[X.Y.Z-rc.N]` section of `CHANGELOG.md`.
-It pushes that branch, then the tag. Only this form is accepted: `rc.N` with `N`
+`scripts/build/publish.sh X.Y.Z-rc.N`, by an admin on `main` equal to
+`origin/main`, after writing the `[X.Y.Z-rc.N]` section of `CHANGELOG.md`.
+It pushes `main`, then the tag. Only this form is accepted: `rc.N` with `N`
 from 1, no leading zero, no `beta`. `tag_release.sh` recovers it the same way.
 
 It bumps `pyproject.toml`, `frontend/package.json`, the root version of
@@ -205,12 +160,10 @@ takes everything from the line starting `## [X.Y.Z-rc.N]` up to the next `## [`.
 - `## [Unreleased]` stays on top for what lands next. Each rc gets its own section while
   the cycle runs. For the final, the rc sections are removed from `CHANGELOG.md` and
   replaced by one rewritten `X.Y.Z` section, without the pre-release parts (done for
-  5.0.0). The rc notes stay in git history, in the `CHANGELOG.md` of the rc commits. The
-  5.0.0 rc releases and tags are deleted after the final ("Cutting 5.0.0", step 8); the
-  commits then stay reachable through the pull request refs.
+  5.0.0). The rc notes stay in git history, in the `CHANGELOG.md` of the rc commits.
 - `create_github_release.sh` runs only on the commit an existing tag points at, where
-  `CHANGELOG.md` still has that rc's section. Once the 5.0.0 rc tags are deleted
-  (step 8), an old rc cannot be re-published.
+  `CHANGELOG.md` still has that rc's section. Once an rc's tag is deleted, it cannot be
+  re-published.
 - The 5.0 cycle's development log, per feature, is no longer in the file: 5.0.0-rc.1's
   section replaced it, and that section was removed in turn. Read it in `CHANGELOG.md` at
   commit `3003b5511ef5450762fa3369ddc00637f922b066`, the rc sections in the rc commits. Not
@@ -220,11 +173,10 @@ takes everything from the line starting `## [X.Y.Z-rc.N]` up to the next `## [`.
   site carries the 5.0 documentation. A tester who reads them on GitHub before the final gets
   a 404. In a changelog section, user pages are absolute `https://meshloom.app/en/docs/...`
   links and other files are absolute links to the tag.
-- The `[5.0.0]` section is written ahead of the tag and dated `Unreleased`. `publish.sh`
+- A section written ahead of the tag is dated `Unreleased`. `publish.sh`
   never dates an existing section: an `Unreleased` header ships as-is in the tag and the
   GitHub release. Date it before running `publish.sh`, and commit it or leave it as the
-  one local change `publish.sh` accepts:
-  `sed -i 's/^## \[5.0.0\] - Unreleased$/## [5.0.0] - YYYY-MM-DD/' CHANGELOG.md`.
+  one local change `publish.sh` accepts.
 
 ### How a tester gets an rc
 
@@ -309,92 +261,22 @@ rpm/testing/$basearch/                testing
   To check that stable did not move, compare the hash of
   `dists/stable/main/binary-*/Packages`.
 
-**While `preversion-5` is not merged** (drop this paragraph in the cleanup PR of
-"Cutting 5.0.0"), `main` carries the old
-`publish-linux-repo.yml`, which knows nothing about `testing`. Any run from `main`
-(a 4.18.x release, its armhf job, the fallback `gh workflow run publish-linux-repo.yml
--f version=4.18.2`) deploys a site without that suite. Stable users see nothing,
-testers get a 404 on `apt update`. Restore it with
-`gh workflow run publish-linux-repo.yml --ref X.Y.Z-rc.N -f version=X.Y.Z-rc.N`, once
-the armhf job of that release has finished. Dispatching on `preversion-5` itself
-is not an option: the `github-pages` environment allows `main` and tags only.
-
 The size of the site is the other limit: GitHub allows 1 GB for a Pages site, and
 measured on 4.18.2 and a 5.0 candidate it is 556 MiB without an rc, 716 MiB with one.
 Above 950 MiB of packages, which leaves 50 MiB for the metadata and the keys, the
 rc is left out before anything is built, under the rule above.
 `build_linux_repo.sh` warns above 900 MiB in any case.
 
-## Cutting 5.0.0 (one time)
+### After the final
 
-In this order, by an admin. Each step names what it protects against.
-
-The cut is a **squash merge**, the one exception to merge commits: `main` gets one
-commit for the whole 5.0 cycle, and `main` and `preversion-5` share no history after it.
-The cycle's commits stay reachable through the `5.0.0-rc.N` tags until those are deleted
-(step 8), then through the pull request refs (`refs/pull/<n>/head`).
-
-1. **Disable the forward-merge:** `gh workflow disable forward-merge.yml`. Otherwise the
-   squash commit pushed to `main`, which `preversion-5` does not contain, opens a
-   `main → preversion-5` PR, auto-merges it into `preversion-5` and redeploys `:next`.
-2. **Hold every open Dependabot PR on `main`** until 5.0.0 is published: each merge would
-   start a forward-merge, and they need a rebase onto 5.0 code afterwards anyway.
-3. **Prepare the edge stacks.** The squash push to `main` rebuilds `:edge` and POSTs the
-   `EDGE_DEPLOY_WEBHOOKS` stacks onto 5.0 code. Their database migrates for good: copy
-   each edge database first, and create its administrator account right after the
-   redeploy (first-run setup, or `meshloom-admin create-admin <user>`).
-4. **Squash-merge `preversion-5` into `main`** through a PR (the three required checks,
-   as usual). Run steps 5 and 6 (publish) right after the merge, without a pause. Until
-   `publish.sh` pushes the bump, `main` has the 5.0 add-on files (`meshloom/run.py`, the
-   `config.yaml` schema) while its `version` and the `FROM` of `meshloom/Dockerfile` still
-   name 4.18.3: a fresh Home Assistant add-on install in that window builds 5.0 `run.py`
-   on the 4.18.3 image.
-   - The `main` ruleset allows only the merge method. An admin first adds
-     squash to its allowed merge methods, for this one PR.
-   - Squash commit title and body: clean and short, a summary of 5.0.0. No ticket keys,
-     and not the default list of the cycle's commit titles.
-   - Right after the merge, set the ruleset back to merge only.
-   - Check by content, not by ancestry (`main` does not contain `preversion-5`'s
-     commits): `git fetch && git diff --stat origin/preversion-5 origin/main` prints
-     nothing.
-5. **Delete `preversion-5`** (admin: its ruleset allows only the admin bypass):
-   `git push origin --delete preversion-5`. `forward-merge.yml` now finds no branch
-   (a notice) even if it runs.
-6. **Publish:** date the `[5.0.0]` header, which `publish.sh` never does (an `Unreleased`
-   header would ship as-is in the tag and the release):
-   `sed -i 's/^## \[5.0.0\] - Unreleased$/## [5.0.0] - YYYY-MM-DD/' CHANGELOG.md`, with
-   the day's date, and check it with `grep -n '^## \[5.0.0\]' CHANGELOG.md`. Then run
-   `scripts/build/publish.sh 5.0.0` on `main` equal to `origin/main` ("Chain" above).
-   This moves `releases/latest`, the stable apt/dnf suite, `:latest` and `:5.0`, the
-   add-on (`meshloom/config.yaml`) and the site.
-7. **armhf:** `release.yml` dispatches `nfpm-armhf.yml`, whose recipe comes from the
-   default branch. On the final it runs on 5.0 code for the first time. If it fails,
-   fix it on `main` and re-run it by hand: `gh workflow run nfpm-armhf.yml -f
-   version=5.0.0`. It re-runs the repository publication and the manifest itself.
-8. **After publishing:**
-   - **Refresh latest release** on the Community side ("Chain", step 1).
-   - Move `MESHLOOM_REPO_GPG_PRIVATE_KEY` into the `release-signing` environment, then
-     delete the repository secret ("Who can read the key", step 4).
-   - Merge the website changes that waited for the release.
-   - **Delete the rc releases and tags**, once nothing points at an rc any more: the
-     `testing` suite serves 5.0.0 (`apt/dists/testing/main/binary-amd64/Packages` names
-     `5.0.0-1`, and `rpm/testing/` holds 5.0.0) and `get.meshloom.app/next` answers that
-     no pre-release is open. Then, by an admin (the release-tags ruleset allows deletion
-     only through the admin bypass), for N from 1 to 8:
-     `gh release delete 5.0.0-rc.N --cleanup-tag --yes`. If `testing` still served an rc,
-     re-run the publication for the final: `gh workflow run publish-linux-repo.yml
-     -f version=5.0.0`. The `ghcr.io/twinrocket/meshloom:5.0.0-rc.N` images stay until
-     removed separately, and the commits stay reachable through the pull request refs.
-9. **Cleanup PR** (a normal PR into `main`, after the release): remove the
-   `preversion-5` plumbing. The `preversion-5` ruleset and the `NEXT_DEPLOY_WEBHOOKS` secret
-   (Settings), the `:next` deployment (owner),
-   `forward-merge.yml`, the branch names hard-coded in `docker.yml` (triggers, `:next`
-   tags, deploy), `all-quality.yml` and `codeql.yml` (triggers), `publish.sh` (the
-   branch check, `RELEASE_BRANCH` against `preversion-5`) and `release_common.sh`
-   (`release_check_branch`: rcs from `main` only), the comment about `main` in
-   `publish-linux-repo.yml`, and the sentences of this file marked for it ("Branches",
-   the "While `preversion-5` is not merged" paragraph, "Who can read the key"), plus
-   the root `AGENTS.md` lines on `preversion-5` and `:next`.
+Once the `testing` suite serves the final (`apt/dists/testing/main/binary-amd64/Packages`
+and `rpm/testing/` name `X.Y.Z-1`) and `get.meshloom.app/next` answers that no
+pre-release is open, an admin may delete the rc releases and tags (the `release-tags`
+ruleset allows deletion only through the admin bypass):
+`gh release delete X.Y.Z-rc.N --cleanup-tag --yes` for each. If `testing` still served an
+rc, re-run the publication for the final:
+`gh workflow run publish-linux-repo.yml -f version=X.Y.Z`. The
+`ghcr.io/twinrocket/meshloom:X.Y.Z-rc.N` images stay until removed separately.
 
 ## A bad 5.0.x
 
@@ -444,28 +326,21 @@ These jobs declare `environment: release-signing`. Before any job naming it,
 `release.yml` runs `signing-environment` (`check_signing_environment.py`, no key,
 no privilege) and stops unless that environment exists and is limited to selected
 refs: GitHub creates a missing environment by itself, with no protection at all.
-This also applies to a stable tag once this code is on `main`. It only covers
+This applies to stable tags too. It only covers
 `release.yml`: dispatching another of these workflows by hand before the setup below
 would create the environment unprotected.
 
-**Setup, by the owner, in this order, before the first rc:**
+**Setup, by the owner, in this order:**
 
 1. Settings > Environments > New environment: `release-signing`.
 2. Deployment branches and tags > Selected branches and tags. Add the branch `main`
    and the tag pattern `[0-9]*.[0-9]*.[0-9]*`.
-3. **Keep the repository secret.** The workflows on `main` have no `environment:` until
-   `preversion-5` merges: without it, a 4.18.x would be built with an empty key.
-   While the environment has no secret of that name, its jobs read the repository
-   secret.
-4. Only once `preversion-5` is on `main`: add the secret `MESHLOOM_REPO_GPG_PRIVATE_KEY`
-   to that environment, then delete the repository secret. Its value is the CI subkey,
+3. Add the secret `MESHLOOM_REPO_GPG_PRIVATE_KEY` to that environment, then delete the
+   repository secret of the same name. While the environment has no secret of that name,
+   its jobs read the repository secret. Its value is the CI subkey,
    rebuilt from the offline backup ("Rebuild the CI subkey" in `pkg/keys/README.md`).
    Never `public/meshloom.asc`: a public key imports without error, and `preflight`
    stops with an empty fingerprint in `CI secret key fingerprint ( ) does not match`.
 
 An environment secret takes over from a repository secret of the same name, so a wrong
 value there stops the release even with a good repository secret.
-
-Until then, `main` also runs its own `nfpm-armhf.yml`, which still builds the frontend
-next to the key (drop this sentence, and step 3's caveat, in the cleanup PR of
-"Cutting 5.0.0").

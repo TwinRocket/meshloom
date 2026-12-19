@@ -460,7 +460,7 @@ stay `app/origin_policy.py`'s. The provider uses no CIDR rule.
 
 **Manual check on a real Home Assistant (to record before 5.0.0, an owner check).** Not run yet; record the result here.
 
-1. Install the add-on from a `preversion-5` image on a fresh Home Assistant
+1. Install the add-on from a build of `main` on a fresh Home Assistant
    install, open it from the sidebar: Meshloom opens signed in, no setup page,
    and the user menu shows your HA display name with the Administrator role.
 2. Temporary log line, or `docker logs` with `log_level: DEBUG`: confirm the
@@ -1968,7 +1968,7 @@ Tests: `tests/test_https_required.py` (rule, registration order in `app.main`) a
 
 Automated tests cover the gate, the providers and the CLI; they cannot cover
 what depends on the install kind (users, paths, proxies, Docker networks, the
-Supervisor). Run this list on a build from `preversion-5` for each of the five
+Supervisor). Run this list on a build from `main` for each of the five
 install kinds (`MESHLOOM_INSTALL_KIND`: `package`, `compose`, `addon`,
 `container`, `source`; `app/services/install_kind.py`) and the kiosk image, old
 and new, and record the date, the build and the result of each line in the

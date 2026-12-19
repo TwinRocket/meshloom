@@ -86,8 +86,7 @@ or not signed in, or you answered no): delete that file once the secret is set.
 GitHub does not show a secret back. To set it again, rebuild it from the backup, in
 memory, on a trusted machine. Only the subkey reaches GitHub. Point `BACKUP` at the
 backup folder, on its offline medium if you moved it there. This sets the environment
-secret; while `preversion-5` is not on `main`, drop `--env release-signing` to set the
-repository secret instead. Without `/dev/shm`, use another private directory that is
+secret (`--env release-signing`). Without `/dev/shm`, use another private directory that is
 not on a persistent disk.
 
 ```bash
@@ -154,9 +153,8 @@ cd / && find "$WORK" "$T" -type f -exec shred -u {} + && rm -rf "$WORK" "$T"
 ```
 
 
-Then, in GitHub (**by the owner only**), in the repository secrets as long as
-`preversion-5` is not on `main`, and in the secrets of the environment
-`release-signing` after that. The exact order is in `docs/dev/releasing.md`,
+Then, in GitHub (**by the owner only**), in the secrets of the environment
+`release-signing`. The exact order is in `docs/dev/releasing.md`,
 "Who can read the key":
 
 * `MESHLOOM_REPO_GPG_PRIVATE_KEY` = content of `meshloom-ci-subkey.asc`
