@@ -106,7 +106,8 @@ never edit it.
     `send_contact_cli_command`, so the CLI rules of `server_control` apply (session renewal on silence included). Refused (403
     `loomguard_admin_required`) when the last login is a known non-admin role, or the renewal finds one. `lg list
     [start]` is paged; a build without it (`Unknown command`) falls back to one `get` per
-    key. A write re-reads the key (and `gps.sched` after `powersaving`, `gps.periodmode` with `gps.sched`).
+    key. A lost page lists its keys as `unanswered` (named by the cached full list, else
+    every known key not read), and a partial read never replaces a cached full list. A write re-reads the key (and `gps.sched` after `powersaving`, `gps.periodmode` with `gps.sched`).
 - Routes (`app/routers/repeater_loomguard.py`, permission `repeater_admin`):
   `POST /api/contacts/{key}/repeater/loomguard-stats` (body `{slot_offset: 0-2 = 1,
   pages: [0-9] | null}`, always 200 with an `outcome`), `.../loomguard-settings` and

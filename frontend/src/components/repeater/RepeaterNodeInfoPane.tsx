@@ -1,7 +1,14 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { RepeaterPane, NotFetched, KvRow, StaleNote, formatClockDrift } from './repeaterPaneShared';
+import {
+  RepeaterPane,
+  NotFetched,
+  KvRow,
+  StaleNote,
+  formatClockDrift,
+  positionStaleSince,
+} from './repeaterPaneShared';
 import type { RepeaterNodeInfoResponse, PaneState } from '../../types';
 
 export function NodeInfoPane({
@@ -19,7 +26,6 @@ export function NodeInfoPane({
   const clockUtc = data?.clock_utc;
   const stale = data?.stale ?? {};
   const clockStaleSince = stale.clock_utc;
-  const positionStale = [stale.lat, stale.lon].filter((at) => at != null);
   // The drift compares the clock with the moment it was read, not with a later fetch.
   const fetchedAt = clockStaleSince != null ? clockStaleSince * 1000 : state.fetched_at;
   const clockDrift = useMemo(() => {
@@ -44,7 +50,7 @@ export function NodeInfoPane({
             value={
               data.lat != null || data.lon != null ? `${data.lat ?? '—'}, ${data.lon ?? '—'}` : '—'
             }
-            staleSince={positionStale.length > 0 ? Math.min(...positionStale) : undefined}
+            staleSince={positionStaleSince(data)}
           />
           <div className="flex justify-between text-sm py-0.5">
             <span className="text-muted-foreground">{t('repeater.clockUtc')}</span>

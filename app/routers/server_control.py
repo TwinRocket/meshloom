@@ -25,6 +25,8 @@ from app.services.contact_access import ensure_on_radio
 from app.services.radio_runtime import radio_runtime as radio_manager
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from meshcore.events import Event
 
 logger = logging.getLogger(__name__)
@@ -108,13 +110,9 @@ def _renewal_clock() -> float:
     return time.monotonic()
 
 
-def _claim_session_renewal(key: str) -> bool:
-    """Reserve the one renewal allowed per cooldown. No await: two panes cannot both win."""
+def _session_renewal_due(key: str) -> bool:
     last = _session_renewals.get(key)
-    if last is not None and _renewal_clock() - last[0] < SESSION_RENEWAL_COOLDOWN_SECONDS:
-        return False
-    _session_renewals[key] = (_renewal_clock(), False)
-    return True
+    return last is None or _renewal_clock() - last[0] >= SESSION_RENEWAL_COOLDOWN_SECONDS
 
 
 def _last_renewal_worked(key: str) -> bool:
@@ -344,8 +342,11 @@ async def _attempt_server_login(
     *,
     contact_label: str,
     response_timeout: float,
+    on_send_error: "Callable[[Event], None] | None" = None,
 ) -> RepeaterLoginResponse:
     """Send one login and wait for the reply.
+
+    ``on_send_error`` gets the radio's answer when it did not accept the login.
 
     Subscriptions are per-attempt because the resolving future can only be
     settled once — a retry needs a fresh pair.
@@ -392,6 +393,8 @@ async def _attempt_server_login(
         login_result = await mc.commands.send_login(contact.public_key, password)
 
         if login_result.type == EventType.ERROR:
+            if on_send_error is not None:
+                on_send_error(login_result)
             return RepeaterLoginResponse(
                 status="error",
                 authenticated=False,
@@ -587,12 +590,24 @@ async def _renew_repeater_session(mc, contact: Contact) -> tuple[ServerLoginRole
     reset_ok = reset is not None and reset.type != EventType.ERROR
     if not reset_ok:
         logger.debug("Could not reset the path to %s before renewing", contact.public_key[:12])
+
+    key = contact.public_key.lower()
+
+    def _lift_cooldown(error: "Event") -> None:
+        # Refused by our own radio: nothing went on air. Without any answer from it
+        # (the library's "no_event_received") the login may have been sent.
+        if (error.payload or {}).get("reason") != "no_event_received":
+            _session_renewals.pop(key, None)
+
+    # The cooldown starts here: a failure before this line sent nothing.
+    _session_renewals[key] = (_renewal_clock(), False)
     response = await _attempt_server_login(
         mc,
         contact,
         "",
         contact_label=get_server_contact_label(contact),
         response_timeout=SERVER_LOGIN_RESPONSE_TIMEOUT_SECONDS,
+        on_send_error=_lift_cooldown,
     )
     if not response.authenticated:
         return None, contact
@@ -698,20 +713,23 @@ async def batch_cli_fetch(
             continue
 
         if response_event is None and not answered and contact.type == CONTACT_TYPE_REPEATER:
-            if _claim_session_renewal(key):
+            role: ServerLoginRole | None = None
+            if _session_renewal_due(key):
                 async with radio_manager.radio_operation(
                     operation_name, pause_polling=True, suspend_auto_fetch=True
                 ) as mc:
-                    role, contact = await _renew_repeater_session(mc, contact)
-                logger.info(
-                    "No reply to '%s' from %s; session renewed, access: %s",
-                    cmd,
-                    key[:12],
-                    role or "no reply",
-                )
-                if role is not None and role not in _NON_ADMIN_ROLES:
-                    await asyncio.sleep(0.25)
-                    _, response_event = await _run_cli_command(operation_name, contact, cmd)
+                    # Another pane may have renewed while this one waited for the lock.
+                    if _session_renewal_due(key):
+                        role, contact = await _renew_repeater_session(mc, contact)
+                        logger.info(
+                            "No reply to '%s' from %s; session renewed, access: %s",
+                            cmd,
+                            key[:12],
+                            role or "no reply",
+                        )
+            if role is not None and role not in _NON_ADMIN_ROLES:
+                await asyncio.sleep(0.25)
+                _, response_event = await _run_cli_command(operation_name, contact, cmd)
             if response_event is None and not _last_renewal_worked(key):
                 logger.warning("No response for command '%s' (%s), batch stopped", cmd, field)
                 break

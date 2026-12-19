@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { NodeInfoPane } from '../components/repeater/RepeaterNodeInfoPane';
 import { RadioSettingsPane } from '../components/repeater/RepeaterRadioSettingsPane';
+import { NeighborsPane } from '../components/repeater/RepeaterNeighborsPane';
 import i18n from '../i18n';
 import type { PaneState } from '../types';
 
@@ -29,6 +30,25 @@ describe('values a repeater left out of a partial answer', () => {
     expect(screen.getAllByText(note)).toHaveLength(2);
     expect(screen.getByText('Fresh').textContent).toBe('Fresh');
     expect(screen.getByText(i18n.t('repeater.clockDrift', { text: '0s' }))).toBeInTheDocument();
+  });
+
+  it('dates a kept position in the neighbours pane, and not a fresh one', () => {
+    const pane = (stale: Record<string, number>) => (
+      <NeighborsPane
+        data={null}
+        state={state}
+        onRefresh={() => {}}
+        repeaterContact={null}
+        contacts={[]}
+        nodeInfo={{ name: 'R', lat: '1.5', lon: '2.5', clock_utc: null, stale }}
+        nodeInfoState={state}
+        repeaterName="R"
+      />
+    );
+    const { rerender } = render(pane({ lon: twoHoursAgo }));
+    expect(screen.getByText(note)).toBeInTheDocument();
+    rerender(pane({ name: twoHoursAgo }));
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('marks the kept values of radio settings and advert intervals', () => {

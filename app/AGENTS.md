@@ -1293,8 +1293,9 @@ run as root).
   one empty-password login by flood (it states the ACL role without changing it, and
   resets the return route the firmware uses for CLI replies), then the command goes once
   more. At most one renewal per repeater and per `SESSION_RENEWAL_COOLDOWN_SECONDS`
-  (10 min, longer than a Load All), shared by panes and users; a login the user asks for
-  is never held back and, once confirmed, lifts the cooldown. Until a renewal brings
+  (10 min, longer than a Load All), shared by panes and users; a login our own
+  radio refuses does not start it, and a login the user asks for is never held back and,
+  once confirmed, lifts it. Until a renewal brings
   replies back, a batch stops at its first silence. A renewal without a reply keeps the
   known role. The route the login taught is read from the radio (`get_contact_by_key`),
   stored and used for the rest of the batch, so `ensure_on_radio` does not put the dead

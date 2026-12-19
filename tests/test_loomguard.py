@@ -703,6 +703,49 @@ class TestSettingsService:
         assert "flood.shed" not in keys
 
     @pytest.mark.asyncio
+    async def test_a_lost_page_is_named_and_keeps_the_cached_full_list(self, test_db):
+        contact = await _insert_repeater()
+        full: dict[str, str | None] = {
+            "lg list": "3 vars\nflood.limit=on\nflood.congestion=on\n... next:2",
+            "lg list 2": "3 vars\nflood.dedup.ttl=30",
+            "powersaving": "off",
+        }
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(full)):
+            await loomguard.read_settings(contact)
+        before = await RepeaterPaneCacheRepository.get_all(KEY_R)
+
+        lost = full | {"lg list 2": None}
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(lost)):
+            out = await loomguard.read_settings(contact)
+        assert out.unanswered == ["flood.dedup.ttl"]
+        assert await RepeaterPaneCacheRepository.get_all(KEY_R) == before
+
+        # Nothing cached to name them: every known key not read, never a silent short list.
+        await RepeaterPaneCacheRepository.clear(KEY_R)
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(lost)):
+            out = await loomguard.read_settings(contact)
+        assert "flood.dedup.ttl" in out.unanswered
+        assert not {"flood.limit", "flood.congestion", "powersaving"} & set(out.unanswered)
+
+    @pytest.mark.asyncio
+    async def test_later_pages_use_the_route_the_first_batch_stored(self, test_db):
+        contact = await _insert_repeater()
+        await ContactRepository.update_direct_path(KEY_R, "dd", 1, 0)
+        contact = await ContactRepository.get_by_key(KEY_R) or contact
+        routes: list[str | None] = []
+
+        async def _batch(target, _name, commands):
+            routes.append(target.direct_path)
+            if len(routes) == 1:
+                await ContactRepository.update_direct_path(KEY_R, "bb", 1, 0)
+                return {"list": "2 vars\nflood.limit=on\n... next:1"}
+            return {field: "2 vars\nflood.dedup.ttl=30" for _, field in commands}
+
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_batch):
+            await loomguard.read_settings(contact)
+        assert routes == ["dd", "bb", "bb"]
+
+    @pytest.mark.asyncio
     async def test_get_fallback(self, test_db):
         contact = await _insert_repeater()
         replies: dict[str, str | None] = {"lg list": "Unknown command"}

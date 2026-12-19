@@ -19,6 +19,7 @@ from app.radio import radio_manager
 from app.repository import ContactRepository, RepeaterPaneCacheRepository
 from app.routers.repeaters import (
     prepare_repeater_connection,
+    repeater_advert_intervals,
     repeater_node_info,
     repeater_radio_settings,
 )
@@ -254,6 +255,9 @@ class _SilentCliRepeater:
             )
         return _result(EventType.MSG_SENT)
 
+    async def _refuse(self, *_args):
+        return _result(EventType.ERROR, {"error_code": 3})
+
     async def _cmd(self, _dst, cmd):
         self.calls.append(cmd)
         self.reply = f"> {cmd}!" if self.reachable and cmd not in self.deaf_to else None
@@ -391,6 +395,60 @@ class TestResumedSession:
         assert repeater.calls.count("login::flood") == 2
 
     @pytest.mark.asyncio
+    async def test_an_unconfirmed_user_login_does_not_lift_the_cooldown(self, test_db):
+        repeater = _SilentCliRepeater(acl=None)
+        await self._fetch(repeater)
+        with patch("app.routers.repeaters.REPEATER_LOGIN_RESPONSE_TIMEOUT_SECONDS", 0):
+            await prepare_repeater_connection(repeater.mc, _contact(), "wrong")
+        await self._fetch(repeater)
+        assert repeater.calls.count("login::flood") == 1
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("error", "logins"),
+        [({"error_code": 3}, 2), ({"reason": "no_event_received"}, 1)],
+    )
+    async def test_a_login_the_radio_refused_starts_no_cooldown(self, test_db, error, logins):
+        """Refused: nothing went on air. No answer from the radio: it may have been sent."""
+        repeater = _SilentCliRepeater(acl=3)
+        login = repeater.mc.commands.send_login = AsyncMock(
+            return_value=_result(EventType.ERROR, error)
+        )
+        await self._fetch(repeater)
+        await self._fetch(repeater)
+        assert login.await_count == logins
+
+    @pytest.mark.asyncio
+    async def test_a_session_lost_after_a_good_renewal_stops_batches_again(self, test_db):
+        repeater = _SilentCliRepeater(acl=3)
+        await self._fetch(repeater)
+        repeater.reachable = False
+        await self._fetch(repeater)
+        repeater.calls.clear()
+        await self._fetch(repeater)
+        assert repeater.calls == ["get name"]
+
+    @pytest.mark.asyncio
+    async def test_the_old_route_is_not_taken_for_a_learnt_one(self, test_db):
+        """The path reset failed: what the radio holds may still be the dead route."""
+        repeater = _SilentCliRepeater(acl=3)
+        repeater.mc.commands.reset_path = AsyncMock(side_effect=repeater._refuse)
+        await self._fetch(repeater)
+        repeater.mc.commands.get_contact_by_key.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_only_a_contact_reply_gives_a_route(self, test_db):
+        await ContactRepository.upsert({"public_key": KEY_A, "name": "Repeater", "type": 2})
+        repeater = _SilentCliRepeater(acl=3)
+        repeater.mc.commands.get_contact_by_key = AsyncMock(
+            return_value=_result(EventType.ERROR, repeater.learnt)
+        )
+        await self._fetch(repeater)
+        assert repeater.staged[-1] == ("", -1)
+        after = await ContactRepository.get_by_key(KEY_A)
+        assert after is not None and after.direct_path_len == -1
+
+    @pytest.mark.asyncio
     async def test_a_lost_reply_later_in_the_batch_is_not_a_dead_session(self, test_db):
         repeater = _SilentCliRepeater(acl=3)
         repeater.reachable = True
@@ -494,6 +552,33 @@ class TestPartialAnswer:
         response = await self._node_info(repeater)
         assert response.lat == "get lat!"
         assert response.stale == {}
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("route", "pane", "field", "command"),
+        [
+            (repeater_radio_settings, "radio_settings", "tx_power", "get tx"),
+            (
+                repeater_advert_intervals,
+                "advert_intervals",
+                "flood_advert_interval",
+                "get flood.advert.interval",
+            ),
+        ],
+    )
+    async def test_the_other_panes_date_it_too(self, test_db, route, pane, field, command):
+        await ContactRepository.upsert({"public_key": KEY_A, "name": "Repeater", "type": 2})
+        await RepeaterPaneCacheRepository.put(KEY_A, pane, {field: "7"})
+        read_at = (await RepeaterPaneCacheRepository.get_all(KEY_A))[pane]["fetched_at"]
+        repeater = _SilentCliRepeater(acl=3)
+        repeater.reachable, repeater.deaf_to = True, {command}
+        with (
+            patch.object(radio_manager, "_meshcore", repeater.mc),
+            patch("app.routers.repeaters.radio_manager.require_connected"),
+        ):
+            response = await route(KEY_A)
+        assert getattr(response, field) == "7"
+        assert response.stale == {field: read_at}
 
     @pytest.mark.asyncio
     async def test_a_value_older_than_the_cache_limit_is_dropped(self, test_db):

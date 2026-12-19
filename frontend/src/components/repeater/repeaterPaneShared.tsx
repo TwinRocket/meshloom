@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import i18n from '../../i18n';
-import type { LppSensor, PaneState } from '../../types';
+import type { LppSensor, PaneState, RepeaterNodeInfoResponse } from '../../types';
 
 // --- Shared Icons ---
 
@@ -223,6 +223,12 @@ export function StaleNote({ since }: { since?: number }) {
       {t('repeater.staleValue', { relative: formatFetchedRelative(since * 1000) })}
     </span>
   );
+}
+
+/** When a kept position was read: the older of its two halves, undefined if both are fresh. */
+export function positionStaleSince(nodeInfo: RepeaterNodeInfoResponse | null): number | undefined {
+  const times = [nodeInfo?.stale?.lat, nodeInfo?.stale?.lon].filter((at) => at != null);
+  return times.length > 0 ? Math.min(...times) : undefined;
 }
 
 export function KvRow({
