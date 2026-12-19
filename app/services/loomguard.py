@@ -492,9 +492,10 @@ def _require_admin_cli(public_key: str) -> None:
         )
 
 
-def _setting(key: str, value: str, legacy_limiter: bool = False) -> LoomGuardSetting:
+def _setting(key: str, values: dict[str, str]) -> LoomGuardSetting:
     spec = lgs.BY_KEY[key]
-    view = lgs.setting_view(spec, legacy_limiter)
+    value = values[key]
+    view = lgs.setting_view(spec, values)
     return LoomGuardSetting(
         key=key,
         group=spec.group,
@@ -562,10 +563,7 @@ async def read_settings(contact: Contact) -> LoomGuardSettingsResponse:
         source = "get"
         values, unanswered = await _read_keys(contact, [s.key for s in lgs.CATALOGUE])
 
-    legacy = lgs.is_legacy_limiter(values)
-    settings = [
-        _setting(spec.key, values[spec.key], legacy) for spec in lgs.CATALOGUE if spec.key in values
-    ]
+    settings = [_setting(spec.key, values) for spec in lgs.CATALOGUE if spec.key in values]
     response = LoomGuardSettingsResponse(
         source=source,  # type: ignore[arg-type]
         settings=settings,
@@ -592,12 +590,14 @@ async def write_setting(contact: Contact, key: str, value: str) -> LoomGuardSett
     if key == "flood.limit":
         # `flood.limit.wait` answers only up to -lg.2: it tells which choices to offer.
         reread.append("flood.limit.wait")
+    if "gps.sched" in reread:
+        # Same for `gps.periodmode`, up to -lg.3-rc.3 (`auto`).
+        reread.append("gps.periodmode")
     await asyncio.sleep(0.25)
     values, _ = await _read_keys(contact, reread)
-    legacy = lgs.is_legacy_limiter(values)
     return LoomGuardSettingUpdateResponse(
         key=key,
         outcome=outcome,
         message=message,
-        settings=[_setting(k, values[k], legacy) for k in reread if k in values],
+        settings=[_setting(k, values) for k in reread if k in values],
     )

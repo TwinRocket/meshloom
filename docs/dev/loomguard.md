@@ -51,6 +51,8 @@ never edit it.
   which answers them as unknown keys. Pages 6 and 9 then answer `PAGE_UNKNOWN`, and
   page 7 keeps only the `parts` it still builds.
   The `gps.sched` default shown is the one of `-lg.3-rc.4` (`on`; `auto` before).
+  `auto` is offered only to a firmware up to `-lg.3-rc.3`, recognised by `gps.periodmode` or a
+  stored `auto`. `-lg.3-rc.4` keeps four settings: the other keys are hidden as unknown.
   `lg_modes` bits 0-1 decode to `soft` for 2 and `strict` for 3, as the vectors do (the
   decoder is the reference one and knows no version); from `-lg.3` the value 0 is `off`,
   2 means `on`, 1 (`observe`) is no longer sent (only `-lg.3-rc.1` may) and 3 neither, so the dashboard (which knows the firmware version)
@@ -88,7 +90,7 @@ never edit it.
     `send_contact_cli_command`, so the CLI rules of `server_control` apply. Refused (403
     `loomguard_admin_required`) when the last login is a known non-admin role. `lg list
     [start]` is paged; a build without it (`Unknown command`) falls back to one `get` per
-    key. A write re-reads the key (and `gps.sched` after `powersaving`).
+    key. A write re-reads the key (and `gps.sched` after `powersaving`, `gps.periodmode` with `gps.sched`).
 - Routes (`app/routers/repeater_loomguard.py`, permission `repeater_admin`):
   `POST /api/contacts/{key}/repeater/loomguard-stats` (body `{slot_offset: 0-2 = 1,
   pages: [0-9] | null}`, always 200 with an `outcome`), `.../loomguard-settings` and

@@ -57,9 +57,10 @@ class SettingSpec:
     # A key of firmware up to ``-lg.2`` (``flood.limit.wait``): never read on a
     # firmware that answers ``unknown config``, shown only when the firmware has it.
     legacy_key: bool = False
-    # Values only a firmware up to ``-lg.2`` takes (``flood.limit``: ``observe``,
-    # ``soft``, ``strict``; from ``-lg.3`` it takes ``off`` and ``on`` only). Accepted by ``validate_value``, offered by ``setting_view`` only
-    # to a firmware that is known to be that old.
+    # Values only an older firmware takes (``flood.limit``: ``observe``, ``soft``,
+    # ``strict`` up to ``-lg.2``; ``gps.sched``: ``auto`` up to ``-lg.3-rc.3``).
+    # Accepted by ``validate_value``, offered by ``setting_view`` only to a firmware
+    # that is known to be that old.
     legacy_values: tuple[str, ...] = ()
 
 
@@ -124,7 +125,11 @@ CATALOGUE: tuple[SettingSpec, ...] = (
     SettingSpec("lgstats", "stats", "enum", values=("off", "admin", "on"), default="on"),
     # 3.6 energy
     SettingSpec("powersaving", "energy", "enum", values=("on", "off"), upstream_command=True),
-    SettingSpec("gps.sched", "energy", "enum", values=("on", "off", "auto"), default="on"),
+    # From -lg.3-rc.4 only gps.sched is left, without ``auto``; the other gps keys are for
+    # older firmware, hidden when the repeater does not know them (as flood.limit.* above).
+    SettingSpec(
+        "gps.sched", "energy", "enum", values=("on", "off"), default="on", legacy_values=("auto",)
+    ),
     SettingSpec("gps.periodmode", "energy", "enum", values=("time", "fix", "3d"), default="time"),
     SettingSpec("gps.timeout", "energy", "int", minimum=1, maximum=120, default="10", unit="min"),
     # Board default (2850 mV on the SenseCAP Solar): no "restore default" for it.
@@ -156,9 +161,26 @@ def is_legacy_limiter(values: dict[str, str]) -> bool:
     return "flood.limit.wait" in values or values.get("flood.limit") in ("soft", "strict")
 
 
-def setting_view(spec: SettingSpec, legacy_limiter: bool) -> dict[str, object]:
-    """The choices of a setting for the form: ``values``, ``default``, operator-only values."""
-    if spec.key == "flood.limit" and legacy_limiter:
+def has_gps_auto(values: dict[str, str]) -> bool:
+    """True when the replies show a firmware up to ``-lg.3-rc.3``, whose ``gps.sched`` takes ``auto``.
+
+    Such a firmware also has ``gps.periodmode``, which a later one does not know.
+    """
+    return "gps.periodmode" in values or values.get("gps.sched", "").startswith("auto")
+
+
+def setting_view(spec: SettingSpec, values: dict[str, str]) -> dict[str, object]:
+    """The choices of a setting for the form: ``values``, ``default``, operator-only values.
+
+    ``values``: what the repeater answered, which tells how old its firmware is.
+    """
+    if spec.key == "gps.sched" and has_gps_auto(values):
+        return {
+            "values": [*spec.values, *spec.legacy_values],
+            "default": "on",
+            "operator_only_values": [],
+        }
+    if spec.key == "flood.limit" and is_legacy_limiter(values):
         return {
             "values": list(LEGACY_LIMIT_VALUES),
             "default": LEGACY_LIMIT_DEFAULT,
