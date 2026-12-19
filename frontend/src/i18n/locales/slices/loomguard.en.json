@@ -4,12 +4,22 @@
     "note": "What this repeater did, hour by hour.",
     "slot": "Hour shown",
     "slots": {
-      "0": "This hour",
-      "1": "Last hour",
-      "2": "Hour before"
+      "0": "In progress",
+      "1": "1 h ago",
+      "2": "2 h ago"
     },
     "hourRange": "{{day}}, {{from}} to {{to}}",
-    "hourUnknown": "Time unknown: the repeater's clock is not set.",
+    "hourBefore": {
+      "1": "The last full hour before {{time}}",
+      "2": "The second to last full hour before {{time}}"
+    },
+    "readAt": "read at {{time}}",
+    "notRead": "not read",
+    "slotOff": "not running",
+    "partReadAt": "This part was read at {{time}}.",
+    "partReadEarly": "This part was read at {{time}}, before the hour ended.",
+    "readEarly": "Read before the hour ended, {{time}} counted. Refresh to read it whole.",
+    "summaryNotRead": "The summary of this hour was not read. Refresh to read it.",
     "partial": "in progress, {{time}} counted so far",
     "rateLimited": "The repeater limits guest reads. Try again after {{time}}.",
     "noReply": "The repeater did not answer. Try again later.",

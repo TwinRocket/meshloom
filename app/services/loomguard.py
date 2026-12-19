@@ -15,15 +15,17 @@ Rules that come from the firmware and its specification:
 - A guest never asks for pages 2 and 8 (they identify senders), and by flood a
   guest only gets page 0, so other pages are not sent at all then. Page 9
   (neighbours, by the first byte of their hash) is open to guests in direct.
-- A ``RATE_LIMITED`` reply (the guest limit: 6 replies per 10 minutes, shared by
-  every guest) holds this repeater's refreshes for ``RATE_LIMIT_HOLD_S``.
+- A ``RATE_LIMITED`` reply (the guest limit: 6 replies per 10 minutes; from
+  ``-lg.3-rc.7`` direct replies have their own bucket of 30, refilled by one a
+  minute; shared by every guest) holds this repeater's refreshes for ``RATE_LIMIT_HOLD_S``.
 - ``PAGE_UNKNOWN`` means "not built in this firmware": the page is not asked again
   for the same boot (a firmware change always reboots, and ``boot_id`` changes).
 - Pages are kept by the slot their own header names, ``(boot_id,
   slot_start_uptime_s)``, never by the request sent: the slot may roll over (or the
   repeater restart) between two pages. A read keeps the slot of its first page with
   data; a page of another slot is answered ``slot_changed`` without its data and
-  ends the sweep, and only cached pages of the kept slot are merged.
+  ends the sweep. The cache keeps the current hour and the two before side by side
+  (``_merge_hours``), so going from one to another needs no request.
 
 The holds live in process memory, like the login roles of ``server_control``.
 """
@@ -48,6 +50,7 @@ from app.models import (
     LoomGuardSettingsResponse,
     LoomGuardSettingUpdateResponse,
     LoomGuardSkipReason,
+    LoomGuardStatsHour,
     LoomGuardStatsPage,
     LoomGuardStatsResponse,
 )
@@ -70,6 +73,7 @@ STATS_PANE = "loomguard_stats"
 SETTINGS_PANE = "loomguard_settings"
 
 RATE_LIMIT_HOLD_S = 600
+SLOT_S = 3600
 # More than one second: the firmware compares whole-second timestamps.
 PAGE_SPACING_S = 1.2
 # Two silences in a row end a sweep: the rest would most likely be silent too.
@@ -199,20 +203,21 @@ def _decode(data_hex: str) -> dict[str, Any] | None:
 async def fetch_stats(
     contact: Contact, slot_offset: int, pages: list[int] | None
 ) -> LoomGuardStatsResponse:
-    """Read ``LG_STATS`` pages of one slot, merged with what is cached for that slot."""
+    """Read ``LG_STATS`` pages of one slot, and return them with every hour still kept."""
     public_key = contact.public_key
     now = int(time.time())
     held = rate_limited_until(public_key)
     if held is not None:
         cached = await _cached_stats(public_key)
-        base = (
-            cached
-            if cached is not None
-            else LoomGuardStatsResponse(
-                outcome="rate_limited", slot_offset=slot_offset, fetched_at=now
-            )
+        return LoomGuardStatsResponse(
+            outcome="rate_limited",
+            slot_offset=slot_offset,
+            admin_view=cached.admin_view if cached else None,
+            hours=cached.hours if cached else [],
+            unbuilt_pages=cached.unbuilt_pages if cached else [],
+            rate_limited_until=held,
+            fetched_at=now,
         )
-        return base.model_copy(update={"outcome": "rate_limited", "rate_limited_until": held})
 
     auto = pages is None
     wanted: list[int] = [0] if auto else sorted(set(pages or []))
@@ -226,6 +231,8 @@ async def fetch_stats(
     # (boot_id, slot_start_uptime_s) of the first page with data: the slot this read keeps.
     kept: tuple[int, int] | None = None
     missing_boot_id: int | None = None
+    # The boot the last reply named: the hours of any other one are gone.
+    last_boot_id: int | None = None
     version: int | None = None
     admin_view: bool | None = None
     unbuilt = _known_unbuilt(public_key)
@@ -283,6 +290,7 @@ async def fetch_stats(
                 until = fetched_at + RATE_LIMIT_HOLD_S
                 _rate_limited_until[public_key.lower()] = until
             if decoded.get("boot_id"):
+                last_boot_id = decoded["boot_id"]
                 unbuilt = _note_boot(public_key, decoded["boot_id"])
             if status == "unknown":
                 unbuilt.add(page)
@@ -349,63 +357,71 @@ async def fetch_stats(
         rate_limited_until=rate_limited_until(public_key),
         fetched_at=now,
     )
-    merged = _merge(await _cached_stats(public_key), response)
+    cached = await _cached_stats(public_key)
+    response.hours = _merge_hours(cached.hours if cached else [], response.pages, last_boot_id)
+    if admin_view is None and cached is not None:
+        response.admin_view = cached.admin_view
     if answered:
-        await _cache(public_key, STATS_PANE, merged.model_dump())
-    return merged
+        # The hours hold the pages: a failed page is an event of this read, not a result.
+        await _cache(public_key, STATS_PANE, response.model_dump(exclude={"pages"}))
+    return response
 
 
-def _page_slot(page: LoomGuardStatsPage) -> tuple[int | None, int | None]:
+def _page_slot(page: LoomGuardStatsPage) -> tuple[int, int] | None:
     """The slot a page's own header names: ``(boot_id, slot_start_uptime_s)``."""
     data = page.data or {}
-    return data.get("boot_id"), data.get("slot_start_uptime_s")
+    boot_id, start = data.get("boot_id"), data.get("slot_start_uptime_s")
+    return None if boot_id is None or start is None else (boot_id, start)
 
 
-def _merge(
-    cached: LoomGuardStatsResponse | None, fresh: LoomGuardStatsResponse
-) -> LoomGuardStatsResponse:
-    """Keep the cached pages of the same slot that this call did not refresh.
+def _has_body(page: LoomGuardStatsPage) -> bool:
+    return page.data is not None and page.data.get("body_len") != 0
 
-    A guest reads page 0, then other pages one at a time: each answer adds to
-    the block instead of replacing it. A call that got no page of its own (silence,
-    a rate limit) keeps what was shown. Each cached page is checked against the
-    slot by the header it was received with, never by the response it was stored
-    in: pages of another boot, slot or offset go.
+
+def _merge_hours(
+    kept: list[LoomGuardStatsHour], pages: list[LoomGuardStatsPage], boot_id: int | None
+) -> list[LoomGuardStatsHour]:
+    """Add the pages just read to the hours kept, each under the slot its header names.
+
+    A guest reads an hour one part at a time, so pages of the same slot add up, the
+    newest reading of a page replacing the older one. Only pages with data count.
+    The repeater keeps its current slot and the two before: older ones go, and so
+    do all those of another boot once a reply named ``boot_id``.
     """
-    if cached is None or cached.slot_offset != fresh.slot_offset:
-        return fresh
-    if fresh.boot_id is None:
-        boot_id, slot_start = cached.boot_id, cached.slot_start_uptime_s
-    else:
-        boot_id = fresh.boot_id
-        slot_start = fresh.slot_start_uptime_s
-        if slot_start is None and cached.boot_id == fresh.boot_id:
-            slot_start = cached.slot_start_uptime_s
-
-    def same_slot(page: LoomGuardStatsPage) -> bool:
-        page_boot, page_start = _page_slot(page)
-        return page_boot == boot_id and (slot_start is None or page_start == slot_start)
-
-    pages = {p.page: p for p in cached.pages if p.status == "ok" and same_slot(p)}
-    for page in fresh.pages:
-        if page.status == "ok" or page.page not in pages:
-            pages[page.page] = page
-    return fresh.model_copy(
-        update={
-            "pages": [pages[p] for p in sorted(pages)],
-            "boot_id": boot_id,
-            "slot_start_uptime_s": slot_start,
-            "spec_version": fresh.spec_version or cached.spec_version,
-            "admin_view": fresh.admin_view if fresh.admin_view is not None else cached.admin_view,
-        }
-    )
+    by_slot: dict[tuple[int, int], dict[int, LoomGuardStatsPage]] = {
+        (hour.boot_id, hour.slot_start_uptime_s): {p.page: p for p in hour.pages} for hour in kept
+    }
+    for page in pages:
+        slot = _page_slot(page)
+        if page.status == "ok" and slot is not None:
+            found = by_slot.setdefault(slot, {})
+            # A reply cut down to its header has no figure to replace those read before.
+            if _has_body(page) or page.page not in found:
+                found[page.page] = page
+    if boot_id is not None:
+        by_slot = {slot: found for slot, found in by_slot.items() if slot[0] == boot_id}
+    latest = max((start for _, start in by_slot), default=0)
+    return [
+        LoomGuardStatsHour(
+            boot_id=slot[0],
+            slot_start_uptime_s=slot[1],
+            pages=[found[number] for number in sorted(found)],
+        )
+        for slot, found in sorted(by_slot.items(), key=lambda item: -item[0][1])
+        if slot[1] >= latest - 2 * SLOT_S
+    ]
 
 
 async def _cached_stats(public_key: str) -> LoomGuardStatsResponse | None:
     try:
         cached = await RepeaterPaneCacheRepository.get_all(public_key)
         entry = cached.get(STATS_PANE)
-        return LoomGuardStatsResponse.model_validate(entry["data"]) if entry else None
+        if not entry:
+            return None
+        stored = LoomGuardStatsResponse.model_validate(entry["data"])
+        if "hours" not in entry["data"]:  # written when one hour was kept
+            stored.hours = _merge_hours([], stored.pages, stored.boot_id)
+        return stored.model_copy(update={"pages": []})
     except Exception as exc:  # a stale or unreadable cache is no reason to fail
         logger.debug("Ignoring the cached LoomGuard stats of %s: %s", public_key[:12], exc)
         return None

@@ -36,10 +36,11 @@ import {
   type ServerLoginAttemptState,
 } from '../utils/serverLoginState';
 import { detectedFirmwareVersion, isLoomGuardFirmware } from '../utils/loomguard';
+import { hourTabs, shownHour, statusUptime, type HourChoice } from '../utils/loomguardHours';
 
 const MAX_RETRIES = 3;
 // Panes sent once, never retried. Each LoomGuard stats request spends the
-// repeater's guest budget (6 replies per 10 minutes, shared by every guest).
+// repeater's guest budget (a few replies, shared by every guest).
 const SINGLE_ATTEMPT_PANES: ReadonlySet<PaneName> = new Set<PaneName>(['loomguardStats']);
 const RETRY_DELAY_MS = 2000;
 const MAX_CACHED_REPEATERS = 20;
@@ -299,7 +300,7 @@ export function resetRepeaterDashboardCacheForTests() {
 }
 
 // Maps pane name to the API call
-function fetchPaneData(publicKey: string, pane: PaneName, current: PaneData) {
+function fetchPaneData(publicKey: string, pane: Exclude<PaneName, 'loomguardStats'>) {
   switch (pane) {
     case 'status':
       return api.repeaterStatus(publicKey);
@@ -319,11 +320,6 @@ function fetchPaneData(publicKey: string, pane: PaneName, current: PaneData) {
       return api.repeaterLppTelemetry(publicKey);
     case 'regions':
       return api.repeaterRegions(publicKey);
-    case 'loomguardStats':
-      // A refresh keeps the hour the block shows.
-      return api.repeaterLoomGuardStats(publicKey, {
-        slot_offset: current.loomguardStats?.slot_offset ?? 1,
-      });
     case 'loomguardSettings':
       return api.repeaterLoomGuardSettings(publicKey);
   }
@@ -355,6 +351,9 @@ export interface UseRepeaterDashboardResult {
   syncClock: () => Promise<void>;
   /** LG_STATS pages of one hour; pages omitted reads page 0, then all for an admin. */
   loadLoomGuardStats: (request: LoomGuardStatsRequest) => Promise<void>;
+  /** The LoomGuard hour picked, `null` for the one last read. */
+  loomGuardHour: HourChoice | null;
+  selectLoomGuardHour: (hour: HourChoice | null) => void;
   setLoomGuardSetting: (key: string, value: string) => Promise<LoomGuardSettingUpdateResponse>;
 }
 
@@ -439,7 +438,13 @@ export function useRepeaterDashboard(
 
         for (const [apiPane, entry] of Object.entries(cached)) {
           const pane = API_PANE_TO_STATE[apiPane];
-          if (!pane || nextData[pane] != null) continue;
+          if (!pane) continue;
+          // The server keeps the LoomGuard hours read from any device: its copy wins
+          // when it is the later one, so none of them is asked again here.
+          const later =
+            pane === 'loomguardStats' &&
+            entry.fetched_at * 1000 > (nextStates[pane].fetched_at ?? 0);
+          if (nextData[pane] != null && !later) continue;
           nextData[pane] = entry.data as never;
           nextStates[pane] = {
             ...nextStates[pane],
@@ -559,6 +564,42 @@ export function useRepeaterDashboard(
     forgetRepeaterSession(getPublicKey());
   }, [getPublicKey]);
 
+  // The LoomGuard hour picked: nothing is asked for it. A read that comes back shows
+  // the hour it was about, so it clears the pick.
+  const [loomGuardHour, setLoomGuardHour] = useState<HourChoice | null>(null);
+  const loomGuardHourRef = useRef<HourChoice | null>(null);
+  const selectLoomGuardHour = useCallback((hour: HourChoice | null) => {
+    loomGuardHourRef.current = hour;
+    setLoomGuardHour(hour);
+  }, []);
+  const loomGuardTabs = useCallback(() => {
+    const { loomguardStats, status } = paneDataRef.current;
+    const uptime = statusUptime(status, paneStatesRef.current.status.fetched_at);
+    return hourTabs(loomguardStats, uptime, Date.now());
+  }, []);
+  /** Load All reads the hour the block shows, wherever it has slid to since. */
+  const shownLoomGuardOffset = useCallback(() => {
+    const shown = shownHour(
+      loomGuardTabs(),
+      paneDataRef.current.loomguardStats,
+      loomGuardHourRef.current
+    );
+    return shown.missing ? 0 : shown.offset;
+  }, [loomGuardTabs]);
+  /** One read. Without any figure in return, the block stays on the hour asked. */
+  const readLoomGuardStats = useCallback(
+    async (publicKey: string, request: LoomGuardStatsRequest) => {
+      const offset = request.slot_offset ?? 1;
+      const asked = { offset, startS: loomGuardTabs()[offset]?.startS ?? null };
+      const data = await api.repeaterLoomGuardStats(publicKey, request);
+      if (mountedRef.current && activeIdRef.current === publicKey) {
+        selectLoomGuardHour(data.slot_start_uptime_s != null ? null : asked);
+      }
+      return data;
+    },
+    [loomGuardTabs, selectLoomGuardHour]
+  );
+
   const refreshPane = useCallback(
     async (pane: PaneName) => {
       const publicKey = getPublicKey();
@@ -604,7 +645,9 @@ export function useRepeaterDashboard(
           }));
 
           try {
-            const data = await fetchPaneData(publicKey, pane, paneDataRef.current);
+            const data = await (pane === 'loomguardStats'
+              ? readLoomGuardStats(publicKey, { slot_offset: shownLoomGuardOffset() })
+              : fetchPaneData(publicKey, pane));
             if (!mountedRef.current || activeIdRef.current !== conversationId) return;
 
             paneDataRef.current = {
@@ -681,7 +724,7 @@ export function useRepeaterDashboard(
 
       await runAttempts(pane);
     },
-    [getPublicKey, options.hasAdvertLocation]
+    [getPublicKey, options.hasAdvertLocation, readLoomGuardStats, shownLoomGuardOffset]
   );
 
   // Load-all is serial by necessity (parallel calls just queue behind the radio
@@ -832,7 +875,7 @@ export function useRepeaterDashboard(
       setState({ loading: true, attempt: 1, error: null, fetched_at: previousFetchedAt });
       try {
         // One attempt: every LG_STATS request spends the repeater's guest budget.
-        const data = await api.repeaterLoomGuardStats(publicKey, request);
+        const data = await readLoomGuardStats(publicKey, request);
         if (!mountedRef.current || activeIdRef.current !== conversationId) return;
         paneDataRef.current = { ...paneDataRef.current, loomguardStats: data };
         setPaneData((prev) => ({ ...prev, loomguardStats: data }));
@@ -846,7 +889,7 @@ export function useRepeaterDashboard(
         });
       }
     },
-    [getPublicKey]
+    [getPublicKey, readLoomGuardStats]
   );
 
   const setLoomGuardSetting = useCallback(
@@ -915,6 +958,8 @@ export function useRepeaterDashboard(
     rebootRepeater,
     syncClock,
     loadLoomGuardStats,
+    loomGuardHour,
+    selectLoomGuardHour,
     setLoomGuardSetting,
   };
 }

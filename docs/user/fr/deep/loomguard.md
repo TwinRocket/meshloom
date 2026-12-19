@@ -11,7 +11,9 @@ Quand la version du firmware lue sur le tableau de bord d’un répéteur (dans 
 
 ## Statistiques horaires
 
-Le répéteur garde un jeu de statistiques par heure de fonctionnement, pour l’heure en cours et les deux précédentes. **Heure en cours**, **Dernière heure** et **Heure d’avant** choisissent celle que le bloc lit ; le bouton d’actualisation relit la même heure. Meshloom ne demande que quand vous cliquez : il ne collecte pas ces statistiques de lui-même.
+Le répéteur garde un jeu de statistiques par heure, pour l’heure en cours et les deux précédentes. Ses heures comptent depuis son démarrage et commencent donc rarement à l’heure pile : chaque bouton affiche les vrais horaires, par exemple 18:25 – 19:25, à votre heure locale. Quand ni l’horloge du répéteur ni sa durée de fonctionnement ne sont connues, les boutons indiquent **En cours**, **Il y a 1 h** et **Il y a 2 h**.
+
+Meshloom garde chaque heure qu’il a lue, et le bouton dit quand. Revenir sur une de ces heures l’affiche tout de suite, sans rien envoyer par radio. Seule une heure jamais lue, ou le bouton d’actualisation, interroge le répéteur : Meshloom ne collecte pas ces statistiques de lui-même. L’heure en cours continue de se remplir : actualisez pour mettre ses chiffres à jour. Si elle s’est terminée depuis votre lecture, le bloc le signale.
 
 ### Le résumé
 
@@ -27,7 +29,7 @@ La première ligne dit comment l’heure s’est passée. Elle ne vous invite à
 | Batterie | Tension la plus basse et la plus haute de l’heure, quand la carte la mesure. |
 | Économie d’énergie, GPS allumé seulement au besoin | Si chacun est activé. |
 
-**En cours** signifie que l’heure n’est pas finie. **Pas de statistiques pour cette heure** signifie que le répéteur ne tournait pas encore, ou qu’il a redémarré depuis. Si l’heure change pendant la lecture, certaines parties le signalent : actualisez pour relire l’heure.
+**Pas de statistiques pour cette heure** signifie que le répéteur ne tournait pas encore, ou qu’il a redémarré depuis. Si l’heure change pendant la lecture, certaines parties le signalent : actualisez pour relire l’heure.
 
 ### Les détails
 
@@ -52,8 +54,9 @@ Le répéteur ne garde que les premiers octets d’une clé, souvent un seul. Me
 - **Connexion administrateur** : l’actualisation lit toutes les parties de l’heure, à environ une seconde d’intervalle.
 - **Connexion invité** (ou lecture seule, lecture-écriture) : l’actualisation ne lit que le résumé. Ouvrez une section et cliquez sur **Charger** pour la lire. **Qui émet le plus** nomme des émetteurs : le répéteur la réserve aux administrateurs.
 - Sans route connue vers le répéteur, un invité n’obtient que le résumé.
+- Une partie lue après le résumé indique l’heure de sa lecture.
 
-Le répéteur accorde aux invités quelques réponses toutes les dix minutes, partagées entre eux tous. Quand il refuse, le bloc indique quand réessayer, et l’actualisation reste coupée jusque-là, ou jusqu’au redémarrage du serveur Meshloom.
+Le répéteur limite les réponses qu’il donne aux invités, tous ensemble. Quand il refuse, le bloc indique quand réessayer, et l’actualisation reste coupée jusque-là, ou jusqu’au redémarrage du serveur Meshloom. Les heures déjà lues restent accessibles.
 
 ## Réglages
 

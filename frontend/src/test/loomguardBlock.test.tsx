@@ -49,7 +49,19 @@ const page0 = {
   },
 };
 
+/** A read that just came in: its pages with data are also those of the hour kept. */
 function stats(overrides: Partial<LoomGuardStatsResponse> = {}): LoomGuardStatsResponse {
+  const now = Math.floor(Date.now() / 1000);
+  const pages = (overrides.pages ?? [page0]).filter((page) => page.status === 'ok');
+  const hour = {
+    boot_id: 1,
+    slot_start_uptime_s: 7200,
+    pages: pages.map((page) => ({
+      fetched_at: now,
+      ...page,
+      data: { slot_offset: 1, ...page.data },
+    })),
+  };
   return {
     outcome: 'ok',
     slot_offset: 1,
@@ -60,7 +72,8 @@ function stats(overrides: Partial<LoomGuardStatsResponse> = {}): LoomGuardStatsR
     pages: [page0],
     unbuilt_pages: [],
     rate_limited_until: null,
-    fetched_at: 1,
+    hours: pages.length > 0 ? [hour] : [],
+    fetched_at: now,
     ...overrides,
   };
 }
@@ -106,6 +119,7 @@ function renderBlock(props: Partial<Parameters<typeof LoomGuardBlock>[0]> = {}) 
       isAdmin={false}
       showSettings={false}
       onLoadStats={onLoadStats}
+      onSelectHour={vi.fn()}
       onRefreshSettings={vi.fn()}
       onSaveSetting={onSaveSetting}
       {...props}
@@ -310,7 +324,13 @@ describe('LoomGuardBlock', () => {
   });
 
   it('says when the repeater did not answer', () => {
-    renderBlock({ stats: stats({ outcome: 'no_reply', pages: [] }) });
+    renderBlock({
+      stats: stats({
+        outcome: 'no_reply',
+        slot_start_uptime_s: null,
+        pages: [{ page: 0, status: 'no_reply' }],
+      }),
+    });
     expect(screen.getByText(i18n.t('loomguard.noReply'))).toBeInTheDocument();
   });
 

@@ -65,6 +65,8 @@ const mockHook: {
   rebootRepeater: vi.fn(),
   syncClock: vi.fn(),
   loadLoomGuardStats: vi.fn(),
+  loomGuardHour: null,
+  selectLoomGuardHour: vi.fn(),
   setLoomGuardSetting: vi.fn(),
 };
 

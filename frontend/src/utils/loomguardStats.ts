@@ -68,7 +68,6 @@ export type LossReason = 'expired' | 'receiveFull' | 'ownFull' | 'gaveWay' | 'ev
 export interface Overview {
   /** Seconds the statistics cover (3600 once the hour is over). */
   lengthS: number | null;
-  startUnix: number | null;
   partial: boolean;
   forwardingOff: boolean;
   sentS: number | null;
@@ -121,10 +120,8 @@ export function readOverview(data: Data): Overview {
   // Version 2 has no general counter, only the flows its `flood.fair` limited.
   const refused = num(data, 'lg_withheld') ?? num(data, 'drop_fair');
   const refusedDs = num(data, 'lg_withheld_ds');
-  const start = num(data, 'slot_start_unix');
   return {
     lengthS,
-    startUnix: start != null && start > 0 && hasFlag(data, 'CLOCK_VALID') ? start : null,
     partial: hasFlag(data, 'SLOT_PARTIAL'),
     forwardingOff: hasFeature(data, 'fwd_off') === true,
     sentS,
