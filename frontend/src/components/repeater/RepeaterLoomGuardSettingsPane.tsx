@@ -89,7 +89,9 @@ function SettingRow({
   const error = setting.kind === 'ro' ? null : settingValueError(setting, draft);
   const operatorOnly =
     setting.operator_only_key || setting.operator_only_values.includes(draft.trim().toLowerCase());
-  const help = t(`loomguard.settings.help.${slug}`, { defaultValue: '' });
+  // Before -lg.3 the limiter has modes that do not refuse.
+  const helpSlug = setting.values.includes('soft') ? `${slug}_old` : slug;
+  const help = t(`loomguard.settings.help.${helpSlug}`, { defaultValue: '' });
   const id = `lg-setting-${setting.key.replace(/\./g, '-')}`;
 
   const save = async () => {

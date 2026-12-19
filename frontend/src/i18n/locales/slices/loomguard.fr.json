@@ -28,12 +28,12 @@
     "moreNames_other": "{{names}} ou {{count, number}} autres",
     "packets_one": "{{count, number}} paquet",
     "packets_other": "{{count, number}} paquets",
-    "times_one": "1 fois",
+    "times_one": "{{count, number}} fois",
     "times_other": "{{count, number}} fois",
     "adverts_one": "{{count, number}} annonce",
     "adverts_other": "{{count, number}} annonces",
-    "notSent_one": "{{count, number}} non relayé",
-    "notSent_other": "{{count, number}} non relayés",
+    "notSent_one": "{{count, number}} non émis",
+    "notSent_other": "{{count, number}} non émis",
     "waited": "{{time}} d'attente en moyenne",
     "verdict": {
       "healthy": "Tout va bien : aucun paquet n'a été perdu.",
@@ -55,7 +55,7 @@
       "refusedHint": "volontairement, pour partager le temps d'antenne",
       "refusedOff": "le limiteur est désactivé",
       "lost": "Perdus",
-      "lostHint": "faute de place dans la file",
+      "lostHint": "à émettre, mais abandonnés",
       "failed": "Échecs d'émission",
       "failedHint": "erreurs de la radio"
     },
@@ -87,7 +87,7 @@
       "channels": "Par canal",
       "adverts": "Nœuds qui se sont annoncés",
       "intervals": "Temps écoulé depuis leur annonce précédente",
-      "requests": "Requêtes répétées",
+      "requests": "Requêtes, par émetteur",
       "scopes": "Par région",
       "entries": "Répéteurs qui les ont fait entrer",
       "overKinds": "Au-delà du quota, par type",
@@ -158,7 +158,9 @@
       "mode": {
         "on": "Au-delà de son quota, un émetteur voit ses annonces, données de canal et messages directs refusés. Les messages de canal passent toujours.",
         "onExceptDirect": "Au-delà de son quota, un émetteur voit ses annonces et données de canal refusées. Les messages directs et les messages de canal passent toujours.",
+        "onManagement": "Au-delà de son quota, un émetteur voit ses annonces, données de canal, messages directs et requêtes aux répéteurs refusés. Les messages de canal passent toujours.",
         "off": "Le limiteur est désactivé : rien n'est refusé.",
+        "offNow": "Le limiteur était désactivé à la fin de cette heure. Ces chiffres datent d'avant.",
         "observe": "Le limiteur observe seulement : il compte et ne refuse rien.",
         "soft": "Au-delà du quota, un paquet n'est relayé que si aucun autre répéteur ne l'a déjà fait.",
         "strict": "Au-delà du quota, un paquet est refusé."
@@ -171,7 +173,7 @@
       "coveredByOther": "Laissés de côté, un autre répéteur les a relayés",
       "relayedLate": "Au-delà du quota, relayés plus tard",
       "flows": "Émetteurs et canaux suivis, au plus fort de l'heure",
-      "flowsOver": "Dont ont dépassé leur quota",
+      "flowsOver": "Émetteurs et canaux ayant dépassé leur quota",
       "kinds": {
         "ADVERT": "Annonces",
         "PEER": "Messages directs",
@@ -185,6 +187,7 @@
     "busy": {
       "off": "La protection en cas d'affluence est désactivée.",
       "quiet": "Rien à signaler : le répéteur a suivi sans difficulté.",
+      "seeSummary": "Rien de plus à signaler : les paquets perdus sont dans le résumé.",
       "lowBudget": "Temps d'antenne presque épuisé",
       "blocked": "Attente de nouveau temps d'antenne",
       "reserveUsed": "Paquets prioritaires placés grâce à la réserve",
@@ -270,6 +273,7 @@
       },
       "help": {
         "flood_limit": "Refuse ce qu'un émetteur demande au-delà de son quota. Les messages de canal passent toujours.",
+        "flood_limit_old": "Choisit le sort des paquets au-delà du quota d'un émetteur.",
         "flood_limit_dm": "Désactivé : les messages directs ne sont jamais refusés.",
         "flood_congestion": "Quand la file se remplit, les paquets proches et les messages passent d'abord.",
         "lgstats": "Les listes des émetteurs restent réservées aux administrateurs.",

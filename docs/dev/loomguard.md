@@ -95,7 +95,9 @@ never edit it.
     5 sender bytes; the first repeater for flood packets with a path). Contacts match by
     key prefix, channels by `SHA256(key)[0]` against the stored channels (names only).
     Pages 4 and 9, and the first repeater, only take contacts of type repeater.
-    Candidates, never a match.
+    Candidates, never a match: the 8 most recently heard, with the number of matches in
+    `candidate_totals`. This runs once the radio is released, and a failed lookup only
+    costs the names.
   - `read_settings` / `write_setting`: through `batch_cli_fetch` and
     `send_contact_cli_command`, so the CLI rules of `server_control` apply. Refused (403
     `loomguard_admin_required`) when the last login is a known non-admin role. `lg list
@@ -128,7 +130,8 @@ never edit it.
   - `RepeaterLoomGuardStatsPane.tsx`: hour buttons, the summary (page 0), then one
     `<details>` per question, not per page: airtime (3), senders (8 and 2, hidden from a
     guest), limiter (5), origins (1 and 4), busy moments (7), repeaters around (6 and 9,
-    firmware up to `-lg.3-rc.3`), radio (0). Unbuilt pages are hidden. **Load** asks only
+    offered only up to `-lg.3-rc.3`, since a guest pays for a `PAGE_UNKNOWN` answer),
+    radio (0). Unbuilt pages are hidden. **Load** asks only
     for the pages a section misses; a page without data shows its status, never zeros.
     While a guest limit holds, its end time is shown and refreshes are off.
   - `RepeaterLoomGuardSettingsPane.tsx`: the settings form, for a session that is not a
@@ -139,9 +142,13 @@ never edit it.
   reaches the screen: a test renders every golden vector and checks it. Things that are
   easy to get wrong:
   - `lost` on pages 1 and 3 includes the packets the limiter refused, so it is labelled
-    "not sent on"; only the page 0 drop counters are "lost".
+    "not sent"; only the page 0 drop counters are "lost".
   - Refused (a choice), lost (dropped) and send failures (radio) stay three figures. The
     verdict ignores refusals and asks for a look from `MANY_LOST_SHARE` (5 %).
+  - `drop_rx_pool_full` also counts copies of packets already seen, so "lost" is an upper
+    bound. Losses to a full queue are on page 0 only: page 7 alone cannot say "all quiet".
+  - `lg_modes` is the state at the end of the hour: with the limiter off, refusals made
+    earlier are still shown. In `observe`, `fallback_*` are hypothetical and not shown.
   - "Channel busy" is sent plus decoded reception, so it is a lower bound.
   - On page 5, `exempt` means never limited up to `-lg.2`, and over the quota but relayed
     from `-lg.3`.

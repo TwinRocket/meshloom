@@ -32,8 +32,8 @@
     "times_other": "{{count, number}} times",
     "adverts_one": "{{count, number}} advert",
     "adverts_other": "{{count, number}} adverts",
-    "notSent_one": "{{count, number}} not sent on",
-    "notSent_other": "{{count, number}} not sent on",
+    "notSent_one": "{{count, number}} not sent",
+    "notSent_other": "{{count, number}} not sent",
     "waited": "{{time}} wait on average",
     "verdict": {
       "healthy": "All is well: no packet was lost.",
@@ -55,7 +55,7 @@
       "refusedHint": "on purpose, to share the airtime",
       "refusedOff": "the limiter is off",
       "lost": "Lost",
-      "lostHint": "for lack of room in the queue",
+      "lostHint": "meant to be sent, then dropped",
       "failed": "Send failures",
       "failedHint": "radio errors"
     },
@@ -87,7 +87,7 @@
       "channels": "By channel",
       "adverts": "Nodes that advertised",
       "intervals": "Time since their previous advert",
-      "requests": "Repeated requests",
+      "requests": "Requests, by sender",
       "scopes": "By region",
       "entries": "Repeaters that brought them in",
       "overKinds": "Over the quota, by kind",
@@ -158,7 +158,9 @@
       "mode": {
         "on": "Beyond its quota, a sender has its adverts, channel data and direct messages refused. Channel messages always go through.",
         "onExceptDirect": "Beyond its quota, a sender has its adverts and channel data refused. Direct messages and channel messages always go through.",
+        "onManagement": "Beyond its quota, a sender has its adverts, channel data, direct messages and requests to repeaters refused. Channel messages always go through.",
         "off": "The limiter is off: nothing is refused.",
+        "offNow": "The limiter was off at the end of this hour. These figures are from before.",
         "observe": "The limiter only watches: it counts, and refuses nothing.",
         "soft": "Beyond its quota, a packet is relayed only if no other repeater already did it.",
         "strict": "Beyond its quota, a packet is refused."
@@ -171,7 +173,7 @@
       "coveredByOther": "Left out, another repeater relayed them",
       "relayedLate": "Over the quota, relayed later",
       "flows": "Most senders and channels followed at once",
-      "flowsOver": "Of which went over their quota",
+      "flowsOver": "Senders and channels that went over their quota",
       "kinds": {
         "ADVERT": "Adverts",
         "PEER": "Direct messages",
@@ -185,6 +187,7 @@
     "busy": {
       "off": "The protection for busy moments is off.",
       "quiet": "Nothing to report: the repeater kept up easily.",
+      "seeSummary": "Nothing more to report: the packets lost are in the summary.",
       "lowBudget": "Airtime nearly used up",
       "blocked": "Waited for more airtime",
       "reserveUsed": "Priority packets that used a reserved place",
@@ -270,6 +273,7 @@
       },
       "help": {
         "flood_limit": "Refuses what one sender asks beyond its quota. Channel messages always go through.",
+        "flood_limit_old": "Chooses what happens to packets beyond a sender's quota.",
         "flood_limit_dm": "Off: direct messages are never refused.",
         "flood_congestion": "When the queue fills up, nearby packets and messages go first.",
         "lgstats": "The lists of senders stay reserved for administrators.",

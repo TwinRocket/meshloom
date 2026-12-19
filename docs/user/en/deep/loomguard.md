@@ -33,8 +33,8 @@ The first line says how the hour went. It asks you to take a look only when at l
 
 Each section opens on a click:
 
-- **What takes the airtime**: the airtime asked for by each kind of packet, then by channel. "Not sent on" counts the packets refused, lost or failed.
-- **Who sends the most**: the senders and channels that used the most airtime, the nodes that advertised, and the requests sent again and again. Administrators only.
+- **What takes the airtime**: the airtime asked for by each kind of packet, then by channel. "Not sent" counts the packets refused, lost or failed.
+- **Who sends the most**: the senders and channels that used the most airtime, the nodes that advertised, and who sent requests to whom. Administrators only.
 - **What was refused, and why**: what the limiter does, the quota, and how many packets were within it, over it but relayed anyway, or refused.
 - **Where the packets come from**: the distance they travelled, their region, and the repeaters that brought them in.
 - **How it coped with busy moments**: what happened when the queue filled up or airtime ran short.

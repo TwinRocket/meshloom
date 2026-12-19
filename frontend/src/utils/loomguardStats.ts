@@ -209,6 +209,11 @@ export function candidatesOf(row: Data, role: string): string[] {
   return Array.isArray(list) ? (list as Candidate[]).map((c) => c.name) : [];
 }
 
+/** How many known contacts match, the names being only the first of them. */
+export function candidateTotal(row: Data, role: string): number {
+  return num(mapOf(row, 'candidate_totals') as Data, role) ?? candidatesOf(row, role).length;
+}
+
 export function hexByte(value: number | null): string {
   return value == null ? '' : value.toString(16).padStart(2, '0');
 }

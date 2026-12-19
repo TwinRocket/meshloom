@@ -14,6 +14,7 @@ import {
   isLoomGuardFirmware,
   limiterModeLabel,
   loomGuardLot,
+  measuresOtherRepeaters,
   refusesManagement,
 } from '../utils/loomguard';
 import { formatSeconds, formatShare, readOverview, verdictOf } from '../utils/loomguardStats';
@@ -382,6 +383,107 @@ describe('LoomGuard figures', () => {
     expect(o.sendFailures).toBe(1);
     expect(verdictOf(o)).toBe('manyLost'); // 6 of 117
     expect(verdictOf({ ...o, relayed: 500 })).toBe('someLost');
+  });
+
+  describe('figures that could mislead', () => {
+    const withSummary = (data: Record<string, unknown>, modes: Record<string, unknown> = {}) => ({
+      ...page0,
+      data: { ...page0.data, ...data, modes: { ...page0.data.modes, ...modes } },
+    });
+    const page = (number: number, data: Record<string, unknown>) => ({
+      page: number,
+      status: 'ok' as const,
+      data: { version: 3, page: number, flag_names: [], ...data },
+    });
+
+    it('never counts zero as one in French', async () => {
+      await i18n.changeLanguage('fr');
+      try {
+        renderBlock({ stats: stats({ pages: [withSummary({ cad_events: 0 })] }) });
+        expect(detailsOf('radio')).toHaveTextContent('0 fois');
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
+
+    it('does not call an hour with losses easy', () => {
+      const busy = page(7, { cfg_reserve: 8 });
+      const { unmount } = renderBlock({
+        stats: stats({ pages: [withSummary({ drop_rx_pool_full: 20 }), busy] }),
+      });
+      expect(detailsOf('busy')).toHaveTextContent(i18n.t('loomguard.busy.seeSummary'));
+      unmount();
+      renderBlock({ stats: stats({ pages: [page0, busy] }) });
+      expect(detailsOf('busy')).toHaveTextContent(i18n.t('loomguard.busy.quiet'));
+    });
+
+    it('counts as relayed what a limiter that only watches finds over the quota', () => {
+      renderBlock({
+        firmwareVersion: 'v1.19.0-lg.2',
+        stats: stats({
+          pages: [
+            withSummary({}, { limit: 'observe' }),
+            page(5, { in_profile: 10, out_profile: 40, fallback_cancelled: 37, fallback_sent: 3 }),
+          ],
+        }),
+      });
+      const limiter = detailsOf('limiter');
+      expect(limiter).toHaveTextContent(`${i18n.t('loomguard.limiter.overKept')}40 packets`);
+      expect(limiter).not.toHaveTextContent(i18n.t('loomguard.limiter.coveredByOther'));
+      expect(limiter).not.toHaveTextContent(i18n.t('loomguard.limiter.relayedLate'));
+    });
+
+    it('keeps the refusals made before the limiter was turned off', () => {
+      const summary = withSummary({ lg_withheld: 12 }, { limit: 'off' });
+      const { unmount } = renderBlock({
+        firmwareVersion: 'v1.19.0-lg.3',
+        stats: stats({ pages: [summary, page(5, { in_profile: 4, strict_dropped: 12 })] }),
+      });
+      expect(detailsOf('limiter')).toHaveTextContent(i18n.t('loomguard.limiter.mode.offNow'));
+      expect(detailsOf('limiter')).toHaveTextContent('12 packets');
+      expect(screen.queryByText(i18n.t('loomguard.tiles.refusedOff'))).toBeNull();
+      unmount();
+      renderBlock({
+        firmwareVersion: 'v1.19.0-lg.3',
+        stats: stats({
+          pages: [withSummary({ lg_withheld: 0 }, { limit: 'off' }), page(5, { in_profile: 0 })],
+        }),
+      });
+      expect(detailsOf('limiter')).toHaveTextContent(i18n.t('loomguard.limiter.mode.off'));
+      expect(screen.getByText(i18n.t('loomguard.tiles.refusedOff'))).toBeInTheDocument();
+    });
+
+    it('does not offer pages a newer firmware cannot answer', () => {
+      expect(measuresOtherRepeaters('v1.19.0-lg.2')).toBe(true);
+      expect(measuresOtherRepeaters('v1.19.0-lg.3-rc.3')).toBe(true);
+      expect(measuresOtherRepeaters('v1.19.0-lg.3-rc.4')).toBe(false);
+      expect(measuresOtherRepeaters('v1.19.0-lg.3')).toBe(false);
+      expect(measuresOtherRepeaters('v1.19.0-lg.4-rc.1')).toBe(false);
+      renderBlock({ firmwareVersion: 'v1.19.0-lg.3-rc.5' });
+      expect(screen.queryByText(section('copies'))).toBeNull();
+    });
+
+    it('says how many nodes match in all, not only those listed', () => {
+      const names = Array.from({ length: 8 }, (_, i) => ({ name: `Node ${i}` }));
+      renderBlock({
+        stats: stats({
+          pages: [
+            page0,
+            page(4, {
+              entries: [
+                {
+                  hash: 'a1',
+                  dem_ds: 10,
+                  candidates: { first_repeater: names },
+                  candidate_totals: { first_repeater: 40 },
+                },
+              ],
+            }),
+          ],
+        }),
+      });
+      expect(detailsOf('origins')).toHaveTextContent('Node 0, Node 1, Node 2 or 37 others');
+    });
   });
 
   it('calls refused packets normal', () => {

@@ -316,14 +316,15 @@ async def fetch_stats(
                 and (version is None or page == 0)
             ):
                 version = decoded.get("version")
-            if status == "ok":
-                await annotate_page(decoded)
             results[page] = LoomGuardStatsPage(
                 page=page, status=status, data=decoded, fetched_at=fetched_at
             )
             # Auto mode: page 0 told us the session; an admin then reads every page.
             if auto and page == 0 and admin_view and status == "ok":
                 queue.extend(p for p in lg_stats.PAGES if p != 0)
+
+    # Once the radio is free: names are a local lookup, and never worth a lost reply.
+    await _annotate([r.data for r in results.values() if r.status == "ok" and r.data])
 
     if answered == 0 and not results:
         outcome = "no_reply"
@@ -424,15 +425,33 @@ def _contact_ref(contact: Contact) -> dict[str, str]:
     return {"name": contact.name or contact.public_key[:12], "public_key": contact.public_key}
 
 
-async def _contacts_with_prefix(prefix_hex: str, repeaters_only: bool = False) -> list[dict]:
-    if not prefix_hex:
-        return []
-    # Filter before the cap: a one-byte hash may match many companions first.
-    limit = _MAX_PREFIX_MATCHES if repeaters_only else _MAX_CANDIDATES
-    found = await ContactRepository.list_by_key_prefix(prefix_hex.lower(), limit=limit)
-    if repeaters_only:
-        found = [c for c in found if c.type == CONTACT_TYPE_REPEATER]
-    return [_contact_ref(c) for c in found[:_MAX_CANDIDATES]]
+class _NameLookup:
+    """Contacts by key prefix, each prefix read once per answer."""
+
+    def __init__(self) -> None:
+        self._found: dict[str, list[Contact]] = {}
+
+    async def into(
+        self, row: dict[str, Any], role: str, prefix_hex: str, repeaters_only: bool = False
+    ) -> None:
+        """Add to ``row`` the known contacts ``prefix_hex`` may name.
+
+        ``candidates[role]`` holds the most recently heard, ``candidate_totals[role]``
+        how many match in all.
+        """
+        prefix = prefix_hex.lower()
+        if prefix and prefix not in self._found:
+            self._found[prefix] = await ContactRepository.list_by_key_prefix(
+                prefix, limit=_MAX_PREFIX_MATCHES
+            )
+        found = [
+            c
+            for c in self._found.get(prefix, [])
+            if not repeaters_only or c.type == CONTACT_TYPE_REPEATER
+        ]
+        found.sort(key=lambda c: c.last_seen or 0, reverse=True)
+        row.setdefault("candidates", {})[role] = [_contact_ref(c) for c in found[:_MAX_CANDIDATES]]
+        row.setdefault("candidate_totals", {})[role] = len(found)
 
 
 async def _channel_names_by_hash() -> dict[str, list[str]]:
@@ -450,22 +469,30 @@ async def _channel_names_by_hash() -> dict[str, list[str]]:
     return names
 
 
-async def annotate_page(decoded: dict[str, Any]) -> None:
+async def _annotate(pages: list[dict[str, Any]]) -> None:
+    lookup = _NameLookup()
+    for decoded in pages:
+        try:
+            await annotate_page(decoded, lookup)
+        except Exception as exc:  # the figures stay readable without names
+            logger.warning("No names for LoomGuard page %s: %s", decoded.get("page"), exc)
+
+
+async def annotate_page(decoded: dict[str, Any], lookup: _NameLookup | None = None) -> None:
     """Add ``candidates`` to each row that names a node or a channel by a few bytes.
 
     Pages 2 (adverts, requests), 3 (channels), 4 (entry repeaters), 8 (talkers) and
     9 (neighbours). Candidates, never a guess shown as certain: a one-byte hash
     usually matches several contacts. Channel names only (never a key).
     """
+    lookup = lookup or _NameLookup()
     page = decoded.get("page")
     if page == 2:
         for advert in decoded.get("adverts") or []:
-            advert["candidates"] = {"node": await _contacts_with_prefix(advert["pubkey_prefix"])}
+            await lookup.into(advert, "node", advert["pubkey_prefix"])
         for req in decoded.get("reqs") or []:
-            req["candidates"] = {
-                "destination": await _contacts_with_prefix(f"{req['dst_hash']:02x}"),
-                "source": await _contacts_with_prefix(f"{req['src_hash']:02x}"),
-            }
+            await lookup.into(req, "destination", f"{req['dst_hash']:02x}")
+            await lookup.into(req, "source", f"{req['src_hash']:02x}")
     elif page == 3 and decoded.get("channels"):
         names = await _channel_names_by_hash()
         for row in decoded["channels"]:
@@ -473,19 +500,15 @@ async def annotate_page(decoded: dict[str, Any]) -> None:
             row["candidates"] = {"channel": [{"name": n} for n in found]}
     elif page == 4:
         for entry in decoded.get("entries") or []:
-            entry["candidates"] = {
-                "first_repeater": await _contacts_with_prefix(entry["hash"], repeaters_only=True)
-            }
+            await lookup.into(entry, "first_repeater", entry["hash"], repeaters_only=True)
     elif page == 8:
-        await _annotate_talkers(decoded)
+        await _annotate_talkers(decoded, lookup)
     elif page == 9:
         for nbr in decoded.get("nbrs") or []:
-            nbr["candidates"] = {
-                "node": await _contacts_with_prefix(f"{nbr['hash']:02x}", repeaters_only=True)
-            }
+            await lookup.into(nbr, "node", f"{nbr['hash']:02x}", repeaters_only=True)
 
 
-async def _annotate_talkers(page8: dict[str, Any]) -> None:
+async def _annotate_talkers(page8: dict[str, Any], lookup: _NameLookup) -> None:
     talkers = page8.get("talkers") or []
     if not talkers:
         return
@@ -495,26 +518,24 @@ async def _annotate_talkers(page8: dict[str, Any]) -> None:
         key: str = talker.get("key", "")
         ptype = talker.get("payload_type")
         phs = int(talker.get("path_hash_size") or 0)
-        cand: dict[str, list] = {}
+        talker["candidates"] = {}
         if ptype == 4:  # ADVERT: 6 bytes of public key
-            cand["node"] = await _contacts_with_prefix(key)
+            await lookup.into(talker, "node", key)
         elif ptype in (0, 1, 2, 8):  # REQ, RESPONSE, TXT_MSG, PATH
-            cand["destination"] = await _contacts_with_prefix(key[0:2])
-            cand["source"] = await _contacts_with_prefix(key[2:4])
+            await lookup.into(talker, "destination", key[0:2])
+            await lookup.into(talker, "source", key[2:4])
         elif ptype == 7:  # ANON_REQ: destination hash, then 5 bytes of the sender key
-            cand["destination"] = await _contacts_with_prefix(key[0:2])
-            cand["source"] = await _contacts_with_prefix(key[2:12])
+            await lookup.into(talker, "destination", key[0:2])
+            await lookup.into(talker, "source", key[2:12])
         elif ptype in (5, 6):  # GRP_TXT, GRP_DATA: channel hash (+ first repeater)
-            cand["channel"] = [{"name": n} for n in channels_by_hash.get(key[0:2], [])]
+            found = channels_by_hash.get(key[0:2], [])
+            talker["candidates"]["channel"] = [{"name": n} for n in found]
             if ptype == 5 and phs:
-                cand["first_repeater"] = await _contacts_with_prefix(
-                    key[2 : 2 + 2 * phs], repeaters_only=True
+                await lookup.into(
+                    talker, "first_repeater", key[2 : 2 + 2 * phs], repeaters_only=True
                 )
         elif phs:
-            cand["first_repeater"] = await _contacts_with_prefix(
-                key[0 : 2 * phs], repeaters_only=True
-            )
-        talker["candidates"] = cand
+            await lookup.into(talker, "first_repeater", key[0 : 2 * phs], repeaters_only=True)
 
 
 # --- Settings -------------------------------------------------------------------
@@ -628,6 +649,12 @@ async def write_setting(contact: Contact, key: str, value: str) -> LoomGuardSett
         contact, lgs.set_command(key, canonical), operation_name="repeater_loomguard_set"
     )
     outcome, message = lgs.classify_set(result.response)
+    if outcome in ("absent", "unavailable"):
+        # Nothing to read back, and -lg.2 would answer `get flood.limit.dm` with the
+        # value of `flood.limit`.
+        return LoomGuardSettingUpdateResponse(
+            key=key, outcome=outcome, message=message, settings=[]
+        )
     reread = [key, "gps.sched"] if key == "powersaving" else [key]
     if key == "flood.limit":
         # `flood.limit.wait` answers only up to -lg.2: it tells which choices to offer.

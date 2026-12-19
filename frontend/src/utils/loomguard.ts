@@ -12,15 +12,27 @@ export function loomGuardLot(version: string | null | undefined): number | null 
   return match ? Number(match[1]) : null;
 }
 
+/** The lot and the pre-release number (null for a final version), or null. */
+function parseBuild(version: string | null | undefined): { lot: number; rc: number | null } | null {
+  const match = typeof version === 'string' ? /-lg\.(\d+)(?:-rc\.(\d+))?/.exec(version) : null;
+  return match ? { lot: Number(match[1]), rc: match[2] == null ? null : Number(match[2]) } : null;
+}
+
+/** Up to `-lg.3-rc.3` the repeater measured the copies and the repeaters around it. */
+export function measuresOtherRepeaters(version: string | null | undefined): boolean {
+  const build = parseBuild(version);
+  if (!build) return true;
+  return build.lot < 3 || (build.lot === 3 && build.rc != null && build.rc <= 3);
+}
+
 /**
  * Up to `-lg.3-rc.2` the limiter also refused management packets (logins, requests,
  * responses, paths), counted together with direct messages.
  */
 export function refusesManagement(version: string | null | undefined): boolean {
-  const match = typeof version === 'string' ? /-lg\.(\d+)(?:-rc\.(\d+))?/.exec(version) : null;
-  if (!match) return false;
-  const lot = Number(match[1]);
-  return lot < 3 || (lot === 3 && match[2] != null && Number(match[2]) <= 2);
+  const build = parseBuild(version);
+  if (!build) return false;
+  return build.lot < 3 || (build.lot === 3 && build.rc != null && build.rc <= 2);
 }
 
 /**

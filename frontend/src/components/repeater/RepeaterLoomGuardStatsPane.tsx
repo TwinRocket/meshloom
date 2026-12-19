@@ -14,9 +14,11 @@ import {
   directMessagesExempt,
   limiterModeLabel,
   loomGuardLot,
+  measuresOtherRepeaters,
   refusesManagement,
 } from '../../utils/loomguard';
 import {
+  candidateTotal,
   candidatesOf,
   formatSeconds,
   formatShare,
@@ -50,7 +52,7 @@ function Note({ children }: { children: ReactNode }) {
 }
 
 function Heading({ children }: { children: ReactNode }) {
-  return <h5 className="pt-1 text-xs font-medium">{children}</h5>;
+  return <h4 className="pt-1 text-xs font-medium">{children}</h4>;
 }
 
 /** A label that may wrap and a figure that never does, for phone widths. */
@@ -101,13 +103,16 @@ function details(...parts: (string | null | false)[]): string | undefined {
   return kept.length > 0 ? kept.join(' · ') : undefined;
 }
 
-/** Candidates of a hash, or the hash itself: "Alice, Bob or 2 others". */
-function useNameOf() {
+type NameOf = (row: Data, role: string, hash: string) => string;
+
+/** Who a hash may stand for, or the hash itself: "Alice, Bob, Carol or 2 others". */
+function useNameOf(): NameOf {
   const { t } = useTranslation();
-  return (names: string[], hash: string): string => {
+  return (row, role, hash) => {
+    const names = candidatesOf(row, role);
     if (names.length === 0) return t('loomguard.unknownNode', { hash });
     const shown = names.slice(0, MAX_NAMES).join(', ');
-    const more = names.length - MAX_NAMES;
+    const more = candidateTotal(row, role) - MAX_NAMES;
     return more > 0 ? t('loomguard.moreNames', { names: shown, count: more }) : shown;
   };
 }
@@ -235,7 +240,9 @@ function Summary({ data, limiterOff }: { data: Data; limiterOff: boolean }) {
         <Tile
           label={t('loomguard.tiles.refused')}
           value={count(o.refused)}
-          hint={t(limiterOff ? 'loomguard.tiles.refusedOff' : 'loomguard.tiles.refusedHint')}
+          hint={t(
+            limiterOff && !o.refused ? 'loomguard.tiles.refusedOff' : 'loomguard.tiles.refusedHint'
+          )}
         />
         <Tile
           label={t('loomguard.tiles.lost')}
@@ -350,7 +357,7 @@ function TypesView({ data }: { data: Data }) {
 /** The sender bytes of a talker key, whose layout depends on the packet type. */
 function talkerLine(
   talker: Data,
-  nameOf: (names: string[], hash: string) => string,
+  nameOf: NameOf,
   t: ReturnType<typeof useTranslation>['t']
 ): string {
   const type = num(talker, 'payload_type');
@@ -358,9 +365,9 @@ function talkerLine(
   const pathBytes = (num(talker, 'path_hash_size') ?? 0) * 2;
   const via = (hash: string) =>
     hash
-      ? t('loomguard.talkers.via', { name: nameOf(candidatesOf(talker, 'first_repeater'), hash) })
+      ? t('loomguard.talkers.via', { name: nameOf(talker, 'first_repeater', hash) })
       : t('loomguard.talkers.nearby');
-  if (type === 4) return nameOf(candidatesOf(talker, 'node'), key);
+  if (type === 4) return nameOf(talker, 'node', key);
   if (type === 5 || type === 6) {
     const names = candidatesOf(talker, 'channel');
     const channel =
@@ -371,8 +378,8 @@ function talkerLine(
   }
   if (type === 0 || type === 1 || type === 2 || type === 7 || type === 8) {
     return t('loomguard.talkers.fromTo', {
-      from: nameOf(candidatesOf(talker, 'source'), key.slice(2)),
-      to: nameOf(candidatesOf(talker, 'destination'), key.slice(0, 2)),
+      from: nameOf(talker, 'source', key.slice(2)),
+      to: nameOf(talker, 'destination', key.slice(0, 2)),
     });
   }
   return via(key.slice(0, pathBytes));
@@ -430,7 +437,7 @@ function AdvertsView({ data }: { data: Data }) {
         adverts.map((row, i) => (
           <Row
             key={i}
-            label={nameOf(candidatesOf(row, 'node'), String(row.pubkey_prefix ?? ''))}
+            label={nameOf(row, 'node', String(row.pubkey_prefix ?? ''))}
             value={t('loomguard.times', { count: num(row, 'count') ?? 0 })}
           />
         ))
@@ -454,8 +461,8 @@ function AdvertsView({ data }: { data: Data }) {
             <Row
               key={i}
               label={t('loomguard.talkers.fromTo', {
-                from: nameOf(candidatesOf(row, 'source'), hexByte(num(row, 'src_hash'))),
-                to: nameOf(candidatesOf(row, 'destination'), hexByte(num(row, 'dst_hash'))),
+                from: nameOf(row, 'source', hexByte(num(row, 'src_hash'))),
+                to: nameOf(row, 'destination', hexByte(num(row, 'dst_hash'))),
               })}
               value={t('loomguard.times', { count: num(row, 'count') ?? 0 })}
             />
@@ -536,7 +543,7 @@ function EntriesView({ data }: { data: Data }) {
           return (
             <BarRow
               key={i}
-              label={nameOf(candidatesOf(row, 'first_repeater'), String(row.hash ?? ''))}
+              label={nameOf(row, 'first_repeater', String(row.hash ?? ''))}
               value={formatSeconds(ds / 10)}
               share={ds / top}
             />
@@ -562,6 +569,8 @@ function CountRow({ label, packets, ds }: { label: string; packets: number; ds: 
     />
   );
 }
+
+const LIMITER_COUNTS = ['in_profile', 'out_profile', 'exempt', 'strict_dropped'];
 
 function LimiterView({
   data,
@@ -591,15 +600,26 @@ function LimiterView({
   );
   const active = num(data, 'flows_max');
   const over = num(data, 'flows_limited');
-  if (mode === 'off') return <Note>{t('loomguard.limiter.mode.off')}</Note>;
+  // The mode is the one at the end of the hour: the limiter may have worked before.
+  const counted = LIMITER_COUNTS.some((field) => (num(data, field) ?? 0) > 0);
+  if (mode === 'off' && !counted) return <Note>{t('loomguard.limiter.mode.off')}</Note>;
+  const modeText =
+    mode === 'off'
+      ? 'offNow'
+      : mode === 'on' && refusesManagement(version)
+        ? 'onManagement'
+        : mode === 'on' && directExempt
+          ? 'onExceptDirect'
+          : mode;
+  // Watching only: what is over the quota is relayed, and the other counters say what
+  // another mode would have done. Before -lg.3 `exempt` is a row of its own.
+  const watching = mode === 'observe';
+  const kept = (num(data, 'out_profile') ?? 0) + (older ? 0 : (num(data, 'exempt') ?? 0));
+  const keptDs = (num(data, 'out_profile_ds') ?? 0) + (older ? 0 : (num(data, 'exempt_ds') ?? 0));
   return (
     <>
-      {mode && (
-        <p className="text-sm">
-          {t(`loomguard.limiter.mode.${mode === 'on' && directExempt ? 'onExceptDirect' : mode}`, {
-            defaultValue: '',
-          })}
-        </p>
+      {modeText && (
+        <p className="text-sm">{t(`loomguard.limiter.mode.${modeText}`, { defaultValue: '' })}</p>
       )}
       {bucket != null && refill != null && refill > 0 && (
         <Note>
@@ -611,10 +631,17 @@ function LimiterView({
       )}
       <div>
         {row('loomguard.limiter.within', 'in_profile', true)}
-        {row(older ? 'loomguard.limiter.exempt' : 'loomguard.limiter.overKept', 'exempt')}
-        {row('loomguard.limiter.refused', 'strict_dropped', !older && mode === 'on')}
-        {row('loomguard.limiter.coveredByOther', 'fallback_cancelled')}
-        {row('loomguard.limiter.relayedLate', 'fallback_sent')}
+        {older && row('loomguard.limiter.exempt', 'exempt')}
+        {watching ? (
+          <CountRow label={t('loomguard.limiter.overKept')} packets={kept} ds={keptDs} />
+        ) : (
+          <>
+            {!older && row('loomguard.limiter.overKept', 'exempt')}
+            {row('loomguard.limiter.refused', 'strict_dropped', !older && mode === 'on')}
+            {row('loomguard.limiter.coveredByOther', 'fallback_cancelled')}
+            {row('loomguard.limiter.relayedLate', 'fallback_sent')}
+          </>
+        )}
       </div>
       {active != null && <Row label={t('loomguard.limiter.flows')} value={formatNumber(active)} />}
       {over != null && <Row label={t('loomguard.limiter.flowsOver')} value={formatNumber(over)} />}
@@ -643,7 +670,7 @@ function LimiterView({
 
 function BusyView({ data, summary }: { data: Data; summary: Data | null }) {
   const { t } = useTranslation();
-  const reserve = num(data, 'cfg_reserve');
+  const modes = (summary?.modes ?? null) as Data | null;
   const time = (label: string, seconds: number | null) =>
     seconds ? <Row label={t(label)} value={formatSeconds(seconds)} /> : null;
   const packets = (label: string, field: string) => {
@@ -666,13 +693,20 @@ function BusyView({ data, summary }: { data: Data; summary: Data | null }) {
     packets('loomguard.busy.evicted', 'evicted_for_rx'),
     packets('loomguard.busy.expired', 'expiry_drops'),
     packets('loomguard.busy.shed', 'shed_did'),
-    packets('loomguard.busy.wouldShed', 'shed_would'),
+    // When shedding is on, this counter includes the packets shed.
+    modes?.shed === 'observe' ? packets('loomguard.busy.wouldShed', 'shed_would') : null,
   ];
-  const quiet = rows.every((row) => row == null) && deferred.length === 0;
+  const nothing = rows.every((row) => row == null) && deferred.length === 0;
+  // A packet lost to a full queue is counted in the summary only.
+  const quiet = summary != null && readOverview(summary).lost === 0;
   return (
     <>
-      {reserve === 0 && <Note>{t('loomguard.busy.off')}</Note>}
-      {quiet ? <p className="text-sm">{t('loomguard.busy.quiet')}</p> : <div>{...rows}</div>}
+      {modes?.congestion === false && <Note>{t('loomguard.busy.off')}</Note>}
+      {nothing ? (
+        <p className="text-sm">{t(quiet ? 'loomguard.busy.quiet' : 'loomguard.busy.seeSummary')}</p>
+      ) : (
+        <div>{...rows}</div>
+      )}
       {deferred.length > 0 && (
         <>
           <Heading>{t('loomguard.headings.deferred')}</Heading>
@@ -745,7 +779,7 @@ function NeighboursView({ data }: { data: Data }) {
         {rows.map((row, i) => (
           <BarRow
             key={i}
-            label={nameOf(candidatesOf(row, 'node'), hexByte(num(row, 'hash')))}
+            label={nameOf(row, 'node', hexByte(num(row, 'hash')))}
             value={t('loomguard.packets', { count: num(row, 'copies') ?? 0 })}
             share={(num(row, 'copies') ?? 0) / top}
             detail={details(
@@ -879,6 +913,7 @@ function Section({
         .map((page) => t(statusKey(page)))
     ),
   ];
+  const loadLabel = t(reasons.length > 0 ? 'loomguard.retryPage' : 'loomguard.loadPage');
   return (
     <details open={open} className="rounded-md border border-border">
       <summary className="cursor-pointer px-2.5 py-2 text-sm font-medium">{title}</summary>
@@ -903,9 +938,10 @@ function Section({
               size="sm"
               className="h-7 px-2 text-xs"
               disabled={busy}
+              aria-label={`${loadLabel} · ${title}`}
               onClick={() => onLoad(missing.map(({ page }) => page))}
             >
-              {t(reasons.length > 0 ? 'loomguard.retryPage' : 'loomguard.loadPage')}
+              {loadLabel}
             </Button>
           </div>
         )}
@@ -1002,10 +1038,13 @@ export function LoomGuardStatsPane({
     { key: 'busy', parts: [{ page: 7, render: (d) => <BusyView data={d} summary={summary} /> }] },
     {
       key: 'copies',
-      parts: [
-        { page: 6, render: (d) => <CopiesView data={d} /> },
-        { page: 9, render: (d) => <NeighboursView data={d} /> },
-      ],
+      // Not offered to a firmware without these pages: asking costs guest answers.
+      parts: measuresOtherRepeaters(firmwareVersion)
+        ? [
+            { page: 6, render: (d) => <CopiesView data={d} /> },
+            { page: 9, render: (d) => <NeighboursView data={d} /> },
+          ]
+        : [],
     },
   ];
 

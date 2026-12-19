@@ -33,8 +33,8 @@ La première ligne dit comment l’heure s’est passée. Elle ne vous invite à
 
 Chaque section s’ouvre d’un clic :
 
-- **Ce qui occupe le temps d’antenne** : le temps d’antenne demandé par chaque type de paquet, puis par canal. « Non relayés » compte les paquets refusés, perdus ou en échec.
-- **Qui émet le plus** : les émetteurs et les canaux qui ont occupé le plus de temps d’antenne, les nœuds qui se sont annoncés et les requêtes répétées. Pour les administrateurs uniquement.
+- **Ce qui occupe le temps d’antenne** : le temps d’antenne demandé par chaque type de paquet, puis par canal. « Non émis » compte les paquets refusés, perdus ou en échec.
+- **Qui émet le plus** : les émetteurs et les canaux qui ont occupé le plus de temps d’antenne, les nœuds qui se sont annoncés et qui a envoyé des requêtes à qui. Pour les administrateurs uniquement.
 - **Ce qui a été refusé, et pourquoi** : ce que fait le limiteur, le quota, et combien de paquets étaient dans ce quota, au-delà mais relayés quand même, ou refusés.
 - **D’où viennent les paquets** : la distance parcourue, leur région et les répéteurs qui les ont fait entrer.
 - **Comment il a géré l’affluence** : ce qui s’est passé quand la file s’est remplie ou que le temps d’antenne a manqué.
