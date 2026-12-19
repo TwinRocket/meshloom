@@ -734,6 +734,12 @@ class RepeaterStatusResponse(BaseModel):
     )
 
 
+_STALE_FIELDS_DESCRIPTION = (
+    "Fields the repeater did not answer this time, shown with their last known value: "
+    "field name to the Unix time that value was read"
+)
+
+
 class RepeaterNodeInfoResponse(BaseModel):
     """Identity/location info from a repeater (small CLI batch)."""
 
@@ -741,6 +747,7 @@ class RepeaterNodeInfoResponse(BaseModel):
     lat: str | None = Field(default=None, description="Latitude")
     lon: str | None = Field(default=None, description="Longitude")
     clock_utc: str | None = Field(default=None, description="Repeater clock in UTC")
+    stale: dict[str, int] = Field(default_factory=dict, description=_STALE_FIELDS_DESCRIPTION)
 
 
 class RepeaterRadioSettingsResponse(BaseModel):
@@ -761,6 +768,7 @@ class RepeaterRadioSettingsResponse(BaseModel):
     )
     repeat_enabled: str | None = Field(default=None, description="Repeat mode enabled")
     flood_max: str | None = Field(default=None, description="Max flood hops")
+    stale: dict[str, int] = Field(default_factory=dict, description=_STALE_FIELDS_DESCRIPTION)
 
 
 class RepeaterAdvertIntervalsResponse(BaseModel):
@@ -768,6 +776,7 @@ class RepeaterAdvertIntervalsResponse(BaseModel):
 
     advert_interval: str | None = Field(default=None, description="Local advert interval")
     flood_advert_interval: str | None = Field(default=None, description="Flood advert interval")
+    stale: dict[str, int] = Field(default_factory=dict, description=_STALE_FIELDS_DESCRIPTION)
 
 
 class RepeaterOwnerInfoResponse(BaseModel):

@@ -5,6 +5,9 @@ The firmware runs a text CLI command only for an admin client
 login used to look like a success and then every admin pane timed out.
 """
 
+import asyncio
+import time
+from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -14,13 +17,20 @@ from meshcore import EventType
 from app.models import Contact
 from app.radio import radio_manager
 from app.repository import ContactRepository, RepeaterPaneCacheRepository
-from app.routers.repeaters import prepare_repeater_connection, repeater_node_info
+from app.routers.repeaters import (
+    prepare_repeater_connection,
+    repeater_node_info,
+    repeater_radio_settings,
+)
 from app.routers.server_control import (
+    SESSION_RENEWAL_COOLDOWN_SECONDS,
     batch_cli_fetch,
+    reset_server_session_roles_for_tests,
     server_cli_refused,
     server_login_role,
     server_session_role,
 )
+from app.services.loomguard import read_settings
 
 KEY_A = "aa" * 32
 
@@ -202,6 +212,9 @@ class _SilentCliRepeater:
         self.reply: str | None = None
         self.flood = False
         self.subscriptions: dict = {}
+        self.deaf_to: set[str] = set()
+        self.learnt = {"out_path": "bb", "out_path_len": 1, "out_path_hash_mode": 0}
+        self.staged: list[tuple[str, int]] = []
         self.mc = MagicMock()
         self.mc.stop_auto_message_fetching = AsyncMock()
         self.mc.start_auto_message_fetching = AsyncMock()
@@ -212,13 +225,17 @@ class _SilentCliRepeater:
         commands.send_login = AsyncMock(side_effect=self._login)
         commands.send_cmd = AsyncMock(side_effect=self._cmd)
         commands.get_msg = AsyncMock(side_effect=self._get_msg)
+        commands.get_contact_by_key = AsyncMock(
+            side_effect=lambda _key: _result(EventType.NEXT_CONTACT, self.learnt)
+        )
 
     def _subscribe(self, kind, callback, attribute_filters=None):
         self.subscriptions[kind] = callback
         return MagicMock(unsubscribe=MagicMock())
 
-    async def _add_contact(self, _contact):
+    async def _add_contact(self, contact):
         self.flood = False
+        self.staged.append((contact["out_path"], contact["out_path_len"]))
         return _result(EventType.OK)
 
     async def _reset_path(self, _key):
@@ -239,7 +256,7 @@ class _SilentCliRepeater:
 
     async def _cmd(self, _dst, cmd):
         self.calls.append(cmd)
-        self.reply = f"> {cmd}!" if self.reachable else None
+        self.reply = f"> {cmd}!" if self.reachable and cmd not in self.deaf_to else None
         return _result(EventType.MSG_SENT)
 
     async def _get_msg(self, timeout=None):
@@ -300,6 +317,7 @@ class TestResumedSession:
         assert await self._fetch(repeater) == {"name": None, "clock_utc": None}
         assert repeater.calls == ["get name", "login::flood"]
 
+        reset_server_session_roles_for_tests()  # past the cooldown
         deaf_cli = _SilentCliRepeater(acl=3, healed_by_login=False)
         assert await self._fetch(deaf_cli) == {"name": None, "clock_utc": None}
         assert deaf_cli.calls == ["get name", "login::flood", "get name"]
@@ -333,3 +351,188 @@ class TestResumedSession:
             assert exc.value.detail["params"] == {"role": "read_only"}
         cached = await RepeaterPaneCacheRepository.get_all(KEY_A)
         assert cached["node_info"]["data"] == {"name": "Known"}
+
+    @pytest.mark.asyncio
+    async def test_every_pane_shares_one_renewal_and_one_cooldown(self, test_db):
+        repeater = _SilentCliRepeater(acl=None)
+        with patch("app.routers.server_control._renewal_clock", return_value=1000.0) as clock:
+            for _ in range(5):
+                await self._fetch(repeater)
+            assert repeater.calls == ["get name", "login::flood"] + ["get name"] * 4
+
+            clock.return_value = 1000.0 + SESSION_RENEWAL_COOLDOWN_SECONDS - 1
+            await self._fetch(repeater)
+            assert repeater.calls.count("login::flood") == 1
+
+            clock.return_value = 1000.0 + SESSION_RENEWAL_COOLDOWN_SECONDS
+            await self._fetch(repeater)
+            assert repeater.calls.count("login::flood") == 2
+
+    @pytest.mark.asyncio
+    async def test_concurrent_panes_renew_once(self, test_db):
+        repeater = _SilentCliRepeater(acl=None)
+        with patch.object(radio_manager, "_meshcore", repeater.mc):
+            await asyncio.gather(
+                *(batch_cli_fetch(_contact(), f"pane_{i}", self.COMMANDS) for i in range(3))
+            )
+        assert repeater.calls.count("login::flood") == 1
+
+    @pytest.mark.asyncio
+    async def test_a_user_login_is_never_held_back_and_lifts_the_cooldown(self, test_db):
+        repeater = _SilentCliRepeater(acl=None)
+        await self._fetch(repeater)
+
+        repeater.acl = 3
+        response = await prepare_repeater_connection(repeater.mc, _contact(), "secret")
+        assert response.role == "admin"
+
+        repeater.reachable = False
+        assert (await self._fetch(repeater))["name"] == "get name!"
+        assert repeater.calls.count("login::flood") == 2
+
+    @pytest.mark.asyncio
+    async def test_a_lost_reply_later_in_the_batch_is_not_a_dead_session(self, test_db):
+        repeater = _SilentCliRepeater(acl=3)
+        repeater.reachable = True
+        repeater.deaf_to = {"clock"}
+        assert await self._fetch(repeater) == {"name": "get name!", "clock_utc": None}
+        assert repeater.calls == ["get name", "clock"]
+
+    @pytest.mark.asyncio
+    async def test_after_a_renewal_that_worked_one_loss_does_not_end_the_batch(self, test_db):
+        repeater = _SilentCliRepeater(acl=3)
+        await self._fetch(repeater)
+        repeater.calls.clear()
+        repeater.deaf_to = {"get name"}
+        assert await self._fetch(repeater) == {"name": None, "clock_utc": "clock!"}
+        assert repeater.calls == ["get name", "clock"]
+
+    @pytest.mark.asyncio
+    async def test_a_failed_renewal_keeps_the_known_role(self, test_db):
+        repeater = _SilentCliRepeater(acl=3)
+        await prepare_repeater_connection(repeater.mc, _contact(), "secret")
+        repeater.acl, repeater.reachable = None, False
+        await self._fetch(repeater)
+        assert server_session_role(KEY_A) == "admin"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("learnt", "route"),
+        [
+            ({"out_path": "bb", "out_path_len": 1, "out_path_hash_mode": 0}, ("bb", 1)),
+            ({"out_path": "", "out_path_len": -1, "out_path_hash_mode": -1}, ("", -1)),
+        ],
+    )
+    async def test_the_dead_stored_route_is_not_put_back(self, test_db, learnt, route):
+        await ContactRepository.upsert({"public_key": KEY_A, "name": "Repeater", "type": 2})
+        await ContactRepository.update_direct_path(KEY_A, "dd", 1, 0)
+        stored = await ContactRepository.get_by_key(KEY_A)
+        assert stored is not None
+        repeater = _SilentCliRepeater(acl=3)
+        repeater.learnt = learnt
+
+        await self._fetch(repeater, stored)
+
+        # First try, then the renewal, on the stored route; the resend and the rest on the new one.
+        assert repeater.staged == [("dd", 1), ("dd", 1), route, route]
+        after = await ContactRepository.get_by_key(KEY_A)
+        assert after is not None
+        assert after.direct_path == ("bb" if route[1] >= 0 else "dd")
+
+    @pytest.mark.asyncio
+    async def test_the_radio_is_free_between_the_steps_of_a_renewal(self, test_db):
+        repeater = _SilentCliRepeater(acl=3)
+        held: list[list[str]] = []
+        real = radio_manager.radio_operation
+
+        @asynccontextmanager
+        async def _recording(*args, **kwargs):
+            start = len(repeater.calls)
+            async with real(*args, **kwargs) as mc:
+                yield mc
+            held.append(repeater.calls[start:])
+
+        with patch.object(radio_manager, "radio_operation", _recording):
+            await self._fetch(repeater)
+        assert held == [["get name"], ["login::flood"], ["get name"], ["clock"]]
+
+
+@pytest.mark.usefixtures("fast_cli")
+class TestPartialAnswer:
+    """A field left out keeps its last known value, with the time it was read."""
+
+    async def _node_info(self, repeater: _SilentCliRepeater):
+        repeater.reachable = True
+        with (
+            patch.object(radio_manager, "_meshcore", repeater.mc),
+            patch("app.routers.repeaters.radio_manager.require_connected"),
+        ):
+            return await repeater_node_info(KEY_A)
+
+    @pytest.mark.asyncio
+    async def test_keeps_the_value_and_its_real_age(self, test_db):
+        await ContactRepository.upsert({"public_key": KEY_A, "name": "Repeater", "type": 2})
+        now = int(time.time())
+        clock = "app.repository.repeater_pane_cache.time.time"
+        with patch(clock, return_value=now - 500):
+            await RepeaterPaneCacheRepository.put(
+                KEY_A, "node_info", {"name": "Old", "lat": "1.5", "lon": None}
+            )
+        repeater = _SilentCliRepeater(acl=3)
+        repeater.deaf_to = {"get lat", "get lon"}
+
+        for _ in range(2):  # the age does not restart with a second partial answer
+            response = await self._node_info(repeater)
+            assert response.name == "get name!"
+            assert response.lat == "1.5"
+            assert response.lon is None
+            assert response.stale == {"lat": now - 500}
+        cached = await RepeaterPaneCacheRepository.get_all(KEY_A)
+        assert cached["node_info"]["data"]["stale"] == {"lat": now - 500}
+
+        repeater.deaf_to = set()
+        response = await self._node_info(repeater)
+        assert response.lat == "get lat!"
+        assert response.stale == {}
+
+    @pytest.mark.asyncio
+    async def test_a_value_older_than_the_cache_limit_is_dropped(self, test_db):
+        await ContactRepository.upsert({"public_key": KEY_A, "name": "Repeater", "type": 2})
+        await RepeaterPaneCacheRepository.put(
+            KEY_A, "node_info", {"lat": "1.5", "stale": {"lat": 1}}
+        )
+        repeater = _SilentCliRepeater(acl=3)
+        repeater.deaf_to = {"get lat"}
+        response = await self._node_info(repeater)
+        assert response.lat is None
+        assert response.stale == {}
+
+
+@pytest.mark.usefixtures("fast_cli")
+class TestSilentPanes:
+    @pytest.mark.asyncio
+    async def test_radio_settings_report_silence(self, test_db):
+        await ContactRepository.upsert({"public_key": KEY_A, "name": "Repeater", "type": 2})
+        repeater = _SilentCliRepeater(acl=None)
+        with (
+            patch.object(radio_manager, "_meshcore", repeater.mc),
+            patch("app.routers.repeaters.radio_manager.require_connected"),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await repeater_radio_settings(KEY_A)
+        assert exc.value.detail["code"] == "repeater_cli_no_reply"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("acl", "status", "code"),
+        [(None, 422, "loomguard_no_reply"), (0, 403, "loomguard_admin_required")],
+    )
+    async def test_loomguard_settings_tell_silence_from_refusal(self, test_db, acl, status, code):
+        repeater = _SilentCliRepeater(acl=acl)
+        with (
+            patch.object(radio_manager, "_meshcore", repeater.mc),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await read_settings(_contact())
+        assert exc.value.status_code == status
+        assert exc.value.detail["code"] == code

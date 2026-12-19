@@ -2235,6 +2235,8 @@ export interface RepeaterNodeInfoResponse {
   lat: string | null;
   lon: string | null;
   clock_utc: string | null;
+  /** Fields shown with their last known value: name to Unix time it was read. */
+  stale?: Record<string, number>;
 }
 
 export interface RepeaterRadioSettingsResponse {
@@ -2247,11 +2249,15 @@ export interface RepeaterRadioSettingsResponse {
   duty_cycle_limit: string | null;
   repeat_enabled: string | null;
   flood_max: string | null;
+  /** Fields shown with their last known value: name to Unix time it was read. */
+  stale?: Record<string, number>;
 }
 
 export interface RepeaterAdvertIntervalsResponse {
   advert_interval: string | null;
   flood_advert_interval: string | null;
+  /** Fields shown with their last known value: name to Unix time it was read. */
+  stale?: Record<string, number>;
 }
 
 export interface RepeaterOwnerInfoResponse {

@@ -1286,16 +1286,26 @@ run as root).
   `is_admin: true` counts, as the legacy `"OK"` reply always says not admin). The
   firmware runs text CLI commands for an admin client only and drops the rest
   silently, so the role of the last confirmed login per contact is kept in
-  process memory (`_server_session_roles`, forgotten on any unconfirmed login) and
+  process memory (`_server_session_roles`, forgotten when a login the user asked for is not confirmed) and
   `batch_cli_fetch` sends nothing for a known non-admin role (every field `None`,
   as after its timeouts). A resumed dashboard sends no login, so when a repeater (not a
   room) leaves the first command of a batch unanswered, `_renew_repeater_session` sends
   one empty-password login by flood (it states the ACL role without changing it, and
-  resets the return route the firmware uses for CLI replies), then the command once
-  more; still nothing, the batch stops. So `batch_cli_fetch` takes reads only. A CLI
+  resets the return route the firmware uses for CLI replies), then the command goes once
+  more. At most one renewal per repeater and per `SESSION_RENEWAL_COOLDOWN_SECONDS`
+  (10 min, longer than a Load All), shared by panes and users; a login the user asks for
+  is never held back and, once confirmed, lifts the cooldown. Until a renewal brings
+  replies back, a batch stops at its first silence. A renewal without a reply keeps the
+  known role. The route the login taught is read from the radio (`get_contact_by_key`),
+  stored and used for the rest of the batch, so `ensure_on_radio` does not put the dead
+  one back (a route override is ignored for that batch only). Each step holds the radio
+  lock on its own. So `batch_cli_fetch` takes reads only. A partial answer keeps the last
+  known value of each missing field, its reading time in the pane's `stale`
+  (`_keep_last_known`, at most the cache's 7 days). A CLI
   pane with no answer at all is an error, never empty values in the pane cache
   (`require_cli_answer`: 403 `repeater_admin_required` with `params.role`, 422
-  `repeater_cli_no_reply`). The single console command (`send_contact_cli_command`)
+  `repeater_cli_no_reply`). Owner info and regions stay successful without their CLI
+  part, so they report neither silence nor the role learnt: the next CLI pane does. The single console command (`send_contact_cli_command`)
   is not gated server side: the UI does it.
 
 ## Companion CLI and secrets in logs

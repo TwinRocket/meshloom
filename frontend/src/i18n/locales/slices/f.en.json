@@ -31,6 +31,7 @@
     "roleReadOnly": "Logged in read-only: settings and the console need the administrator password.",
     "roleGuest": "Logged in as guest: settings and the console need the administrator password.",
     "roleUnknown": "Logged in. The repeater did not say which access it granted.",
+    "staleValue": "last read: {{relative}}",
     "adminRequired": "Needs an administrator login.",
     "consoleAdminRequired": "(not sent) The console needs an administrator login.",
     "loginConfirmedSummary": "Login confirmed by the repeater.",

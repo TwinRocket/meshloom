@@ -93,8 +93,44 @@ def server_cli_refused(public_key: str) -> bool:
     return server_session_role(public_key) in _NON_ADMIN_ROLES
 
 
+# A silent repeater gets at most one flood login per this delay, whoever asks and
+# through whichever pane. Ten minutes outlasts a whole Load All against a silent
+# repeater (eleven panes, most of them one or two 10 s waits), so a run can never send
+# two, and is short enough to retry a repeater that comes back.
+SESSION_RENEWAL_COOLDOWN_SECONDS = 600.0
+
+# Last renewal per repeater: when it was sent, and whether the CLI answered since.
+_session_renewals: dict[str, tuple[float, bool]] = {}
+
+
+def _renewal_clock() -> float:
+    """Wrapper around time.monotonic() for testability."""
+    return time.monotonic()
+
+
+def _claim_session_renewal(key: str) -> bool:
+    """Reserve the one renewal allowed per cooldown. No await: two panes cannot both win."""
+    last = _session_renewals.get(key)
+    if last is not None and _renewal_clock() - last[0] < SESSION_RENEWAL_COOLDOWN_SECONDS:
+        return False
+    _session_renewals[key] = (_renewal_clock(), False)
+    return True
+
+
+def _last_renewal_worked(key: str) -> bool:
+    last = _session_renewals.get(key)
+    return last is not None and last[1]
+
+
+def _note_cli_outcome(key: str, *, answered: bool) -> None:
+    last = _session_renewals.get(key)
+    if last is not None:
+        _session_renewals[key] = (last[0], answered)
+
+
 def reset_server_session_roles_for_tests() -> None:
     _server_session_roles.clear()
+    _session_renewals.clear()
 
 
 def _monotonic() -> float:
@@ -397,6 +433,9 @@ async def prepare_authenticated_contact_connection(
         mc, contact, password, label=label, response_timeout=response_timeout
     )
     _record_login_outcome(contact.public_key, response)
+    if response.authenticated:
+        # A login the user asked for opens a new session: the cooldown belonged to the old one.
+        _session_renewals.pop(contact.public_key.lower(), None)
     return response
 
 
@@ -521,7 +560,7 @@ async def _send_cli_and_wait(mc, contact: Contact, cmd: str) -> "tuple[bool, Eve
     return True, await fetch_contact_cli_response(mc, contact.public_key[:12], timeout=10.0)
 
 
-async def _renew_repeater_session(mc, contact: Contact) -> ServerLoginRole | None:
+async def _renew_repeater_session(mc, contact: Contact) -> tuple[ServerLoginRole | None, Contact]:
     """Log in again with the access the repeater's ACL already holds, by flood.
 
     A dashboard resumed from the browser sends no login, so nothing had checked the
@@ -539,11 +578,14 @@ async def _renew_repeater_session(mc, contact: Contact) -> ServerLoginRole | Non
     the replay guard refuses our commands (radio clock behind an earlier command);
     nothing short of the clock catching up, or a repeater restart, does.
 
-    Returns the role granted, ``None`` when the repeater stayed silent. Must run
-    inside the caller's ``radio_operation``.
+    Returns the role granted (``None``: no reply, and the role known so far is kept)
+    and the contact to use for the rest of the batch. Must run inside a
+    ``radio_operation``.
     """
+    await ensure_on_radio(mc, contact)
     reset = await mc.commands.reset_path(contact.public_key)
-    if reset is None or reset.type == EventType.ERROR:
+    reset_ok = reset is not None and reset.type != EventType.ERROR
+    if not reset_ok:
         logger.debug("Could not reset the path to %s before renewing", contact.public_key[:12])
     response = await _attempt_server_login(
         mc,
@@ -553,9 +595,62 @@ async def _renew_repeater_session(mc, contact: Contact) -> ServerLoginRole | Non
         response_timeout=SERVER_LOGIN_RESPONSE_TIMEOUT_SECONDS,
     )
     if not response.authenticated:
-        return None
+        return None, contact
     _record_login_outcome(contact.public_key, response)
-    return response.role
+    return response.role, await _contact_on_learnt_route(mc, contact) if reset_ok else contact
+
+
+async def _contact_on_learnt_route(mc, contact: Contact) -> Contact:
+    """The contact on the route its flood login just taught the radio.
+
+    ``ensure_on_radio`` writes the stored route back before every command, so a dead
+    one would undo the repair. The RF path packet refreshes the stored route only when
+    the radio's private key is available, and the PATH_UPDATE push carries no path:
+    read the route from the radio and store it. Without one, flood. A route override is
+    left untouched in the database and ignored for the rest of this batch only, as the
+    flood retry of a login does.
+    """
+    learnt = await mc.commands.get_contact_by_key(bytes.fromhex(contact.public_key))
+    payload = learnt.payload if learnt is not None else None
+    path, path_len, hash_mode = "", -1, -1
+    if (
+        learnt is not None
+        and learnt.type == EventType.NEXT_CONTACT
+        and isinstance(payload, dict)
+        and payload.get("out_path_len", -1) >= 0
+    ):
+        path = payload.get("out_path", "")
+        path_len = payload["out_path_len"]
+        hash_mode = payload.get("out_path_hash_mode", 0)
+        await ContactRepository.update_direct_path(contact.public_key, path, path_len, hash_mode)
+    return Contact(
+        public_key=contact.public_key,
+        name=contact.name,
+        type=contact.type,
+        flags=contact.flags,
+        direct_path=path,
+        direct_path_len=path_len,
+        direct_path_hash_mode=hash_mode,
+        lat=contact.lat,
+        lon=contact.lon,
+        last_advert=contact.last_advert,
+    )
+
+
+async def _run_cli_command(
+    operation_name: str, contact: Contact, cmd: str
+) -> "tuple[bool, Event | None]":
+    """One command under its own hold of the radio lock: ``(sent, reply)``."""
+    async with radio_manager.radio_operation(
+        operation_name,
+        pause_polling=True,
+        suspend_auto_fetch=True,
+    ) as mc:
+        # Re-ensure contact is loaded each time; another operation may have
+        # evicted it while we didn't hold the lock.
+        await ensure_on_radio(mc, contact)
+        await asyncio.sleep(1.0)  # settle after add_contact
+        return await _send_cli_and_wait(mc, contact, cmd)
 
 
 async def batch_cli_fetch(
@@ -572,69 +667,64 @@ async def batch_cli_fetch(
     firmware would drop every command without a reply, so nothing is sent and
     every field reads ``None`` at once, as it would after each 10 s timeout.
 
-    When a repeater leaves the first command unanswered, the session is renewed once
-    (``_renew_repeater_session``) and that command sent again. If it is still
-    unanswered, the rest of the batch is not sent. Every command passed here must
-    therefore be safe to send twice (reads only). Rooms are left alone: their login
-    also restarts the delivery of posts.
+    When a repeater leaves the first command unanswered, the session is renewed
+    (``_renew_repeater_session``) and that command sent again, each step under its own
+    hold of the lock. At most one renewal per repeater and per
+    ``SESSION_RENEWAL_COOLDOWN_SECONDS``, shared by every pane and user. While the last
+    renewal did not bring the replies back, a batch stops at its first silence. Every
+    command passed here must be safe to send twice (reads only). Rooms are left alone:
+    their login also restarts the delivery of posts.
     """
     results: dict[str, str | None] = {field: None for _, field in commands}
-
-    if server_cli_refused(contact.public_key):
-        logger.info(
-            "Skipping %s for %s: the last login granted %s access, which runs no CLI",
-            operation_name,
-            contact.public_key[:12],
-            server_session_role(contact.public_key),
-        )
-        return results
-
+    key = contact.public_key.lower()
     answered = False
+
     for index, (cmd, field) in enumerate(commands):
+        # Checked each time: a renewal, here or for another pane, can reveal the role.
+        if server_cli_refused(key):
+            logger.info(
+                "Skipping %s for %s: the last login granted %s access, which runs no CLI",
+                operation_name,
+                key[:12],
+                server_session_role(key),
+            )
+            break
         if index > 0:
             # Yield briefly so queued operations can acquire the lock.
             await asyncio.sleep(0.25)
 
-        async with radio_manager.radio_operation(
-            operation_name,
-            pause_polling=True,
-            suspend_auto_fetch=True,
-        ) as mc:
-            # Re-ensure contact is loaded each iteration; another operation
-            # may have evicted it while we didn't hold the lock.
-            await ensure_on_radio(mc, contact)
-            await asyncio.sleep(1.0)  # settle after add_contact
+        sent, response_event = await _run_cli_command(operation_name, contact, cmd)
+        if not sent:
+            continue
 
-            sent, response_event = await _send_cli_and_wait(mc, contact, cmd)
-            if not sent:
-                continue
-
-            renewed = False
-            if response_event is None and not answered and contact.type == CONTACT_TYPE_REPEATER:
-                renewed = True
-                role = await _renew_repeater_session(mc, contact)
+        if response_event is None and not answered and contact.type == CONTACT_TYPE_REPEATER:
+            if _claim_session_renewal(key):
+                async with radio_manager.radio_operation(
+                    operation_name, pause_polling=True, suspend_auto_fetch=True
+                ) as mc:
+                    role, contact = await _renew_repeater_session(mc, contact)
                 logger.info(
                     "No reply to '%s' from %s; session renewed, access: %s",
                     cmd,
-                    contact.public_key[:12],
+                    key[:12],
                     role or "no reply",
                 )
                 if role is not None and role not in _NON_ADMIN_ROLES:
-                    # No ensure_on_radio: it would put back the route just replaced.
-                    _, response_event = await _send_cli_and_wait(mc, contact, cmd)
+                    await asyncio.sleep(0.25)
+                    _, response_event = await _run_cli_command(operation_name, contact, cmd)
+            if response_event is None and not _last_renewal_worked(key):
+                logger.warning("No response for command '%s' (%s), batch stopped", cmd, field)
+                break
 
-            if response_event is not None:
-                answered = True
-                results[field] = extract_response_text(response_event)
-            else:
-                logger.warning("No response for command '%s' (%s)", cmd, field)
-                if renewed:
-                    break
+        if response_event is not None:
+            answered = True
+            _note_cli_outcome(key, answered=True)
+            results[field] = extract_response_text(response_event)
+        else:
+            logger.warning("No response for command '%s' (%s)", cmd, field)
 
-        if renewed:
-            # The flood login may have taught us a better route: use it from here on.
-            contact = await ContactRepository.get_by_key(contact.public_key) or contact
-
+    if not answered:
+        _note_cli_outcome(key, answered=False)
     return results
 
 

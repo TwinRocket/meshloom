@@ -623,6 +623,23 @@ describe('useRepeaterDashboard', () => {
       expect(mockApi.repeaterNeighbors).toHaveBeenCalledTimes(1);
     });
 
+    it('tries the node info prefetch again after a login', async () => {
+      mockApi.repeaterNodeInfo.mockRejectedValue(
+        new ApiError('silent', 422, { code: 'repeater_cli_no_reply', message: 'silent' })
+      );
+      mockApi.repeaterNeighbors.mockResolvedValue({ neighbors: [] });
+      mockApi.repeaterLogin.mockResolvedValueOnce(adminLogin);
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.refreshPane('nodeInfo');
+        await result.current.login('secret');
+        await result.current.refreshPane('neighbors');
+      });
+
+      expect(mockApi.repeaterNodeInfo).toHaveBeenCalledTimes(2);
+    });
+
     it('skips the node info prefetch of neighbours for a guest', async () => {
       mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin);
       mockApi.repeaterNeighbors.mockResolvedValueOnce({ neighbors: [] });

@@ -211,11 +211,36 @@ export function NotFetched() {
   return <p className="text-sm italic text-muted-foreground">{t('repeater.notFetched')}</p>;
 }
 
-export function KvRow({ label, value }: { label: ReactNode; value: ReactNode }) {
+/** Says a value comes from an earlier reading (`since`: Unix time), the repeater left it out. */
+export function StaleNote({ since }: { since?: number }) {
+  const { t } = useTranslation();
+  if (since == null) return null;
+  return (
+    <span
+      className="ml-2 text-xs font-normal text-muted-foreground"
+      title={new Date(since * 1000).toLocaleString()}
+    >
+      {t('repeater.staleValue', { relative: formatFetchedRelative(since * 1000) })}
+    </span>
+  );
+}
+
+export function KvRow({
+  label,
+  value,
+  staleSince,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  staleSince?: number;
+}) {
   return (
     <div className="flex justify-between items-center text-sm py-0.5">
       <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium text-right">{value}</span>
+      <span className="font-medium text-right">
+        {value}
+        <StaleNote since={staleSince} />
+      </span>
     </div>
   );
 }
