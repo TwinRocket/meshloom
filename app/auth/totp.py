@@ -51,6 +51,7 @@ from typing import Literal
 import nacl.exceptions
 import nacl.pwhash.argon2id as argon2id
 import pyotp
+from pyotp.totp import TOTP
 
 from app.auth.email_factor import CodeChallenge
 from app.auth.tokens import hash_token, new_token
@@ -85,8 +86,8 @@ def new_secret() -> str:
     return pyotp.random_base32()
 
 
-def _totp(secret: str) -> pyotp.TOTP:
-    return pyotp.TOTP(secret, digits=DIGITS, interval=PERIOD_S)
+def _totp(secret: str) -> TOTP:
+    return TOTP(secret, digits=DIGITS, interval=PERIOD_S)
 
 
 def provisioning_uri(secret: str, username: str, issuer: str | None) -> str:
