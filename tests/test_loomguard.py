@@ -161,6 +161,11 @@ ALL_PAGES = {
 }
 
 
+def _hours(out) -> dict[int, list[int]]:
+    """Slot start -> pages kept."""
+    return {h.slot_start_uptime_s: [p.page for p in h.pages] for h in out.hours}
+
+
 async def _fetch(contact, fake, slot=1, pages=None):
     a, b, c = _run(fake)
     with a, b, c:
@@ -264,7 +269,7 @@ class TestStats:
         fake = FakeRepeater(ALL_PAGES, guest=True)
         await _fetch(contact, fake, pages=[0])
         out = await _fetch(contact, fake, pages=[1])
-        assert [p.page for p in out.pages if p.status == "ok"] == [0, 1]
+        assert _hours(out) == {7200: [0, 1]}
 
     @pytest.mark.asyncio
     async def test_rate_limited_page_keeps_what_was_shown(self, test_db):
@@ -274,8 +279,8 @@ class TestStats:
         limited = FakeRepeater({3: "rate_limited"})
         out = await _fetch(contact, limited, slot=1, pages=[3])
         assert out.outcome == "rate_limited"
-        assert {p.page: p.status for p in out.pages} == {0: "ok", 3: "rate_limited"}
-        assert out.boot_id == 305441741
+        assert {p.page: p.status for p in out.pages} == {3: "rate_limited"}
+        assert _hours(out) == {7200: [0]}
 
     @pytest.mark.asyncio
     async def test_rate_limited_holds_for_ten_minutes(self, test_db):
@@ -359,7 +364,7 @@ class TestStats:
                 )
         cached = await loomguard._cached_stats(KEY_R)
         assert cached is not None
-        assert {p.page for p in cached.pages if p.status == "ok"} == {0, 1, 2, 3}
+        assert _hours(cached) == {7200: [0, 1, 2, 3]}
 
     @pytest.mark.asyncio
     async def test_restart_inside_a_sweep(self, test_db):
@@ -370,42 +375,84 @@ class TestStats:
         assert [p for _, p in fake.asked] == [0, 1, 2]
         assert out.boot_id == 305441741
         assert {p.page: p.status for p in out.pages}[2] == "slot_changed"
+        assert out.hours == []  # the hours of the boot before are gone
+
+    # --- every hour kept apart ---------------------------------------------------
 
     @pytest.mark.asyncio
-    async def test_a_page_of_the_next_hour_replaces_the_cached_hour(self, test_db):
+    async def test_hours_do_not_overwrite_each_other(self, test_db):
         contact = await _insert_repeater()
         _server_session_roles[KEY_R] = "guest"
-        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), pages=[0, 1])
-        later = FakeRepeater(ALL_PAGES, guest=True, slot_start=10800)
-        out = await _fetch(contact, later, pages=[3])
-        assert out.slot_start_uptime_s == 10800
-        assert [p.page for p in out.pages] == [3]
-
-    @pytest.mark.asyncio
-    async def test_merge_checks_each_cached_page_by_its_own_header(self, test_db):
-        # A cache written before this check: the response says slot 10800 but
-        # pages 0 and 1 carry slot 7200 in their headers.
-        contact = await _insert_repeater()
-        _server_session_roles[KEY_R] = "guest"
-        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), pages=[0, 1])
+        current = FakeRepeater(ALL_PAGES, guest=True, slot_start=10800)
+        await _fetch(contact, current, slot=0, pages=[0, 3])
+        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), slot=1, pages=[0])
+        out = await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), slot=1, pages=[5])
+        assert _hours(out) == {10800: [0, 3], 7200: [0, 5]}
         cached = await loomguard._cached_stats(KEY_R)
         assert cached is not None
-        mixed = cached.model_copy(update={"slot_start_uptime_s": 10800})
-        await RepeaterPaneCacheRepository.put(KEY_R, loomguard.STATS_PANE, mixed.model_dump())
-        later = FakeRepeater(ALL_PAGES, guest=True, slot_start=10800)
-        out = await _fetch(contact, later, pages=[3])
-        assert [p.page for p in out.pages] == [3]
+        assert _hours(cached) == {10800: [0, 3], 7200: [0, 5]}
+        for hour in cached.hours:
+            for page in hour.pages:
+                assert page.data is not None and page.fetched_at
+                assert page.data["slot_start_uptime_s"] == hour.slot_start_uptime_s
 
     @pytest.mark.asyncio
-    async def test_a_silent_call_keeps_only_pages_of_the_cached_slot(self, test_db):
+    async def test_hours_the_repeater_dropped_go(self, test_db):
         contact = await _insert_repeater()
-        _server_session_roles[KEY_R] = "guest"
-        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), pages=[0])
-        await _fetch(contact, FakeRepeater(ALL_PAGES, guest=True), pages=[1])
-        out = await _fetch(contact, FakeRepeater({}), pages=[3])
-        assert out.outcome == "no_reply"
-        assert out.slot_start_uptime_s == 7200
-        assert [p.page for p in out.pages if p.status == "ok"] == [0, 1]
+        for start in (0, 3600, 7200, 10800):
+            out = await _fetch(contact, FakeRepeater(ALL_PAGES, slot_start=start), pages=[0])
+        assert list(_hours(out)) == [10800, 7200, 3600]
+
+    @pytest.mark.asyncio
+    async def test_a_restart_drops_the_hours_of_the_boot_before(self, test_db):
+        contact = await _insert_repeater()
+        await _fetch(contact, FakeRepeater(ALL_PAGES), pages=[0])
+        rebooted = FakeRepeater(ALL_PAGES, boot_id=0x0BADF00D, slot_start=0)
+        out = await _fetch(contact, rebooted, slot=0, pages=[0])
+        assert [(h.boot_id, h.slot_start_uptime_s) for h in out.hours] == [(0x0BADF00D, 0)]
+
+    @pytest.mark.asyncio
+    async def test_a_header_only_reply_of_another_boot_drops_them_too(self, test_db):
+        contact = await _insert_repeater()
+        await _fetch(contact, FakeRepeater(ALL_PAGES), pages=[0])
+        out = await _fetch(contact, FakeRepeater({0: "slot_missing"}, boot_id=7), slot=2, pages=[0])
+        assert out.pages[0].status == "slot_missing"
+        assert out.hours == []
+
+    @pytest.mark.asyncio
+    async def test_failures_are_not_kept_as_results(self, test_db):
+        contact = await _insert_repeater()
+        await _fetch(contact, FakeRepeater(ALL_PAGES), pages=[0, 1])
+        out = await _fetch(contact, FakeRepeater({3: "page3"}), pages=[0, 3])
+        assert {p.page: p.status for p in out.pages} == {0: "no_reply", 3: "ok"}
+        assert _hours(out) == {7200: [0, 1, 3]}
+        silent = await _fetch(contact, FakeRepeater({}), pages=[5])
+        assert silent.outcome == "no_reply"
+        assert silent.slot_start_uptime_s is None
+        assert _hours(silent) == {7200: [0, 1, 3]}
+        row = (await RepeaterPaneCacheRepository.get_all(KEY_R))["loomguard_stats"]["data"]
+        assert "pages" not in row
+        assert {p["status"] for hour in row["hours"] for p in hour["pages"]} == {"ok"}
+
+    @pytest.mark.asyncio
+    async def test_a_held_refresh_returns_every_hour(self, test_db):
+        contact = await _insert_repeater()
+        await _fetch(contact, FakeRepeater(ALL_PAGES, slot_start=10800), slot=0, pages=[0])
+        await _fetch(contact, FakeRepeater(ALL_PAGES), pages=[0])
+        loomguard._rate_limited_until[KEY_R] = 2**31
+        out = await _fetch(contact, FakeRepeater(ALL_PAGES), slot=0)
+        assert (out.outcome, out.slot_offset, out.pages) == ("rate_limited", 0, [])
+        assert _hours(out) == {10800: [0], 7200: [0]}
+
+    @pytest.mark.asyncio
+    async def test_a_cache_of_a_single_hour_is_read_by_its_page_headers(self, test_db):
+        contact = await _insert_repeater()
+        out = await _fetch(contact, FakeRepeater(ALL_PAGES), pages=[0, 1])
+        old = out.model_dump(exclude={"hours"})
+        old["pages"].append({"page": 3, "status": "no_reply"})
+        await RepeaterPaneCacheRepository.put(KEY_R, loomguard.STATS_PANE, old)
+        later = await _fetch(contact, FakeRepeater(ALL_PAGES, slot_start=10800), slot=0, pages=[3])
+        assert _hours(later) == {10800: [3], 7200: [0, 1]}
 
     @pytest.mark.asyncio
     async def test_unknown_version_is_header_only(self, test_db):

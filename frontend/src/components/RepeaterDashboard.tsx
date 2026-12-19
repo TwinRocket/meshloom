@@ -25,6 +25,7 @@ import { ActionsPane } from './repeater/RepeaterActionsPane';
 import { ConsolePane } from './repeater/RepeaterConsolePane';
 import { LoomGuardBlock } from './repeater/RepeaterLoomGuardPane';
 import { detectedFirmwareVersion, isLoomGuardFirmware } from '../utils/loomguard';
+import { statusUptime } from '../utils/loomguardHours';
 import { isKnownNonAdminRole } from '../utils/serverLoginState';
 import { TelemetryHistoryPane } from './repeater/RepeaterTelemetryHistoryPane';
 import { ContactPathDiscoveryModal } from './ContactPathDiscoveryModal';
@@ -98,6 +99,8 @@ export function RepeaterDashboard({
     rebootRepeater,
     syncClock,
     loadLoomGuardStats,
+    loomGuardHour,
+    selectLoomGuardHour,
     setLoomGuardSetting,
   } = useRepeaterDashboard(conversation, { hasAdvertLocation });
   // Shown only for a LoomGuard firmware: official repeaters never answer its requests.
@@ -444,9 +447,12 @@ export function RepeaterDashboard({
                   sessionRole == null || sessionRole === 'unknown' ? null : sessionRole === 'admin'
                 }
                 firmwareVersion={detectedFirmwareVersion(paneData)}
+                uptime={statusUptime(paneData.status, paneStates.status.fetched_at)}
+                hour={loomGuardHour}
                 showSettings={!isKnownNonAdminRole(sessionRole)}
                 disabled={anyLoading}
                 onLoadStats={(request) => void loadLoomGuardStats(request)}
+                onSelectHour={selectLoomGuardHour}
                 onRefreshSettings={() => refreshPane('loomguardSettings')}
                 onSaveSetting={setLoomGuardSetting}
               />

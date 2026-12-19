@@ -5,6 +5,7 @@ import type {
   LoomGuardStatsResponse,
   PaneState,
 } from '../../types';
+import type { HourChoice, UptimeReading } from '../../utils/loomguardHours';
 import { LoomGuardSettingsPane } from './RepeaterLoomGuardSettingsPane';
 import { LoomGuardStatsPane } from './RepeaterLoomGuardStatsPane';
 
@@ -16,9 +17,12 @@ export function LoomGuardBlock({
   settingsState,
   isAdmin,
   firmwareVersion,
+  uptime,
+  hour = null,
   showSettings,
   disabled,
   onLoadStats,
+  onSelectHour,
   onRefreshSettings,
   onSaveSetting,
 }: {
@@ -29,9 +33,12 @@ export function LoomGuardBlock({
   /** Confirmed login role is admin; `null` when no role is known. */
   isAdmin: boolean | null;
   firmwareVersion?: string | null;
+  uptime?: UptimeReading | null;
+  hour?: HourChoice | null;
   showSettings: boolean;
   disabled?: boolean;
   onLoadStats: (request: LoomGuardStatsRequest) => void;
+  onSelectHour: (hour: HourChoice) => void;
   onRefreshSettings: () => void;
   onSaveSetting: (key: string, value: string) => Promise<LoomGuardSettingUpdateResponse>;
 }) {
@@ -43,8 +50,11 @@ export function LoomGuardBlock({
           state={statsState}
           isAdmin={isAdmin}
           firmwareVersion={firmwareVersion}
+          uptime={uptime}
+          hour={hour}
           disabled={disabled}
           onLoad={onLoadStats}
+          onSelectHour={onSelectHour}
         />
       </div>
       {showSettings && (

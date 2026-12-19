@@ -80,14 +80,18 @@ never edit it.
     answered `slot_changed` without its data, the rest of the sweep is skipped
     (`skip_reason: slot_changed`) and the outcome is `partial`.
     A `RATE_LIMITED` reply holds the repeater for
-    `RATE_LIMIT_HOLD_S` (600 s, the firmware's guest window): until then the route answers
-    the cached pages with `outcome: rate_limited` without touching the radio. Holds,
+    `RATE_LIMIT_HOLD_S` (600 s; a limited guest gets at least a few replies back by then): until then the route answers
+    the hours kept with `outcome: rate_limited` without touching the radio. Holds,
     unbuilt pages and the last `ADMIN_VIEW` live in process memory. The confirmed login role
-    decides admin or not when it is known; the last `ADMIN_VIEW` only when it is `unknown`. The answer is merged
-    with the cached pane of the same offset, so a guest's pages add up; a call that got no
-    page keeps what was shown. `_merge` checks each cached page against the slot by the
-    header that page was received with, not by the response it was stored in, and drops
-    the pages of another boot or slot.
+    decides admin or not when it is known; the last `ADMIN_VIEW` only when it is `unknown`. The response
+    has the `pages` of this read, failures included, and `hours`: every hour kept, with its
+    pages that have data.
+  - `_merge_hours` files each page under the slot of its own header, so a guest's parts add
+    up and one hour never overwrites another. It keeps the latest slot and the two before,
+    and only those of the boot the last reply named: a restart drops the others. The pane
+    cache holds one row with `hours` and without `pages`, so a silence or a refusal is never
+    stored as a result. A row written when one hour was kept is still read
+    (`_cached_stats`).
   - `annotate_page` adds `candidates` to the rows that name a node or a channel by a few
     bytes: page 2 adverts (6 bytes) and requests (destination and source hash), page 3
     channels, page 4 entry repeaters, page 9 neighbours, and page 8 talkers (ADVERT 6
@@ -125,6 +129,17 @@ never edit it.
   spends the guest budget); `setLoomGuardSetting` updates the form and drops a key the firmware turns out
   not to know. A dashboard persisted before these panes existed is completed with
   defaults (`clonePaneData`, `normalizePaneStates`).
+- `utils/loomguardHours.ts`: which reading belongs to which hour, and when that hour was.
+  Slots follow the repeater's start, and the offset of a request slides as time passes, so a
+  reading is never looked up by offset. `hourTabs` works out when the repeater started: from
+  the uptime of the status pane, else the length of its hour in progress, else its clock when
+  it trusts it and the requests allow it. Without any of these it takes the middle of what
+  the requests allow: right for the order, up to half an hour off, so no time is shown and
+  the buttons use words. Hours before the start are known to be missing without a request.
+- Picking an hour (`selectLoomGuardHour`) never sends a request by itself: the pane sends one
+  only for an hour with no reading. **Load All** and the refresh button read the hour shown.
+  A read clears the pick, and the block shows the hour that came back. At opening, the
+  server's copy replaces the browser's when it is the later one.
 - `components/repeater/RepeaterLoomGuardPane.tsx`: `LoomGuardBlock`, rendered above the
   console by `RepeaterDashboard` only for a LoomGuard version. It holds the two panes:
   - `RepeaterLoomGuardStatsPane.tsx`: hour buttons, the summary (page 0), then one

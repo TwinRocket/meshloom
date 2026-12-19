@@ -2,7 +2,7 @@
 
 ### Added
 
-- **LoomGuard repeaters get their own block.** When a repeater runs the LoomGuard firmware, its dashboard shows how each hour went above the console, read when you ask: how busy the channel was, what was relayed, refused or lost, and who uses the airtime. Everything for an administrator, the summary then one part at a time for a guest. An administrator can also read and change its LoomGuard settings. See [LoomGuard repeaters](https://meshloom.app/en/docs/deep/loomguard/).
+- **LoomGuard repeaters get their own block.** When a repeater runs the LoomGuard firmware, its dashboard shows how each hour went above the console, read when you ask: how busy the channel was, what was relayed, refused or lost, and who uses the airtime. Everything for an administrator, the summary then one part at a time for a guest. Each hour read is kept, so going back to it sends nothing over the radio. An administrator can also read and change its LoomGuard settings. See [LoomGuard repeaters](https://meshloom.app/en/docs/deep/loomguard/).
 
 ### Fixed
 
@@ -12,7 +12,7 @@
 
 #### Ajouts
 
-- **Les répéteurs LoomGuard ont leur propre bloc.** Quand un répéteur tourne sous firmware LoomGuard, son tableau de bord affiche au-dessus de la console comment chaque heure s’est passée, à la demande : l’occupation du canal, ce qui a été relayé, refusé ou perdu, et qui occupe le temps d’antenne. Tout pour un administrateur, le résumé puis une partie à la fois pour un invité. Un administrateur peut aussi lire et changer ses réglages LoomGuard. Voir [Répéteurs LoomGuard](https://meshloom.app/docs/deep/loomguard/).
+- **Les répéteurs LoomGuard ont leur propre bloc.** Quand un répéteur tourne sous firmware LoomGuard, son tableau de bord affiche au-dessus de la console comment chaque heure s’est passée, à la demande : l’occupation du canal, ce qui a été relayé, refusé ou perdu, et qui occupe le temps d’antenne. Tout pour un administrateur, le résumé puis une partie à la fois pour un invité. Chaque heure lue est gardée : y revenir n’envoie rien par radio. Un administrateur peut aussi lire et changer ses réglages LoomGuard. Voir [Répéteurs LoomGuard](https://meshloom.app/docs/deep/loomguard/).
 
 #### Corrections
 

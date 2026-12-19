@@ -4,12 +4,21 @@
     "note": "Ce que ce répéteur a fait, heure par heure.",
     "slot": "Heure affichée",
     "slots": {
-      "0": "Heure en cours",
-      "1": "Dernière heure",
-      "2": "Heure d'avant"
+      "0": "En cours",
+      "1": "Il y a 1 h",
+      "2": "Il y a 2 h"
     },
     "hourRange": "{{day}}, de {{from}} à {{to}}",
-    "hourUnknown": "Heure inconnue : l'horloge du répéteur n'est pas réglée.",
+    "hourBefore": {
+      "1": "La dernière heure entière avant {{time}}",
+      "2": "L'avant-dernière heure entière avant {{time}}"
+    },
+    "readAt": "lu à {{time}}",
+    "notRead": "non lu",
+    "slotOff": "à l'arrêt",
+    "partReadAt": "Cette partie a été lue à {{time}}.",
+    "readEarly": "Lu avant la fin de l'heure, {{time}} comptées. Actualisez pour la lire en entier.",
+    "summaryNotRead": "Le résumé de cette heure n'a pas été lu. Actualisez pour le lire.",
     "partial": "en cours, {{time}} comptées pour le moment",
     "rateLimited": "Le répéteur limite les lectures invitées. Réessayez après {{time}}.",
     "noReply": "Le répéteur n'a pas répondu. Réessayez plus tard.",

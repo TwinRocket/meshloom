@@ -11,7 +11,9 @@ When the firmware version read on a repeater's dashboard (from **Owner Info** or
 
 ## Hourly statistics
 
-The repeater keeps one set of statistics per hour of uptime, for the hour in progress and the two before. **This hour**, **Last hour** and **Hour before** choose which one the block reads; the refresh button reads the same hour again. Meshloom asks only when you click: it does not collect these statistics on its own.
+The repeater keeps one set of statistics per hour, for the hour in progress and the two before. Its hours count from when it started, so they rarely begin on the hour: each button shows the real times, such as 18:25 – 19:25, in your local time. When neither the repeater's clock nor its uptime is known, the buttons say **In progress**, **1 h ago** and **2 h ago** instead.
+
+Meshloom keeps each hour it read, and the button says when. Going back to such an hour shows it at once and sends nothing over the radio. Only an hour never read, or the refresh button, asks the repeater: Meshloom does not collect these statistics on its own. The hour in progress keeps growing, so refresh it to bring its figures up to date. If it ended since you read it, the block says so.
 
 ### The summary
 
@@ -27,7 +29,7 @@ The first line says how the hour went. It asks you to take a look only when at l
 | Battery | Lowest and highest voltage of the hour, when the board measures it. |
 | Power saving, GPS on only when needed | Whether each one is on. |
 
-**In progress** means the hour is not over yet. **No statistics for this hour** means the repeater was not running yet, or restarted since. If the hour changes while the block is being read, some parts say so: refresh to read the hour again.
+**No statistics for this hour** means the repeater was not running yet, or restarted since. If the hour changes while the block is being read, some parts say so: refresh to read the hour again.
 
 ### The details
 
@@ -52,8 +54,9 @@ The repeater keeps only the first bytes of a key, often a single one. Meshloom s
 - **Administrator login**: the refresh reads every part of the hour, about a second apart.
 - **Guest login** (or read-only, read-write): the refresh reads the summary only. Open a section and click **Load** to read it. **Who sends the most** names senders, so the repeater keeps it for administrators.
 - Without a known route to the repeater, a guest gets the summary only.
+- A part read later than the summary says when it was read.
 
-The repeater gives guests a few answers every ten minutes, shared by all of them. When it refuses, the block says when to try again, and the refresh stays off until then, or until the Meshloom server restarts.
+The repeater limits the answers it gives to guests, all of them together. When it refuses, the block says when to try again, and the refresh stays off until then, or until the Meshloom server restarts. The hours already read stay available.
 
 ## Settings
 

@@ -36,13 +36,25 @@ import {
   type Data,
   type Overview,
 } from '../../utils/loomguardStats';
+import {
+  hourTabs,
+  pagesOf,
+  readAtMs,
+  shownHour,
+  type HourChoice,
+  type HourTab,
+  type UptimeReading,
+} from '../../utils/loomguardHours';
 import { LearnMoreLink } from '../settings/LearnMoreLink';
 import { Button } from '../ui/button';
 import { NotFetched, RepeaterPane } from './repeaterPaneShared';
 
 const DOCS_PAGE = 'deep/loomguard';
 const ADMIN_PAGES = new Set([2, 8]);
-const SLOT_OFFSETS = [0, 1, 2] as const;
+/** An administrator's refresh reads every part within this time. */
+const READ_APART_S = 120;
+/** How often the hours are worked out again: they slide as time passes. */
+const CLOCK_TICK_MS = 30_000;
 const MAX_NAMES = 3;
 
 // --- Small pieces -----------------------------------------------------------
@@ -136,19 +148,31 @@ function ListNotes({ data, errorDs }: { data: Data; errorDs?: number | null }) {
 
 // --- Summary ----------------------------------------------------------------
 
-function formatHour(o: Overview): string | null {
-  if (o.startUnix == null) return null;
-  const start = new Date(o.startUnix * 1000);
-  const end = new Date((o.startUnix + (o.lengthS ?? 3600)) * 1000);
-  const time = { hour: '2-digit', minute: '2-digit' } as const;
-  return i18n.t('loomguard.hourRange', {
-    day: start.toLocaleDateString(i18n.language, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-    }),
-    from: start.toLocaleTimeString(i18n.language, time),
-    to: end.toLocaleTimeString(i18n.language, time),
+function clockTime(ms: number): string {
+  return new Date(ms).toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** "18:25 – 19:25", in the local time of the browser. */
+function hourRange(startMs: number): string {
+  return `${clockTime(startMs)} – ${clockTime(startMs + 3_600_000)}`;
+}
+
+/** The hour in full above the summary, or what is known of it without its time. */
+function hourLine(tab: HourTab, page0: LoomGuardStatsPage): string {
+  if (tab.startMs != null) {
+    return i18n.t('loomguard.hourRange', {
+      day: new Date(tab.startMs).toLocaleDateString(i18n.language, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      }),
+      from: clockTime(tab.startMs),
+      to: clockTime(tab.startMs + 3_600_000),
+    });
+  }
+  const before = num(page0.data, 'slot_offset') === 2 ? 2 : 1;
+  return i18n.t(`loomguard.hourBefore.${before}`, {
+    time: clockTime((page0.fetched_at ?? 0) * 1000),
   });
 }
 
@@ -198,19 +222,32 @@ function ChannelMeter({ o }: { o: Overview }) {
   );
 }
 
-function Summary({ data, limiterOff }: { data: Data; limiterOff: boolean }) {
+function Summary({
+  page,
+  tab,
+  limiterOff,
+}: {
+  page: LoomGuardStatsPage & { data: Data };
+  tab: HourTab;
+  limiterOff: boolean;
+}) {
   const { t } = useTranslation();
+  const { data } = page;
   const o = readOverview(data);
   const verdict = verdictOf(o);
   const missing = o.lost + o.sendFailures;
-  const hour = formatHour(o);
   return (
     <div className="space-y-2">
       <div>
         <p className="text-xs text-muted-foreground">
-          {hour ?? t('loomguard.hourUnknown')}
-          {o.partial && ` · ${t('loomguard.partial', { time: formatSeconds(o.lengthS) })}`}
+          {hourLine(tab, page)}
+          {o.partial &&
+            tab.offset === 0 &&
+            ` · ${t('loomguard.partial', { time: formatSeconds(o.lengthS) })}`}
         </p>
+        {o.partial && tab.offset !== 0 && (
+          <Note>{t('loomguard.readEarly', { time: formatSeconds(o.lengthS) })}</Note>
+        )}
         <p className="flex items-center gap-2 text-sm font-medium">
           <span
             aria-hidden="true"
@@ -889,6 +926,7 @@ function Section({
   title,
   parts,
   pages,
+  summaryAt,
   busy,
   open,
   onLoad,
@@ -896,6 +934,8 @@ function Section({
   title: string;
   parts: SectionPage[];
   pages: Map<number, LoomGuardStatsPage>;
+  /** When the summary was read, in Unix seconds: a part read apart says its own time. */
+  summaryAt: number | null;
   busy: boolean;
   open?: boolean;
   onLoad: (pages: number[]) => void;
@@ -922,6 +962,13 @@ function Section({
             <div key={page} className="space-y-1">
               {/* No body: the repeater had no room for this page on this route. */}
               {hasBody(loaded.data) ? render(loaded.data) : <Note>{t('loomguard.truncated')}</Note>}
+              {loaded.fetched_at != null &&
+                summaryAt != null &&
+                Math.abs(loaded.fetched_at - summaryAt) >= READ_APART_S && (
+                  <Note>
+                    {t('loomguard.partReadAt', { time: clockTime(loaded.fetched_at * 1000) })}
+                  </Note>
+                )}
             </div>
           );
         })}
@@ -957,8 +1004,11 @@ export function LoomGuardStatsPane({
   state,
   isAdmin,
   firmwareVersion,
+  uptime,
+  hour,
   disabled,
   onLoad,
+  onSelectHour,
 }: {
   data: LoomGuardStatsResponse | null;
   state: PaneState;
@@ -969,11 +1019,22 @@ export function LoomGuardStatsPane({
   isAdmin: boolean | null;
   /** Firmware version, to read the `lg_modes` limiter value (2 is `on` from `-lg.3`). */
   firmwareVersion?: string | null;
+  /** Uptime of the status pane, when it was read. */
+  uptime?: UptimeReading | null;
+  /** The hour picked; `null` shows the one last read. */
+  hour: HourChoice | null;
   disabled?: boolean;
   onLoad: (request: LoomGuardStatsRequest) => void;
+  onSelectHour: (hour: HourChoice) => void;
 }) {
   const { t } = useTranslation();
-  const [now, setNow] = useState(() => Date.now());
+  const [tick, setNow] = useState(() => Date.now());
+  // A read that just came in is never in the future.
+  const now = Math.max(tick, (data?.fetched_at ?? 0) * 1000);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, []);
   const heldUntil = data?.rate_limited_until ? data.rate_limited_until * 1000 : null;
   const held = heldUntil != null && heldUntil > now;
   useEffect(() => {
@@ -982,11 +1043,13 @@ export function LoomGuardStatsPane({
     return () => window.clearTimeout(timer);
   }, [held, heldUntil]);
 
-  const slot = data?.slot_offset ?? 1;
+  const tabs = hourTabs(data, uptime ?? null, now);
+  const shown = shownHour(tabs, data, hour);
+  const slot = shown.offset;
   // A confirmed role wins: a guest login after an admin one must not be offered
   // pages 2 and 8 on the strength of a remembered ADMIN_VIEW.
   const admin = isAdmin ?? data?.admin_view === true;
-  const pages = new Map((data?.pages ?? []).map((p) => [p.page, p]));
+  const pages = pagesOf(shown, data, now);
   const unbuilt = new Set(data?.unbuilt_pages ?? []);
   const page0 = pages.get(0);
   const summary = isLoaded(page0) && hasBody(page0.data) ? page0.data : null;
@@ -1046,19 +1109,27 @@ export function LoomGuardStatsPane({
   ];
 
   let body: ReactNode;
-  if (!data) {
-    body = <NotFetched />;
-  } else if (data.outcome === 'no_reply' && !page0?.data) {
-    body = <p className="text-sm text-muted-foreground">{t('loomguard.noReply')}</p>;
-  } else if (page0?.status === 'slot_missing') {
+  if (shown.missing || (!shown.reading && page0?.status === 'slot_missing')) {
     body = <p className="text-sm text-muted-foreground">{t('loomguard.slotMissing')}</p>;
+  } else if (!shown.reading && pages.size === 0) {
+    body = <NotFetched />;
+  } else if (!shown.reading && page0?.status === 'no_reply') {
+    body = <p className="text-sm text-muted-foreground">{t('loomguard.noReply')}</p>;
   } else {
     body = (
       <>
-        {summary ? (
-          <Summary data={summary} limiterOff={mode === 'off'} />
+        {summary && isLoaded(page0) ? (
+          <Summary page={page0} tab={shown} limiterOff={mode === 'off'} />
         ) : (
-          page0 && <Note>{t(isLoaded(page0) ? 'loomguard.truncated' : statusKey(page0))}</Note>
+          <Note>
+            {t(
+              !page0
+                ? 'loomguard.summaryNotRead'
+                : isLoaded(page0)
+                  ? 'loomguard.truncated'
+                  : statusKey(page0)
+            )}
+          </Note>
         )}
         <div className="space-y-1.5">
           {sections.map(({ key, parts, open }) => {
@@ -1072,6 +1143,7 @@ export function LoomGuardStatsPane({
                 title={t(`loomguard.sections.${key}`)}
                 parts={offered}
                 pages={pages}
+                summaryAt={page0?.fetched_at ?? null}
                 busy={busy}
                 open={open && offered.some(({ page }) => isLoaded(pages.get(page)))}
                 onLoad={(wanted) => onLoad({ slot_offset: slot, pages: wanted })}
@@ -1083,6 +1155,7 @@ export function LoomGuardStatsPane({
               title={t('loomguard.sections.radio')}
               parts={[{ page: 0, render: (d) => <RadioView data={d} /> }]}
               pages={pages}
+              summaryAt={null}
               busy={busy}
               onLoad={() => onLoad({ slot_offset: slot })}
             />
@@ -1096,29 +1169,49 @@ export function LoomGuardStatsPane({
     <RepeaterPane
       title={t('loomguard.title')}
       headerNote={t('loomguard.note')}
-      state={state}
+      // The hour shown may have been read long before the last request.
+      state={{ ...state, fetched_at: readAtMs(shown.reading) }}
       onRefresh={() => onLoad({ slot_offset: slot })}
       disabled={busy}
     >
       <div className="space-y-3">
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label={t('loomguard.slot')}
-        >
-          {SLOT_OFFSETS.map((offset) => (
-            <Button
-              key={offset}
-              variant={offset === slot && data ? 'default' : 'outline'}
-              size="sm"
-              className="h-7 px-2 text-xs"
-              aria-pressed={offset === slot && data != null}
-              disabled={busy}
-              onClick={() => onLoad({ slot_offset: offset })}
-            >
-              {t(`loomguard.slots.${offset}`)}
-            </Button>
-          ))}
+        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={t('loomguard.slot')}>
+          {tabs.map((tab) => {
+            const readAt = readAtMs(tab.reading);
+            const selected = tab.offset === slot;
+            const known = tab.reading != null || tab.missing;
+            return (
+              <Button
+                key={tab.offset}
+                variant={selected ? 'default' : 'outline'}
+                size="sm"
+                className="h-auto min-h-11 min-w-0 flex-col gap-0 whitespace-normal px-1 py-1 text-center text-xs leading-tight"
+                aria-pressed={selected}
+                // Going back to an hour already read sends nothing, so it stays possible.
+                disabled={state.loading || (busy && !known)}
+                onClick={() => {
+                  onSelectHour({ offset: tab.offset, startS: tab.startS });
+                  if (!known) onLoad({ slot_offset: tab.offset });
+                }}
+              >
+                <span className="tabular-nums">
+                  {tab.startMs != null
+                    ? hourRange(tab.startMs)
+                    : t(`loomguard.slots.${tab.offset}`)}
+                </span>
+                <span className="text-[0.6875rem] font-normal opacity-80">
+                  {details(
+                    tab.startMs != null && tab.offset === 0 && t('loomguard.slots.0'),
+                    tab.missing
+                      ? t('loomguard.slotOff')
+                      : readAt != null
+                        ? t('loomguard.readAt', { time: clockTime(readAt) })
+                        : t('loomguard.notRead')
+                  )}
+                </span>
+              </Button>
+            );
+          })}
         </div>
 
         {held && heldUntil != null && (

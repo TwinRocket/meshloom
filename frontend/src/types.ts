@@ -2340,6 +2340,13 @@ export interface LoomGuardStatsPage {
   fetched_at?: number | null;
 }
 
+/** What was read of one hour, named by its boot and its start: pages with data only. */
+export interface LoomGuardStatsHour {
+  boot_id: number;
+  slot_start_uptime_s: number;
+  pages: LoomGuardStatsPage[];
+}
+
 export interface LoomGuardStatsResponse {
   outcome: 'ok' | 'partial' | 'no_reply' | 'rate_limited';
   slot_offset: number;
@@ -2347,7 +2354,10 @@ export interface LoomGuardStatsResponse {
   slot_start_uptime_s?: number | null;
   spec_version?: number | null;
   admin_view?: boolean | null;
-  pages: LoomGuardStatsPage[];
+  /** The pages of this read, failures included. Absent from the stored copy. */
+  pages?: LoomGuardStatsPage[];
+  /** Every hour kept, this read included. Absent from a copy stored by an older version. */
+  hours?: LoomGuardStatsHour[];
   unbuilt_pages: number[];
   /** Unix seconds until which the repeater's guest limit holds refreshes. */
   rate_limited_until?: number | null;

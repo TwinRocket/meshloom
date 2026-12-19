@@ -1164,6 +1164,8 @@ key}`); they are not `Message.conversation_key`.
   section at a time, so one or two pages, each request sent once without retry on any path, **Load All** included:
   `SINGLE_ATTEMPT_PANES`; refreshes off while the repeater's guest limit holds; a
   confirmed login role decides admin pages, the last `admin_view` only without one)
+  (each hour read is kept and shown again without a request; which hour a reading
+  belongs to comes from `utils/loomguardHours.ts`, never from the offset)
   and `loomguardSettings` (in `ADMIN_ONLY_PANES`); **Load All** appends them once the
   version says LoomGuard. Slice `loomguard`. Details:
   `docs/dev/loomguard.md`.

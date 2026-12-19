@@ -860,16 +860,27 @@ class LoomGuardStatsPage(BaseModel):
     fetched_at: int | None = None
 
 
+class LoomGuardStatsHour(BaseModel):
+    """What was read of one hour, its identity coming from the page headers."""
+
+    boot_id: int
+    slot_start_uptime_s: int
+    # Pages with data only: a silence or a refusal is never kept as a result.
+    pages: list[LoomGuardStatsPage] = Field(default_factory=list)
+
+
 class LoomGuardStatsResponse(BaseModel):
     outcome: Literal["ok", "partial", "no_reply", "rate_limited"]
     slot_offset: int
-    # Slot identity from the replies: every page with data carries this identity in
-    # its own header; pages of another boot or slot are neither kept nor merged.
+    # The hour this read got, from the replies. Null when no page had data.
     boot_id: int | None = None
     slot_start_uptime_s: int | None = None
     spec_version: int | None = None
     admin_view: bool | None = None
+    # The pages of this read only, failures included.
     pages: list[LoomGuardStatsPage] = Field(default_factory=list)
+    # Every hour still kept for this repeater, this read included, the latest first.
+    hours: list[LoomGuardStatsHour] = Field(default_factory=list)
     # Pages this firmware does not build (PAGE_UNKNOWN, or a version 2 firmware).
     unbuilt_pages: list[int] = Field(default_factory=list)
     # Unix time until which the repeater's guest limit holds refreshes back.
