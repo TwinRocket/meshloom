@@ -617,6 +617,52 @@ class TestSettingsService:
         assert "flood.limit.wait" not in [s.key for s in out.settings]
 
     @pytest.mark.asyncio
+    async def test_keys_removed_in_lg3_rc4_are_hidden(self, test_db):
+        """From -lg.3-rc.4 these keys answer like any unknown key: no row, no error."""
+        contact = await _insert_repeater()
+        removed = (
+            "flood.suppress",
+            "flood.colocated",
+            "flood.colocated.mode",
+            "flood.congestion.reserve",
+            "flood.shed",
+            "txq.expiry",
+            "flood.limit.bucket",
+            "flood.limit.refill",
+            "flood.limit.newflows",
+            "gps.periodmode",
+            "gps.timeout",
+            "gps.minbatt",
+            "gps.moved",
+        )
+        replies = {"lg list": "Unknown command", "powersaving": "off"}
+        replies |= {f"get {spec.key}": f"??: {spec.key}" for spec in lgs.CATALOGUE}
+        replies |= {"get flood.limit": "> on", "get flood.congestion": "> on"}
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)):
+            out = await loomguard.read_settings(contact)
+        assert [s.key for s in out.settings] == ["flood.limit", "flood.congestion", "powersaving"]
+        assert not {s.key for s in out.settings} & set(removed)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("listed", "values"),
+        [
+            ("1 vars\ngps.sched=on", ["on", "off"]),
+            ("2 vars\ngps.sched=on\ngps.periodmode=time", ["on", "off", "auto"]),
+            ("1 vars\ngps.sched=auto (off)", ["on", "off", "auto"]),
+        ],
+    )
+    async def test_gps_auto_is_offered_only_to_older_firmware(self, test_db, listed, values):
+        """``auto`` went away in -lg.3-rc.4, together with ``gps.periodmode``."""
+        contact = await _insert_repeater()
+        replies = {"lg list": listed, "powersaving": "off"}
+        with patch("app.services.loomguard.batch_cli_fetch", side_effect=_cli(replies)):
+            out = await loomguard.read_settings(contact)
+        by_key = {s.key: s for s in out.settings}
+        assert by_key["gps.sched"].values == values
+        assert by_key["gps.sched"].default == ("auto" if "auto" in values else "on")
+
+    @pytest.mark.asyncio
     async def test_legacy_limiter_detected_by_the_wait_key(self, test_db):
         contact = await _insert_repeater()
         replies = {
