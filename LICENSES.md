@@ -141,7 +141,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 </details>
 
-### boto3 (1.43.123) — Apache-2.0
+### boto3 (1.44.23) — Apache-2.0
 
 <details>
 <summary>Full license text</summary>
@@ -380,7 +380,7 @@ specific language governing permissions and limitations under the License.
 
 </details>
 
-### fastapi (0.162.0) — MIT
+### fastapi (0.168.0) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -411,7 +411,7 @@ THE SOFTWARE.
 
 </details>
 
-### httpx (0.28.1) — BSD License
+### httpx (0.29.0) — BSD-3-Clause
 
 <details>
 <summary>Full license text</summary>
@@ -462,7 +462,7 @@ THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### joserfc (1.7.7) — BSD License
+### joserfc (1.8.0) — BSD License
 
 <details>
 <summary>Full license text</summary>
@@ -560,7 +560,7 @@ SOFTWARE.
 
 </details>
 
-### packaging (26.3) — Apache-2.0 OR BSD-2-Clause
+### packaging (26.4) — Apache-2.0 OR BSD-2-Clause
 
 <details>
 <summary>Full license text</summary>
@@ -573,7 +573,7 @@ under the terms of *both* these licenses.
 
 </details>
 
-### pycryptodome (4.0.1) — BSD-2-Clause AND Unlicense
+### pycryptodome (4.7.0) — BSD-2-Clause AND Unlicense AND MIT
 
 <details>
 <summary>Full license text</summary>
@@ -644,11 +644,24 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Third-party code
+================
+
+The directory ``src/mldsa-native`` contains code from mldsa-native
+(https://github.com/pq-code-package/mldsa-native), available under
+the Apache-2.0 license OR the ISC license OR the MIT license.
+See ``src/mldsa-native/LICENSE`` for the full text of the licenses.
+
+The directory ``src/mlkem-native`` contains code from mlkem-native
+(https://github.com/pq-code-package/mlkem-native), available under
+the Apache-2.0 license OR the ISC license OR the MIT license.
+See ``src/mlkem-native/LICENSE`` for the full text of the licenses.
 ```
 
 </details>
 
-### pydantic-settings (2.16.2) — MIT
+### pydantic-settings (2.16.4) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -863,13 +876,13 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 
 </details>
 
-### PyOTP (2.10.0) — MIT
+### PyOTP (2.12.5) — MIT
 
 <details>
 <summary>Full license text</summary>
 
 ```
-Copyright (C) 2011-2021 Mark Percival <m@mdp.im>,
+Copyright (C) 2011-2026 Mark Percival <m@mdp.im>,
 Nathan Reynolds <email@nreynolds.co.uk>, Andrey Kislyuk <kislyuk@gmail.com>,
 and PyOTP contributors
 
@@ -1488,7 +1501,7 @@ Apache License
 
 </details>
 
-### uvicorn (0.54.0) — BSD-3-Clause
+### uvicorn (0.56.0) — BSD-3-Clause
 
 <details>
 <summary>Full license text</summary>
@@ -1659,7 +1672,7 @@ THE SOFTWARE.
 
 </details>
 
-### @deck.gl/core (9.4.0) — MIT
+### @deck.gl/core (9.4.2) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -1688,7 +1701,7 @@ THE SOFTWARE.
 
 </details>
 
-### @deck.gl/layers (9.4.0) — MIT
+### @deck.gl/layers (9.4.2) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -1717,7 +1730,7 @@ THE SOFTWARE.
 
 </details>
 
-### @deck.gl/mapbox (9.4.0) — MIT
+### @deck.gl/mapbox (9.4.2) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -1988,7 +2001,7 @@ SOFTWARE.
 
 </details>
 
-### @radix-ui/react-checkbox (1.4.1) — MIT
+### @radix-ui/react-checkbox (1.4.4) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2019,7 +2032,7 @@ SOFTWARE.
 
 </details>
 
-### @radix-ui/react-dialog (1.3.1) — MIT
+### @radix-ui/react-dialog (1.3.4) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2050,7 +2063,7 @@ SOFTWARE.
 
 </details>
 
-### @radix-ui/react-label (2.1.17) — MIT
+### @radix-ui/react-label (2.1.20) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2081,7 +2094,7 @@ SOFTWARE.
 
 </details>
 
-### @radix-ui/react-separator (1.2.0) — MIT
+### @radix-ui/react-separator (1.2.3) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2112,7 +2125,7 @@ SOFTWARE.
 
 </details>
 
-### @radix-ui/react-slot (1.5.0) — MIT
+### @radix-ui/react-slot (1.5.3) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2143,7 +2156,7 @@ SOFTWARE.
 
 </details>
 
-### @radix-ui/react-tabs (1.2.1) — MIT
+### @radix-ui/react-tabs (1.2.4) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2174,7 +2187,7 @@ SOFTWARE.
 
 </details>
 
-### @simplewebauthn/browser (14.0.0) — MIT
+### @simplewebauthn/browser (14.2.0) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2202,7 +2215,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### @tanstack/react-virtual (3.14.22) — MIT
+### @tanstack/react-virtual (3.14.34) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2233,7 +2246,7 @@ SOFTWARE.
 
 </details>
 
-### @uiw/react-codemirror (4.25.12) — MIT
+### @uiw/react-codemirror (4.25.14) — MIT
 
 *License file not found in package.*
 
@@ -2487,7 +2500,7 @@ SOFTWARE.
 
 </details>
 
-### d3-force-3d (3.0.6) — MIT
+### d3-force-3d (3.0.8) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -2585,7 +2598,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 </details>
 
-### lucide-react (1.61.0) — ISC
+### lucide-react (1.91.0) — ISC
 
 <details>
 <summary>Full license text</summary>
@@ -2638,7 +2651,7 @@ SOFTWARE.
 
 </details>
 
-### maplibre-gl (6.16.0) — BSD-3-Clause
+### maplibre-gl (6.22.0) — BSD-3-Clause
 
 <details>
 <summary>Full license text</summary>
@@ -3004,7 +3017,7 @@ SOFTWARE.
 
 </details>
 
-### react-dropzone (20.1.4) — MIT
+### react-dropzone (20.2.2) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -3152,7 +3165,7 @@ THE SOFTWARE.
 
 </details>
 
-### recharts (3.10.1) — MIT
+### recharts (3.11.3) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -3214,7 +3227,7 @@ SOFTWARE.
 
 </details>
 
-### tailwind-merge (3.7.0) — MIT
+### tailwind-merge (3.7.3) — MIT
 
 <details>
 <summary>Full license text</summary>
@@ -3276,7 +3289,7 @@ SOFTWARE.
 
 </details>
 
-### three (0.186.1) — MIT
+### three (0.187.0) — MIT
 
 <details>
 <summary>Full license text</summary>

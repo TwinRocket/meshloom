@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+---
+
+## [5.1.0] - 2026-12-19
+
+Meshloom 5.1 shows what LoomGuard repeaters do with the traffic, and makes the repeater dashboard clearer and more reliable.
+
 ### Added
 
 - **LoomGuard repeaters get their own block.** When a repeater runs the LoomGuard firmware, its dashboard shows how each hour went above the console, read when you ask: how busy the channel was, what was relayed, refused or lost, and who uses the airtime. Everything for an administrator, the summary then one part at a time for a guest. Each hour read is kept, so going back to it sends nothing over the radio. An administrator can also read and change its LoomGuard settings. See [LoomGuard repeaters](https://meshloom.app/en/docs/deep/loomguard/).
@@ -10,6 +16,8 @@
 - **A resumed repeater session checks itself when commands get no answer.** After a page reload, node info, radio settings and advert intervals could time out one command after another and come back empty although your radio is an administrator. Meshloom now renews the session with the access the repeater already gives your radio, then asks again. If that does not help, the pane says the repeater did not answer and keeps its last values. Values missing from a partial answer also stay, marked with the time they were last read.
 
 ### Français
+
+Meshloom 5.1 montre ce que les répéteurs LoomGuard font du trafic, et rend le tableau de bord des répéteurs plus clair et plus fiable.
 
 #### Ajouts
 
