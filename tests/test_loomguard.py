@@ -660,6 +660,7 @@ class TestSettingsService:
             out = await loomguard.read_settings(contact)
         by_key = {s.key: s for s in out.settings}
         assert by_key["gps.sched"].values == values
+        assert by_key["gps.sched"].default == ("auto" if "auto" in values else "on")
 
     @pytest.mark.asyncio
     async def test_legacy_limiter_detected_by_the_wait_key(self, test_db):

@@ -177,7 +177,7 @@ def setting_view(spec: SettingSpec, values: dict[str, str]) -> dict[str, object]
     if spec.key == "gps.sched" and has_gps_auto(values):
         return {
             "values": [*spec.values, *spec.legacy_values],
-            "default": "on",
+            "default": "auto",
             "operator_only_values": [],
         }
     if spec.key == "flood.limit" and is_legacy_limiter(values):
