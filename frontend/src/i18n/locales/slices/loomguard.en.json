@@ -17,6 +17,7 @@
     "notRead": "not read",
     "slotOff": "not running",
     "partReadAt": "This part was read at {{time}}.",
+    "partReadEarly": "This part was read at {{time}}, before the hour ended.",
     "readEarly": "Read before the hour ended, {{time}} counted. Refresh to read it whole.",
     "summaryNotRead": "The summary of this hour was not read. Refresh to read it.",
     "partial": "in progress, {{time}} counted so far",

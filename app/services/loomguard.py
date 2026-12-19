@@ -15,9 +15,9 @@ Rules that come from the firmware and its specification:
 - A guest never asks for pages 2 and 8 (they identify senders), and by flood a
   guest only gets page 0, so other pages are not sent at all then. Page 9
   (neighbours, by the first byte of their hash) is open to guests in direct.
-- A ``RATE_LIMITED`` reply (the guest limit: 6 replies per 10 minutes, or a
-  bucket of 30 refilled by one a minute from ``-lg.3-rc.7``, shared by
-  every guest) holds this repeater's refreshes for ``RATE_LIMIT_HOLD_S``.
+- A ``RATE_LIMITED`` reply (the guest limit: 6 replies per 10 minutes; from
+  ``-lg.3-rc.7`` direct replies have their own bucket of 30, refilled by one a
+  minute; shared by every guest) holds this repeater's refreshes for ``RATE_LIMIT_HOLD_S``.
 - ``PAGE_UNKNOWN`` means "not built in this firmware": the page is not asked again
   for the same boot (a firmware change always reboots, and ``boot_id`` changes).
 - Pages are kept by the slot their own header names, ``(boot_id,
@@ -374,6 +374,10 @@ def _page_slot(page: LoomGuardStatsPage) -> tuple[int, int] | None:
     return None if boot_id is None or start is None else (boot_id, start)
 
 
+def _has_body(page: LoomGuardStatsPage) -> bool:
+    return page.data is not None and page.data.get("body_len") != 0
+
+
 def _merge_hours(
     kept: list[LoomGuardStatsHour], pages: list[LoomGuardStatsPage], boot_id: int | None
 ) -> list[LoomGuardStatsHour]:
@@ -390,7 +394,10 @@ def _merge_hours(
     for page in pages:
         slot = _page_slot(page)
         if page.status == "ok" and slot is not None:
-            by_slot.setdefault(slot, {})[page.page] = page
+            found = by_slot.setdefault(slot, {})
+            # A reply cut down to its header has no figure to replace those read before.
+            if _has_body(page) or page.page not in found:
+                found[page.page] = page
     if boot_id is not None:
         by_slot = {slot: found for slot, found in by_slot.items() if slot[0] == boot_id}
     latest = max((start for _, start in by_slot), default=0)

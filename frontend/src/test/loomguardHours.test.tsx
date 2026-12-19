@@ -7,6 +7,7 @@ import i18n from '../i18n';
 import type { LoomGuardStatsHour, LoomGuardStatsResponse, PaneState } from '../types';
 import {
   hoursOf,
+  isLastRead,
   hourTabs,
   pagesOf,
   readAtMs,
@@ -120,6 +121,64 @@ describe('LoomGuard hours', () => {
     expect(tabs.map((tab) => tab.reading?.slot_start_uptime_s)).toEqual([undefined, 10800, 7200]);
   });
 
+  it('sees a restart just after a read', () => {
+    const current = read(0, at(18, 44));
+    const uptime = { seconds: 300, atMs: at(18, 50) };
+    const tabs = hourTabs(answer([current], current), uptime, at(18, 51));
+    expect(tabs[0].startMs).toBe(at(18, 45));
+    expect(tabs[0].reading).toBeNull();
+  });
+
+  it('does not trust an uptime read before a restart', () => {
+    // The status dates from 14:20, before the start at 14:25 these replies come from.
+    const uptime = { seconds: 3600, atMs: at(14, 20) };
+    const current = read(0, at(15, 50));
+    expect(starts(answer([current], current), at(15, 50), uptime)[0]).toBe(at(15, 25));
+    const last = read(1, at(15, 50));
+    const old = { seconds: 60, atMs: at(14, 20) };
+    expect(starts(answer([last], last), at(15, 50), old)).toEqual([null, null, null]);
+    const gone = answer([], null, {
+      slot_offset: 2,
+      fetched_at: unix(at(17, 0)),
+      pages: [{ page: 0, status: 'slot_missing' }],
+    });
+    expect(starts(gone, at(17, 1), uptime)).toEqual([null, null, null]);
+  });
+
+  it('believes a reply about which hour is over, ahead of the clock of the browser', () => {
+    const last = read(1, at(19, 25) + 5000);
+    const uptime = { seconds: (at(19, 0) - BOOT) / 1000, atMs: at(19, 0) };
+    const tabs = hourTabs(answer([last], last), uptime, at(19, 24));
+    expect(tabs[1].reading).toEqual(last);
+  });
+
+  it('never moves a reading before its hour is surely over', () => {
+    const last = read(1, at(18, 44));
+    const offsetAt = (now: number) =>
+      hourTabs(answer([last], last), null, now).find((tab) => tab.reading)?.offset;
+    expect(offsetAt(at(19, 20))).toBe(1);
+    expect(offsetAt(at(19, 50))).toBe(2);
+    const young = read(1, at(15, 30));
+    const tabs = hourTabs(answer([young], young), null, at(15, 31));
+    expect(tabs.map((tab) => tab.missing)).toEqual([false, false, false]);
+  });
+
+  it('keeps a failure with the hour it was asked for after a roll-over', () => {
+    const current = read(0, at(19, 0));
+    const data = answer([current], null, {
+      outcome: 'no_reply',
+      slot_offset: 0,
+      fetched_at: unix(at(19, 24)),
+      pages: [{ page: 0, status: 'no_reply' }],
+    });
+    const tabs = hourTabs(data, null, at(19, 26));
+    expect(tabs.map((tab) => isLastRead(tab, data, null, at(19, 26)))).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+
   it('drops what was read before a restart the status pane shows', () => {
     const current = read(0, at(18, 44));
     const tabs = hourTabs(answer([current], current), { seconds: 300, atMs: at(19, 0) }, at(19, 1));
@@ -142,9 +201,9 @@ describe('LoomGuard hours', () => {
     });
     const tabs = hourTabs(data, null, at(18, 46));
     expect(shownHour(tabs, data, null).offset).toBe(0);
-    expect(pagesOf(tabs[0], data, at(18, 46)).get(0)?.status).toBe('no_reply');
-    expect(pagesOf(tabs[1], data, at(18, 46)).get(0)?.status).toBe('ok');
-    expect(pagesOf(tabs[0], data, at(19, 10)).size).toBe(0);
+    expect(pagesOf(tabs[0], data, null, at(18, 46)).get(0)?.status).toBe('no_reply');
+    expect(pagesOf(tabs[1], data, null, at(18, 46)).get(0)?.status).toBe('ok');
+    expect(pagesOf(tabs[0], data, null, at(19, 10)).size).toBe(0);
   });
 
   it('reads a copy stored when one hour was kept', () => {
@@ -164,7 +223,7 @@ describe('LoomGuard hour buttons', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  function show(stats: LoomGuardStatsResponse | null, disabled = false) {
+  function show(stats: LoomGuardStatsResponse | null, uptime: UptimeReading | null = null) {
     const onLoadStats = vi.fn();
     function Harness() {
       const [hour, setHour] = useState<HourChoice | null>(null);
@@ -177,7 +236,7 @@ describe('LoomGuard hour buttons', () => {
           isAdmin={false}
           hour={hour}
           showSettings={false}
-          disabled={disabled}
+          uptime={uptime}
           onLoadStats={onLoadStats}
           onSelectHour={setHour}
           onRefreshSettings={vi.fn()}
@@ -277,6 +336,47 @@ describe('LoomGuard hour buttons', () => {
     show(answer([merged], merged));
     expect(
       screen.getByText(i18n.t('loomguard.partReadAt', { time: time(at(18, 45)) }))
+    ).toBeInTheDocument();
+  });
+
+  it('takes the times from the uptime of the status pane', () => {
+    const { buttons } = show(null, { seconds: (at(18, 40) - BOOT) / 1000, atMs: at(18, 40) });
+    expect(buttons()[0]).toHaveTextContent(`${time(at(18, 25))} – ${time(at(19, 25))}`);
+  });
+
+  it('asks for the hour shown by the offset it has when clicked', () => {
+    const current = read(0, at(18, 44));
+    const { onLoadStats } = show(answer([current], current));
+    vi.setSystemTime(at(19, 25) + 10_000); // before the next tick
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: i18n.t('repeater.refreshTitle', { title: i18n.t('loomguard.title') }),
+      })
+    );
+    expect(onLoadStats).toHaveBeenCalledWith({ slot_offset: 1 });
+  });
+
+  it('says when a refresh got no answer, above the figures kept', () => {
+    const current = read(0, at(18, 44));
+    show(
+      answer([current], null, {
+        outcome: 'no_reply',
+        slot_offset: 0,
+        fetched_at: unix(at(18, 49)),
+        pages: [{ page: 0, status: 'no_reply' }],
+      })
+    );
+    expect(screen.getByText(i18n.t('loomguard.noReply'))).toBeInTheDocument();
+    expect(screen.getByText('100')).toBeInTheDocument();
+  });
+
+  it('says a part was read before the hour ended, even without a summary', () => {
+    const part = read(0, at(18, 20), { pages: [3] });
+    const last = read(1, at(18, 46), { pages: [5] });
+    const merged = { ...part, pages: [...part.pages, ...last.pages] };
+    show(answer([merged], merged, { slot_offset: 1 }));
+    expect(
+      screen.getByText(i18n.t('loomguard.partReadEarly', { time: time(at(18, 20)) }))
     ).toBeInTheDocument();
   });
 });

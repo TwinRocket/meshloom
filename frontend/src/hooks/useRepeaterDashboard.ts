@@ -40,7 +40,7 @@ import { hourTabs, shownHour, statusUptime, type HourChoice } from '../utils/loo
 
 const MAX_RETRIES = 3;
 // Panes sent once, never retried. Each LoomGuard stats request spends the
-// repeater's guest budget (6 replies, 30 from -lg.3-rc.7, shared by every guest).
+// repeater's guest budget (a few replies, shared by every guest).
 const SINGLE_ATTEMPT_PANES: ReadonlySet<PaneName> = new Set<PaneName>(['loomguardStats']);
 const RETRY_DELAY_MS = 2000;
 const MAX_CACHED_REPEATERS = 20;
@@ -572,15 +572,33 @@ export function useRepeaterDashboard(
     loomGuardHourRef.current = hour;
     setLoomGuardHour(hour);
   }, []);
-  /** A refresh reads the hour the block shows, wherever it has slid to since. */
-  const shownLoomGuardOffset = useCallback(() => {
-    const stats = paneDataRef.current.loomguardStats;
-    const uptime = statusUptime(
-      paneDataRef.current.status,
-      paneStatesRef.current.status.fetched_at
-    );
-    return shownHour(hourTabs(stats, uptime, Date.now()), stats, loomGuardHourRef.current).offset;
+  const loomGuardTabs = useCallback(() => {
+    const { loomguardStats, status } = paneDataRef.current;
+    const uptime = statusUptime(status, paneStatesRef.current.status.fetched_at);
+    return hourTabs(loomguardStats, uptime, Date.now());
   }, []);
+  /** Load All reads the hour the block shows, wherever it has slid to since. */
+  const shownLoomGuardOffset = useCallback(() => {
+    const shown = shownHour(
+      loomGuardTabs(),
+      paneDataRef.current.loomguardStats,
+      loomGuardHourRef.current
+    );
+    return shown.missing ? 0 : shown.offset;
+  }, [loomGuardTabs]);
+  /** One read. Without any figure in return, the block stays on the hour asked. */
+  const readLoomGuardStats = useCallback(
+    async (publicKey: string, request: LoomGuardStatsRequest) => {
+      const offset = request.slot_offset ?? 1;
+      const asked = { offset, startS: loomGuardTabs()[offset]?.startS ?? null };
+      const data = await api.repeaterLoomGuardStats(publicKey, request);
+      if (mountedRef.current && activeIdRef.current === publicKey) {
+        selectLoomGuardHour(data.slot_start_uptime_s != null ? null : asked);
+      }
+      return data;
+    },
+    [loomGuardTabs, selectLoomGuardHour]
+  );
 
   const refreshPane = useCallback(
     async (pane: PaneName) => {
@@ -628,10 +646,9 @@ export function useRepeaterDashboard(
 
           try {
             const data = await (pane === 'loomguardStats'
-              ? api.repeaterLoomGuardStats(publicKey, { slot_offset: shownLoomGuardOffset() })
+              ? readLoomGuardStats(publicKey, { slot_offset: shownLoomGuardOffset() })
               : fetchPaneData(publicKey, pane));
             if (!mountedRef.current || activeIdRef.current !== conversationId) return;
-            if (pane === 'loomguardStats') selectLoomGuardHour(null);
 
             paneDataRef.current = {
               ...paneDataRef.current,
@@ -707,7 +724,7 @@ export function useRepeaterDashboard(
 
       await runAttempts(pane);
     },
-    [getPublicKey, options.hasAdvertLocation, selectLoomGuardHour, shownLoomGuardOffset]
+    [getPublicKey, options.hasAdvertLocation, readLoomGuardStats, shownLoomGuardOffset]
   );
 
   // Load-all is serial by necessity (parallel calls just queue behind the radio
@@ -858,9 +875,8 @@ export function useRepeaterDashboard(
       setState({ loading: true, attempt: 1, error: null, fetched_at: previousFetchedAt });
       try {
         // One attempt: every LG_STATS request spends the repeater's guest budget.
-        const data = await api.repeaterLoomGuardStats(publicKey, request);
+        const data = await readLoomGuardStats(publicKey, request);
         if (!mountedRef.current || activeIdRef.current !== conversationId) return;
-        selectLoomGuardHour(null);
         paneDataRef.current = { ...paneDataRef.current, loomguardStats: data };
         setPaneData((prev) => ({ ...prev, loomguardStats: data }));
         setState({ loading: false, attempt: 1, error: null, fetched_at: Date.now() });
@@ -873,7 +889,7 @@ export function useRepeaterDashboard(
         });
       }
     },
-    [getPublicKey, selectLoomGuardHour]
+    [getPublicKey, readLoomGuardStats]
   );
 
   const setLoomGuardSetting = useCallback(

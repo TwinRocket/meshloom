@@ -434,6 +434,17 @@ class TestStats:
         assert "pages" not in row
         assert {p["status"] for hour in row["hours"] for p in hour["pages"]} == {"ok"}
 
+    def test_a_cut_page_does_not_replace_a_whole_one(self):
+        def page(body_len: int, at: int) -> loomguard.LoomGuardStatsPage:
+            data = {"boot_id": 1, "slot_start_uptime_s": 7200, "body_len": body_len}
+            return loomguard.LoomGuardStatsPage(page=3, status="ok", data=data, fetched_at=at)
+
+        kept = loomguard._merge_hours([], [page(0, 1)], 1)
+        assert kept[0].pages[0].fetched_at == 1
+        kept = loomguard._merge_hours(kept, [page(40, 2)], 1)
+        kept = loomguard._merge_hours(kept, [page(0, 3)], 1)
+        assert kept[0].pages[0].fetched_at == 2
+
     @pytest.mark.asyncio
     async def test_a_held_refresh_returns_every_hour(self, test_db):
         contact = await _insert_repeater()

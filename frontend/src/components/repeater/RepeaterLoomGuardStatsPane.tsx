@@ -38,6 +38,9 @@ import {
 } from '../../utils/loomguardStats';
 import {
   hourTabs,
+  isLastRead,
+  isPartial,
+  offsetNow,
   pagesOf,
   readAtMs,
   shownHour,
@@ -149,7 +152,10 @@ function ListNotes({ data, errorDs }: { data: Data; errorDs?: number | null }) {
 // --- Summary ----------------------------------------------------------------
 
 function clockTime(ms: number): string {
-  return new Date(ms).toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' });
+  // "7:36 PM" stays on one line in the narrow buttons.
+  return new Date(ms)
+    .toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' })
+    .replace(/\s/g, '\u00a0');
 }
 
 /** "18:25 – 19:25", in the local time of the browser. */
@@ -927,6 +933,7 @@ function Section({
   parts,
   pages,
   summaryAt,
+  over,
   busy,
   open,
   onLoad,
@@ -936,6 +943,8 @@ function Section({
   pages: Map<number, LoomGuardStatsPage>;
   /** When the summary was read, in Unix seconds: a part read apart says its own time. */
   summaryAt: number | null;
+  /** The hour has ended: a part read before that is not whole. */
+  over: boolean;
   busy: boolean;
   open?: boolean;
   onLoad: (pages: number[]) => void;
@@ -963,10 +972,15 @@ function Section({
               {/* No body: the repeater had no room for this page on this route. */}
               {hasBody(loaded.data) ? render(loaded.data) : <Note>{t('loomguard.truncated')}</Note>}
               {loaded.fetched_at != null &&
-                summaryAt != null &&
-                Math.abs(loaded.fetched_at - summaryAt) >= READ_APART_S && (
+                page !== 0 &&
+                (summaryAt == null || Math.abs(loaded.fetched_at - summaryAt) >= READ_APART_S) && (
                   <Note>
-                    {t('loomguard.partReadAt', { time: clockTime(loaded.fetched_at * 1000) })}
+                    {t(
+                      over && isPartial(loaded.data)
+                        ? 'loomguard.partReadEarly'
+                        : 'loomguard.partReadAt',
+                      { time: clockTime(loaded.fetched_at * 1000) }
+                    )}
                   </Note>
                 )}
             </div>
@@ -1043,17 +1057,24 @@ export function LoomGuardStatsPane({
     return () => window.clearTimeout(timer);
   }, [held, heldUntil]);
 
-  const tabs = hourTabs(data, uptime ?? null, now);
+  const started = uptime ?? null;
+  const tabs = hourTabs(data, started, now);
   const shown = shownHour(tabs, data, hour);
   const slot = shown.offset;
   // A confirmed role wins: a guest login after an admin one must not be offered
   // pages 2 and 8 on the strength of a remembered ADMIN_VIEW.
   const admin = isAdmin ?? data?.admin_view === true;
-  const pages = pagesOf(shown, data, now);
+  const pages = pagesOf(shown, data, started, now);
   const unbuilt = new Set(data?.unbuilt_pages ?? []);
   const page0 = pages.get(0);
   const summary = isLoaded(page0) && hasBody(page0.data) ? page0.data : null;
   const busy = disabled || state.loading || held;
+
+  const load = (tab: HourTab, wanted?: number[]) => {
+    setNow(() => Date.now());
+    const offset = offsetNow(tab, data, started);
+    if (offset != null) onLoad({ slot_offset: offset, ...(wanted && { pages: wanted }) });
+  };
 
   const modes = (summary?.modes ?? null) as Data | null;
   const limit = modes ? limiterModeLabel(modes.limit, firmwareVersion) : null;
@@ -1118,6 +1139,9 @@ export function LoomGuardStatsPane({
   } else {
     body = (
       <>
+        {data?.outcome === 'no_reply' && isLastRead(shown, data, started, now) && (
+          <Note>{t('loomguard.noReply')}</Note>
+        )}
         {summary && isLoaded(page0) ? (
           <Summary page={page0} tab={shown} limiterOff={mode === 'off'} />
         ) : (
@@ -1146,7 +1170,8 @@ export function LoomGuardStatsPane({
                 summaryAt={page0?.fetched_at ?? null}
                 busy={busy}
                 open={open && offered.some(({ page }) => isLoaded(pages.get(page)))}
-                onLoad={(wanted) => onLoad({ slot_offset: slot, pages: wanted })}
+                over={slot !== 0}
+                onLoad={(wanted) => load(shown, wanted)}
               />
             );
           })}
@@ -1157,7 +1182,8 @@ export function LoomGuardStatsPane({
               pages={pages}
               summaryAt={null}
               busy={busy}
-              onLoad={() => onLoad({ slot_offset: slot })}
+              over={slot !== 0}
+              onLoad={() => load(shown)}
             />
           )}
         </div>
@@ -1171,7 +1197,7 @@ export function LoomGuardStatsPane({
       headerNote={t('loomguard.note')}
       // The hour shown may have been read long before the last request.
       state={{ ...state, fetched_at: readAtMs(shown.reading) }}
-      onRefresh={() => onLoad({ slot_offset: slot })}
+      onRefresh={() => load(shown)}
       disabled={busy}
     >
       <div className="space-y-3">
@@ -1191,7 +1217,7 @@ export function LoomGuardStatsPane({
                 disabled={state.loading || (busy && !known)}
                 onClick={() => {
                   onSelectHour({ offset: tab.offset, startS: tab.startS });
-                  if (!known) onLoad({ slot_offset: tab.offset });
+                  if (!known) load(tab);
                 }}
               >
                 <span className="tabular-nums">

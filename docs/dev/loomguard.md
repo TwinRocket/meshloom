@@ -132,13 +132,16 @@ never edit it.
 - `utils/loomguardHours.ts`: which reading belongs to which hour, and when that hour was.
   Slots follow the repeater's start, and the offset of a request slides as time passes, so a
   reading is never looked up by offset. `hourTabs` works out when the repeater started: from
-  the uptime of the status pane, else the length of its hour in progress, else its clock when
-  it trusts it and the requests allow it. Without any of these it takes the middle of what
-  the requests allow: right for the order, up to half an hour off, so no time is shown and
-  the buttons use words. Hours before the start are known to be missing without a request.
+  the latest of its uptime in the status pane and the length of its hour in progress, else
+  from its clock when it trusts it and the replies allow it. Each reply bounds the start
+  within an hour; a later status outside these bounds is a restart, and the readings go.
+  Without an exact start it takes the latest one the bounds allow: no time is shown, the
+  buttons use words, and a reading may keep its place up to an hour too long, never leave it
+  too soon. Hours before an exact start are known to be missing without a request.
 - Picking an hour (`selectLoomGuardHour`) never sends a request by itself: the pane sends one
   only for an hour with no reading. **Load All** and the refresh button read the hour shown.
-  A read clears the pick, and the block shows the hour that came back. At opening, the
+  A read clears the pick, and the block shows the hour that came back; a read without any
+  figure pins the hour asked. The offset is worked out when the request is sent. At opening, the
   server's copy replaces the browser's when it is the later one.
 - `components/repeater/RepeaterLoomGuardPane.tsx`: `LoomGuardBlock`, rendered above the
   console by `RepeaterDashboard` only for a LoomGuard version. It holds the two panes:

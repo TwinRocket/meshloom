@@ -857,6 +857,31 @@ describe('useRepeaterDashboard', () => {
       expect(result.current.loomGuardHour).toBe(null);
     });
 
+    it('stays on the LoomGuard hour asked when nothing came back', async () => {
+      mockApi.repeaterLoomGuardStats.mockResolvedValue({
+        ...lgStats,
+        outcome: 'no_reply',
+        slot_start_uptime_s: null,
+      });
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+      await act(async () => {
+        await result.current.loadLoomGuardStats({ slot_offset: 2 });
+      });
+      expect(result.current.loomGuardHour?.offset).toBe(2);
+    });
+
+    it('loadAll reads the LoomGuard hour picked', async () => {
+      mockOfficialPanes('v1.19.0-lg.1');
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+      act(() => result.current.selectLoomGuardHour({ offset: 2, startS: null }));
+      await act(async () => {
+        await result.current.loadAll();
+      });
+      expect(mockApi.repeaterLoomGuardStats).toHaveBeenCalledWith(REPEATER_KEY, {
+        slot_offset: 2,
+      });
+    });
+
     it('takes the LoomGuard hours of the server when they are the later ones', async () => {
       mockApi.repeaterLoomGuardStats.mockResolvedValue(lgStats);
       const first = renderHook(() => useRepeaterDashboard(repeaterConversation));
