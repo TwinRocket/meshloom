@@ -10,7 +10,7 @@ license-files = ["LICENSE.md", "LICENSES/MIT-upstream.md", "meshloom_plugin/LICE
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.168.0",
-    "uvicorn[standard]>=0.56.0",
+    "uvicorn[standard]>=0.58.0",
     "pydantic-settings>=2.16.4",
     "aiosqlite>=0.19.0",
     "httpx>=0.29.0",
