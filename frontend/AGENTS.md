@@ -1152,7 +1152,12 @@ key}`); they are not `Message.conversation_key`.
   non-admin role (`isKnownNonAdminRole`: guest, read-only, read-write) the
   `ADMIN_ONLY_PANES` (node info, radio settings, advert intervals, ACL) and the
   console fail at once with `*.adminRequired` / `*.consoleAdminRequired` instead of
-  reaching the radio; `unknown` and `null` block nothing. The room panel does the
+  reaching the radio; `unknown` and `null` block nothing. A 403
+  `repeater_admin_required` carries the role the server just learnt (`params.role`):
+  the hook adopts it. After a 422 `repeater_cli_no_reply` the neighbours pane skips its
+  node info prefetch until a login or a node info answer. Fields listed in a CLI pane's
+  `stale` are last known values: pass their time to `KvRow` (`staleSince`) so they never
+  read as fresh. The room panel does the
   same for its ACL and console. The command palette's repeater action logs in
   with the remembered password when there is one (`hasRememberedServerPassword`),
   else as guest / ACL, and its label says which.

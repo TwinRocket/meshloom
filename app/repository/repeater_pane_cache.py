@@ -26,7 +26,7 @@ CACHEABLE_PANES = frozenset(
 
 # Beyond this the values describe a mesh that has moved on; serving them would be
 # presenting history as the current state.
-_MAX_AGE_SECONDS = 7 * 86400
+PANE_CACHE_MAX_AGE_SECONDS = 7 * 86400
 
 
 class RepeaterPaneCacheRepository:
@@ -60,7 +60,7 @@ class RepeaterPaneCacheRepository:
         Each entry carries its own `fetched_at` so callers can show how old the
         values are instead of passing them off as current.
         """
-        cutoff = int(time.time()) - _MAX_AGE_SECONDS
+        cutoff = int(time.time()) - PANE_CACHE_MAX_AGE_SECONDS
         out: dict[str, dict] = {}
         async with db.readonly() as conn:
             async with conn.execute(

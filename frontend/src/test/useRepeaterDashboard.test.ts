@@ -581,6 +581,65 @@ describe('useRepeaterDashboard', () => {
       expect(mockToast.error).not.toHaveBeenCalled();
     });
 
+    it('takes the role the server learnt when a resumed session turns out to be a guest', async () => {
+      mockApi.repeaterNodeInfo.mockRejectedValueOnce(
+        new ApiError('refused', 403, {
+          code: 'repeater_admin_required',
+          message: 'refused',
+          params: { role: 'guest' },
+        })
+      );
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+      expect(result.current.sessionRole).toBe(null);
+
+      await act(async () => {
+        await result.current.refreshPane('nodeInfo');
+        await result.current.refreshPane('radioSettings');
+      });
+
+      expect(result.current.sessionRole).toBe('guest');
+      expect(result.current.paneStates.nodeInfo.error).toBe(
+        i18n.t('errors.repeater_admin_required')
+      );
+      expect(result.current.paneStates.radioSettings.error).toBe(i18n.t('repeater.adminRequired'));
+      expect(mockApi.repeaterRadioSettings).not.toHaveBeenCalled();
+    });
+
+    it('says a silent repeater did not answer, once, and spares the neighbours prefetch', async () => {
+      mockApi.repeaterNodeInfo.mockRejectedValue(
+        new ApiError('silent', 422, { code: 'repeater_cli_no_reply', message: 'silent' })
+      );
+      mockApi.repeaterNeighbors.mockResolvedValueOnce({ neighbors: [] });
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.refreshPane('nodeInfo');
+        await result.current.refreshPane('neighbors');
+      });
+
+      expect(result.current.paneStates.nodeInfo.error).toBe(i18n.t('errors.repeater_cli_no_reply'));
+      expect(result.current.sessionRole).toBe(null);
+      expect(mockApi.repeaterNodeInfo).toHaveBeenCalledTimes(1);
+      expect(mockApi.repeaterNeighbors).toHaveBeenCalledTimes(1);
+    });
+
+    it('tries the node info prefetch again after a login', async () => {
+      mockApi.repeaterNodeInfo.mockRejectedValue(
+        new ApiError('silent', 422, { code: 'repeater_cli_no_reply', message: 'silent' })
+      );
+      mockApi.repeaterNeighbors.mockResolvedValue({ neighbors: [] });
+      mockApi.repeaterLogin.mockResolvedValueOnce(adminLogin);
+      const { result } = renderHook(() => useRepeaterDashboard(repeaterConversation));
+
+      await act(async () => {
+        await result.current.refreshPane('nodeInfo');
+        await result.current.login('secret');
+        await result.current.refreshPane('neighbors');
+      });
+
+      expect(mockApi.repeaterNodeInfo).toHaveBeenCalledTimes(2);
+    });
+
     it('skips the node info prefetch of neighbours for a guest', async () => {
       mockApi.repeaterLogin.mockResolvedValueOnce(guestLogin);
       mockApi.repeaterNeighbors.mockResolvedValueOnce({ neighbors: [] });

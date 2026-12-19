@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { ApiError, api, formatApiError } from '../api';
+import { ApiError, api, formatApiError, getApiErrorCode } from '../api';
 import { toast } from '../components/ui/sonner';
 import i18n from '../i18n';
 import { loadPersistedDashboard, persistDashboard } from '../utils/repeaterDashboardStore';
@@ -32,6 +32,7 @@ import {
   buildServerLoginAttemptFromError,
   buildServerLoginAttemptFromResponse,
   isKnownNonAdminRole,
+  parseServerLoginRole,
   sessionRoleFromResponse,
   type ServerLoginAttemptState,
 } from '../utils/serverLoginState';
@@ -380,6 +381,9 @@ export function useRepeaterDashboard(
   // Read by refreshPane and the console, which can run right after a login in
   // the same tick (the command palette's login + load all) and must see its role.
   const sessionRoleRef = useRef<ServerLoginRole | null>(cachedState?.sessionRole ?? null);
+  // The repeater left a whole CLI batch unanswered, session renewal included: the
+  // neighbours pane then skips its node info prefetch instead of waiting it out again.
+  const cliSilentRef = useRef(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(cachedState?.loginError ?? null);
   const [lastLoginAttempt, setLastLoginAttempt] = useState<ServerLoginAttemptState | null>(
@@ -518,6 +522,7 @@ export function useRepeaterDashboard(
       try {
         const result = await api.repeaterLogin(publicKey, password);
         if (activeIdRef.current !== conversationId) return;
+        cliSilentRef.current = false;
         const role = sessionRoleFromResponse(result);
         sessionRoleRef.current = role;
         setSessionRole(role);
@@ -670,11 +675,21 @@ export function useRepeaterDashboard(
               ...prev,
               [pane]: successState,
             }));
+            if (pane === 'nodeInfo') cliSilentRef.current = false;
             return; // Success
           } catch (err) {
             if (!mountedRef.current || activeIdRef.current !== conversationId) return;
 
-            const msg = err instanceof Error ? err.message : i18n.t('toast.requestFailed');
+            const msg = formatApiError(err, i18n.t) || i18n.t('toast.requestFailed');
+            const coded = err instanceof ApiError ? getApiErrorCode(err.detail) : null;
+            if (coded?.code === 'repeater_cli_no_reply') cliSilentRef.current = true;
+            if (coded?.code === 'repeater_admin_required') {
+              // A resumed session can hold a role the repeater no longer grants (or
+              // none): the server has just learnt the real one.
+              const role = parseServerLoginRole(coded.params.role);
+              sessionRoleRef.current = role;
+              setSessionRole(role);
+            }
             // 4xx means the request itself failed (e.g. 422 mesh timeout); retrying
             // just floods the mesh with duplicate requests.
             const retryable = !(err instanceof ApiError && err.status >= 400 && err.status < 500);
@@ -697,7 +712,7 @@ export function useRepeaterDashboard(
               toast.error(
                 i18n.t('toast.fetchPaneFailed', { pane: i18n.t(PANE_LABEL_KEYS[pane]) }),
                 {
-                  description: formatApiError(err, i18n.t) || msg,
+                  description: msg,
                 }
               );
               return;
@@ -709,7 +724,12 @@ export function useRepeaterDashboard(
         }
       };
 
-      if (pane === 'neighbors' && !options.hasAdvertLocation && !adminRefused('nodeInfo')) {
+      if (
+        pane === 'neighbors' &&
+        !options.hasAdvertLocation &&
+        !adminRefused('nodeInfo') &&
+        !cliSilentRef.current
+      ) {
         const nodeInfoState = paneStatesRef.current.nodeInfo;
         const nodeInfoData = paneDataRef.current.nodeInfo;
         const needsNodeInfoPrefetch =

@@ -31,6 +31,7 @@
     "roleReadOnly": "Connecté en lecture seule : les réglages et la console demandent le mot de passe administrateur.",
     "roleGuest": "Connecté en invité : les réglages et la console demandent le mot de passe administrateur.",
     "roleUnknown": "Connecté. Le répéteur n’a pas indiqué l’accès accordé.",
+    "staleValue": "dernière lecture : {{relative}}",
     "adminRequired": "Demande une connexion administrateur.",
     "consoleAdminRequired": "(non envoyé) La console demande une connexion administrateur.",
     "loginConfirmedSummary": "Connexion confirmée par le répéteur.",
@@ -326,5 +327,9 @@
     "title": "Meshloom",
     "unreadTitle": "({{count}}) Meshloom",
     "newMessage": "Nouveau message"
+  },
+  "errors": {
+    "repeater_admin_required": "Le répéteur n’accepte les commandes que d’une connexion administrateur.",
+    "repeater_cli_no_reply": "Le répéteur n’a pas répondu. Réessayez, ou reconnectez-vous avec le mot de passe administrateur."
   }
 }

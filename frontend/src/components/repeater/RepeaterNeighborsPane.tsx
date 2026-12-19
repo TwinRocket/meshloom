@@ -2,7 +2,13 @@ import { useMemo, useState, useCallback, useEffect, lazy } from 'react';
 import { Map as MapIcon, Maximize2, List, Minimize2, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { RepeaterPane, NotFetched, formatDuration } from './repeaterPaneShared';
+import {
+  RepeaterPane,
+  NotFetched,
+  StaleNote,
+  formatDuration,
+  positionStaleSince,
+} from './repeaterPaneShared';
 import { isValidLocation, calculateDistance, formatDistance } from '../../utils/pathUtils';
 import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
 import type {
@@ -121,13 +127,18 @@ export function NeighborsPane({
   if (hasValidRepeaterGps && !everHadGps) setEverHadGps(true);
   const canShowMap = hasValidRepeaterGps || everHadGps;
   const headerNote =
-    positionSource.source === 'reported'
-      ? t('repeater.posReported')
-      : positionSource.source === 'advert'
-        ? t('repeater.posAdvert')
-        : nodeInfoState.loading
-          ? t('repeater.posWaiting')
-          : t('repeater.posMissing');
+    positionSource.source === 'reported' ? (
+      <>
+        {t('repeater.posReported')}
+        <StaleNote since={positionStaleSince(nodeInfo)} />
+      </>
+    ) : positionSource.source === 'advert' ? (
+      t('repeater.posAdvert')
+    ) : nodeInfoState.loading ? (
+      t('repeater.posWaiting')
+    ) : (
+      t('repeater.posMissing')
+    );
 
   // The table and the map used to be stacked, which left the map about 190px tall
   // on a phone with no way to grow it. They are now two views of the same data.

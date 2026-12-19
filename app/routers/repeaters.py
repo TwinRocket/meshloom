@@ -35,10 +35,12 @@ from app.repository import (
     RepeaterPaneCacheRepository,
     RepeaterTelemetryRepository,
 )
+from app.repository.repeater_pane_cache import PANE_CACHE_MAX_AGE_SECONDS
 from app.routers.server_control import (
     batch_cli_fetch,
     fetch_repeater_owner_info_binary,
     prepare_authenticated_contact_connection,
+    require_cli_answer,
     require_server_capable_contact,
     send_contact_cli_command,
 )
@@ -75,6 +77,36 @@ async def _cache_pane(public_key: str, pane: str, response: BaseModel) -> BaseMo
     except Exception as exc:  # a cache miss must never fail the request
         logger.debug("Could not cache pane %s for %s: %s", pane, public_key, exc)
     return response
+
+
+async def _keep_last_known(
+    public_key: str, pane: str, results: dict[str, str | None]
+) -> dict[str, int]:
+    """Fill the fields a partial answer left out with their last known value.
+
+    Returns when each of them was read (the pane's ``stale``), so a value kept over
+    several partial answers keeps its real age and expires like a whole pane does.
+    """
+    missing = [field for field, value in results.items() if value is None]
+    if not missing:
+        return {}
+    try:
+        cached = (await RepeaterPaneCacheRepository.get_all(public_key)).get(pane)
+    except Exception as exc:  # as in _cache_pane: the cache never fails the request
+        logger.debug("Could not read the cached pane %s for %s: %s", pane, public_key, exc)
+        return {}
+    if cached is None:
+        return {}
+    earlier = cached["data"].get("stale") or {}
+    oldest = int(time.time()) - PANE_CACHE_MAX_AGE_SECONDS
+    stale: dict[str, int] = {}
+    for field in missing:
+        value = cached["data"].get(field)
+        read_at = earlier.get(field, cached["fetched_at"])
+        if value is not None and read_at >= oldest:
+            results[field] = value
+            stale[field] = read_at
+    return stale
 
 
 REPEATER_LOGIN_RESPONSE_TIMEOUT_SECONDS = 5.0
@@ -397,7 +429,11 @@ async def repeater_node_info(public_key: str) -> RepeaterNodeInfoResponse:
             ("clock", "clock_utc"),
         ],
     )
-    return await _cache_pane(public_key, "node_info", RepeaterNodeInfoResponse(**results))  # type: ignore[return-value]
+    require_cli_answer(contact, results)
+    stale = await _keep_last_known(contact.public_key, "node_info", results)
+    return await _cache_pane(
+        contact.public_key, "node_info", RepeaterNodeInfoResponse(**results, stale=stale)
+    )  # type: ignore[return-value]
 
 
 @router.post(
@@ -424,6 +460,8 @@ async def repeater_radio_settings(public_key: str) -> RepeaterRadioSettingsRespo
             ("get flood.max", "flood_max"),
         ],
     )
+    require_cli_answer(contact, results)
+    stale = await _keep_last_known(contact.public_key, "radio_settings", results)
     # `get dutycycle` only exists on firmware >= 1.15. Older nodes fall through to
     # the generic unknown-config handler and reply "??: dutycycle" (or an ERROR
     # string), which extract_response_text passes back verbatim. Drop those so the
@@ -433,7 +471,9 @@ async def repeater_radio_settings(public_key: str) -> RepeaterRadioSettingsRespo
         dc = dc.strip()
         if dc.startswith("??") or dc.lower().startswith("error"):
             results["duty_cycle_limit"] = None
-    return await _cache_pane(public_key, "radio_settings", RepeaterRadioSettingsResponse(**results))  # type: ignore[return-value]
+    return await _cache_pane(
+        contact.public_key, "radio_settings", RepeaterRadioSettingsResponse(**results, stale=stale)
+    )  # type: ignore[return-value]
 
 
 @router.post(
@@ -455,8 +495,12 @@ async def repeater_advert_intervals(public_key: str) -> RepeaterAdvertIntervalsR
             ("get flood.advert.interval", "flood_advert_interval"),
         ],
     )
+    require_cli_answer(contact, results)
+    stale = await _keep_last_known(contact.public_key, "advert_intervals", results)
     return await _cache_pane(
-        public_key, "advert_intervals", RepeaterAdvertIntervalsResponse(**results)
+        contact.public_key,
+        "advert_intervals",
+        RepeaterAdvertIntervalsResponse(**results, stale=stale),
     )  # type: ignore[return-value]
 
 

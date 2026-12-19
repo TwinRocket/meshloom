@@ -602,10 +602,36 @@ async def _read_keys(contact: Contact, keys: list[str]) -> tuple[dict[str, str],
     return values, unanswered
 
 
+async def _cached_settings(public_key: str) -> LoomGuardSettingsResponse | None:
+    try:
+        entry = (await RepeaterPaneCacheRepository.get_all(public_key)).get(SETTINGS_PANE)
+        return LoomGuardSettingsResponse.model_validate(entry["data"]) if entry else None
+    except Exception as exc:  # a stale or unreadable cache is no reason to fail
+        logger.debug("Ignoring the cached LoomGuard settings of %s: %s", public_key[:12], exc)
+        return None
+
+
+def _lost_keys(
+    values: dict[str, str], total: int, cached: LoomGuardSettingsResponse | None
+) -> list[str]:
+    """The keys of the ``lg list`` pages that were lost.
+
+    The reply only counts them. The last full list names them when it has enough;
+    otherwise every key Meshloom knows and did not get, some of which this firmware may lack.
+    """
+    known = {s.key for s in cached.settings} if cached is not None else set()
+    missing = [s.key for s in lgs.CATALOGUE if s.key not in values and s.key != "powersaving"]
+    named = [key for key in missing if key in known]
+    return named if len(named) >= total - len(values) else missing
+
+
 async def read_settings(contact: Contact) -> LoomGuardSettingsResponse:
     """Every LoomGuard key this firmware knows, with ``lg list`` when it has it."""
     _require_admin_cli(contact.public_key)
     first = await batch_cli_fetch(contact, "repeater_loomguard_settings", [("lg list", "list")])
+    # That batch may have renewed the session and stored a new route.
+    contact = await ContactRepository.get_by_key(contact.public_key) or contact
+    cached = await _cached_settings(contact.public_key)
     listed = lgs.parse_lg_list(first.get("list"))
     values: dict[str, str] = {}
     unanswered: list[str] = []
@@ -613,6 +639,7 @@ async def read_settings(contact: Contact) -> LoomGuardSettingsResponse:
     if listed is not None:
         source = "lg_list"
         values.update(listed.values)
+        total = listed.total
         pages = 1
         while listed is not None and listed.next_index is not None and pages < _LG_LIST_MAX_PAGES:
             more = await batch_cli_fetch(
@@ -624,9 +651,14 @@ async def read_settings(contact: Contact) -> LoomGuardSettingsResponse:
             pages += 1
             if listed is not None:
                 values.update(listed.values)
-        extra, unanswered = await _read_keys(contact, ["powersaving"])
+        if listed is None or listed.next_index is not None:
+            unanswered = _lost_keys(values, total, cached)
+        extra, silent = await _read_keys(contact, ["powersaving"])
         values.update(extra)
+        unanswered += silent
     elif first.get("list") is None:
+        # The silence may have just revealed a non-admin session.
+        _require_admin_cli(contact.public_key)
         raise HTTPException(
             status_code=422,
             detail={
@@ -648,7 +680,9 @@ async def read_settings(contact: Contact) -> LoomGuardSettingsResponse:
         settings=settings,
         unanswered=unanswered,
     )
-    await _cache(contact.public_key, SETTINGS_PANE, response.model_dump())
+    # A partial read never replaces a full list.
+    if not unanswered or cached is None or cached.unanswered:
+        await _cache(contact.public_key, SETTINGS_PANE, response.model_dump())
     return response
 
 
