@@ -413,8 +413,11 @@ describe('LoomGuard figures', () => {
       });
       expect(detailsOf('busy')).toHaveTextContent(i18n.t('loomguard.busy.seeSummary'));
       unmount();
-      renderBlock({ stats: stats({ pages: [page0, busy] }) });
+      const quiet = renderBlock({ stats: stats({ pages: [page0, busy] }) });
       expect(detailsOf('busy')).toHaveTextContent(i18n.t('loomguard.busy.quiet'));
+      quiet.unmount();
+      renderBlock({ stats: stats({ pages: [busy] }) });
+      expect(detailsOf('busy')).toHaveTextContent(i18n.t('loomguard.busy.nothing'));
     });
 
     it('counts as relayed what a limiter that only watches finds over the quota', () => {

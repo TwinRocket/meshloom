@@ -187,6 +187,7 @@
     "busy": {
       "off": "The protection for busy moments is off.",
       "quiet": "Nothing to report: the repeater kept up easily.",
+      "nothing": "Nothing to report in this part.",
       "seeSummary": "Nothing more to report: the packets lost are in the summary.",
       "lowBudget": "Airtime nearly used up",
       "blocked": "Waited for more airtime",

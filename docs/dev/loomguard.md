@@ -149,6 +149,7 @@ never edit it.
     bound. Losses to a full queue are on page 0 only: page 7 alone cannot say "all quiet".
   - `lg_modes` is the state at the end of the hour: with the limiter off, refusals made
     earlier are still shown. In `observe`, `fallback_*` are hypothetical and not shown.
+    A mode changed during the hour cannot be split: the summary says a setting changed.
   - "Channel busy" is sent plus decoded reception, so it is a lower bound.
   - On page 5, `exempt` means never limited up to `-lg.2`, and over the quota but relayed
     from `-lg.3`.

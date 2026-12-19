@@ -187,6 +187,7 @@
     "busy": {
       "off": "La protection en cas d'affluence est désactivée.",
       "quiet": "Rien à signaler : le répéteur a suivi sans difficulté.",
+      "nothing": "Rien à signaler dans cette partie.",
       "seeSummary": "Rien de plus à signaler : les paquets perdus sont dans le résumé.",
       "lowBudget": "Temps d'antenne presque épuisé",
       "blocked": "Attente de nouveau temps d'antenne",

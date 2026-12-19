@@ -698,15 +698,12 @@ function BusyView({ data, summary }: { data: Data; summary: Data | null }) {
   ];
   const nothing = rows.every((row) => row == null) && deferred.length === 0;
   // A packet lost to a full queue is counted in the summary only.
-  const quiet = summary != null && readOverview(summary).lost === 0;
+  const verdict =
+    summary == null ? 'nothing' : readOverview(summary).lost === 0 ? 'quiet' : 'seeSummary';
   return (
     <>
       {modes?.congestion === false && <Note>{t('loomguard.busy.off')}</Note>}
-      {nothing ? (
-        <p className="text-sm">{t(quiet ? 'loomguard.busy.quiet' : 'loomguard.busy.seeSummary')}</p>
-      ) : (
-        <div>{...rows}</div>
-      )}
+      {nothing ? <p className="text-sm">{t(`loomguard.busy.${verdict}`)}</p> : <div>{...rows}</div>}
       {deferred.length > 0 && (
         <>
           <Heading>{t('loomguard.headings.deferred')}</Heading>
