@@ -326,5 +326,9 @@
     "title": "Meshloom",
     "unreadTitle": "({{count}}) Meshloom",
     "newMessage": "New message"
+  },
+  "errors": {
+    "repeater_admin_required": "The repeater runs commands for an administrator login only.",
+    "repeater_cli_no_reply": "The repeater did not answer. Try again, or log in again with the administrator password."
   }
 }

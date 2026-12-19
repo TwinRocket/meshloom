@@ -51,6 +51,13 @@ def _reset_radio_state():
 
 
 @pytest.fixture(autouse=True)
+def _no_wait_for_session_renewal():
+    """The mocked radio never confirms a login: do not wait for it after a silent CLI."""
+    with patch("app.routers.server_control.SERVER_LOGIN_RESPONSE_TIMEOUT_SECONDS", 0):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def _no_op_pre_send_flush():
     """Neutralize the pre-send buffer flush for command/batch route tests.
 
@@ -101,6 +108,7 @@ def _mock_mc():
     mc = MagicMock()
     mc.commands = MagicMock()
     mc.commands.send_login = AsyncMock(return_value=_radio_result(EventType.MSG_SENT))
+    mc.commands.reset_path = AsyncMock(return_value=_radio_result(EventType.OK))
     mc.commands.req_status_sync = AsyncMock()
     mc.commands.fetch_all_neighbours = AsyncMock()
     mc.commands.req_acl_sync = AsyncMock()
@@ -1513,7 +1521,7 @@ class TestRepeaterAdvertIntervals:
         assert response.flood_advert_interval == "120"
 
     @pytest.mark.asyncio
-    async def test_timeout_returns_none_fields(self, test_db):
+    async def test_silence_is_an_error_not_empty_values(self, test_db):
         mc = _mock_mc()
         await _insert_contact(KEY_A, name="Repeater", contact_type=2)
         mc.commands.get_msg = AsyncMock(return_value=_radio_result(EventType.NO_MORE_MSGS))
@@ -1529,10 +1537,11 @@ class TestRepeaterAdvertIntervals:
             patch(_MONOTONIC, side_effect=clock_ticks),
             patch("app.routers.server_control.asyncio.sleep", new_callable=AsyncMock),
         ):
-            response = await repeater_advert_intervals(KEY_A)
+            with pytest.raises(HTTPException) as exc:
+                await repeater_advert_intervals(KEY_A)
 
-        assert response.advert_interval is None
-        assert response.flood_advert_interval is None
+        assert exc.value.status_code == 422
+        assert exc.value.detail["code"] == "repeater_cli_no_reply"
 
 
 class TestRepeaterOwnerInfo:

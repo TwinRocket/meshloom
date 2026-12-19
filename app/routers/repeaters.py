@@ -39,6 +39,7 @@ from app.routers.server_control import (
     batch_cli_fetch,
     fetch_repeater_owner_info_binary,
     prepare_authenticated_contact_connection,
+    require_cli_answer,
     require_server_capable_contact,
     send_contact_cli_command,
 )
@@ -397,6 +398,7 @@ async def repeater_node_info(public_key: str) -> RepeaterNodeInfoResponse:
             ("clock", "clock_utc"),
         ],
     )
+    require_cli_answer(contact, results)
     return await _cache_pane(public_key, "node_info", RepeaterNodeInfoResponse(**results))  # type: ignore[return-value]
 
 
@@ -424,6 +426,7 @@ async def repeater_radio_settings(public_key: str) -> RepeaterRadioSettingsRespo
             ("get flood.max", "flood_max"),
         ],
     )
+    require_cli_answer(contact, results)
     # `get dutycycle` only exists on firmware >= 1.15. Older nodes fall through to
     # the generic unknown-config handler and reply "??: dutycycle" (or an ERROR
     # string), which extract_response_text passes back verbatim. Drop those so the
@@ -455,6 +458,7 @@ async def repeater_advert_intervals(public_key: str) -> RepeaterAdvertIntervalsR
             ("get flood.advert.interval", "flood_advert_interval"),
         ],
     )
+    require_cli_answer(contact, results)
     return await _cache_pane(
         public_key, "advert_intervals", RepeaterAdvertIntervalsResponse(**results)
     )  # type: ignore[return-value]

@@ -147,6 +147,8 @@ Once signed in, a line above the panes says which access the server granted: adm
 
 The access is kept with the session in this browser, so it shows again after a reload. The Meshloom server also remembers, until it restarts, the access of the last confirmed sign-in to each repeater or room server: for a non-administrator it skips the console part of owner info (the guest password) and of the regions.
 
+Reopening the dashboard sends no sign-in. If the repeater then leaves a console request unanswered, Meshloom signs in again once with an empty password, sent to the whole mesh, and repeats the request: this never changes the access your radio already has, and sets the return route again. If the repeater turns out to grant less than administrator access, the line above the panes says so. If it still does not answer, the pane says so and keeps its last values: try again, or log in again with the administrator password.
+
 The search palette (Ctrl/Cmd+K) offers, for each repeater, an action that signs in and loads every pane: with the saved password when there is one, otherwise as guest / ACL.
 
 **Remember password** stores the password in plain text in this browser's storage. Prefer an ACL entry once the first sign-in has worked.

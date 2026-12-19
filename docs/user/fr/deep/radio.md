@@ -147,6 +147,8 @@ Une fois connecté, une ligne au-dessus des volets indique l’accès accordé :
 
 L’accès est gardé avec la session dans ce navigateur : il s’affiche encore après un rechargement. Le serveur Meshloom retient aussi, jusqu’à son redémarrage, l’accès de la dernière connexion confirmée à chaque répéteur ou serveur de salon : pour un non-administrateur, il saute la partie console des informations du propriétaire (le mot de passe invité) et des régions.
 
+Rouvrir le tableau de bord n’envoie aucune connexion. Si le répéteur laisse alors une demande de console sans réponse, Meshloom se reconnecte une fois avec un mot de passe vide, envoyé à tout le mesh, et répète la demande : cela ne change jamais l’accès que votre radio possède déjà, et rétablit la route de retour. Si le répéteur accorde en fait moins que l’accès administrateur, la ligne au-dessus des volets l’indique. S’il ne répond toujours pas, le volet le dit et garde ses dernières valeurs : réessayez, ou reconnectez-vous avec le mot de passe administrateur.
+
 La palette de recherche (Ctrl/Cmd+K) propose, pour chaque répéteur, une action qui se connecte et charge tous les volets : avec le mot de passe mémorisé s’il y en a un, sinon en invité / ACL.
 
 **Mémoriser le mot de passe** l’enregistre en clair dans le stockage de ce navigateur. Préférez une entrée ACL une fois la première connexion réussie.

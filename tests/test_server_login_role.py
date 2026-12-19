@@ -8,11 +8,13 @@ login used to look like a success and then every admin pane timed out.
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from fastapi import HTTPException
 from meshcore import EventType
 
 from app.models import Contact
 from app.radio import radio_manager
-from app.routers.repeaters import prepare_repeater_connection
+from app.repository import ContactRepository, RepeaterPaneCacheRepository
+from app.routers.repeaters import prepare_repeater_connection, repeater_node_info
 from app.routers.server_control import (
     batch_cli_fetch,
     server_cli_refused,
@@ -184,3 +186,150 @@ class TestCliSkippedForNonAdmin:
 
         assert results == {"name": "Node"}
         mc.commands.send_cmd.assert_awaited_once()
+
+
+class _SilentCliRepeater:
+    """A repeater whose CLI replies get lost until a flood login renews the session.
+
+    ``acl``: role bits its ACL holds for this radio (None: the login is not answered).
+    """
+
+    def __init__(self, acl: int | None, *, healed_by_login: bool = True):
+        self.acl = acl
+        self.healed_by_login = healed_by_login
+        self.calls: list[str] = []
+        self.reachable = False
+        self.reply: str | None = None
+        self.flood = False
+        self.subscriptions: dict = {}
+        self.mc = MagicMock()
+        self.mc.stop_auto_message_fetching = AsyncMock()
+        self.mc.start_auto_message_fetching = AsyncMock()
+        self.mc.subscribe = MagicMock(side_effect=self._subscribe)
+        commands = self.mc.commands = MagicMock()
+        commands.add_contact = AsyncMock(side_effect=self._add_contact)
+        commands.reset_path = AsyncMock(side_effect=self._reset_path)
+        commands.send_login = AsyncMock(side_effect=self._login)
+        commands.send_cmd = AsyncMock(side_effect=self._cmd)
+        commands.get_msg = AsyncMock(side_effect=self._get_msg)
+
+    def _subscribe(self, kind, callback, attribute_filters=None):
+        self.subscriptions[kind] = callback
+        return MagicMock(unsubscribe=MagicMock())
+
+    async def _add_contact(self, _contact):
+        self.flood = False
+        return _result(EventType.OK)
+
+    async def _reset_path(self, _key):
+        self.flood = True
+        return _result(EventType.OK)
+
+    async def _login(self, _key, password):
+        self.calls.append(f"login:{password}:{'flood' if self.flood else 'routed'}")
+        if self.acl is not None:
+            self.reachable = self.healed_by_login and self.acl == 3
+            self.subscriptions[EventType.LOGIN_SUCCESS](
+                _result(
+                    EventType.LOGIN_SUCCESS,
+                    {"pubkey_prefix": KEY_A[:12], "acl_permissions": self.acl},
+                )
+            )
+        return _result(EventType.MSG_SENT)
+
+    async def _cmd(self, _dst, cmd):
+        self.calls.append(cmd)
+        self.reply = f"> {cmd}!" if self.reachable else None
+        return _result(EventType.MSG_SENT)
+
+    async def _get_msg(self, timeout=None):
+        if self.reply is None:
+            return _result(EventType.NO_MORE_MSGS)
+        text, self.reply = self.reply, None
+        return _result(
+            EventType.CONTACT_MSG_RECV,
+            {"pubkey_prefix": KEY_A[:12], "text": text, "txt_type": 1},
+        )
+
+
+@pytest.fixture
+def fast_cli():
+    """Let the 10 s waits for a reply elapse at once."""
+    ticks = iter(range(0, 1_000_000, 6))
+    with (
+        patch("app.routers.server_control._monotonic", side_effect=lambda: next(ticks)),
+        patch("app.routers.server_control.asyncio.sleep", new_callable=AsyncMock),
+        patch("app.routers.server_control.SERVER_LOGIN_RESPONSE_TIMEOUT_SECONDS", 0.01),
+    ):
+        yield
+
+
+@pytest.mark.usefixtures("fast_cli")
+class TestResumedSession:
+    """A dashboard resumed from the browser runs CLI panes without any login first."""
+
+    COMMANDS = [("get name", "name"), ("clock", "clock_utc")]
+
+    async def _fetch(self, repeater: _SilentCliRepeater, contact: Contact | None = None):
+        with patch.object(radio_manager, "_meshcore", repeater.mc):
+            return await batch_cli_fetch(contact or _contact(), "test_op", self.COMMANDS)
+
+    @pytest.mark.asyncio
+    async def test_silence_renews_the_session_by_flood_and_resends(self, test_db):
+        repeater = _SilentCliRepeater(acl=3)
+
+        results = await self._fetch(repeater)
+
+        assert results == {"name": "get name!", "clock_utc": "clock!"}
+        assert repeater.calls == ["get name", "login::flood", "get name", "clock"]
+        assert server_session_role(KEY_A) == "admin"
+
+    @pytest.mark.asyncio
+    async def test_a_non_admin_session_is_learnt_and_stops_the_batch(self, test_db):
+        repeater = _SilentCliRepeater(acl=0)
+
+        results = await self._fetch(repeater)
+
+        assert results == {"name": None, "clock_utc": None}
+        assert repeater.calls == ["get name", "login::flood"]
+        assert server_cli_refused(KEY_A) is True
+
+    @pytest.mark.asyncio
+    async def test_a_mute_repeater_is_not_asked_the_whole_batch(self, test_db):
+        repeater = _SilentCliRepeater(acl=None)
+        assert await self._fetch(repeater) == {"name": None, "clock_utc": None}
+        assert repeater.calls == ["get name", "login::flood"]
+
+        deaf_cli = _SilentCliRepeater(acl=3, healed_by_login=False)
+        assert await self._fetch(deaf_cli) == {"name": None, "clock_utc": None}
+        assert deaf_cli.calls == ["get name", "login::flood", "get name"]
+
+    @pytest.mark.asyncio
+    async def test_a_room_is_never_logged_in_behind_the_user(self, test_db):
+        room = _SilentCliRepeater(acl=3)
+        await self._fetch(room, Contact(public_key=KEY_A, name="Room", type=3))
+        assert room.calls == ["get name", "clock"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("acl", "status", "code"),
+        [(None, 422, "repeater_cli_no_reply"), (1, 403, "repeater_admin_required")],
+    )
+    async def test_pane_reports_it_and_keeps_the_cached_values(self, test_db, acl, status, code):
+        await ContactRepository.upsert({"public_key": KEY_A, "name": "Repeater", "type": 2})
+        await RepeaterPaneCacheRepository.put(KEY_A, "node_info", {"name": "Known"})
+        repeater = _SilentCliRepeater(acl=acl)
+
+        with (
+            patch.object(radio_manager, "_meshcore", repeater.mc),
+            patch("app.routers.repeaters.radio_manager.require_connected"),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await repeater_node_info(KEY_A)
+
+        assert exc.value.status_code == status
+        assert exc.value.detail["code"] == code
+        if acl is not None:
+            assert exc.value.detail["params"] == {"role": "read_only"}
+        cached = await RepeaterPaneCacheRepository.get_all(KEY_A)
+        assert cached["node_info"]["data"] == {"name": "Known"}

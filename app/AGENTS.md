@@ -1288,7 +1288,14 @@ run as root).
   silently, so the role of the last confirmed login per contact is kept in
   process memory (`_server_session_roles`, forgotten on any unconfirmed login) and
   `batch_cli_fetch` sends nothing for a known non-admin role (every field `None`,
-  as after its timeouts). The single console command (`send_contact_cli_command`)
+  as after its timeouts). A resumed dashboard sends no login, so when a repeater (not a
+  room) leaves the first command of a batch unanswered, `_renew_repeater_session` sends
+  one empty-password login by flood (it states the ACL role without changing it, and
+  resets the return route the firmware uses for CLI replies), then the command once
+  more; still nothing, the batch stops. So `batch_cli_fetch` takes reads only. A CLI
+  pane with no answer at all is an error, never empty values in the pane cache
+  (`require_cli_answer`: 403 `repeater_admin_required` with `params.role`, 422
+  `repeater_cli_no_reply`). The single console command (`send_contact_cli_command`)
   is not gated server side: the UI does it.
 
 ## Companion CLI and secrets in logs

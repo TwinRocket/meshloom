@@ -627,6 +627,8 @@ async def read_settings(contact: Contact) -> LoomGuardSettingsResponse:
         extra, unanswered = await _read_keys(contact, ["powersaving"])
         values.update(extra)
     elif first.get("list") is None:
+        # The silence may have just revealed a non-admin session.
+        _require_admin_cli(contact.public_key)
         raise HTTPException(
             status_code=422,
             detail={

@@ -103,8 +103,8 @@ never edit it.
     `candidate_totals`. This runs once the radio is released, and a failed lookup only
     costs the names.
   - `read_settings` / `write_setting`: through `batch_cli_fetch` and
-    `send_contact_cli_command`, so the CLI rules of `server_control` apply. Refused (403
-    `loomguard_admin_required`) when the last login is a known non-admin role. `lg list
+    `send_contact_cli_command`, so the CLI rules of `server_control` apply (session renewal on silence included). Refused (403
+    `loomguard_admin_required`) when the last login is a known non-admin role, or the renewal finds one. `lg list
     [start]` is paged; a build without it (`Unknown command`) falls back to one `get` per
     key. A write re-reads the key (and `gps.sched` after `powersaving`, `gps.periodmode` with `gps.sched`).
 - Routes (`app/routers/repeater_loomguard.py`, permission `repeater_admin`):
