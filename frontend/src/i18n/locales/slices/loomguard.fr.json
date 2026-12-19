@@ -1,73 +1,255 @@
 {
   "loomguard": {
     "title": "LoomGuard",
-    "note": "Statistiques horaires de ce répéteur LoomGuard.",
+    "note": "Ce que ce répéteur a fait, heure par heure.",
     "slot": "Heure affichée",
     "slots": {
       "0": "Heure en cours",
       "1": "Dernière heure",
       "2": "Heure d'avant"
     },
+    "hourRange": "{{day}}, de {{from}} à {{to}}",
+    "hourUnknown": "Heure inconnue : l'horloge du répéteur n'est pas réglée.",
+    "partial": "en cours, {{time}} comptées pour le moment",
     "rateLimited": "Le répéteur limite les lectures invitées. Réessayez après {{time}}.",
     "noReply": "Le répéteur n'a pas répondu. Réessayez plus tard.",
-    "slotMissing": "Pas de statistiques pour cette heure (le répéteur a redémarré depuis).",
+    "slotMissing": "Pas de statistiques pour cette heure : le répéteur n'était pas encore allumé, ou il a redémarré depuis.",
     "loadPage": "Charger",
-    "pages": {
-      "1": "Par portée et par sauts",
-      "2": "Annonces et requêtes",
-      "3": "Par type de paquet et par canal",
-      "4": "Répéteurs d'entrée",
-      "5": "Limiteur de flood",
-      "6": "Redondance et doublons",
-      "7": "Congestion",
-      "8": "Plus gros émetteurs",
-      "9": "Voisins"
+    "retryPage": "Réessayer",
+    "truncated": "Le répéteur est trop loin pour tout envoyer : cette partie est tronquée.",
+    "approx": "Trop de trafic pour tout compter : ces chiffres sont des estimations.",
+    "approxBy": "Trop de trafic pour tout compter : ces durées peuvent être surestimées de {{time}} au plus.",
+    "configChanged": "Un réglage a changé pendant cette heure.",
+    "on": "Activé",
+    "off": "Désactivé",
+    "unknownNode": "Nœud inconnu ({{hash}})",
+    "unknownChannel": "Canal inconnu ({{hash}})",
+    "moreNames_one": "{{names}} ou {{count, number}} autre",
+    "moreNames_other": "{{names}} ou {{count, number}} autres",
+    "packets_one": "{{count, number}} paquet",
+    "packets_other": "{{count, number}} paquets",
+    "times_one": "1 fois",
+    "times_other": "{{count, number}} fois",
+    "adverts_one": "{{count, number}} annonce",
+    "adverts_other": "{{count, number}} annonces",
+    "notSent_one": "{{count, number}} non relayé",
+    "notSent_other": "{{count, number}} non relayés",
+    "waited": "{{time}} d'attente en moyenne",
+    "verdict": {
+      "healthy": "Tout va bien : aucun paquet n'a été perdu.",
+      "someLost_one": "Fonctionnement normal : {{count, number}} paquet n'est pas parti.",
+      "someLost_other": "Fonctionnement normal : {{count, number}} paquets ne sont pas partis.",
+      "manyLost_one": "À regarder : {{count, number}} paquet n'est pas parti.",
+      "manyLost_other": "À regarder : {{count, number}} paquets ne sont pas partis.",
+      "silent": "Heure calme : le répéteur n'a entendu aucun paquet.",
+      "forwardingOff": "Le relais est désactivé sur ce répéteur."
     },
-    "summary": {
-      "hour": "Heure",
-      "partial": "Heure en cours : décompte provisoire.",
-      "airtime": "Temps d'antenne émis / reçu",
-      "duty": "Limite du rapport cyclique",
-      "relayed": "Relayés flood / direct",
-      "received": "Reçus flood / direct",
-      "duplicates": "Doublons entendus",
-      "withheld": "Retenus par LoomGuard",
-      "drops": "Abandonnés",
-      "noise": "Bruit min / moy. / max",
+    "tiles": {
+      "busy": "Canal occupé",
+      "sent": "{{time}} en émission",
+      "heard": "{{time}} en réception",
+      "relayed": "Relayés",
+      "relayedHint_one": "pour {{count, number}} paquet différent entendu",
+      "relayedHint_other": "pour {{count, number}} paquets différents entendus",
+      "refused": "Refusés",
+      "refusedHint": "volontairement, pour partager le temps d'antenne",
+      "refusedOff": "le limiteur est désactivé",
+      "lost": "Perdus",
+      "lostHint": "faute de place dans la file",
+      "failed": "Échecs d'émission",
+      "failedHint": "erreurs de la radio"
+    },
+    "lossTitle": "Pourquoi des paquets ont été perdus",
+    "loss": {
+      "receiveFull": "Reçus alors que la file d'attente était pleine",
+      "ownFull": "Paquets du répéteur non créés, file pleine",
+      "gaveWay": "Ont cédé leur place à des paquets plus urgents",
+      "evicted": "Retirés d'une file pleine",
+      "expired": "Ont attendu trop longtemps"
+    },
+    "power": {
       "battery": "Batterie",
-      "modes": "Modes"
+      "range": "{{min}} à {{max}} V",
+      "notMeasured": "Non mesurée",
+      "saving": "Économie d'énergie",
+      "gps": "GPS allumé seulement au besoin"
+    },
+    "sections": {
+      "airtime": "Ce qui occupe le temps d'antenne",
+      "senders": "Qui émet le plus",
+      "limiter": "Ce qui a été refusé, et pourquoi",
+      "origins": "D'où viennent les paquets",
+      "busy": "Comment il a géré l'affluence",
+      "copies": "Les répéteurs autour",
+      "radio": "Détails radio"
+    },
+    "headings": {
+      "channels": "Par canal",
+      "adverts": "Nœuds qui se sont annoncés",
+      "intervals": "Temps écoulé depuis leur annonce précédente",
+      "requests": "Requêtes répétées",
+      "scopes": "Par région",
+      "entries": "Répéteurs qui les ont fait entrer",
+      "overKinds": "Au-delà du quota, par type",
+      "deferred": "Paquets qui ont attendu leur tour",
+      "neighbours": "Répéteurs entendus",
+      "sending": "Émission",
+      "receiving": "Réception",
+      "channel": "Canal radio"
+    },
+    "help": {
+      "types": "Temps d'antenne demandé par chaque type de paquet, qu'il ait été émis ou refusé.",
+      "talkers": "Les noms sont déduits du début de la clé : plusieurs nœuds peuvent la partager.",
+      "origins": "Distance parcourue avant d'atteindre ce répéteur.",
+      "entries": "Premier répéteur à avoir porté chaque paquet, par temps d'antenne.",
+      "copies": "Combien de fois un autre répéteur avait déjà relayé le même paquet."
+    },
+    "empty": {
+      "traffic": "Aucun paquet à relayer pendant cette heure.",
+      "talkers": "Aucun émetteur ne s'est démarqué pendant cette heure.",
+      "adverts": "Aucune annonce reçue pendant cette heure.",
+      "entries": "Aucun paquet n'est passé par un autre répéteur.",
+      "copies": "Rien n'a été mesuré pendant cette heure.",
+      "neighbours": "Aucun autre répéteur mesuré pendant cette heure."
+    },
+    "types": {
+      "0": "Requêtes",
+      "1": "Réponses",
+      "2": "Messages directs",
+      "3": "Accusés de réception",
+      "4": "Annonces",
+      "5": "Messages de canal",
+      "6": "Données de canal",
+      "7": "Connexions",
+      "8": "Réponses de route",
+      "9": "Traces de route",
+      "10": "Paquets en plusieurs parties",
+      "11": "Paquets de contrôle",
+      "12": "Autres paquets"
+    },
+    "hops": {
+      "F0": "Entendus directement de l'émetteur",
+      "F1": "À 1 répéteur de distance",
+      "F2_3": "À 2 ou 3 répéteurs",
+      "F4_7": "À 4 à 7 répéteurs",
+      "F8P": "À 8 répéteurs ou plus",
+      "DIRECT": "Suivant une route connue",
+      "SELF": "Émis par ce répéteur lui-même"
+    },
+    "scopes": {
+      "REGION": "Régions desservies par ce répéteur",
+      "UNSCOPED": "Sans région",
+      "OTHER": "Autres régions, non relayées"
+    },
+    "intervals": {
+      "lt_10min": "Moins de 10 minutes",
+      "lt_1h": "10 minutes à 1 heure",
+      "lt_6h": "1 à 6 heures",
+      "ge_6h_or_unknown": "Plus de 6 heures, ou première fois entendu"
+    },
+    "talkers": {
+      "fromTo": "De {{from}} à {{to}}",
+      "via": "via {{name}}",
+      "nearby": "émis à proximité",
+      "over_one": "{{count, number}} au-delà du quota",
+      "over_other": "{{count, number}} au-delà du quota"
+    },
+    "limiter": {
+      "mode": {
+        "on": "Au-delà de son quota, un émetteur voit ses annonces, données de canal et messages directs refusés. Les messages de canal passent toujours.",
+        "off": "Le limiteur est désactivé : rien n'est refusé.",
+        "observe": "Le limiteur observe seulement : il compte et ne refuse rien.",
+        "soft": "Au-delà du quota, un paquet n'est relayé que si aucun autre répéteur ne l'a déjà fait.",
+        "strict": "Au-delà du quota, un paquet est refusé."
+      },
+      "quota": "Quota par émetteur ou par canal : {{bucket}} de temps d'antenne, puis 1 s de plus toutes les {{refill}}.",
+      "within": "Dans le quota",
+      "overKept": "Au-delà du quota, relayés quand même",
+      "exempt": "Jamais limités (nœuds proches)",
+      "refused": "Au-delà du quota, refusés",
+      "coveredByOther": "Laissés de côté, un autre répéteur les a relayés",
+      "relayedLate": "Au-delà du quota, relayés plus tard",
+      "flows": "Émetteurs et canaux suivis, au plus fort de l'heure",
+      "flowsOver": "Dont ont dépassé leur quota",
+      "kinds": {
+        "ADVERT": "Annonces",
+        "PEER": "Messages directs",
+        "PEER_OLD": "Messages directs et administration",
+        "ANON_REQ": "Connexions",
+        "GRP_TXT": "Messages de canal",
+        "GRP_DATA": "Données de canal",
+        "OTHER": "Autres paquets"
+      }
+    },
+    "busy": {
+      "off": "La protection en cas d'affluence est désactivée.",
+      "quiet": "Rien à signaler : le répéteur a suivi sans difficulté.",
+      "lowBudget": "Temps d'antenne presque épuisé",
+      "blocked": "Attente de nouveau temps d'antenne",
+      "reserveUsed": "Paquets prioritaires placés grâce à la réserve",
+      "reserveRefused": "Non relayés : il ne restait que des places réservées",
+      "evicted": "Remplacés dans la file par un paquet plus urgent",
+      "expired": "Abandonnés après une trop longue attente",
+      "shed": "Non relayés, pour soulager le canal",
+      "wouldShed": "Auraient pu être écartés (simple décompte)",
+      "average": "Canal occupé, en moyenne",
+      "peak": "Canal occupé, au maximum",
+      "classes": {
+        "CHAT": "Messages",
+        "REQ": "Requêtes et connexions",
+        "ADVERT": "Annonces",
+        "DATA": "Données de canal",
+        "OTHER": "Autres paquets"
+      }
+    },
+    "copies": {
+      "c0": "Aucun autre répéteur",
+      "c1": "1 autre répéteur",
+      "c2": "2 autres",
+      "c3": "3 autres",
+      "c4": "4 autres",
+      "c5p": "5 autres ou plus",
+      "takenUp": "Nos relais repris plus loin par un autre répéteur",
+      "leftToPeer": "Laissés à un répéteur installé au même endroit"
+    },
+    "neighbour": {
+      "signal": "SNR {{snr}} dB, RSSI {{rssi}} dBm",
+      "colocated": "au même endroit que ce répéteur",
+      "bridge": "dépend de ce répéteur"
+    },
+    "radio": {
+      "flood": "Relais vers tout le voisinage",
+      "direct": "Relais sur une route connue",
+      "own": "Paquets propres à ce répéteur",
+      "limit": "Part de l'heure passée à émettre",
+      "limitValue": "{{used}} (limite {{limit}})",
+      "receivedFlood": "Paquets destinés à tous",
+      "copies": "Dont copies déjà entendues",
+      "receivedDirect": "Paquets sur une route connue",
+      "unreadable": "Paquets illisibles",
+      "noise": "Bruit de fond",
+      "noiseValue": "{{avg}} dBm ({{min}} à {{max}})",
+      "waits": "Attente d'un canal libre",
+      "forced": "Émis sans canal libre",
+      "queue": "File d'attente la plus longue (paquets)",
+      "settings": "Réglages radio"
     },
     "status": {
       "ok": "Chargée.",
       "slot_missing": "Pas de statistiques pour cette heure.",
       "forbidden": "Connexion administrateur uniquement.",
-      "unknown": "Absente de ce firmware.",
-      "rate_limited": "Refusée : limite invité atteinte.",
-      "no_reply": "Pas de réponse.",
-      "decode_error": "Réponse illisible pour cette version de Meshloom.",
-      "slot_changed": "L'heure a changé pendant la lecture : rechargez-la."
+      "unknown": "Ce firmware ne le mesure pas.",
+      "rate_limited": "Non lu : limite invité atteinte.",
+      "no_reply": "Le répéteur n'a pas répondu.",
+      "decode_error": "Cette version de Meshloom ne sait pas lire la réponse.",
+      "slot_changed": "L'heure a changé pendant la lecture."
     },
     "skip": {
       "admin_only": "Connexion administrateur uniquement.",
-      "flood_guest": "Sans route directe, un invité n'obtient que le résumé.",
-      "unbuilt": "Absente de ce firmware.",
-      "stopped": "Non demandée : le répéteur ne répondait plus.",
-      "slot_changed": "Non demandée : l'heure a changé pendant la lecture."
-    },
-    "talkers": {
-      "type": "Type",
-      "key": "Clé",
-      "packets": "Paquets",
-      "airtime": "Temps d'antenne",
-      "maybe": "Peut-être",
-      "limited": "Limité par LoomGuard",
-      "roles": {
-        "node": "nœud",
-        "destination": "vers",
-        "source": "de",
-        "channel": "canal",
-        "first_repeater": "via"
-      }
+      "flood_guest": "Sans route connue, un invité n'obtient que le résumé.",
+      "unbuilt": "Ce firmware ne le mesure pas.",
+      "stopped": "Non demandé : le répéteur ne répondait plus.",
+      "slot_changed": "Non demandé : l'heure a changé pendant la lecture."
     },
     "settings": {
       "title": "Réglages LoomGuard",
@@ -82,11 +264,15 @@
         "enum": "Choisissez une valeur de la liste.",
         "number": "Saisissez un nombre entier.",
         "range": "Hors limites.",
-        "list": "none, ou jusqu'à 6 préfixes hexadécimaux séparés par des virgules.",
+        "list": "« none », ou jusqu'à 6 débuts de clé séparés par des virgules.",
         "readOnly": "Lecture seule."
       },
       "help": {
-        "flood_limit": "on refuse l’excédent d’un flux au-delà de son quota de temps d’antenne ; off laisse le flux tranquille. Les messages de canal ne sont jamais refusés."
+        "flood_limit": "Refuse ce qu'un émetteur demande au-delà de son quota. Les messages de canal passent toujours.",
+        "flood_congestion": "Quand la file se remplit, les paquets proches et les messages passent d'abord.",
+        "lgstats": "Les listes des émetteurs restent réservées aux administrateurs.",
+        "gps_sched": "S'allume brièvement pour régler l'horloge, puis se rendort.",
+        "powersaving": "La carte se met en veille entre deux paquets."
       },
       "operatorOnly": "Réservé à l'opérateur du répéteur : ne le changez qu'en connaissance de cause.",
       "outcome": {
@@ -97,13 +283,60 @@
         "no_reply": "Pas de réponse : vérifiez la valeur plus tard."
       },
       "groups": {
-        "limiter": "Limiteur de flood",
-        "redundancy": "Redondance",
-        "congestion": "Congestion",
-        "dedup": "Doublons",
+        "limiter": "Partage du temps d'antenne",
+        "redundancy": "Relais redondants",
+        "congestion": "Affluence",
+        "dedup": "Paquets déjà vus",
         "stats": "Statistiques",
         "energy": "Énergie"
-      }
+      },
+      "labels": {
+        "flood_limit": "Limiteur de temps d'antenne",
+        "flood_limit_bucket": "Quota par émetteur",
+        "flood_limit_refill": "Temps pour regagner 1 s",
+        "flood_limit_newflows": "Nouveaux émetteurs en 10 minutes",
+        "flood_limit_wait": "Attente avant un relais tardif",
+        "flood_suppress": "Éviter les relais inutiles",
+        "flood_suppress_copies": "Copies avant de renoncer",
+        "flood_colocated": "Répéteurs au même endroit",
+        "flood_colocated_mode": "Leurs antennes",
+        "flood_congestion": "Protection en cas d'affluence",
+        "flood_congestion_reserve": "Places gardées aux paquets prioritaires",
+        "flood_shed": "Soulager un canal saturé",
+        "txq_expiry": "Attente maximale avant émission",
+        "flood_dataprio": "Données de canal en dernier",
+        "flood_dedup_ttl": "Mémoire des paquets déjà vus",
+        "flood_dedup": "Paquets gardés en mémoire",
+        "lgstats": "Qui peut lire les statistiques",
+        "powersaving": "Économie d'énergie",
+        "gps_sched": "GPS allumé seulement au besoin",
+        "gps_periodmode": "Ce que le GPS attend",
+        "gps_timeout": "Recherche GPS maximale",
+        "gps_minbatt": "Batterie minimale pour le GPS",
+        "gps_moved": "Distance comptée comme un déplacement"
+      },
+      "values": {
+        "on": "Activé",
+        "off": "Désactivé",
+        "observe": "Observation seule",
+        "soft": "Relais tardif",
+        "strict": "Refus",
+        "admin": "Administrateurs",
+        "auto": "Automatique",
+        "time": "L'heure",
+        "fix": "Une position",
+        "3d": "Une position 3D",
+        "sector": "Directives",
+        "same": "Omnidirectionnelles",
+        "none": "Aucun"
+      },
+      "valuesOf": {
+        "lgstats": {
+          "on": "Tout le monde, invités compris",
+          "off": "Personne"
+        }
+      },
+      "unanswered": "Pas de réponse pour : {{names}}. Actualisez pour redemander."
     }
   },
   "errors": {

@@ -13,6 +13,17 @@ export function loomGuardLot(version: string | null | undefined): number | null 
 }
 
 /**
+ * Up to `-lg.3-rc.2` the limiter also refused management packets (logins, requests,
+ * responses, paths), counted together with direct messages.
+ */
+export function refusesManagement(version: string | null | undefined): boolean {
+  const match = typeof version === 'string' ? /-lg\.(\d+)(?:-rc\.(\d+))?/.exec(version) : null;
+  if (!match) return false;
+  const lot = Number(match[1]);
+  return lot < 3 || (lot === 3 && match[2] != null && Number(match[2]) <= 2);
+}
+
+/**
  * The limiter mode `lg_modes` names. The decoder labels bits 0-1 = 2 `soft`, the
  * reference decoder knowing no version; from `-lg.3` that value means `on` (0 is `off`).
  * The final `-lg.3` never sends 1 (`observe`, retired); the pre-release `-lg.3-rc.1`
@@ -30,20 +41,3 @@ export function detectedFirmwareVersion(data: {
 }): string | null {
   return data.ownerInfo?.firmware_version ?? data.radioSettings?.firmware_version ?? null;
 }
-
-/** MeshCore payload type names, for the top talkers of `LG_STATS` page 8. */
-export const PAYLOAD_TYPE_NAMES: Record<number, string> = {
-  0: 'REQ',
-  1: 'RESPONSE',
-  2: 'TXT_MSG',
-  3: 'ACK',
-  4: 'ADVERT',
-  5: 'GRP_TXT',
-  6: 'GRP_DATA',
-  7: 'ANON_REQ',
-  8: 'PATH',
-  9: 'TRACE',
-  10: 'MULTIPART',
-  11: 'CONTROL',
-  15: 'RAW_CUSTOM',
-};

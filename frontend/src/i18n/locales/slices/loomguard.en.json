@@ -1,73 +1,255 @@
 {
   "loomguard": {
     "title": "LoomGuard",
-    "note": "Hourly statistics of this LoomGuard repeater.",
+    "note": "What this repeater did, hour by hour.",
     "slot": "Hour shown",
     "slots": {
       "0": "This hour",
       "1": "Last hour",
       "2": "Hour before"
     },
+    "hourRange": "{{day}}, {{from}} to {{to}}",
+    "hourUnknown": "Time unknown: the repeater's clock is not set.",
+    "partial": "in progress, {{time}} counted so far",
     "rateLimited": "The repeater limits guest reads. Try again after {{time}}.",
     "noReply": "The repeater did not answer. Try again later.",
-    "slotMissing": "No statistics for this hour (the repeater restarted since).",
+    "slotMissing": "No statistics for this hour: the repeater was not running yet, or restarted since.",
     "loadPage": "Load",
-    "pages": {
-      "1": "By scope and hops",
-      "2": "Adverts and requests",
-      "3": "By packet type and channel",
-      "4": "Entry repeaters",
-      "5": "Flood limiter",
-      "6": "Redundancy and duplicates",
-      "7": "Congestion",
-      "8": "Top talkers",
-      "9": "Neighbours"
+    "retryPage": "Try again",
+    "truncated": "The repeater is too far away to send everything: this part is cut.",
+    "approx": "There was too much traffic to count everything: these figures are estimates.",
+    "approxBy": "There was too much traffic to count everything: these times may be up to {{time}} too high.",
+    "configChanged": "A setting changed during this hour.",
+    "on": "On",
+    "off": "Off",
+    "unknownNode": "Unknown node ({{hash}})",
+    "unknownChannel": "Unknown channel ({{hash}})",
+    "moreNames_one": "{{names}} or {{count, number}} other",
+    "moreNames_other": "{{names}} or {{count, number}} others",
+    "packets_one": "{{count, number}} packet",
+    "packets_other": "{{count, number}} packets",
+    "times_one": "once",
+    "times_other": "{{count, number}} times",
+    "adverts_one": "{{count, number}} advert",
+    "adverts_other": "{{count, number}} adverts",
+    "notSent_one": "{{count, number}} not sent on",
+    "notSent_other": "{{count, number}} not sent on",
+    "waited": "{{time}} wait on average",
+    "verdict": {
+      "healthy": "All is well: no packet was lost.",
+      "someLost_one": "Working normally: {{count, number}} packet did not get out.",
+      "someLost_other": "Working normally: {{count, number}} packets did not get out.",
+      "manyLost_one": "Worth a look: {{count, number}} packet did not get out.",
+      "manyLost_other": "Worth a look: {{count, number}} packets did not get out.",
+      "silent": "Quiet hour: the repeater heard no packet.",
+      "forwardingOff": "Relaying is turned off on this repeater."
     },
-    "summary": {
-      "hour": "Hour",
-      "partial": "Hour in progress: counts so far.",
-      "airtime": "Airtime sent / received",
-      "duty": "Duty cycle limit",
-      "relayed": "Relayed flood / direct",
-      "received": "Received flood / direct",
-      "duplicates": "Duplicates heard",
-      "withheld": "Held back by LoomGuard",
-      "drops": "Dropped",
-      "noise": "Noise min / avg / max",
+    "tiles": {
+      "busy": "Channel busy",
+      "sent": "{{time}} sending",
+      "heard": "{{time}} receiving",
+      "relayed": "Relayed",
+      "relayedHint_one": "for {{count, number}} different packet heard",
+      "relayedHint_other": "for {{count, number}} different packets heard",
+      "refused": "Refused",
+      "refusedHint": "on purpose, to share the airtime",
+      "refusedOff": "the limiter is off",
+      "lost": "Lost",
+      "lostHint": "for lack of room in the queue",
+      "failed": "Send failures",
+      "failedHint": "radio errors"
+    },
+    "lossTitle": "Why packets were lost",
+    "loss": {
+      "receiveFull": "Received while the queue was full",
+      "ownFull": "Own packets not created, queue full",
+      "gaveWay": "Gave way to more urgent packets",
+      "evicted": "Removed from a full queue",
+      "expired": "Waited too long"
+    },
+    "power": {
       "battery": "Battery",
-      "modes": "Modes"
+      "range": "{{min}} to {{max}} V",
+      "notMeasured": "Not measured",
+      "saving": "Power saving",
+      "gps": "GPS on only when needed"
+    },
+    "sections": {
+      "airtime": "What takes the airtime",
+      "senders": "Who sends the most",
+      "limiter": "What was refused, and why",
+      "origins": "Where the packets come from",
+      "busy": "How it coped with busy moments",
+      "copies": "Repeaters around",
+      "radio": "Radio details"
+    },
+    "headings": {
+      "channels": "By channel",
+      "adverts": "Nodes that advertised",
+      "intervals": "Time since their previous advert",
+      "requests": "Repeated requests",
+      "scopes": "By region",
+      "entries": "Repeaters that brought them in",
+      "overKinds": "Over the quota, by kind",
+      "deferred": "Packets that waited their turn",
+      "neighbours": "Repeaters heard",
+      "sending": "Sending",
+      "receiving": "Receiving",
+      "channel": "Channel"
+    },
+    "help": {
+      "types": "Airtime asked for by each kind of packet, whether it was sent or refused.",
+      "talkers": "Names are guessed from the start of a key: several nodes may share it.",
+      "origins": "Distance travelled before reaching this repeater.",
+      "entries": "First repeater to carry each packet, by airtime.",
+      "copies": "How often another repeater had already relayed the same packet."
+    },
+    "empty": {
+      "traffic": "No packet to relay during this hour.",
+      "talkers": "Nobody stood out during this hour.",
+      "adverts": "No advert received during this hour.",
+      "entries": "No packet came through another repeater.",
+      "copies": "Nothing was measured during this hour.",
+      "neighbours": "No other repeater measured during this hour."
+    },
+    "types": {
+      "0": "Requests",
+      "1": "Responses",
+      "2": "Direct messages",
+      "3": "Acknowledgements",
+      "4": "Adverts",
+      "5": "Channel messages",
+      "6": "Channel data",
+      "7": "Logins",
+      "8": "Route replies",
+      "9": "Route traces",
+      "10": "Multi-part packets",
+      "11": "Control packets",
+      "12": "Other packets"
+    },
+    "hops": {
+      "F0": "Heard straight from the sender",
+      "F1": "1 repeater away",
+      "F2_3": "2 or 3 repeaters away",
+      "F4_7": "4 to 7 repeaters away",
+      "F8P": "8 repeaters away or more",
+      "DIRECT": "Following a known route",
+      "SELF": "Sent by this repeater itself"
+    },
+    "scopes": {
+      "REGION": "Regions this repeater serves",
+      "UNSCOPED": "No region",
+      "OTHER": "Other regions, not relayed"
+    },
+    "intervals": {
+      "lt_10min": "Under 10 minutes",
+      "lt_1h": "10 minutes to 1 hour",
+      "lt_6h": "1 to 6 hours",
+      "ge_6h_or_unknown": "Over 6 hours, or first time heard"
+    },
+    "talkers": {
+      "fromTo": "{{from}} to {{to}}",
+      "via": "via {{name}}",
+      "nearby": "sent nearby",
+      "over_one": "{{count, number}} over the quota",
+      "over_other": "{{count, number}} over the quota"
+    },
+    "limiter": {
+      "mode": {
+        "on": "Beyond its quota, a sender has its adverts, channel data and direct messages refused. Channel messages always go through.",
+        "off": "The limiter is off: nothing is refused.",
+        "observe": "The limiter only watches: it counts, and refuses nothing.",
+        "soft": "Beyond its quota, a packet is relayed only if no other repeater already did it.",
+        "strict": "Beyond its quota, a packet is refused."
+      },
+      "quota": "Quota per sender or channel: {{bucket}} of airtime, then 1 s more every {{refill}}.",
+      "within": "Within the quota",
+      "overKept": "Over the quota, relayed anyway",
+      "exempt": "Never limited (nearby nodes)",
+      "refused": "Over the quota, refused",
+      "coveredByOther": "Left out, another repeater relayed them",
+      "relayedLate": "Over the quota, relayed later",
+      "flows": "Most senders and channels followed at once",
+      "flowsOver": "Of which went over their quota",
+      "kinds": {
+        "ADVERT": "Adverts",
+        "PEER": "Direct messages",
+        "PEER_OLD": "Direct messages and management",
+        "ANON_REQ": "Logins",
+        "GRP_TXT": "Channel messages",
+        "GRP_DATA": "Channel data",
+        "OTHER": "Other packets"
+      }
+    },
+    "busy": {
+      "off": "The protection for busy moments is off.",
+      "quiet": "Nothing to report: the repeater kept up easily.",
+      "lowBudget": "Airtime nearly used up",
+      "blocked": "Waited for more airtime",
+      "reserveUsed": "Priority packets that used a reserved place",
+      "reserveRefused": "Not relayed: only reserved places were left",
+      "evicted": "Replaced in the queue by a more urgent packet",
+      "expired": "Dropped after waiting too long",
+      "shed": "Not relayed, to ease the channel",
+      "wouldShed": "Could have been left out (counted only)",
+      "average": "Channel busy, average",
+      "peak": "Channel busy, at its peak",
+      "classes": {
+        "CHAT": "Messages",
+        "REQ": "Requests and logins",
+        "ADVERT": "Adverts",
+        "DATA": "Channel data",
+        "OTHER": "Other packets"
+      }
+    },
+    "copies": {
+      "c0": "No other repeater",
+      "c1": "1 other repeater",
+      "c2": "2 others",
+      "c3": "3 others",
+      "c4": "4 others",
+      "c5p": "5 others or more",
+      "takenUp": "Our relays carried further by another repeater",
+      "leftToPeer": "Left to a repeater at the same place"
+    },
+    "neighbour": {
+      "signal": "SNR {{snr}} dB, RSSI {{rssi}} dBm",
+      "colocated": "same place as this repeater",
+      "bridge": "relies on this repeater"
+    },
+    "radio": {
+      "flood": "Relayed to everyone around",
+      "direct": "Relayed along a known route",
+      "own": "This repeater's own packets",
+      "limit": "Share of the hour spent sending",
+      "limitValue": "{{used}} (limit {{limit}})",
+      "receivedFlood": "Packets meant for everyone",
+      "copies": "Of which copies already heard",
+      "receivedDirect": "Packets on a known route",
+      "unreadable": "Unreadable packets",
+      "noise": "Background noise",
+      "noiseValue": "{{avg}} dBm ({{min}} to {{max}})",
+      "waits": "Waited for a free channel",
+      "forced": "Sent without a free channel",
+      "queue": "Longest queue (packets)",
+      "settings": "Radio settings"
     },
     "status": {
       "ok": "Loaded.",
       "slot_missing": "No statistics for this hour.",
       "forbidden": "Administrator login only.",
-      "unknown": "Not built in this firmware.",
-      "rate_limited": "Refused: guest limit reached.",
-      "no_reply": "No answer.",
-      "decode_error": "Answer this version of Meshloom cannot read.",
-      "slot_changed": "The hour changed during the read: load it again."
+      "unknown": "This firmware does not measure it.",
+      "rate_limited": "Not read: guest limit reached.",
+      "no_reply": "The repeater did not answer.",
+      "decode_error": "This version of Meshloom cannot read the answer.",
+      "slot_changed": "The hour changed during the read."
     },
     "skip": {
       "admin_only": "Administrator login only.",
-      "flood_guest": "Without a direct route, a guest only gets the summary.",
-      "unbuilt": "Not built in this firmware.",
+      "flood_guest": "Without a known route, a guest only gets the summary.",
+      "unbuilt": "This firmware does not measure it.",
       "stopped": "Not asked: the repeater stopped answering.",
       "slot_changed": "Not asked: the hour changed during the read."
-    },
-    "talkers": {
-      "type": "Type",
-      "key": "Key",
-      "packets": "Packets",
-      "airtime": "Airtime",
-      "maybe": "Possibly",
-      "limited": "Limited by LoomGuard",
-      "roles": {
-        "node": "node",
-        "destination": "to",
-        "source": "from",
-        "channel": "channel",
-        "first_repeater": "via"
-      }
     },
     "settings": {
       "title": "LoomGuard settings",
@@ -82,11 +264,15 @@
         "enum": "Pick a value from the list.",
         "number": "Enter a whole number.",
         "range": "Out of range.",
-        "list": "none, or up to 6 hex prefixes separated by commas.",
+        "list": "\"none\", or up to 6 key prefixes separated by commas.",
         "readOnly": "Read-only."
       },
       "help": {
-        "flood_limit": "on refuses the excess of a flow over its airtime quota; off leaves the flow alone. Channel messages are never refused."
+        "flood_limit": "Refuses what one sender asks beyond its quota. Channel messages always go through.",
+        "flood_congestion": "When the queue fills up, nearby packets and messages go first.",
+        "lgstats": "The lists of senders stay reserved for administrators.",
+        "gps_sched": "Turns on briefly to set the clock, then goes back to sleep.",
+        "powersaving": "The board sleeps between packets."
       },
       "operatorOnly": "For the repeater's operator only: change it only if you know why.",
       "outcome": {
@@ -97,13 +283,60 @@
         "no_reply": "No answer: check the value later."
       },
       "groups": {
-        "limiter": "Flood limiter",
-        "redundancy": "Redundancy",
-        "congestion": "Congestion",
-        "dedup": "Duplicates",
+        "limiter": "Sharing the airtime",
+        "redundancy": "Redundant relays",
+        "congestion": "Busy moments",
+        "dedup": "Packets already seen",
         "stats": "Statistics",
         "energy": "Energy"
-      }
+      },
+      "labels": {
+        "flood_limit": "Airtime limiter",
+        "flood_limit_bucket": "Quota per sender",
+        "flood_limit_refill": "Time to earn 1 s back",
+        "flood_limit_newflows": "New senders in 10 minutes",
+        "flood_limit_wait": "Wait before relaying late",
+        "flood_suppress": "Skip redundant relays",
+        "flood_suppress_copies": "Copies before skipping",
+        "flood_colocated": "Repeaters at the same place",
+        "flood_colocated_mode": "Their antennas",
+        "flood_congestion": "Protection for busy moments",
+        "flood_congestion_reserve": "Places kept for priority packets",
+        "flood_shed": "Ease a saturated channel",
+        "txq_expiry": "Longest wait before sending",
+        "flood_dataprio": "Channel data goes last",
+        "flood_dedup_ttl": "Memory of packets already seen",
+        "flood_dedup": "Packets remembered",
+        "lgstats": "Who can read the statistics",
+        "powersaving": "Power saving",
+        "gps_sched": "GPS on only when needed",
+        "gps_periodmode": "What the GPS waits for",
+        "gps_timeout": "Longest GPS search",
+        "gps_minbatt": "Lowest battery for the GPS",
+        "gps_moved": "Distance that counts as a move"
+      },
+      "values": {
+        "on": "On",
+        "off": "Off",
+        "observe": "Watch only",
+        "soft": "Relay late",
+        "strict": "Refuse",
+        "admin": "Administrators",
+        "auto": "Automatic",
+        "time": "The time",
+        "fix": "A position",
+        "3d": "A 3D position",
+        "sector": "Directional",
+        "same": "Omnidirectional",
+        "none": "None"
+      },
+      "valuesOf": {
+        "lgstats": {
+          "on": "Everyone, guests too",
+          "off": "Nobody"
+        }
+      },
+      "unanswered": "No answer for: {{names}}. Refresh to ask again."
     }
   },
   "errors": {

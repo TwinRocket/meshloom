@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-import { LoomGuardBlock, settingValueError } from '../components/repeater/RepeaterLoomGuardPane';
+import { LoomGuardBlock } from '../components/repeater/RepeaterLoomGuardPane';
+import { settingValueError } from '../components/repeater/RepeaterLoomGuardSettingsPane';
 import i18n from '../i18n';
 import type {
   LoomGuardSetting,
@@ -9,7 +10,14 @@ import type {
   LoomGuardStatsResponse,
   PaneState,
 } from '../types';
-import { isLoomGuardFirmware, limiterModeLabel, loomGuardLot } from '../utils/loomguard';
+import {
+  isLoomGuardFirmware,
+  limiterModeLabel,
+  loomGuardLot,
+  refusesManagement,
+} from '../utils/loomguard';
+import { formatSeconds, formatShare, readOverview, verdictOf } from '../utils/loomguardStats';
+import vectors from '../../../tests/fixtures/lg_stats_v3_vectors.json';
 
 const idle: PaneState = { loading: false, attempt: 0, error: null };
 
@@ -22,6 +30,7 @@ const page0 = {
     flags: 3,
     flag_names: ['ADMIN_VIEW', 'CLOCK_VALID'],
     slot_start_unix: 1797062400,
+    slot_len_s: 3600,
     tx_air_ms: 73600,
     rx_air_ms: 254100,
     duty_permille: 500,
@@ -34,6 +43,7 @@ const page0 = {
     noise_min_dbm: -118,
     noise_avg_dbm: -112,
     noise_max_dbm: -104,
+    feature_names: ['powersaving'],
     modes: { limit: 'soft', congestion: true },
   },
 };
@@ -86,7 +96,7 @@ const settings: LoomGuardSettingsResponse = {
 function renderBlock(props: Partial<Parameters<typeof LoomGuardBlock>[0]> = {}) {
   const onLoadStats = vi.fn();
   const onSaveSetting = vi.fn();
-  render(
+  const { unmount } = render(
     <LoomGuardBlock
       stats={stats()}
       statsState={idle}
@@ -100,8 +110,19 @@ function renderBlock(props: Partial<Parameters<typeof LoomGuardBlock>[0]> = {}) 
       {...props}
     />
   );
-  return { onLoadStats, onSaveSetting };
+  return { onLoadStats, onSaveSetting, unmount };
 }
+
+type Vector = { name: string; decoded?: Record<string, unknown> };
+
+/** A page of the firmware's own golden vectors. */
+function vectorPage(name: string) {
+  const data = (vectors.vectors as unknown as Vector[]).find((v) => v.name === name)!.decoded!;
+  return { page: data.page as number, status: 'ok' as const, data };
+}
+
+const section = (key: string) => i18n.t(`loomguard.sections.${key}`);
+const detailsOf = (key: string) => screen.getByText(section(key)).closest('details')!;
 
 describe('LoomGuard detection', () => {
   it('reads the -lg. marker of the firmware version', () => {
@@ -122,78 +143,80 @@ describe('LoomGuard detection', () => {
 });
 
 describe('LoomGuardBlock', () => {
-  it('shows the limiter mode 2 as on from -lg.3 and as soft before', () => {
-    const { unmount } = render(
-      <LoomGuardBlock
-        stats={stats()}
-        statsState={idle}
-        settings={null}
-        settingsState={idle}
-        isAdmin={false}
-        firmwareVersion="v1.19.0-lg.3"
-        showSettings={false}
-        onLoadStats={vi.fn()}
-        onRefreshSettings={vi.fn()}
-        onSaveSetting={vi.fn()}
-      />
-    );
-    expect(screen.getByText(/limit=on/)).toBeInTheDocument();
+  it('says in words what the limiter does, 2 meaning on from -lg.3', () => {
+    const pages = [page0, vectorPage('page5')];
+    const { unmount } = renderBlock({
+      stats: stats({ pages }),
+      firmwareVersion: 'v1.19.0-lg.3',
+    });
+    expect(screen.getByText(i18n.t('loomguard.limiter.mode.on'))).toBeInTheDocument();
     unmount();
-    renderBlock({ firmwareVersion: 'v1.19.0-lg.2' });
-    expect(screen.getByText(/limit=soft/)).toBeInTheDocument();
+    renderBlock({ stats: stats({ pages }), firmwareVersion: 'v1.19.0-lg.2' });
+    expect(screen.getByText(i18n.t('loomguard.limiter.mode.soft'))).toBeInTheDocument();
   });
 
-  it('shows the page 0 summary', () => {
+  it('opens on a plain summary', () => {
     renderBlock();
-    expect(screen.getByText(i18n.t('loomguard.summary.withheld'))).toBeInTheDocument();
-    expect(screen.getByText('37')).toBeInTheDocument();
-    expect(screen.getByText('106 / 5')).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('loomguard.verdict.healthy'))).toBeInTheDocument();
+    const refused = screen.getByText(i18n.t('loomguard.tiles.refused')).parentElement!;
+    expect(within(refused).getByText('37')).toBeInTheDocument();
+    const relayed = screen.getByText(i18n.t('loomguard.tiles.relayed')).parentElement!;
+    expect(within(relayed).getByText('111')).toBeInTheDocument();
   });
 
-  it('lets a guest load one page at a time, never the admin pages', () => {
+  it('never shows a field name nor a bare type number', () => {
+    const names = [
+      'page0_v3',
+      'page1',
+      'page2_admin',
+      'page3',
+      'page4',
+      'page5',
+      'page6',
+      'page7',
+      'page8_admin',
+      'page9',
+    ];
+    renderBlock({
+      stats: stats({ admin_view: true, pages: names.map(vectorPage) }),
+      isAdmin: true,
+      firmwareVersion: 'v1.19.0-lg.2',
+    });
+    const text = screen.getByTestId('loomguard-block').textContent!;
+    expect(text).not.toMatch(/[a-z]+_[a-z]+/i);
+    expect(text).not.toMatch(/loomguard\./);
+    expect(text).not.toMatch(/\b(dem|oop|GRP|TXT|REQ|ADVERT|UNSCOPED|REGION)\b/);
+  });
+
+  it('names packet types and leaves out those with nothing', () => {
+    renderBlock({ stats: stats({ pages: [page0, vectorPage('page3')] }) });
+    const airtime = within(detailsOf('airtime'));
+    expect(airtime.getByText(i18n.t('loomguard.types.2'))).toBeInTheDocument();
+    expect(airtime.getByText(i18n.t('loomguard.notSent', { count: 28 }))).toBeInTheDocument();
+    expect(airtime.queryByText(i18n.t('loomguard.types.9'))).not.toBeInTheDocument();
+  });
+
+  it('lets a guest load one question at a time, never the senders', () => {
     const { onLoadStats } = renderBlock();
-    expect(screen.queryByText(i18n.t('loomguard.pages.8'))).not.toBeInTheDocument();
-    expect(screen.queryByText(i18n.t('loomguard.pages.2'))).not.toBeInTheDocument();
-    const page3 = screen.getByText(i18n.t('loomguard.pages.3')).closest('details')!;
-    fireEvent.click(within(page3).getByText(i18n.t('loomguard.loadPage')));
+    expect(screen.queryByText(section('senders'))).not.toBeInTheDocument();
+    fireEvent.click(within(detailsOf('airtime')).getByText(i18n.t('loomguard.loadPage')));
     expect(onLoadStats).toHaveBeenCalledWith({ slot_offset: 1, pages: [3] });
   });
 
-  it('offers the neighbours page to a guest', () => {
-    const { onLoadStats } = renderBlock();
-    const page9 = screen.getByText(i18n.t('loomguard.pages.9')).closest('details')!;
-    fireEvent.click(within(page9).getByText(i18n.t('loomguard.loadPage')));
-    expect(onLoadStats).toHaveBeenCalledWith({ slot_offset: 1, pages: [9] });
+  it('asks only for the pages a section still misses', () => {
+    const { onLoadStats } = renderBlock({
+      stats: stats({ pages: [page0, vectorPage('page1'), { page: 4, status: 'no_reply' }] }),
+    });
+    const origins = within(detailsOf('origins'));
+    expect(origins.getByText(i18n.t('loomguard.status.no_reply'))).toBeInTheDocument();
+    fireEvent.click(origins.getByText(i18n.t('loomguard.retryPage')));
+    expect(onLoadStats).toHaveBeenCalledWith({ slot_offset: 1, pages: [4] });
   });
 
-  it('shows the neighbours with their hash in hex', () => {
-    const page9 = {
-      page: 9,
-      status: 'ok' as const,
-      data: {
-        n_tracked: 4,
-        frames_untracked: 0,
-        nbrs: [
-          {
-            hash: 60,
-            colocated_peer: false,
-            bridge: true,
-            copies: 40,
-            via_us: 6,
-            snr_avg: 8,
-            snr_min: 7.5,
-            snr_max: 8.5,
-            rssi_avg: -97,
-            rssi_min: -99,
-            rssi_max: -95,
-          },
-        ],
-      },
-    };
-    renderBlock({ stats: stats({ pages: [page0, page9] }) });
-    expect(screen.getByText('3c')).toBeInTheDocument();
-    expect(screen.getByText('7.5')).toBeInTheDocument();
-    expect(screen.getByText('-95')).toBeInTheDocument();
+  it('shows the neighbours of an older firmware', () => {
+    renderBlock({ stats: stats({ pages: [page0, vectorPage('page9')] }) });
+    expect(screen.getByText(i18n.t('loomguard.unknownNode', { hash: '3c' }))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(i18n.t('loomguard.neighbour.bridge')))).toBeInTheDocument();
   });
 
   it('says when the hour changed during the read', () => {
@@ -204,23 +227,33 @@ describe('LoomGuardBlock', () => {
     expect(screen.getByText(i18n.t('loomguard.skip.slot_changed'))).toBeInTheDocument();
   });
 
+  it('says a page cut down to its header was cut, not empty', () => {
+    const cut = {
+      page: 3,
+      status: 'ok' as const,
+      data: { page: 3, body_len: 0, flag_names: ['TRUNCATED'] },
+    };
+    renderBlock({ stats: stats({ pages: [page0, cut] }) });
+    expect(
+      within(detailsOf('airtime')).getByText(i18n.t('loomguard.truncated'))
+    ).toBeInTheDocument();
+  });
+
   it('trusts a confirmed guest login over a remembered admin view', () => {
     renderBlock({ stats: stats({ admin_view: true }), isAdmin: false });
-    expect(screen.queryByText(i18n.t('loomguard.pages.2'))).not.toBeInTheDocument();
-    expect(screen.queryByText(i18n.t('loomguard.pages.8'))).not.toBeInTheDocument();
+    expect(screen.queryByText(section('senders'))).not.toBeInTheDocument();
   });
 
   it('falls back to the last admin view when no role is known', () => {
     renderBlock({ stats: stats({ admin_view: true }), isAdmin: null });
-    expect(screen.getByText(i18n.t('loomguard.pages.2'))).toBeInTheDocument();
-    expect(screen.getByText(i18n.t('loomguard.pages.8'))).toBeInTheDocument();
+    expect(screen.getByText(section('senders'))).toBeInTheDocument();
   });
 
-  it('hides pages this firmware does not build', () => {
+  it('hides sections this firmware does not build', () => {
     renderBlock({ stats: stats({ unbuilt_pages: [5, 6, 7, 8, 9] }), isAdmin: true });
-    expect(screen.getByText(i18n.t('loomguard.pages.4'))).toBeInTheDocument();
-    expect(screen.queryByText(i18n.t('loomguard.pages.5'))).not.toBeInTheDocument();
-    expect(screen.queryByText(i18n.t('loomguard.pages.9'))).not.toBeInTheDocument();
+    expect(screen.getByText(section('origins'))).toBeInTheDocument();
+    expect(screen.queryByText(section('limiter'))).not.toBeInTheDocument();
+    expect(screen.queryByText(section('copies'))).not.toBeInTheDocument();
   });
 
   it('switches the hour shown', () => {
@@ -247,9 +280,9 @@ describe('LoomGuardBlock', () => {
       },
     };
     renderBlock({ stats: stats({ admin_view: true, pages: [page0, page8] }), isAdmin: true });
-    expect(screen.getByText('TXT_MSG')).toBeInTheDocument();
-    expect(screen.getByText('Alice')).toBeInTheDocument();
-    expect(screen.getByText('22.7 s')).toBeInTheDocument();
+    const senders = within(detailsOf('senders'));
+    expect(senders.getByText(/Alice/)).toBeInTheDocument();
+    expect(senders.getByText(new RegExp(i18n.t('loomguard.types.2')))).toBeInTheDocument();
   });
 
   it('says when the guest limit holds refreshes and blocks them', () => {
@@ -284,7 +317,7 @@ describe('LoomGuardBlock', () => {
       message: 'takes effect now',
       settings: [],
     });
-    const input = screen.getByLabelText('flood.limit.bucket');
+    const input = screen.getByLabelText(i18n.t('loomguard.settings.labels.flood_limit_bucket'));
     const row = input.parentElement!;
     const save = within(row).getByText(i18n.t('loomguard.settings.save'));
 
@@ -295,14 +328,69 @@ describe('LoomGuardBlock', () => {
     fireEvent.change(input, { target: { value: '30' } });
     expect(save).not.toBeDisabled();
     fireEvent.click(save);
-    await waitFor(() => expect(screen.getByText('takes effect now')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/takes effect now/)).toBeInTheDocument());
     expect(onSaveSetting).toHaveBeenCalledWith('flood.limit.bucket', '30');
+  });
+
+  it('names the settings the repeater did not answer', () => {
+    renderBlock({
+      settings: { ...settings, unanswered: ['gps.sched'] },
+      showSettings: true,
+      isAdmin: true,
+    });
+    const names = i18n.t('loomguard.settings.labels.gps_sched');
+    expect(
+      screen.getByText(i18n.t('loomguard.settings.unanswered', { names }))
+    ).toBeInTheDocument();
   });
 
   it('warns before an operator-only value', () => {
     renderBlock({ settings, showSettings: true, isAdmin: true });
-    fireEvent.change(screen.getByLabelText('flood.limit'), { target: { value: 'strict' } });
+    fireEvent.change(screen.getByLabelText(i18n.t('loomguard.settings.labels.flood_limit')), {
+      target: { value: 'strict' },
+    });
     expect(screen.getByText(i18n.t('loomguard.settings.operatorOnly'))).toBeInTheDocument();
+  });
+});
+
+describe('LoomGuard figures', () => {
+  it('reads an absent field as unknown, never as zero', () => {
+    const o = readOverview({ flag_names: [] });
+    expect(o.refused).toBeNull();
+    expect(o.relayed).toBeNull();
+    expect(o.busyShare).toBeNull();
+  });
+
+  it('keeps refused, lost and failed packets apart', () => {
+    const o = readOverview({
+      ...page0.data,
+      drop_class_quota: 3,
+      drop_pool_evicted: 2,
+      tx_fail: 1,
+    });
+    expect(o.refused).toBe(37);
+    expect(o.lost).toBe(5);
+    expect(o.sendFailures).toBe(1);
+    expect(verdictOf(o)).toBe('manyLost'); // 6 of 117
+    expect(verdictOf({ ...o, relayed: 500 })).toBe('someLost');
+  });
+
+  it('calls refused packets normal', () => {
+    expect(verdictOf(readOverview(page0.data))).toBe('healthy');
+  });
+
+  it('writes durations and shares a person can read', () => {
+    expect(formatSeconds(128).replace(/\s/g, ' ')).toBe('2 min 8 s');
+    expect(formatSeconds(59.97).replace(/\s/g, ' ')).toBe('1 min');
+    expect(formatSeconds(null)).toBe('—');
+    expect(formatShare(0.0002)).toMatch(/^</);
+    expect(formatShare(0)).toMatch(/^0/);
+  });
+
+  it('knows which firmware also refused management packets', () => {
+    expect(refusesManagement('v1.19.0-lg.3-rc.2')).toBe(true);
+    expect(refusesManagement('v1.19.0-lg.3-rc.3')).toBe(false);
+    expect(refusesManagement('v1.19.0-lg.3')).toBe(false);
   });
 });
 
