@@ -8,6 +8,10 @@ import subprocess
 import textwrap
 from pathlib import Path
 
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
+pytestmark = not_on_windows(LINUX_SCRIPTS)
+
 INSTALL_SH = Path(__file__).resolve().parents[1] / "scripts" / "setup" / "install.sh"
 TEXT = INSTALL_SH.read_text(encoding="utf-8")
 

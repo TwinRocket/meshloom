@@ -17,6 +17,7 @@ import app.database
 from app.plugins import bot_conversion
 from app.plugins.host import PluginHostError
 from app.repository.plugins import PluginRepository
+from tests.platform_support import NO_PLUGINS, not_on_windows
 from tests.test_plugins_api import api, code_of, manager, statuses, wait_until  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,6 +88,7 @@ def test_bot_is_not_a_fanout_type():
 # --- the notice -------------------------------------------------------------------
 
 
+@not_on_windows(NO_PLUGINS)
 @pytest.mark.usefixtures("test_db")
 async def test_health_carries_the_notice_until_acknowledged(client):
     from app.routers.health import HealthResponse, build_health_data

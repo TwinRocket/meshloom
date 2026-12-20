@@ -11,6 +11,7 @@ import pytest
 
 from app.services import ble_pairing
 from app.services.ble_pairing import BlePairingError, PairOutcome
+from tests.platform_support import not_on_windows
 
 ADDRESS = "AA:BB:CC:DD:EE:01"
 PIN = "123456"
@@ -756,6 +757,7 @@ class _HangingBus:
         self.disconnected = True
 
 
+@not_on_windows("BlueZ (D-Bus) is Linux only")
 class TestBusCancellation:
     """A cancelled bus handshake must not leave a system-bus socket open."""
 

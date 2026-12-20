@@ -95,6 +95,57 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The server on Windows: the same backend tests, without PYTHONUTF8 so that a file
+  # read without its encoding fails here. tests/platform_support.py names what is
+  # skipped there (plugins, POSIX modes, Linux scripts) and why.
+  backend-windows:
+    name: Backend on Windows (Python 3.13)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    env:
+      UV_PYTHON: "3.13"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install backend dependencies
+        run: uv sync --dev
+
+      - name: Backend tests
+        run: >-
+          uv run pytest tests/ -q -rfE --tb=short
+          -o faulthandler_timeout=300
+          --junitxml=pytest-report.xml
+
+      - name: Failed tests summary
+        if: ${{ always() }}
+        shell: bash
+        run: python scripts/ci/junit_summary.py pytest-report.xml >> "$GITHUB_STEP_SUMMARY"
+        env:
+          PYTHONUTF8: "1"
+
+      - name: Upload the pytest report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pytest-report-windows
+          path: pytest-report.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
   backend-lint:
     name: Backend lint and types
     runs-on: ubuntu-latest
@@ -289,7 +340,7 @@ jobs:
   all-quality:
     name: all-quality
     if: ${{ always() }}
-    needs: [backend-lint, backend-checks, plugin-isolation-root, ntfy-integration, frontend-checks]
+    needs: [backend-lint, backend-checks, backend-windows, plugin-isolation-root, ntfy-integration, frontend-checks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

@@ -22,6 +22,7 @@ from app.plugins.capabilities import http as http_capability
 from app.plugins.capabilities.base import CapabilityError
 from meshloom_plugin import rpc
 from meshloom_plugin.sdk import HttpResponse
+from tests.platform_support import NO_PLUGINS, not_on_windows
 
 # The real-child fixtures of the capability tests (`manager` needs `statuses`).
 from tests.test_plugin_capabilities import manager, probe, run_test, statuses  # noqa: F401
@@ -551,6 +552,7 @@ def test_the_largest_http_fetch_answer_fits_its_line():
 # --- through a real child ------------------------------------------------------------
 
 
+@not_on_windows(NO_PLUGINS)
 async def test_a_real_child_fetches_through_the_host(manager, tmp_path, net):  # noqa: F811
     net.handler = lambda r: httpx.Response(200, json={"t": 21})
     inst = await probe(manager, tmp_path, "fetcher", {"http": {"hosts": ["api.example.org"]}})
@@ -590,6 +592,7 @@ BIG_FETCHER = """
 """
 
 
+@not_on_windows(NO_PLUGINS)
 async def test_a_real_child_gets_a_1_mib_answer_and_sends_a_256_kib_body(
     manager,  # noqa: F811
     tmp_path,
@@ -652,6 +655,7 @@ ESCAPED_POSTER = """
 """
 
 
+@not_on_windows(NO_PLUGINS)
 async def test_a_real_child_gets_http_body_too_large_and_nothing_leaves(
     manager,  # noqa: F811
     tmp_path,

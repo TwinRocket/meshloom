@@ -11,6 +11,9 @@ import pytest
 from app.plugins.errors import PluginValidationError
 from app.plugins.manifest import parse_manifest
 from meshloom_plugin import dev
+from tests.platform_support import NO_PLUGINS, not_on_windows
+
+pytestmark = not_on_windows(NO_PLUGINS)
 
 ROOT = Path(__file__).resolve().parent.parent
 ECHO = ROOT / "tests/plugin_dev/echo"

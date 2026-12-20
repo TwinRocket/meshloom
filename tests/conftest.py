@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import sys
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,6 +17,12 @@ _WORKER = os.environ.get("PYTEST_XDIST_WORKER", "main")
 _TEST_DB_DIR = Path(tempfile.mkdtemp(prefix=f"meshcore-pytest-{_WORKER}-"))
 _TEST_DB_PATH = _TEST_DB_DIR / "meshcore.db"
 os.environ["MESHCORE_DATABASE_PATH"] = str(_TEST_DB_PATH)
+
+if sys.platform == "win32":
+    # The loop Meshloom is started with on Windows (app/windows_loop.py).
+    import asyncio
+
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from app.database import Database  # noqa: E402
 

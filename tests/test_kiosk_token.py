@@ -15,6 +15,9 @@ from app.auth import first_run
 from app.repository.auth import ApiTokenRepository, AuthAuditRepository, UserRepository
 from app.services import kiosk
 from tests.auth_helpers import ADMIN, PASSWORD, create_user, login, make_client
+from tests.platform_support import is_root, not_on_windows
+
+pytestmark = not_on_windows("the kiosk session is Linux only")
 
 LOOP = "http://127.0.0.1:8000"
 REPO = Path(__file__).resolve().parents[1]
@@ -583,7 +586,7 @@ def _write_token(path: Path, token: str) -> None:
 
 
 @pytest.mark.skipif(shutil.which("sh") is None, reason="needs a POSIX shell")
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+@pytest.mark.skipif(is_root(), reason="root reads any file")
 def test_launcher_restarts_chromium_on_rotation_through_sg(tmp_path):
     """A session older than its meshloom-kiosk membership reads the
     token file only through sg; a rotation must still restart Chromium."""

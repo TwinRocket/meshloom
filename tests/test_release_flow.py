@@ -22,12 +22,17 @@ from typing import ClassVar
 import pytest
 import yaml
 
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "scripts" / "build"
 WORKFLOWS = ROOT / ".github" / "workflows"
 VERSION = "9.8.7"
 
-pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+pytestmark = [
+    pytest.mark.skipif(shutil.which("git") is None, reason="git not installed"),
+    not_on_windows(LINUX_SCRIPTS),
+]
 
 
 def _env(tmp_path: Path, check_state: str = "completed/success") -> dict[str, str]:

@@ -15,9 +15,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.platform_support import LINUX_SCRIPTS, is_root, not_on_windows
+
 INSTALL_SH = Path(__file__).resolve().parents[1] / "scripts" / "setup" / "install.sh"
 
-pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+pytestmark = [
+    not_on_windows(LINUX_SCRIPTS),
+    pytest.mark.skipif(is_root(), reason="root reads everything"),
+]
 
 
 def _fn(name: str) -> str:

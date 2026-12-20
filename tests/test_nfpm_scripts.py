@@ -7,6 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
+pytestmark = not_on_windows(LINUX_SCRIPTS)
+
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "pkg" / "nfpm"
 APPLY = (PKG / "apply-update").read_text(encoding="utf-8")

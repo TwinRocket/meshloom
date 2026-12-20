@@ -7,6 +7,7 @@ between Python 3.11 and 3.13, and the guard must not depend on it.
 import asyncio
 import contextlib
 import ipaddress
+import re
 import socket
 
 import httpx
@@ -246,7 +247,11 @@ async def _recording_server(status: int = 204, extra_headers: str = ""):
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         with contextlib.suppress(Exception):
-            seen.append(await reader.readuntil(b"\r\n\r\n"))
+            head = await reader.readuntil(b"\r\n\r\n")
+            seen.append(head)
+            # Closing with unread input resets the connection on Windows.
+            if length := re.search(rb"(?i)content-length: (\d+)", head):
+                await reader.readexactly(int(length[1]))
         writer.write(
             f"HTTP/1.1 {status} X\r\nContent-Length: 0\r\n{extra_headers}"
             "Connection: close\r\n\r\n".encode()

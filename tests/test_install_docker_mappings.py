@@ -7,6 +7,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
+pytestmark = not_on_windows(LINUX_SCRIPTS)
+
 INSTALL_SH = Path(__file__).resolve().parents[1] / "scripts" / "setup" / "install.sh"
 
 _HELPERS = (

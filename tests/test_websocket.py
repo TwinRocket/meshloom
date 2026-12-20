@@ -649,7 +649,9 @@ class TestNotificationEventFrame:
         from app.websocket import _DROPPABLE_EVENTS
 
         fixtures = json.loads(
-            (Path(__file__).parent / "fixtures" / "websocket_events.json").read_text()
+            (Path(__file__).parent / "fixtures" / "websocket_events.json").read_text(
+                encoding="utf-8"
+            )
         )
         # The mention, and the four ids the Feed consumes.
         names = sorted(name for name in fixtures if name.startswith("notification_event_"))

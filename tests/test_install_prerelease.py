@@ -13,6 +13,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
+pytestmark = not_on_windows(LINUX_SCRIPTS)
+
 REPO = Path(__file__).resolve().parents[1]
 INSTALL_SH = REPO / "scripts" / "setup" / "install.sh"
 STAGE = REPO / "scripts" / "build" / "stage_install_sh.sh"

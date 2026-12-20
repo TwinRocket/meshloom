@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from app.plugins import launch
+from tests.platform_support import NO_PLUGINS, not_on_windows
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -137,6 +138,7 @@ def test_runner_package_uses_only_the_standard_library() -> None:
 # --- OS isolation -------------------------------------------------------
 
 
+@not_on_windows(NO_PLUGINS)
 def test_image_creates_the_plugin_account() -> None:
     from app.plugins.isolation.setuid import ACCOUNT, ACCOUNT_UID
 
