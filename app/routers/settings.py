@@ -579,7 +579,7 @@ async def update_settings(
         kwargs["telemetry_alert_rules"] = update.telemetry_alert_rules
 
     if update.notification_destinations is not None:
-        # Deprecated, removed in 5.2.0: the destinations are the channels of /api/notifications.
+        # Deprecated, to remove after 5.2.0: the destinations are the channels of /api/notifications.
         if response is not None:  # a direct call (tests) has none
             deprecated_route(response)
         from app.secret_fields import SecretRequiredError
@@ -1117,7 +1117,7 @@ async def _check_webhook_destination(patch: NotificationDestinationsUpdate) -> N
 async def test_notification_destinations(
     request: NotificationDestTestRequest,
 ) -> NotificationDestTestResponse:
-    """Deprecated (removed in 5.2.0): ``POST /api/notifications/channels/{id}/test`` on
+    """Deprecated (removal after 5.2.0): ``POST /api/notifications/channels/{id}/test`` on
     ``legacy:email``, ``legacy:webhook`` or ``legacy:apprise``, which this calls (same
     dispatcher, egress guard, rate limit and coded errors)."""
     from app.routers.notifications import test_saved_channel

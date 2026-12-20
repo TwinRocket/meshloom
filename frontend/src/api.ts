@@ -188,6 +188,7 @@ import type {
   CommunityStatus,
   CommunityUpdate,
   OssUpdateSettingsPatch,
+  OssUpdateChannel,
   OssUpdateStatus,
   TraceResponse,
   UnreadCounts,
@@ -797,6 +798,11 @@ export const api = {
   getUpdates: () => fetchJson<OssUpdateStatus>('/updates'),
   applyUpdate: () => fetchJson<OssUpdateStatus>('/updates/apply', { method: 'POST' }),
   refreshUpdates: () => fetchJson<OssUpdateStatus>('/updates/refresh', { method: 'POST' }),
+  changeUpdateChannel: (channel: OssUpdateChannel) =>
+    fetchJson<OssUpdateStatus>('/updates/channel', {
+      method: 'POST',
+      body: JSON.stringify({ channel }),
+    }),
   patchUpdateSettings: (settings: OssUpdateSettingsPatch) =>
     fetchJson<OssUpdateStatus>('/updates/settings', {
       method: 'PATCH',
@@ -1720,7 +1726,7 @@ export const api = {
   /** Empty the local object cache (admin); no request to the service. */
   clearShareCache: () => fetchJson<ShareCacheClear>('/share/cache/clear', { method: 'POST' }),
   // Notifications (admin). The push preference routes below are deprecated shims, removed
-  // in 5.2.0: use the rules.
+  // after 5.2.0: use the rules.
   getNotificationTypes: () => fetchJson<NotificationTypeInfo[]>('/notifications/types'),
   getNotificationEvents: () =>
     fetchJson<{ contract_version: number; events: NotificationEventInfo[] }>(

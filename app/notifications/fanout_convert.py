@@ -1,6 +1,6 @@
 """Fanout Apprise rows as notification channels.
 
-The fanout Apprise type is deprecated in 5.0.0 (removed in 5.2.0). Nothing changes at
+The fanout Apprise type is deprecated in 5.0.0 (removal after 5.2.0). Nothing changes at
 upgrade: a user converts each row by hand (``POST /api/fanout/{id}/convert-to-notification-channel``).
 
 **Conversion.** ``convert_fanout_row`` creates a channel through the one creation path

@@ -7,6 +7,7 @@ import type {
   Channel,
   Contact,
   HealthStatus,
+  OssUpdateChannel,
   OssUpdateSettingsPatch,
   OssUpdateStatus,
   RadioAdvertMode,
@@ -39,7 +40,7 @@ import { SettingsNavigationSection } from './settings/SettingsNavigationSection'
 import { SettingsStatisticsSection } from './settings/SettingsStatisticsSection';
 import { SettingsAboutSection } from './settings/SettingsAboutSection';
 import { SettingsUpdatesSection } from './settings/SettingsUpdatesSection';
-import { getSettingsHash } from '../utils/urlHash';
+import { getSettingsHash, requestSettingsAnchor } from '../utils/urlHash';
 import { requestExtensionsTab } from '../stores/pluginUpdatesStore';
 import { useCapabilities } from '../auth/SessionProvider';
 
@@ -101,6 +102,7 @@ interface SettingsModalBaseProps {
   onAutoUpdateChange?: (enabled: boolean) => void;
   onCheckUpdates?: () => void;
   onPatchUpdateSettings?: (settings: OssUpdateSettingsPatch) => void;
+  onChangeUpdateChannel?: (channel: OssUpdateChannel) => void;
   updatesChecking?: boolean;
   updatesApplying?: boolean;
   onOpenManualHelp?: () => void;
@@ -154,6 +156,7 @@ export function SettingsModal(props: SettingsModalProps) {
     onAutoUpdateChange,
     onCheckUpdates,
     onPatchUpdateSettings,
+    onChangeUpdateChannel,
     updatesChecking,
     updatesApplying,
     onOpenManualHelp,
@@ -414,6 +417,11 @@ export function SettingsModal(props: SettingsModalProps) {
                   if (partial.auto_update != null) onAutoUpdateChange?.(partial.auto_update);
                 })
               }
+              onChangeChannel={onChangeUpdateChannel}
+              onOpenBackup={() => {
+                requestSettingsAnchor('database', 'backup');
+                openSection('database');
+              }}
               onOpenManualHelp={onOpenManualHelp}
               onOpenExtensionUpdates={
                 capabilities.isAdmin

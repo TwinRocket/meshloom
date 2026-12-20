@@ -151,7 +151,7 @@ class HealthResponse(BaseModel):
     # key cannot open: the settings banner lists them.
     notifications_failing: bool = False
     # Deprecated since 5.0.0 (bots are plugins): mirrors the plugin system,
-    # "paused" for the global pause, "env" for any other hold. Removed in 5.2.0.
+    # "paused" for the global pause, "env" for any other hold. To remove after 5.2.0.
     bots_disabled: bool = False
     bots_disabled_source: Literal["env", "paused"] | None = None
     # The "N bots converted" notice (app/plugins/bot_conversion.py) until an admin

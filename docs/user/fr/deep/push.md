@@ -68,7 +68,7 @@ Un appareil ne reçoit des notifications que tant que son compte est actif et pe
 
 Un abonnement est unique par son adresse : enregistrer à nouveau met à jour l’existant et le donne au compte qui l’enregistre. L’abonnement d’un autre compte répond `404`, comme s’il n’existait pas. Les anciennes routes `/api/push/conversations` n’existent plus.
 
-Les trois routes `preferences` sont **dépréciées** : elles répondent un en-tête `Deprecation` et seront retirées en 5.2.0. Utilisez plutôt `/api/notifications` ; le détail, et ce que veut dire la réponse `409 legacy_managed`, sont dans [Mise à jour et retour en arrière](/docs/deep/notifications/#mise-à-jour-et-retour-en-arrière) et [Points d’accès](/docs/deep/notifications/#points-daccès).
+Les trois routes `preferences` sont **dépréciées** : elles répondent un en-tête `Deprecation` et seront retirées dans une version postérieure à la 5.2.0. Utilisez plutôt `/api/notifications` ; le détail, et ce que veut dire la réponse `409 legacy_managed`, sont dans [Mise à jour et retour en arrière](/docs/deep/notifications/#mise-à-jour-et-retour-en-arrière) et [Points d’accès](/docs/deep/notifications/#points-daccès).
 
 ## Services push sur un réseau privé
 

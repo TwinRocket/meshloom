@@ -455,11 +455,14 @@ def test_file_permissions_model(tmp_path: Path) -> None:
     assert _mode(options) == 0o600
 
 
-def test_the_update_trigger_is_left_alone(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "name", ["request-update", "request-channel-stable", "request-channel-beta"]
+)
+def test_the_update_triggers_are_left_alone(tmp_path: Path, name: str) -> None:
     """Chmod of a 4.18 `request-update` fired the compose helper's PathChanged=."""
     data = tmp_path / "data"
     data.mkdir()
-    trigger = data / "request-update"
+    trigger = data / name
     trigger.write_text("1\n")
     os.chmod(trigger, 0o644)
     before = os.stat(trigger)

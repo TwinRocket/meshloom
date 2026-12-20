@@ -65,6 +65,7 @@ export const AUDIT_FAMILIES = {
     'private_key.imported',
     'factory_reset',
     'update.triggered',
+    'update.channel_changed',
     'notify.channel_changed',
     'notify.rules_changed',
     'share.enabled',

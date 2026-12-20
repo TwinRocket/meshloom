@@ -25,9 +25,19 @@ It is the normal installer, with the same questions. When no pre-release is open
 
 It works with the `apt` and `dnf` packages on 64-bit machines, and with Docker. 32-bit machines have no package: Docker covers ARMv7 there. ARMv6 and 32-bit x86 have no image.
 
+## Choose the beta in Meshloom
+
+With a Linux package or an installer-managed Docker install, open **Settings > Updates** and choose **Beta**: the page then offers pre-releases, and the final release once it is out. Make a [full backup](/en/docs/backup/) first. The change installs nothing by itself.
+
+Choose **Stable** to go back. Meshloom never installs an older version: the machine keeps its pre-release until the final release is out.
+
+With **Automatic updates** on, pre-releases are installed too. If the machine was already on the beta, through the command above for example, automatic updates wait until you confirm the beta on that page. Installing by hand stays possible.
+
+If there is no choice, the page says why: the Home Assistant add-on, a container you run yourself, a copy of the code and 32-bit packages have no beta. An older Docker install only needs the installer once.
+
 ## Get a newer pre-release
 
-Run the same command again. **Settings > Updates** only looks at stable releases: it does not announce a newer pre-release, and never offers to go back to 4.18.
+On the beta, **Settings > Updates** offers it. You can also run the same command again. On stable, the page does not announce pre-releases. It never offers to go back to 4.18.
 
 With Docker, the command also puts the update helper on the [beta channel](/en/docs/deep/install-paths/#update-channel), unless you chose a channel before or locked the beta one: the next update installs the newest pre-release, or the final release once it is out.
 
@@ -36,9 +46,9 @@ With Docker, the command also puts the update helper on the [beta channel](/en/d
 **Settings > Updates** offers the final release, and the machine stays on the pre-release until you accept.
 
 - **Docker:** the update pins that final release. The machine stays on the beta channel if it was there, so a later update can install the next pre-release.
-- **`apt` or `dnf` package:** the machine stays on the pre-release package source. That source serves the final release until the next pre-release comes out. From then on, an update, from **Settings > Updates** or with `apt upgrade` or `dnf upgrade`, installs that pre-release, even though the page offered the final release.
+- **`apt` or `dnf` package:** the machine stays on the pre-release package source. That source serves the final release until the next pre-release comes out. From then on, an update, from **Settings > Updates** or with `apt upgrade` or `dnf upgrade`, installs that pre-release.
 
-To follow stable releases again:
+To follow stable releases again, choose **Stable** in **Settings > Updates**. If the page offers no choice, or to do it from the machine:
 
 1. **Docker only:** go back to the stable channel first. If the command answers `Unit meshloom-compose-channel-stable.service not found`, your update helper has no channels: skip this step.
 
@@ -65,7 +75,7 @@ sudo /usr/lib/meshloom/set-channel stable   # stable releases
 sudo /usr/lib/meshloom/set-channel beta     # pre-releases, then the final release
 ```
 
-Back on stable, the machine keeps its pre-release until a newer stable release is out: nothing is downgraded. The command only changes the source written by the installer, and leaves a mirror or a source you edited alone. The beta is not available on 32-bit machines.
+Back on stable, the machine keeps its pre-release until a newer stable release is out: nothing is downgraded by an update from Meshloom, `apt upgrade` or `dnf upgrade`. `dnf distro-sync` is the exception: it goes back to the version of the source, so do not run it then. The command only changes the source written by the installer, and leaves a mirror or a source you edited alone. The beta is not available on 32-bit machines.
 
 To forbid the beta on a machine:
 

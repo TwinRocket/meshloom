@@ -50,7 +50,15 @@ fi
 data_dir="$R/app/data"
 mkdir -p "$data_dir"
 # Only what is not already ours; -h never follows a symlink out of the volume.
-find "$data_dir" \( ! -user "$target" -o ! -group "$target" \) -exec chown -h "$target:$target" {} + 2>/dev/null || true
+# Never the update triggers (same list as HELPER_TRIGGER_FILES in
+# app/plugins/isolation/permissions.py): the host watches them with PathChanged=,
+# which a chown fires too, so an old request would run again at every restart that
+# finds it owned by root. The app replaces them, it only needs to own the directory.
+find "$data_dir" \( ! -user "$target" -o ! -group "$target" \) \
+    ! -path "$data_dir/request-update" \
+    ! -path "$data_dir/request-channel-stable" \
+    ! -path "$data_dir/request-channel-beta" \
+    -exec chown -h "$target:$target" {} + 2>/dev/null || true
 
 devices=
 gids=

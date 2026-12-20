@@ -3,7 +3,7 @@
 The policy now lives in ``app.notifications.rules.conversation_channel_enabled``, over N
 channels and the ``notification_rules`` document. This adapter turns the legacy
 ``push_defaults`` / ``push_conversation_overrides`` shapes into rules and asks that function;
-it is removed with the shims in 5.2.0.
+it is removed with the shims after 5.2.0.
 """
 
 from collections.abc import Mapping

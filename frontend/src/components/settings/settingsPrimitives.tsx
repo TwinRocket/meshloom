@@ -14,13 +14,14 @@ import type { ReactNode } from 'react';
  */
 
 /** Where a group's values are written. Rendered next to the group title. */
-export type StorageTarget = 'radio' | 'relay' | 'server' | 'browser';
+export type StorageTarget = 'radio' | 'relay' | 'server' | 'browser' | 'host';
 
 const TARGET_KEYS: Record<StorageTarget, string> = {
   radio: 'settings.common.storedOnRadio',
   relay: 'settings.common.storedOnRelay',
   server: 'settings.common.storedInMeshloom',
   browser: 'settings.common.storedInBrowser',
+  host: 'settings.common.storedOnHost',
 };
 
 export function SettingsGroupHeader({

@@ -417,6 +417,7 @@ _BODIES: dict[tuple[str, str], Any] = {
         }
     },
     ("PATCH", "/api/updates/settings"): {},
+    ("POST", "/api/updates/channel"): {"channel": "beta"},
     ("POST", "/api/share/links"): {"url": "https://example.com/a"},
     ("POST", "/api/share/{share_id}/report"): {"reason": "spam", "details": "sweep"},
     ("POST", "/api/remote/devices/client"): {"label": "sweep"},

@@ -1,4 +1,4 @@
-"""Legacy bots as local plugins (the 5.0.0 switch). To remove in 5.2.0.
+"""Legacy bots as local plugins (the 5.0.0 switch). To remove in a release after 5.2.0.
 
 4.18.x ran each ``fanout_configs`` row of type ``bot`` with ``exec()`` inside the
 app. 5.0.0 retires that runtime: migration 122 (``app/migrations/_122_bots_to_plugins.py``)
