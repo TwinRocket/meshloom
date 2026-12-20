@@ -33,6 +33,8 @@ Pour installer un firmware MeshCore sur une radio depuis votre navigateur (compa
 
 Un port série ne peut servir qu’à un seul programme à la fois. Si une autre application MeshCore, une console série ou un second Meshloom le tient, les tentatives de connexion échouent en boucle. Après trois lignes « Serial Connection started » identiques, Meshloom cesse de les répéter et écrit un seul `WARNING` mentionnant une possible contention du port.
 
+Sous Windows, les ports s’appellent `COM3`, `COM4`, etc. ; le Gestionnaire de périphériques les liste. Si la radio n’a pas de port, installez le pilote USB de sa carte. Après un redémarrage de la radio, Windows peut refuser le port pendant quelques secondes : Meshloom réessaie.
+
 Avec Docker, donnez au conteneur l’accès à l’appareil dans `docker-compose.yml`. Le transport reste choisi dans l’interface ; dans le conteneur, la radio se trouve à `/dev/meshcore-radio` :
 
 ```yaml

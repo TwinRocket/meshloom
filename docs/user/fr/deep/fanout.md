@@ -39,6 +39,8 @@ Vous indiquez l’adresse et le port de votre broker (port 1883 par défaut), de
 
 Les messages partent **déchiffrés**, en clair, y compris ceux que vous envoyez. Ne le dirigez que vers un broker de confiance.
 
+Sous Windows, MQTT demande une option de démarrage de plus : voir [Sous Windows](/docs/deep/install-paths/#sous-windows).
+
 ### MQTT communautaire
 
 Il envoie les paquets bruts à un collecteur tenu par une communauté, comme LetsMesh ou MeshRank, pour que votre radio serve aussi d’observateur. Seuls les paquets bruts partent, jamais les messages déchiffrés. Le serveur par défaut est celui de LetsMesh US, en WebSockets. Un code de région (IATA) est obligatoire ; une adresse e-mail est facultative (elle permet au collecteur de relier le nœud à vous). Avec LetsMesh, votre radio signe le laissez-passer de connexion avec sa clé ; MeshRank n’en demande pas. En plus des paquets, le collecteur reçoit toutes les cinq minutes un message d’état : nom de la radio, modèle, version de firmware et paramètres radio.

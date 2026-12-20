@@ -7,6 +7,9 @@ from pathlib import Path
 import pytest
 
 from app.services import data_permissions
+from tests.platform_support import POSIX_MODES, not_on_windows
+
+pytestmark = not_on_windows(POSIX_MODES)
 
 
 def _mode(path: Path) -> int:

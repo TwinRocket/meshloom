@@ -12,6 +12,9 @@ from app.auth import first_run
 from app.repository.auth import AuthSettingsRepository, UserRepository
 from app.services import kiosk
 from tests.auth_helpers import ADMIN, PASSWORD, make_client
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
+pytestmark = not_on_windows(LINUX_SCRIPTS)
 
 LOOP = "http://127.0.0.1:8000"
 REPO = Path(__file__).resolve().parents[1]

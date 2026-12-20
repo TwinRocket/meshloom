@@ -138,7 +138,7 @@ def test_texts_exist_in_both_languages(preset):
     for lang in ("en", "fr"):
         merged: dict = {}
         for path in SLICES.glob(f"*.{lang}.json"):
-            _merge(merged, json.loads(path.read_text()))
+            _merge(merged, json.loads(path.read_text(encoding="utf-8")))
         base = merged["settings"]["notifications"]["types"][preset.id]
         assert base["name"] and base["description"]
         texts = merged["notifications"]["presets"][preset.id]

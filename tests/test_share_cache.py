@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.services import share_cache
 from app.services.share_cache import CachedObject, ShareCache
+from tests.platform_support import WINDOWS
 
 
 async def test_round_trip_and_clear(tmp_path):
@@ -31,7 +32,8 @@ async def test_directory_is_private_and_created_on_first_use(tmp_path):
         assert not directory.exists()
         await cache.set("AbCdEfG", CachedObject(b"x", "image/png"))
         assert directory.is_dir()
-        assert stat.S_IMODE(directory.stat().st_mode) & 0o077 == 0
+        if not WINDOWS:
+            assert stat.S_IMODE(directory.stat().st_mode) & 0o077 == 0
     finally:
         cache.close()
 

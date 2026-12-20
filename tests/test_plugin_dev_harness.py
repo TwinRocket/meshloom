@@ -15,6 +15,7 @@ import pytest
 
 from app.plugins.package import validate_package
 from meshloom_plugin import dev
+from tests.platform_support import NO_PLUGINS, not_on_windows
 
 # The pack-to-install test reuses the custom repository harness.
 from tests.test_plugin_installer import GRANT, set_version
@@ -27,6 +28,8 @@ from tests.test_store_repositories import (  # noqa: F401  (fixtures)
     online,
     publish,
 )
+
+pytestmark = not_on_windows(NO_PLUGINS)
 
 ROOT = Path(__file__).resolve().parent.parent
 ECHO = ROOT / "tests/plugin_dev/echo"

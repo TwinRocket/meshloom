@@ -84,7 +84,7 @@ meshloom/             the Home Assistant add-on (not a Python package): config.y
 meshloom_plugin/      plugin child runtime (runner, RPC framing, import policy): stdlib only,
                       shipped next to app/ (docs/dev/plugins.md, "Runner")
 pkg/keys/             public release key and its procedure (README.md)
-pkg/nfpm/             .deb/.rpm packaging, systemd units, root update helper apply-update,
+pkg/nfpm/             .deb/.rpm packaging, systemd units, root helpers apply-update and set-channel,
                       fail2ban filter and jail (fail2ban/, disabled by default; docs/dev/auth-fail-log.md)
 scripts/quality/      all_quality.sh (the gate)
 scripts/build/        publish.sh (release), tag_release.sh (recovery); see CONTRIBUTING.md
@@ -165,7 +165,7 @@ cd frontend && npm ci && npm run dev      # Vite on :5173, proxies /api to :8000
 `eslint --fix`, `prettier --write`), so it may leave edits behind: commit them.
 Then it runs `pyright app/ meshloom_plugin/`, `pytest tests/`, `vitest run`, `tsc` and `vite build`.
 CI (`.github/workflows/all-quality.yml`, aggregate job `all-quality`) runs the
-same checks in check mode, on every pull request and on pushes to `main`
+same checks in check mode, and the backend tests on Windows too, on every pull request and on pushes to `main`
 (a branch without a pull request gets no CI), so an unformatted
 file passes locally and fails in CI if you do not commit the autofix. Prettier checks every file under
 `frontend/src/`, Markdown included.
@@ -186,6 +186,12 @@ from a fully migrated image built once per process by a real `Database.connect()
 (`Database.export_snapshot` / `connect_from_snapshot`); file paths still replay the real
 migrations. `tests/test_database_snapshot.py` pins the two to the same schema. A new migration
 needs nothing; a test that needs a half-migrated database opens its own `Database(path)`.
+
+The backend also runs on Windows, from source and without plugins. Start it there with
+`--loop asyncio:SelectorEventLoop` (MQTT needs it, `app/windows_loop.py`). Import a
+POSIX-only module (`pwd`, `grp`, `fcntl`) only where Linux is already known, open binary
+files with `os.open` through `app/private_file.py` (or with `O_BINARY`), and always name the
+encoding of a text file. A test Windows cannot run says why with `tests/platform_support.py`.
 
 Targeted runs:
 

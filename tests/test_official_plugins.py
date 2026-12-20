@@ -24,6 +24,7 @@ from meshloom_plugin.official.auto_responder.plugin import (
     parse_rule,
     parse_rules,
 )
+from tests.platform_support import NO_PLUGINS, not_on_windows
 
 ROOT = Path(__file__).resolve().parent.parent
 OFFICIAL = ROOT / "meshloom_plugin" / "official"
@@ -49,6 +50,7 @@ def msg(text, *, sender="Ann", channel="#test", dm=False, key=None, outgoing=Fal
 # --- packages ---------------------------------------------------------------------
 
 
+@not_on_windows(NO_PLUGINS)
 @pytest.mark.parametrize("name", ["echo", "auto_responder"])
 def test_dev_check_passes_as_a_bundled_package(name):
     report = dev.check_directory(OFFICIAL / name, origin="bundled")
@@ -57,6 +59,7 @@ def test_dev_check_passes_as_a_bundled_package(name):
     assert not [w for w in report.warnings if not w.informative]
 
 
+@not_on_windows(NO_PLUGINS)
 def test_echo_stays_silent_on_other_text():
     report = dev.check_directory(OFFICIAL / "echo", origin="bundled")
     assert report.sends == []  # "!test hello" is not "!pling"

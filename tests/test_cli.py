@@ -4,7 +4,6 @@ import asyncio
 import io
 import json
 import os
-import pty
 import sqlite3
 import subprocess
 import sys
@@ -16,6 +15,7 @@ from app import cli
 from app.auth.passwords import hash_password, verify_password
 from app.database import Database
 from app.repository import auth as auth_repo
+from tests.platform_support import LINUX_SCRIPTS, POSIX_MODES, is_root, not_on_windows
 
 PASSWORD = "correct horse battery staple"
 ROOT = Path(__file__).resolve().parent.parent
@@ -188,7 +188,8 @@ def test_unreadable_database_exits_non_zero_with_a_message(tmp_path, capsys):
     assert "meshloom-admin:" in capsys.readouterr().err
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+@not_on_windows(POSIX_MODES)
+@pytest.mark.skipif(is_root(), reason="root reads any file")
 def test_unreadable_permissions(dbfile, capsys):
     dbfile.chmod(0)
     try:
@@ -253,6 +254,7 @@ def _shim(args: list[str], env: dict[str, str]) -> subprocess.CompletedProcess:
     )
 
 
+@not_on_windows(LINUX_SCRIPTS)
 def test_shim_container_kind_needs_no_root_and_isolates_the_path(tmp_path):
     app, _ = _fake_install(tmp_path)
     env = {"MESHLOOM_APP_DIR": str(app), "MESHLOOM_PACKAGE_ROOT": str(tmp_path / "none")}
@@ -263,6 +265,7 @@ def test_shim_container_kind_needs_no_root_and_isolates_the_path(tmp_path):
     assert result.stdout.startswith("py|/explicit.db|")
 
 
+@not_on_windows(LINUX_SCRIPTS)
 def test_shim_package_kind_refuses_non_root(tmp_path):
     app, runuser = _fake_install(tmp_path)
     env = {"MESHLOOM_PACKAGE_ROOT": str(app), "MESHLOOM_EUID": "1000"}
@@ -271,6 +274,7 @@ def test_shim_package_kind_refuses_non_root(tmp_path):
     assert "py|" not in result.stdout
 
 
+@not_on_windows(LINUX_SCRIPTS)
 def test_shim_package_kind_reads_the_env_file_as_data_and_drops_privileges(tmp_path):
     app, runuser = _fake_install(tmp_path)
     marker = tmp_path / "executed"
@@ -311,7 +315,8 @@ def _package_env(tmp_path: Path, env_file: Path) -> dict[str, str]:
     }
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+@not_on_windows(LINUX_SCRIPTS)
+@pytest.mark.skipif(is_root(), reason="root reads any file")
 def test_shim_package_kind_warns_when_the_env_file_is_unreadable(tmp_path):
     env_file = tmp_path / "meshloom.env"
     env_file.write_text("MESHCORE_DATABASE_PATH=/x.db\n")
@@ -331,6 +336,7 @@ def test_shim_package_kind_warns_when_the_env_file_is_unreadable(tmp_path):
         assert "--db" in run.stdout and "list-users" in run.stdout
 
 
+@not_on_windows(LINUX_SCRIPTS)
 @pytest.mark.parametrize("problem", ["group-writable", "world-writable", "owner", "link", "dir"])
 def test_shim_package_kind_refuses_an_unsafe_env_file(tmp_path, problem):
     etc = tmp_path / "etc"
@@ -360,6 +366,7 @@ def test_shim_package_kind_refuses_an_unsafe_env_file(tmp_path, problem):
     assert "/attacker.db" not in result.stdout
 
 
+@not_on_windows(LINUX_SCRIPTS)
 def test_shim_package_kind_accepts_the_packaged_modes(tmp_path):
     etc = tmp_path / "etc"
     etc.mkdir(mode=0o750)
@@ -371,6 +378,7 @@ def test_shim_package_kind_accepts_the_packaged_modes(tmp_path):
     assert result.stdout.split("|")[1] == "/srv/ok.db"
 
 
+@not_on_windows(LINUX_SCRIPTS)
 def test_shim_package_kind_uses_a_fixed_path(tmp_path):
     # A planted `id` or `sed` earlier in the caller's PATH is never run.
     planted = tmp_path / "planted"
@@ -398,6 +406,8 @@ NEW_SESSION = '-s /bin/sh -c exec "$0" "$@" -- meshloom env '
 
 def _shim_on_terminal(env: dict[str, str], ttys: str) -> str:
     """Run the shim with fds 0-2 on a pty where ``ttys`` has a 1; return the runuser call."""
+    import pty
+
     primary, secondary = pty.openpty()
     pipe_r, pipe_w = os.pipe()
     fds = [
@@ -420,6 +430,7 @@ def _shim_on_terminal(env: dict[str, str], ttys: str) -> str:
     return (Path(env["MESHLOOM_PACKAGE_ROOT"]).parent / "runuser.log").read_text().splitlines()[-1]
 
 
+@not_on_windows(LINUX_SCRIPTS)
 def test_shim_package_kind_never_shares_roots_terminal(tmp_path):
     env_file = tmp_path / "meshloom.env"
     env = {"PATH": os.environ["PATH"], **_package_env(tmp_path, env_file)}
@@ -649,6 +660,7 @@ def test_rotate_device_key_refuses_an_unmigrated_database(dbfile, capsys):
     assert "device_cookie_key" in capsys.readouterr().err
 
 
+@not_on_windows("no pseudo-terminal, no SIGTERM")
 def test_sigterm_ends_the_cli_like_ctrl_c_and_getpass_works_with_stdout_piped(dbfile):
     """The wrapper's child runs in its own session (runuser -c): no controlling terminal, and
     Ctrl-C reaches it as SIGTERM. With stdout and stderr piped and only stdin on a terminal
@@ -659,6 +671,8 @@ def test_sigterm_ends_the_cli_like_ctrl_c_and_getpass_works_with_stdout_piped(db
     import time
 
     _add_user(dbfile, "alice")
+    import pty
+
     primary, secondary = pty.openpty()
     proc = subprocess.Popen(
         [sys.executable, "-m", "app.cli", "--db", str(dbfile), "reset-password", "alice"],

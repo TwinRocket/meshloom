@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 import pytest
 
 from tests.auth_helpers import ADMIN, PASSWORD, create_user, make_client
+from tests.platform_support import NO_PLUGINS, not_on_windows
 
 pytestmark = [pytest.mark.real_auth, pytest.mark.usefixtures("test_db", "fast_argon2")]
 
@@ -120,6 +121,7 @@ async def test_a_self_limited_route_reads_nothing_from_an_anonymous_caller():
     assert consumed <= 64 * 1024
 
 
+@not_on_windows(NO_PLUGINS)
 async def test_a_large_plugin_source_is_not_refused_by_the_default_limit():
     """1 MiB of source takes more than 1 MiB once written as JSON: the route's own check decides."""
     from app.routers.plugins import MAX_SOURCE_BYTES

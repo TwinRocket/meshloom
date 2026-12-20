@@ -9,7 +9,9 @@ import pytest
 
 from app.repository import ContactRepository, MessageRepository
 
-FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "websocket_events.json").read_text())
+FIXTURES = json.loads(
+    (Path(__file__).parent / "fixtures" / "websocket_events.json").read_text(encoding="utf-8")
+)
 ADVERT = bytes.fromhex(FIXTURES["advertisement_chat_node"]["raw_packet_hex"])
 ADVERT_KEY = FIXTURES["advertisement_chat_node"]["expected_ws_event"]["data"]["public_key"]
 ADVERT_NAME = FIXTURES["advertisement_chat_node"]["expected_ws_event"]["data"]["name"]

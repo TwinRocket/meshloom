@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch Meshloom beta channel request
+Documentation=https://github.com/TwinRocket/meshloom
+
+[Path]
+# Edge-triggered only. The helper never reads, deletes or chowns this file:
+# the app writes it, root only reacts to the change.
+PathChanged=/var/lib/meshloom/request-channel-beta
+Unit=meshloom-channel-beta.service
+
+[Install]
+WantedBy=multi-user.target

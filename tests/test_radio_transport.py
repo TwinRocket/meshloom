@@ -89,9 +89,18 @@ async def test_wipe_mesh_identity_data_keeps_channels(test_db, monkeypatch):
 
 def test_serial_reason_mentions_dialout_on_host(monkeypatch) -> None:
     monkeypatch.setattr("app.services.radio_transport._running_in_container", lambda: False)
+    monkeypatch.setattr("app.services.radio_transport.sys.platform", "linux")
     reason = serial_ports_unavailable_reason()
     assert "dialout" in reason
     assert "container" not in reason.lower()
+
+
+def test_serial_reason_names_com_ports_on_windows(monkeypatch) -> None:
+    monkeypatch.setattr("app.services.radio_transport._running_in_container", lambda: False)
+    monkeypatch.setattr("app.services.radio_transport.sys.platform", "win32")
+    reason = serial_ports_unavailable_reason()
+    assert "COM3" in reason
+    assert "/dev/" not in reason and "dialout" not in reason
 
 
 def test_serial_reason_mentions_container_when_containerized(monkeypatch) -> None:

@@ -19,6 +19,11 @@ from typing import Any
 import pytest
 
 import meshloom_plugin
+from tests.platform_support import NO_PLUGINS, WINDOWS, skip_module_on_windows
+
+if WINDOWS:
+    skip_module_on_windows(NO_PLUGINS)
+
 from app.plugins import host as host_module
 from app.plugins import installer, launch
 from app.plugins.child_process import ChildProcess
@@ -28,8 +33,6 @@ from app.plugins.isolation.base import IsolationBackend
 from app.plugins.isolation.none import NoneBackend
 from tests.conftest import patched_database
 from tests.plugin_isolation_support import available_backends, shared_tmp_dir
-
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="no plugins on Windows")
 
 GRANTS = {
     "meshloom.echo": {

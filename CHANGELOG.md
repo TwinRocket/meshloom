@@ -3,22 +3,40 @@
 ### Added
 
 - **Choose stable or beta in Settings > Updates.** On a Linux package or an installer-managed Docker install, an administrator can follow the release candidates, then the final release, or go back to stable. A change installs nothing and Meshloom never installs an older version. See [Try the pre-release](https://meshloom.app/en/docs/prerelease/#choose-the-beta-in-meshloom).
+- **Docker: a stable or beta update channel.** The update helper of a Docker install can follow the release candidates, checked with the Meshloom release key, then the final release. A switch installs nothing and never goes back to an older version, and the usual installer never moves a machine to a release candidate. Run the installer again to get the new helper. See [Other install paths](https://meshloom.app/en/docs/deep/install-paths/#update-channel).
+- **Linux packages can switch between stable releases and the beta.** `sudo /usr/lib/meshloom/set-channel beta` (or `stable`) changes which releases an `apt` or `dnf` install follows, without running the installer again. It installs nothing and never downgrades.
 
 ### Changed
 
 - **Automatic updates wait for a confirmation on machines already on the beta.** If the pre-release installer put your machine there, Settings > Updates asks you to confirm the beta before anything installs on its own again. Updating by hand still works.
 - **Release candidates keep your way back to the last final version.** Meshloom used to keep two copies of the database made before an upgrade, the oldest and the latest, so a few release candidates in a row could remove the one made from your last final version. That copy now stays until the next final version has started: three copies at most, four when Meshloom cannot tell which one it is.
 
+### Fixed
+
+- **Docker: a failed download no longer breaks the pinned version.** `.env` keeps the version that runs until the new image is there.
+- **Docker: the update helper tells release candidates apart.** It took `rc.2` and `rc.1` for the same version.
+- **Meshloom starts on Windows again, from a checkout.** 5.0 and 5.1 stopped at once there. Extensions stay unavailable on Windows, and there is no Windows installer yet. The install guide has the command, with the option MQTT needs.
+- **On Windows, messages about the serial port name COM ports.** Meshloom also says when Windows refuses the port, for example while the radio restarts.
+
 ### Français
 
 #### Ajouts
 
 - **Choisissez stable ou bêta dans Réglages > Mises à jour.** Avec un paquet Linux ou une installation Docker faite par l’installateur, un administrateur peut suivre les versions candidates puis la version finale, ou revenir sur stable. Le changement n’installe rien et Meshloom n’installe jamais une version plus ancienne. Voir [Essayer la pré-version](https://meshloom.app/docs/prerelease/#choisir-la-bêta-dans-meshloom).
+- **Docker : un canal de mise à jour stable ou bêta.** L’assistant de mise à jour d’une installation Docker peut suivre les versions candidates, vérifiées avec la clé de publication de Meshloom, puis la version finale. Changer de canal n’installe rien et ne revient jamais à une version plus ancienne, et l’installateur habituel ne fait jamais passer à une version candidate. Relancez l’installateur pour obtenir le nouvel assistant. Voir [Autres chemins d’installation](https://meshloom.app/docs/deep/install-paths/#canal-de-mise-à-jour).
+- **Les paquets Linux peuvent passer des versions stables à la bêta, et revenir.** `sudo /usr/lib/meshloom/set-channel beta` (ou `stable`) change les versions que suit une installation `apt` ou `dnf`, sans relancer l’installeur. La commande n’installe rien et ne rétrograde jamais.
 
 #### Modifications
 
 - **Les mises à jour automatiques attendent une confirmation sur les machines déjà sur la bêta.** Si l’installateur de pré-version y a mis votre machine, Réglages > Mises à jour vous demande de confirmer la bêta avant que quoi que ce soit ne s’installe de nouveau tout seul. La mise à jour à la main fonctionne toujours.
 - **Les versions candidates gardent votre chemin de retour vers la dernière version finale.** Meshloom gardait deux copies de la base faites avant une mise à niveau, la plus ancienne et la plus récente : quelques versions candidates de suite pouvaient donc supprimer celle de votre dernière version finale. Cette copie reste maintenant jusqu’au démarrage de la version finale suivante : trois copies au plus, quatre quand Meshloom ne peut pas dire laquelle c’est.
+
+#### Corrections
+
+- **Docker : un téléchargement raté ne casse plus la version épinglée.** `.env` garde la version qui tourne jusqu’à ce que la nouvelle image soit là.
+- **Docker : l’assistant de mise à jour distingue les versions candidates.** Il prenait `rc.2` et `rc.1` pour la même version.
+- **Meshloom démarre de nouveau sous Windows, depuis une copie du code.** Les versions 5.0 et 5.1 s’y arrêtaient aussitôt. Les extensions restent indisponibles sous Windows, et il n’y a pas encore d’installeur Windows. Le guide d’installation donne la commande, avec l’option dont MQTT a besoin.
+- **Sous Windows, les messages sur le port série parlent de ports COM.** Meshloom dit aussi quand Windows refuse le port, par exemple pendant que la radio redémarre.
 
 ---
 

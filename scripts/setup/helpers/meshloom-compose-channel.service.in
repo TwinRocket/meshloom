@@ -1,0 +1,21 @@
+[Unit]
+Description=Meshloom Docker Compose: follow the @CHANNEL@ channel
+Documentation=https://github.com/TwinRocket/meshloom
+# As in meshloom-compose-update.service. A switch writes one word: no rate limit.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/meshloom/compose-update.env
+# The channel is this literal argument, never something the container wrote.
+ExecStart=/usr/lib/meshloom/compose-update --channel @CHANNEL@
+TimeoutStartSec=1min
+StateDirectory=meshloom-compose-update
+StateDirectoryMode=0700
+UMask=0022
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@COMPOSE_DIR@/update-status

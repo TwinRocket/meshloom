@@ -474,7 +474,9 @@ class TestWebSocketDelivery:
         from pathlib import Path
 
         fixtures = json.loads(
-            (Path(__file__).parent / "fixtures" / "websocket_events.json").read_text()
+            (Path(__file__).parent / "fixtures" / "websocket_events.json").read_text(
+                encoding="utf-8"
+            )
         )
         feed = [
             fixtures[f"notification_event_{name}"]["expected_ws_event"]["data"]

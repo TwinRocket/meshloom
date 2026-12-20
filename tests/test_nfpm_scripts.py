@@ -7,6 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
+pytestmark = not_on_windows(LINUX_SCRIPTS)
+
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "pkg" / "nfpm"
 APPLY = (PKG / "apply-update").read_text(encoding="utf-8")
@@ -295,3 +299,30 @@ def test_postinstall_closes_the_state_directory_of_an_existing_install() -> None
     # Root never walks or follows what the meshloom user owns.
     assert '[ ! -L "$state_dir" ]' in POSTINST
     assert "chmod -R" not in POSTINST
+
+
+def test_postinstall_publishes_the_channel_after_the_source_migration() -> None:
+    publish_at = POSTINST.index("\n/usr/lib/meshloom/set-channel --publish || true\n")
+    assert POSTINST.index("\nmigrate_dnf_source\n") < publish_at
+    assert publish_at < POSTINST.index("if [ -d /run/systemd/system ]")
+    # The installer writes the source after installing a downloaded package, then
+    # restarts the service: that start reports the channel again.
+    service = (PKG / "meshloom.service").read_text(encoding="utf-8")
+    # Root, in a unit with an EnvironmentFile=: the helper must not see its variables.
+    assert (
+        "\nExecStartPre=-+/usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin "
+        "/usr/lib/meshloom/set-channel --publish\n"
+    ) in service
+
+
+def test_channel_watchers_follow_the_package() -> None:
+    # One systemctl call per unit: masking the beta units blocks nothing else.
+    enable_at = POSTINST.index('systemctl enable "meshloom-channel-$channel.path" || true')
+    running_at = POSTINST.index("if [ -d /run/systemd/system ]")
+    start_at = POSTINST.index('systemctl start "meshloom-channel-$channel.path" || true')
+    assert enable_at < running_at < start_at
+    assert PRERM.index("exit 0") < PRERM.index(
+        'disable --now "meshloom-channel-$channel.path" 2>/dev/null || true'
+    )
+    postrm = POSTRM.read_text(encoding="utf-8")
+    assert postrm.index("remove | 0)") < postrm.index("/var/lib/meshloom-update/channel.json")

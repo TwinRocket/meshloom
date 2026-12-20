@@ -14,6 +14,11 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from tests.platform_support import NO_PLUGINS, WINDOWS, skip_module_on_windows
+
+if WINDOWS:
+    skip_module_on_windows(NO_PLUGINS)
+
 from app.plugins import launch
 from app.plugins.isolation import selection
 from app.plugins.isolation.base import IsolationBackend

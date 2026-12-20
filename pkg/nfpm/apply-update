@@ -266,6 +266,18 @@ run_apt_install() {
 
 # ── main ─────────────────────────────────────────────────────────────────────
 
+# Read-only, for set-channel: prints the problems of the Meshloom source, one per line.
+if [ "${1:-}" = --check-sources ]; then
+    if command -v apt-get >/dev/null 2>&1; then
+        apt_source_problems
+    elif command -v dnf >/dev/null 2>&1; then
+        dnf_source_problems
+    else
+        echo "no supported package manager"
+    fi
+    exit 0
+fi
+
 trap on_exit EXIT
 trap 'on_exit; exit 130' INT
 trap 'on_exit; exit 143' TERM
@@ -279,6 +291,14 @@ umask 022
 ensure_root_dir "$STATE_DIR" 0755 || exit 1
 STATUS_READY=1
 ensure_root_dir "$RUN_DIR" 0700 || fail "unsafe runtime directory"
+
+# Shared with set-channel, so the source never changes under a running update.
+# 0600: a file the app could open is a file it could keep locked.
+if command -v flock >/dev/null 2>&1; then
+    (umask 077 && : >>"$STATE_DIR/lock")
+    exec 9>>"$STATE_DIR/lock"
+    flock -w 30 9 || fail "another Meshloom update task is running"
+fi
 
 # The rate limit (the units have no StartLimit*, see meshloom-update.service):
 # a burst of triggers runs once, the others publish state "cooldown".
@@ -319,6 +339,11 @@ if command -v apt-get >/dev/null 2>&1; then
     # upgrade nothing). Fall back to a targeted install of meshloom only.
     if command -v dpkg-query >/dev/null 2>&1 \
         && dpkg-query -W -f='${Status}\n' meshloom 2>/dev/null | grep -q 'ok installed'; then
+        # A host back on stable from a newer release candidate: the pin leaves apt no
+        # candidate below the installed version, and apt-get would call that an error.
+        if LC_ALL=C apt-cache policy meshloom 2>/dev/null | grep -q '^  Candidate: (none)'; then
+            fail "no newer meshloom in the signed repository (installed $BEFORE)"
+        fi
         run_apt_install -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
             install -y --only-upgrade meshloom
         [ "$INSTALL_RC" -eq 0 ] || fail "apt-get install --only-upgrade meshloom failed"

@@ -1001,8 +1001,13 @@ run as root).
   key, `app_settings.notification_destinations` (4.18), every other setting. Plugin
   secrets are scrubbed from downloads, not encrypted here.
 - Key: `<dir of database_path>/secrets.key`, 32 bytes, `O_EXCL` + mode 0600, created by
-  `ensure_key()` in `Database.connect()` before the migrations. Never overwritten; a
-  broader mode is tightened, a wrong size is moved aside (`secrets.key.invalid-<time>`).
+  `ensure_key()` in `Database.connect()` before the migrations, through
+  `private_file.write_private()` (also used for the key copies of `database_copy.py`; on
+  Windows: `O_BINARY` and an access list for the account, SYSTEM and Administrators, set on a
+  temporary file that is then renamed, so no reader sees an empty key). Never
+  overwritten; a broader mode, or on Windows a broader access list, is tightened at startup, a key that 5.0 or 5.1 altered on
+  Windows (0x0A written as 0x0D 0x0A) is repaired, any other wrong size is moved aside
+  (`secrets.key.invalid-<time>`).
   No rotation. Never log the key or a plain value (errors carry the field name at most).
 - Token `v1:` + base64(nonce 12 + ciphertext + tag 16), AES-256-GCM (pycryptodome), a
   fresh nonce per call, AAD `meshloom:<table>:<row id>:<field>` (`aad()`). Channel

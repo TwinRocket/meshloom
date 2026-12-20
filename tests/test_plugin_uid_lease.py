@@ -12,6 +12,11 @@ from pathlib import Path
 
 import pytest
 
+from tests.platform_support import NO_PLUGINS, WINDOWS, skip_module_on_windows
+
+if WINDOWS:
+    skip_module_on_windows(NO_PLUGINS)
+
 from app.plugins import isolation
 from app.plugins.host import PluginHostError, PluginManager
 from app.plugins.isolation import setuid as setuid_module
