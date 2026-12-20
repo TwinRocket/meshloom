@@ -13,12 +13,13 @@ import asyncio
 import json
 import logging
 import random
-import sys
 import time
 from abc import ABC, abstractmethod
 from typing import Any
 
 import aiomqtt
+
+from app.windows_loop import SELECTOR_LOOP_OPTION, running_on_proactor
 
 logger = logging.getLogger(__name__)
 
@@ -335,24 +336,20 @@ class BaseMqttPublisher(ABC):
                 # inside an event-loop callback, so paho never hears back).
                 # Either way, if we're on Windows with Proactor the root
                 # cause is the same and retrying won't help.
-                _on_proactor = (
-                    sys.platform == "win32"
-                    and type(asyncio.get_event_loop()).__name__ == "ProactorEventLoop"
-                )
-                if _on_proactor:
+                if running_on_proactor():
                     broadcast_error(
-                        "MQTT unavailable — Windows event loop incompatible",
-                        "The default Windows event loop (ProactorEventLoop) does "
-                        "not support MQTT. Add --loop none to your uvicorn "
-                        "command and restart. See README.md for details.",
+                        "MQTT unavailable: wrong event loop on Windows",
+                        "MQTT does not work with the default event loop on Windows. "
+                        f"Add {SELECTOR_LOOP_OPTION} to your uvicorn command and "
+                        "restart Meshloom.",
                     )
                     _broadcast_health()
                     logger.error(
                         "%s cannot run: Windows ProactorEventLoop does not "
                         "implement add_reader/add_writer required by paho-mqtt. "
-                        "Restart uvicorn with '--loop none' to use "
-                        "SelectorEventLoop instead. Giving up (will not retry).",
+                        "Restart uvicorn with '%s'. Giving up (will not retry).",
                         self._integration_label(),
+                        SELECTOR_LOOP_OPTION,
                     )
                     return
 
