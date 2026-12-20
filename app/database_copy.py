@@ -36,9 +36,11 @@ the fresher of the two.
 
 ``<db>.last-final-schema`` is that record. Only a final release writes it, once its
 migrations ran, so what was taken when leaving the previous one stays until then. The
-releases before 5.2 write none, so a final that finds no usable record, and no candidate's
-copy, first records the schema it copied: the last final left it, and its copy must stay if
-the migrations never finish. A record above the database's schema means an older
+releases before 5.2 write none, so a final that finds no usable record first records the
+schema it copied: the last final left it, and its copy must stay if the migrations never
+finish. Unless a candidate of 5.2 or later made a copy at a lower schema: no final finished
+since, or it would have left a record, so that copy is the way back. A candidate of 5.0 or
+5.1 proves nothing: one of their finals may have run since. A record above the database's schema means an older
 database was put back: it is removed, or it would look right again once the migrations
 went past it. With no record every candidate's copy counts: a doubt keeps one more copy,
 within the limit of four. An ``:edge`` build carries the version of the last release, so
@@ -101,6 +103,7 @@ HEADROOM_DIVISOR = 4
 _BACKUP_STEP_PAGES = 16384
 _FRESH_MARKER = "fresh"
 _FINAL_VERSION = re.compile(r"\d+\.\d+\.\d+")
+_FIRST_RECORDING_RELEASE = (5, 2, 0)
 FINGERPRINT_MAX_ROWS = 20_000
 USER_DATA_TABLES = ("messages", "raw_packets", "contacts", "fanout_configs", "users", "plugins")
 DOCS_URL = "https://meshloom.app/en/docs/deep/install-paths/#going-back-to-an-older-version"
@@ -248,6 +251,19 @@ def _candidate_copies(copies: list[DatabaseCopy], source_schema: int) -> list[Da
         for c in copies
         if c.source_schema <= source_schema and not _FINAL_VERSION.fullmatch(c.made_by)
     ]
+
+
+def _left_by_the_last_final(copies: list[DatabaseCopy], source_schema: int) -> bool:
+    """With no record: the last final release left this schema, not a candidate.
+
+    A copy at this very schema is superseded by the new one and does not count, nor does
+    one made by a candidate older than the record (module doc).
+    """
+    for copy in _candidate_copies(copies, source_schema - 1):
+        line = _FINAL_VERSION.match(copy.made_by)
+        if line is None or tuple(map(int, line[0].split("."))) >= _FIRST_RECORDING_RELEASE:
+            return False
+    return True
 
 
 def _protected_copies(
@@ -636,7 +652,7 @@ def _copy_with_retention(
     if (
         recorded is None
         and _FINAL_VERSION.fullmatch(version)
-        and not _candidate_copies(copies, source_schema)
+        and _left_by_the_last_final(copies, source_schema)
     ):
         _record_last_final(db_path, source_schema)
     try:

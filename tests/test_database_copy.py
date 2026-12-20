@@ -735,6 +735,50 @@ def test_an_unfinished_final_with_no_record_keeps_the_copy_a_candidate_made(
     assert _kept(db_path) == ["95 5.1.0", "147 5.2.0-rc.1", "154 5.2.1-rc.2"]
 
 
+def _unfinished_final_then_candidates(monkeypatch, db_path: Path) -> None:
+    _upgrade(monkeypatch, db_path, "5.2.0", 152, stops_at=150)
+    assert _upgrade(monkeypatch, db_path, "5.2.1-rc.1", 154) is None  # Carries on.
+    _upgrade(monkeypatch, db_path, "5.2.1-rc.2", 156)
+
+
+@pytest.mark.parametrize("candidates", [1, 2])
+def test_back_to_stable_then_an_unfinished_final_keeps_the_stable_copy(
+    db_path, monkeypatch, candidates
+) -> None:
+    """The final supersedes the candidate's copy of the same schema: its own must stay."""
+    _make_db(db_path, 95)
+    _upgrade(monkeypatch, db_path, "5.1.0", 147)
+    database_copy.last_final_path(db_path).unlink()
+    for number in range(1, candidates + 1):
+        _upgrade(monkeypatch, db_path, f"5.2.0-rc.{number}", 147 + number)
+    stable = next(c for c in list_copies(db_path) if c.source_schema == 147)
+    shutil.copyfile(stable.path, db_path)
+    assert _upgrade(monkeypatch, db_path, "5.1.0", 147) is None
+    database_copy.last_final_path(db_path).unlink()
+    _unfinished_final_then_candidates(monkeypatch, db_path)
+    assert _kept(db_path) == ["95 5.1.0", "147 5.2.0", "154 5.2.1-rc.2"]
+
+
+@pytest.mark.parametrize(
+    "earlier",
+    [
+        (("5.0.0-rc.1", 144),),
+        (("5.0.0-rc.1", 120), ("5.0.0-rc.2", 144)),
+        (("5.0.0-rc.1", 120), ("5.0.0", 144), ("5.1.0-rc.1", 146)),
+    ],
+)
+def test_a_host_that_followed_the_5_0_candidates_keeps_the_copy_of_an_unfinished_final(
+    db_path, monkeypatch, earlier
+) -> None:
+    """Their copies say nothing about 5.1.0, which ran since and recorded nothing."""
+    _make_db(db_path, 95)
+    for version, latest in (*earlier, ("5.1.0", 147)):
+        _upgrade(monkeypatch, db_path, version, latest)
+        database_copy.last_final_path(db_path).unlink(missing_ok=True)
+    _unfinished_final_then_candidates(monkeypatch, db_path)
+    assert _kept(db_path) == ["95 5.0.0-rc.1", "147 5.2.0", "154 5.2.1-rc.2"]
+
+
 def test_a_final_with_no_migration_releases_the_stable_copy(db_path, monkeypatch) -> None:
     _make_db(db_path, 95)
     _upgrade(monkeypatch, db_path, "5.1.0", 147)
