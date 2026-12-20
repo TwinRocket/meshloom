@@ -255,15 +255,15 @@ def test_docker_with_the_helper_pins_the_rc(tmp_path: Path) -> None:
     )
 
 
-def _pull(tmp_path: Path, pull_exit: int, managed: int = 1):
+def _pull(tmp_path: Path, pull_exit: int, managed: int = 1, *, after_pin: str = ""):
     (tmp_path / ".env").write_text("MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:4.18.2@old\nB=1\n")
     (tmp_path / "update-status").mkdir()
     (tmp_path / "update-status" / "status.json").write_text("{}")
     return _bash(
         (
-            "save_env_before_prerelease",
+            "save_env_before_pull",
             "pin_prerelease_image",
-            "pull_prerelease_or_put_back",
+            "pull_or_put_back",
         ),
         f"""
         on_rc
@@ -273,9 +273,10 @@ def _pull(tmp_path: Path, pull_exit: int, managed: int = 1):
         enable_compose_update_helper() {{ echo ENABLED; }}
         fake_dc() {{ return {pull_exit}; }}
         cd "{tmp_path}"
-        save_env_before_prerelease .
+        save_env_before_pull .
         pin_prerelease_image .
-        pull_prerelease_or_put_back fake_dc {managed}
+        {after_pin}
+        pull_or_put_back fake_dc {managed}
         """,
     )
 
@@ -283,13 +284,13 @@ def _pull(tmp_path: Path, pull_exit: int, managed: int = 1):
 def test_a_failed_pull_puts_the_old_pin_and_the_status_back(tmp_path: Path) -> None:
     result = _pull(tmp_path, 1)
     assert result.returncode == 1
-    assert "prerelease_pull_failed" in result.stderr
+    assert "image_pull_failed" in result.stderr
     assert (
         (tmp_path / ".env")
         .read_text()
         .startswith("MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:4.18.2@old\n")
     )
-    assert not (tmp_path / ".env.before-prerelease").exists()
+    assert not (tmp_path / ".env.before-pull").exists()
     assert (tmp_path / "update-status" / "status.json").exists()
     assert "ENABLED" in result.stdout
 
@@ -298,8 +299,22 @@ def test_a_pull_that_works_keeps_the_pin_and_forgets_the_old_status(tmp_path: Pa
     result = _pull(tmp_path, 0)
     assert result.returncode == 0, result.stderr
     assert f"5.0.0-rc.1@{DIGEST}" in (tmp_path / ".env").read_text()
-    assert not (tmp_path / ".env.before-prerelease").exists()
+    assert not (tmp_path / ".env.before-pull").exists()
     assert not (tmp_path / "update-status" / "status.json").exists()
+
+
+def test_a_stable_pull_puts_the_old_pin_back_too_and_keeps_the_status(tmp_path: Path) -> None:
+    (tmp_path / "ok").mkdir()
+    (tmp_path / "ko").mkdir()
+    stable = 'INSTALLER_PRERELEASE=""'
+    result = _pull(tmp_path / "ko", 1, after_pin=stable)
+    assert result.returncode == 1
+    assert "4.18.2@old" in (tmp_path / "ko" / ".env").read_text()
+    result = _pull(tmp_path / "ok", 0, after_pin=stable)
+    assert result.returncode == 0, result.stderr
+    assert "4.18.2@old" not in (tmp_path / "ok" / ".env").read_text()
+    assert not (tmp_path / "ok" / ".env.before-pull").exists()
+    assert (tmp_path / "ok" / "update-status" / "status.json").exists()
 
 
 def test_docker_with_the_helper_never_bootstraps_on_an_rc() -> None:

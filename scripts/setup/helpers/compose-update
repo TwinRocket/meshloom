@@ -8,7 +8,7 @@
 #     releases/latest redirect. Its image digest comes from OCI-DIGESTS, signed
 #     with the Meshloom release key (gpgv). Downgrades are refused.
 #   - The image is pinned by digest in <dir>/.env (MESHLOOM_IMAGE), rewritten
-#     with mktemp + mv. docker-compose.yml is never edited.
+#     with mktemp + mv once it is pulled. docker-compose.yml is never edited.
 #   - Progress goes to <dir>/update-status/status.json (root 0755 directory,
 #     mounted read-only in the container).
 #
@@ -273,10 +273,8 @@ elif [ "$MODE" = apply ]; then
     fail "no valid MESHLOOM_IMAGE pin in $ENV_FILE; re-run the installer"
 fi
 
-write_env "$TARGET" "$DIGEST"
-log "pinned ${IMAGE_REPO}:${TARGET}@${DIGEST}"
-
 if [ "$MODE" = bootstrap ]; then
+    write_env "$TARGET" "$DIGEST"
     FINISHED=1
     STATE=succeeded
     PHASE=done
@@ -289,7 +287,10 @@ fi
 cd "$COMPOSE_DIR"
 PHASE=downloading
 write_status
-docker compose pull || fail "docker compose pull failed"
+# The environment wins over .env: a failed pull leaves the pin on the version that runs.
+MESHLOOM_IMAGE="${IMAGE_REPO}:${TARGET}@${DIGEST}" docker compose pull || fail "docker compose pull failed"
+write_env "$TARGET" "$DIGEST"
+log "pinned ${IMAGE_REPO}:${TARGET}@${DIGEST}"
 PHASE=restarting
 PERCENT=90
 write_status

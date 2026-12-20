@@ -612,6 +612,7 @@ def compose_host(env_root, signers: dict[str, Signer], tmp_path: Path):
         stubs / "docker",
         """
         echo "docker $* (cwd=$(pwd))" >>"$STUB_LOG"
+        echo "  image ${MESHLOOM_IMAGE:-}" >>"$STUB_LOG"
         [ -f .env ] && sed 's/^/  env /' .env >>"$STUB_LOG"
         exit "${STUB_RC_DOCKER:-0}"
         """,
@@ -788,6 +789,20 @@ def test_compose_update_goes_from_an_rc_to_its_final_release(compose_host, signe
         (compose_dir / ".env").read_text().splitlines()
     )
     assert _status(compose_dir / "update-status/status.json")["version"] == "5.0.0"
+
+
+def test_compose_update_keeps_the_pin_when_the_pull_fails(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    _publish(files, signers["release"], "4.18.0")
+    before = (compose_dir / ".env").read_text()
+    result = _run(COMPOSE_UPDATE, {**env, "STUB_RC_DOCKER": "1"})
+    assert result.returncode == 1
+    assert (compose_dir / ".env").read_text() == before
+    assert [c.split(" (cwd=")[0] for c in _docker_calls(log)] == ["docker compose pull"]
+    # What was asked for is the new, signed image, not what .env still names.
+    assert f"  image ghcr.io/twinrocket/meshloom:4.18.0@{DIGEST}" in log.read_text()
+    status = _status(compose_dir / "update-status/status.json")
+    assert (status["state"], status["version"]) == ("failed", "4.17.0")
 
 
 def _version_cmp(a: str, b: str) -> subprocess.CompletedProcess[str]:

@@ -133,8 +133,8 @@ t() {
         fr:prerelease_armhf) echo "Les pré-versions n'ont pas de paquet 32 bits : rien n'a été modifié ici. Docker peut les faire tourner : $1" ;;
         en:prerelease_no_package) echo "Pre-releases come as apt or dnf packages, or with Docker, so nothing was changed here: $1" ;;
         fr:prerelease_no_package) echo "Les pré-versions existent en paquets apt ou dnf, ou avec Docker : rien n'a été modifié ici. $1" ;;
-        en:prerelease_pull_failed) echo "Could not download the pre-release image, so it was not started. Try again shortly." ;;
-        fr:prerelease_pull_failed) echo "Impossible de télécharger l'image de la pré-version : elle n'a pas été démarrée. Réessayez un peu plus tard." ;;
+        en:image_pull_failed) echo "Could not download the new image, so it was not started. Try again shortly." ;;
+        fr:image_pull_failed) echo "Impossible de télécharger la nouvelle image : elle n'a pas été démarrée. Réessayez un peu plus tard." ;;
         en:prerelease_image_failed) echo "Could not verify the signed image of the pre-release. Nothing was changed." ;;
         fr:prerelease_image_failed) echo "Impossible de vérifier l'image signée de la pré-version. Rien n'a été modifié." ;;
         en:title) echo "Meshloom installation" ;;
@@ -1702,7 +1702,7 @@ _embed_compose_update() {
 #     releases/latest redirect. Its image digest comes from OCI-DIGESTS, signed
 #     with the Meshloom release key (gpgv). Downgrades are refused.
 #   - The image is pinned by digest in <dir>/.env (MESHLOOM_IMAGE), rewritten
-#     with mktemp + mv. docker-compose.yml is never edited.
+#     with mktemp + mv once it is pulled. docker-compose.yml is never edited.
 #   - Progress goes to <dir>/update-status/status.json (root 0755 directory,
 #     mounted read-only in the container).
 #
@@ -1967,10 +1967,8 @@ elif [ "$MODE" = apply ]; then
     fail "no valid MESHLOOM_IMAGE pin in $ENV_FILE; re-run the installer"
 fi
 
-write_env "$TARGET" "$DIGEST"
-log "pinned ${IMAGE_REPO}:${TARGET}@${DIGEST}"
-
 if [ "$MODE" = bootstrap ]; then
+    write_env "$TARGET" "$DIGEST"
     FINISHED=1
     STATE=succeeded
     PHASE=done
@@ -1983,7 +1981,10 @@ fi
 cd "$COMPOSE_DIR"
 PHASE=downloading
 write_status
-docker compose pull || fail "docker compose pull failed"
+# The environment wins over .env: a failed pull leaves the pin on the version that runs.
+MESHLOOM_IMAGE="${IMAGE_REPO}:${TARGET}@${DIGEST}" docker compose pull || fail "docker compose pull failed"
+write_env "$TARGET" "$DIGEST"
+log "pinned ${IMAGE_REPO}:${TARGET}@${DIGEST}"
 PHASE=restarting
 PERCENT=90
 write_status
@@ -2475,6 +2476,38 @@ write_unmanaged_env() {
     rm -f "${dir}/.env.new"
 }
 
+save_env_before_pull() {
+    if [ -f "$1/.env" ]; then
+        as_root cp -p "$1/.env" "$1/.env.before-pull"
+    else
+        as_root rm -f "$1/.env.before-pull"
+    fi
+}
+
+# Run from the stack's folder. A failed pull leaves the old version running: its pin goes back,
+# or the helper would refuse to go from a pin on the new version to the one that really runs. A
+# failed `up` keeps the new pin: it may have started, and running the command again repairs.
+pull_or_put_back() {
+    local dc="$1" managed="$2"
+    if run_soft as_root $dc pull; then
+        as_root rm -f .env.before-pull
+        if [ -n "$INSTALLER_PRERELEASE" ]; then
+            as_root rm -f update-status/status.json
+        fi
+        return 0
+    fi
+    if [ -f .env.before-pull ]; then
+        as_root mv -f .env.before-pull .env
+    fi
+    if [ "$managed" = 1 ]; then
+        run_soft enable_compose_update_helper || true
+    fi
+    ui_err "$(t image_pull_failed)"
+    tail -n 20 "$INSTALL_LOG" >&2 || true
+    printf '  %s: %s\n' "$(t log_at)" "$INSTALL_LOG" >&2
+    exit 1
+}
+
 # Where an existing installer-managed stack lives. 4.17 never saved it, so
 # also ask the old helper's config and a running Meshloom container.
 saved_compose_dir() {
@@ -2733,9 +2766,7 @@ install_docker_stack() {
             "${INSTALL_DIR}/docker-compose.yml.bak-$(date +%Y%m%d-%H%M%S)"
         ui_dim "  $(t compose_backup)"
     fi
-    if [ -n "$INSTALLER_PRERELEASE" ]; then
-        save_env_before_prerelease "$INSTALL_DIR"
-    fi
+    save_env_before_pull "$INSTALL_DIR"
     if [ "$managed" = 1 ]; then
         phase "$(t compose_secure)"
         install_compose_update_helper "$INSTALL_DIR"
@@ -2763,11 +2794,7 @@ install_docker_stack() {
         phase "$(t working)"
         (
             cd "$INSTALL_DIR"
-            if [ -n "$INSTALLER_PRERELEASE" ]; then
-                pull_prerelease_or_put_back "$dc" "$managed"
-            else
-                run_quiet as_root $dc pull
-            fi
+            pull_or_put_back "$dc" "$managed"
             run_quiet as_root $dc up -d
         )
         phase_ok
@@ -2885,32 +2912,6 @@ pin_prerelease_image() {
     } >"$tmp"
     as_root install -m 0644 "$tmp" "${dir}/.env"
     rm -f "$tmp"
-}
-
-save_env_before_prerelease() {
-    if [ -f "$1/.env" ]; then
-        as_root cp -p "$1/.env" "$1/.env.before-prerelease"
-    fi
-}
-
-# Run from the stack's folder. A failed pull leaves the old version running: its pin goes back,
-# or the helper would refuse to go from a pin on the rc to the version that really runs. A
-# failed `up` keeps the rc's pin: the rc may have started, and running the command again repairs.
-pull_prerelease_or_put_back() {
-    local dc="$1" managed="$2"
-    if run_soft as_root $dc pull; then
-        as_root rm -f .env.before-prerelease update-status/status.json
-        return 0
-    fi
-    if [ -f .env.before-prerelease ]; then
-        as_root mv -f .env.before-prerelease .env
-    fi
-    if [ "$managed" = 1 ]; then
-        run_soft enable_compose_update_helper || true
-    fi
-    ui_err "$(t prerelease_pull_failed)"
-    printf '  %s: %s\n' "$(t log_at)" "$INSTALL_LOG" >&2
-    exit 1
 }
 
 print_prerelease_notes() {
