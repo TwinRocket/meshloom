@@ -35,10 +35,19 @@ rotation steps are in `pkg/keys/README.md`.
      `frontend/package.json`, `meshloom/config.yaml`, the `FROM` tag in
      `meshloom/Dockerfile`), the root version of `frontend/package-lock.json`
      and `uv.lock`, checks them with
-     `check_version_consistency.sh`, commits exactly those files,
+     `check_version_consistency.sh`, freezes the migrations this version ships
+     (`freeze_migrations.py`, below), commits exactly those files,
      `CHANGELOG.md` and `LICENSES.md` (unless `--skip-licenses`) ("Updating changelog + build for X.Y.Z"), pushes `main`,
      then creates and pushes an annotated, unsigned tag (the artifacts are what
      the release key signs). The tag is pushed only after `main` is.
+   - Published migrations never change. `scripts/build/freeze_migrations.py X.Y.Z`
+     adds the sha256 of the migrations not listed yet to
+     `tests/fixtures/published_migrations.json` and records the version; it refuses,
+     writing nothing, when a listed one changed. An rc freezes its migrations too:
+     testers ran them, so what an rc got wrong is fixed by a new migration. If you ever
+     bump a version without `publish.sh`, run it by hand:
+     `tests/test_published_migrations.py` fails when the recorded version is not the one
+     in `pyproject.toml`.
    - `scripts/build/tag_release.sh X.Y.Z` is the recovery tool for a run that
      pushed `main` but not the tag. It refuses unless you are on a clean `main`
      equal to `origin/main`, HEAD carries `X.Y.Z` and a CHANGELOG section, the
@@ -107,7 +116,7 @@ from 1, no leading zero, no `beta`. `tag_release.sh` recovers it the same way.
 
 It bumps `pyproject.toml`, `frontend/package.json`, the root version of
 `frontend/package-lock.json` and `uv.lock` (which records
-the PEP 440 form, `5.0.0rc1`). `meshloom/config.yaml` and the `FROM` of
+the PEP 440 form, `5.0.0rc1`), and freezes its migrations like a final. `meshloom/config.yaml` and the `FROM` of
 `meshloom/Dockerfile` stay on the last stable release, and
 `check_version_consistency.sh` requires that: Home Assistant reads `config.yaml`
 from the default branch, and bumping it would offer the rc to every add-on user.

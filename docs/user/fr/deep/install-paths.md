@@ -227,7 +227,7 @@ Quand une mise à niveau doit changer la structure de votre base, Meshloom en fa
 
 - **Taille.** La copie est aussi grande que la base, et prend jusqu’à quelques minutes sur un Raspberry Pi avec une grosse base (le journal montre sa progression). Meshloom demande de la place libre dans ce dossier : la taille de la base plus un quart, 64 Mo au minimum.
 - **Si la copie échoue.** Meshloom ne met pas à niveau et ne démarre pas, et le journal dit pourquoi et combien de place il lui faut. Votre base reste telle quelle. Libérez de la place et redémarrez. Une mise à niveau ne s’annule pas : Meshloom préfère un démarrage qui attend à une mise à niveau sans retour.
-- **Combien.** Deux au plus : la plus ancienne, votre chemin de retour vers la version de départ, et la plus récente. Supprimez-les vous-même quand vous n’avez plus besoin de revenir en arrière.
+- **Combien.** Trois au plus : la plus ancienne, votre chemin de retour vers la version de départ, la plus récente et, si vous suivez les versions candidates, celle faite depuis votre dernière version finale, gardée jusqu’au démarrage de la version finale suivante. Une quatrième peut rester jusque-là quand Meshloom ne peut pas dire laquelle c’est. Supprimez-les vous-même quand vous n’avez plus besoin de revenir en arrière.
 - **Privée.** Chaque fichier n’est lisible que par l’utilisateur de Meshloom (mode 0600). Une copie contient tout ce que contient la base, secrets compris. La sauvegarde complète ne l’inclut pas, et les sauvegardes de Home Assistant la laissent de côté. Si vous sauvegardez vous-même le dossier de données, laissez de côté `meshcore.db.schema*` pour gagner de la place, ou protégez-la comme la base.
 
 ### Revenir à une version plus ancienne
