@@ -213,7 +213,7 @@ a code it does not know.
 | `code` | Meaning | What runs |
 | --- | --- | --- |
 | `blocked_by_windows` | Smart App Control, a policy or the antivirus refused the new programs | the old version |
-| `new_version_does_not_start` | It failed its trial, or it was started and does not answer | the version in `version`: the old one after a failed trial |
+| `new_version_does_not_start` | It failed its trial, or it was started and does not answer | the version in `version`: the old one after a failed trial (`phase` is then `installing`) |
 | `disk_full` | Not enough space | the old version |
 | `network` | The download failed | the old version |
 | `not_available` | The version has no file for Windows, or its signed list is not online yet | the old version |

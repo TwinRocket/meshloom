@@ -1183,6 +1183,10 @@ Install / auto-update show only when `apply_supported` is true.
 On Windows (`install_kind` `windows`) the way to update by hand is the link of
 `WindowsInstallerHelp`, never the Linux and Docker commands, and a failure is the translated
 `job.code` (`utils/updateError.ts`, slice `windowsinstall`), never the English `job.error`.
+`new_version_does_not_start` while `installing` is a failed trial: the old version still
+runs, and the message says so. The restart may take 15 minutes there, 5 elsewhere
+(`useOssUpdates.ts`). A refused channel change is translated from the helper's sentence
+(`utils/channelRefusal.ts`); an unknown one is shown as it is, except on Windows.
 
 `auto_update_held` means Community asked not to auto-apply this update.
 `UpdateHoldBanner` (auto-update on, dismissal remembered per target version in
@@ -1317,7 +1321,7 @@ utilities`, and an unlayered rule beats every utility whatever its specificity.
   overrides of unlayered third-party CSS (Leaflet, MapLibre, CodeMirror) stay
   unlayered. Never add a global `*` margin/padding reset: Preflight has one.
   Sonner injects unlayered CSS at runtime, so the toast theme classes in
-  `components/ui/sonner.tsx` carry `!` to beat it.
+  `components/ui/sonner.tsx` carry `!` to beat it. Descriptions inherit the toast's colour.
 - tailwindcss-animate's keyframes animate `transform`, which Tailwind 4's
   `translate-*` (the separate `translate` property) adds to. On an element centred
   with `translate-x/y-[-50%]`, slide only by the delta (`slide-in-from-bottom-[2%]`

@@ -145,9 +145,13 @@ describe('the update channel choice', () => {
         onChangeChannel={vi.fn()}
       />
     );
-    const { rerender } = render(failed('refused', 'an update is running'));
+    const { rerender } = render(failed('refused', 'a reason of a newer helper'));
     expect(screen.getByTestId('updates-channel-failed')).toHaveTextContent(
-      `${tc('failed.refused')} an update is running`
+      `${tc('failed.refused')} a reason of a newer helper`
+    );
+    rerender(failed('refused', 'an update is running; try again when it is finished'));
+    expect(screen.getByTestId('updates-channel-failed').textContent).toBe(
+      `${tc('failed.refused')} ${tc('refusal.updateRunning')}`
     );
     expect(beta()).toBeEnabled();
     rerender(failed('timeout', 'english hint'));

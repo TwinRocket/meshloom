@@ -13,6 +13,10 @@
 - **A Bluetooth search without Bluetooth says so in plain words**, and no longer shows a raw error.
 - **Docker: `:latest` no longer moves before the release is out.** The image of a version now waits for its release to be published.
 - **On Windows, the Extensions page no longer offers to pause** extensions that cannot run there.
+- **The time of the next automatic install is correct once you choose the beta**: if the install hours are open, the update starts at once instead of up to 6 hours later.
+- **The text of notifications is readable in the light themes**, like the version line of **Update available**.
+- **When the machine refuses a channel change, the reason is in your language.**
+- **On Windows, the page waits long enough for a slow restart**, and says that your version keeps working when the new one fails its trial.
 
 ### Français
 
@@ -29,6 +33,10 @@
 - **Une recherche Bluetooth sans Bluetooth le dit simplement**, et n’affiche plus une erreur brute.
 - **Docker : `:latest` n’avance plus avant la sortie de la version.** L’image d’une version attend maintenant que celle-ci soit publiée.
 - **Sous Windows, la page Extensions ne propose plus de mettre en pause** des extensions qui ne peuvent pas y tourner.
+- **L’heure de la prochaine installation automatique est exacte après le choix de la bêta** : pendant les heures d’installation, la mise à jour démarre tout de suite au lieu d’attendre jusqu’à 6 heures.
+- **Le texte des notifications est lisible dans les thèmes clairs**, comme la ligne de version de **Mise à jour disponible**.
+- **Quand la machine refuse un changement de canal, la raison est dans votre langue.**
+- **Sous Windows, la page attend assez longtemps un redémarrage lent**, et dit que votre version continue de fonctionner quand la nouvelle échoue à son essai.
 
 ---
 

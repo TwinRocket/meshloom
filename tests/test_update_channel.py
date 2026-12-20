@@ -462,10 +462,11 @@ async def test_the_stable_channel_installs_itself_as_before(host: Host, auto_app
 
 
 async def test_community_is_read_again_once_the_switch_is_over(
-    host: Host, monkeypatch: pytest.MonkeyPatch
+    host: Host, auto_apply, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     host.publish("stable")
     await update_channel.request_channel("beta")
+    oss_updates._checked_at = int(time.time())
     refresh = AsyncMock()
     monkeypatch.setattr(oss_updates, "refresh_oss_update_cache", refresh)
 
@@ -476,6 +477,39 @@ async def test_community_is_read_again_once_the_switch_is_over(
     monkeypatch.setattr(oss_updates.asyncio, "sleep", answer)
     await oss_updates.follow_channel_change()
     refresh.assert_awaited_once()
+    # Automatic updates are on and their window is open: the status says "now", so now it is.
+    auto_apply.assert_awaited_once_with("compose", target="5.2.0-rc.1")
+
+
+async def test_confirming_the_beta_installs_without_waiting_for_the_next_check(
+    host: Host, auto_apply, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.routers import updates
+
+    host.publish("beta")
+    oss_updates._checked_at = int(time.time())
+    jobs: list = []
+    monkeypatch.setattr(updates, "spawn", lambda job, name: jobs.append(job))
+
+    body = await updates.change_update_channel(updates.UpdateChannelRequest(channel="beta"))
+    assert body.next_auto_apply_at is not None
+    for job in jobs:
+        await job
+    auto_apply.assert_awaited_once_with("compose", target="5.2.0-rc.1")
+
+
+async def test_confirming_the_beta_out_of_the_window_only_arms_the_timer(
+    host: Host, auto_apply, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    host.publish("beta")
+    oss_updates._checked_at = int(time.time())
+    await update_channel.request_channel("beta")
+    armed: list = []
+    monkeypatch.setattr(oss_updates, "in_window", lambda *_args: False)
+    monkeypatch.setattr(oss_updates, "_schedule_window_apply", armed.append)
+    await oss_updates.recheck_auto_apply()
+    assert len(armed) == 1
+    auto_apply.assert_not_called()
 
 
 # ── the API ──────────────────────────────────────────────────────────────────

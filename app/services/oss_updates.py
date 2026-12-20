@@ -487,7 +487,10 @@ async def _maybe_auto_apply() -> None:
 
 
 async def recheck_auto_apply() -> None:
-    """After a settings change: start or arm what the new settings allow. Never raises."""
+    """After a settings change or a confirmed beta: start or arm what is now allowed.
+
+    Never raises.
+    """
     try:
         status = get_update_status()
         age = time.time() - (status["checked_at"] or 0)
@@ -495,17 +498,19 @@ async def recheck_auto_apply() -> None:
             await refresh_oss_update_cache()
         await _maybe_auto_apply()
     except Exception:
-        logger.exception("Auto-apply check after a settings change failed")
+        logger.exception("Auto-apply check after a change of settings or channel failed")
 
 
 async def follow_channel_change() -> None:
     """After a channel request: once the machine answered, read Community again.
 
-    Nothing is installed here: an automatic update waits for the next check.
+    Then start or arm the automatic update, if they are on: ``next_auto_apply_at`` already
+    announces it.
     """
     while update_channel.settle()[0].state == "pending":
         await asyncio.sleep(CHANNEL_POLL_SECONDS)
     await refresh_oss_update_cache()
+    await recheck_auto_apply()
 
 
 async def _oss_update_loop() -> None:

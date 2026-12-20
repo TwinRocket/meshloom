@@ -15,6 +15,7 @@
     "error": {
       "blocked_by_windows": "Windows blocked a Meshloom program. Your current version keeps working.",
       "new_version_does_not_start": "The new version did not start. Run the installer to repair it. Your data is kept.",
+      "new_version_failed_trial": "The new version does not start on this computer. Nothing was changed: your current version keeps working.",
       "disk_full": "The disk is full. Free some space, then try again.",
       "network": "The download did not finish. Check the Internet connection, then try again.",
       "signature": "Meshloom could not check where the update comes from. Nothing was installed. Try again later.",
