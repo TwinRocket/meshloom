@@ -5,7 +5,7 @@ level: start
 order: 2.9
 ---
 
-Une pré-version (une version candidate, `5.0.0-rc.1` par exemple) est la prochaine version avant qu’elle soit finale. Elle peut avoir des bugs qu’une version stable n’aurait pas. Une machine n’en reçoit que si vous lancez la commande ci-dessous ou, avec Docker, si vous choisissez le [canal bêta](/docs/deep/install-paths/#canal-de-mise-à-jour).
+Une pré-version (une version candidate, `5.0.0-rc.1` par exemple) est la prochaine version avant qu’elle soit finale. Elle peut avoir des bugs qu’une version stable n’aurait pas. Une machine n’en reçoit que si vous lancez la commande ci-dessous, si vous [changez sa source de paquets](#changer-la-source-de-paquets) ou, avec Docker, si vous choisissez le [canal bêta](/docs/deep/install-paths/#canal-de-mise-à-jour).
 
 La période de pré-version de la 5.0 est terminée : la 5.0.0 est sortie. Si votre machine fait encore tourner une version candidate de la 5.0.0, voir [Après la version finale](#après-la-version-finale).
 
@@ -54,7 +54,26 @@ Pour suivre de nouveau les versions stables :
 
 La commande d’installation remet la source de paquets sur la source stable, et installe la version finale si la machine est encore sur une pré-version, avec `apt` comme avec `dnf` (elle met à jour un paquet `rpm` installé et installe `bubblewrap` s’il manque, pour que les extensions gardent leur isolation). Avec Docker, elle épingle la version finale et garde le canal choisi.
 
-Pour ne remettre que la source de paquets, sans l’installeur, puis mettre à jour comme d’habitude :
+Pour ne remettre que la source de paquets, voir [Changer la source de paquets](#changer-la-source-de-paquets).
+
+## Changer la source de paquets
+
+Pour un paquet `apt` ou `dnf`, à partir de Meshloom 5.1.1. Cela change les versions que la machine suit et n’installe rien ; mettez ensuite à jour comme d’habitude :
+
+```bash
+sudo /usr/lib/meshloom/set-channel stable   # versions stables
+sudo /usr/lib/meshloom/set-channel beta     # pré-versions, puis la version finale
+```
+
+De retour sur les versions stables, la machine garde sa pré-version jusqu’à la sortie d’une version stable plus récente : rien n’est rétrogradé. La commande ne modifie que la source écrite par l’installeur, et ne touche ni à un miroir ni à une source que vous avez modifiée. La bêta n’est pas disponible sur les machines 32 bits.
+
+Pour interdire la bêta sur une machine :
+
+```bash
+sudo systemctl mask --now meshloom-channel-beta.path meshloom-channel-beta.service
+```
+
+Sur une version plus ancienne, modifiez la source vous-même :
 
 ```bash
 sudo sed -i 's# testing main# stable main#' /etc/apt/sources.list.d/meshloom.list   # apt
