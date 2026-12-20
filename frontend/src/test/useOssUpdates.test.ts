@@ -5,7 +5,9 @@ import { ApiError, api } from '../api';
 import {
   OSS_UPDATE_JOB_POLL_MS,
   OSS_UPDATE_RESTART_TIMEOUT_MS,
+  OSS_UPDATE_RESTART_TIMEOUT_WINDOWS_MS,
   OSS_UPDATE_SUCCEEDED_STALE_MS,
+  UPDATE_KIND_STORAGE_KEY,
   UPDATE_TARGET_STORAGE_KEY,
   UPDATE_TOAST_SEEN_KEY,
   jobProgressPercent,
@@ -367,6 +369,34 @@ describe('useOssUpdates', () => {
     expect(result.current.applying).toBe(false);
     expect(result.current.applyError).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it.each(['known', 'reloaded'])('waits longer on Windows, tab %s', async (tab) => {
+    vi.useFakeTimers();
+    const get = vi.spyOn(api, 'getUpdates').mockRejectedValue(new Error('down'));
+    vi.spyOn(api, 'getHealth').mockRejectedValue(new Error('down'));
+    vi.spyOn(api, 'applyUpdate').mockRejectedValue(new Error('connection reset'));
+    if (tab === 'known') {
+      get.mockResolvedValueOnce(status({ install_kind: 'windows' }));
+    } else {
+      sessionStorage.setItem(UPDATE_TARGET_STORAGE_KEY, '1.1.0');
+      sessionStorage.setItem(UPDATE_KIND_STORAGE_KEY, 'windows');
+    }
+
+    const { result } = renderHook(() => useOssUpdates());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    if (tab === 'known') {
+      await act(() => result.current.apply());
+      expect(sessionStorage.getItem(UPDATE_KIND_STORAGE_KEY)).toBe('windows');
+    }
+    // The updater itself waits 90 s, then 10 minutes.
+    await act(() => vi.advanceTimersByTimeAsync((90 + 10 * 60) * 1000));
+    expect(result.current.applying).toBe(true);
+    expect(result.current.applyError).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(OSS_UPDATE_RESTART_TIMEOUT_WINDOWS_MS));
+    expect(result.current.applyError).toBe(i18n.t('updates.restartTimeout'));
   });
 
   it('unlocks the overlay when the helper succeeded without the new version', async () => {

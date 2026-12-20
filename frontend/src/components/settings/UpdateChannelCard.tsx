@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { OssUpdateChannel, OssUpdateStatus } from '../../types';
 import { cn } from '../../lib/utils';
+import { channelFailureDetail } from '../../utils/channelRefusal';
 import { Button } from '../ui/button';
 import {
   Dialog,
@@ -45,11 +46,8 @@ export function UpdateChannelCard({
   const change = updates.channel_change;
   const pending = change?.state === 'pending';
   const failed = change?.state === 'failed' ? change : null;
-  // The machine's own text is English: on Windows only a known code is shown.
   const failedDetail =
-    updates.install_kind === 'windows'
-      ? failed?.code && t(`updates.error.${failed.code}`, { defaultValue: '' })
-      : failed?.failure !== 'timeout' && failed?.message;
+    failed && channelFailureDetail(failed, updates.install_kind === 'windows', t);
   const unconfirmed =
     channel === 'beta' && updates.beta_confirmed !== true && updates.auto_update === true;
   const finalVersion =

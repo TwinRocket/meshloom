@@ -35,6 +35,18 @@
           "unsigned_source": "La source de mise à jour de cette machine n’est pas vérifiée par signature : pas de choix de canal.",
           "no_source": "Aucune source de paquets Meshloom trouvée sur cette machine.",
           "unknown": "Cette machine n’offre pas de choix de canal."
+        },
+        "refusal": {
+          "updateRunning": "Une mise à jour est en cours. Réessayez quand elle sera terminée.",
+          "tooSoon": "Il vient d’être changé. Réessayez dans {{seconds}} s.",
+          "noPackage": "La bêta n’a pas de paquet pour cette machine.",
+          "customSource": "La source de paquets Meshloom n’a pas été écrite par l’installeur.",
+          "unsignedSource": "La source de paquets Meshloom n’est pas vérifiée par signature.",
+          "noSource": "Aucune source de paquets Meshloom trouvée sur cette machine.",
+          "noImagePin": "Le fichier .env n’a pas de ligne MESHLOOM_IMAGE valide. Relancez l’installeur.",
+          "noReleaseKey": "La clé de publication de Meshloom ou gpgv est absente. Relancez l’installeur.",
+          "noChannel": "Cette installation n’a pas de choix de canal.",
+          "helperFailed": "L’assistant de mise à jour s’est arrêté sur une erreur."
         }
       }
     }

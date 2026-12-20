@@ -319,7 +319,8 @@ async def change_update_channel(
     """Ask the machine to follow another channel. Installs nothing.
 
     Asking for the beta on a machine already there only records the choice, which is
-    what automatic updates wait for.
+    what automatic updates wait for. With them on and their window open, the update then
+    starts at once, as after a settings change.
     """
     details = {"channel": body.channel, "previous": channels.effective_channel()}
     async with audit.audited(actor, "update.channel_changed", details=details):
@@ -331,8 +332,11 @@ async def change_update_channel(
             raise HTTPException(status_code=409, detail="channel_change_in_progress") from exc
         except UpdateApplyBusy as exc:
             raise HTTPException(status_code=409, detail="apply_in_progress") from exc
+    # In the background: next_auto_apply_at can say "now" from here on.
     if requested:
         spawn(follow_channel_change(), name="update-channel-change")
+    else:
+        spawn(recheck_auto_apply(), name="update-channel-recheck")
     return await build_update_status()
 
 

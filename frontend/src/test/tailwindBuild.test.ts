@@ -167,6 +167,16 @@ describe('third-party CSS', () => {
     expect([...props].sort()).toEqual(['background-color', 'border-color', 'box-shadow', 'color']);
   });
 
+  it('a toast description takes the colour of its toast, above Sonner’s own', () => {
+    // Sonner's dark theme writes it in light grey, unreadable on the light theme's white toast.
+    const rules = rulesMatching(compiled, 'group-\\[\\.toast\\]\\:text-inherit\\!');
+    expect(rules).toHaveLength(1);
+    expect(rules[0].nodes.map(String)).toEqual(['color: inherit !important']);
+    const source = readFileSync(join(SRC, 'components/ui/sonner.tsx'), 'utf8');
+    expect(source).toContain("description: 'group-[.toast]:text-inherit!'");
+    expect(source).not.toContain('data-description:text-');
+  });
+
   it('dialog motion only adds the delta to the centring translate', () => {
     // Tailwind 4 centres with the `translate` property; tailwindcss-animate's
     // keyframes animate `transform` on top of it. A half-size slide restates the

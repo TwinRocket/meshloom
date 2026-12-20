@@ -27,11 +27,11 @@ Il fonctionne avec les paquets `apt` et `dnf` sur les machines 64 bits, et avec 
 
 ## Choisir la bêta dans Meshloom
 
-Avec un paquet Linux ou une installation Docker faite par l’installateur, ouvrez **Réglages > Mises à jour** et choisissez **Bêta** : la page propose alors les pré-versions, puis la version finale dès sa sortie. Faites d’abord une [sauvegarde complète](/docs/backup/). Ce changement n’installe rien par lui-même.
+Avec un paquet Linux ou une installation Docker faite par l’installateur, ouvrez **Réglages > Mises à jour** et choisissez **Bêta** : la page propose alors les pré-versions, puis la version finale dès sa sortie. Faites d’abord une [sauvegarde complète](/docs/backup/). Ce changement n’installe rien par lui-même, sauf si les mises à jour automatiques sont activées.
 
 Choisissez **Stable** pour revenir. Meshloom n’installe jamais une version plus ancienne : la machine garde sa pré-version jusqu’à la sortie de la version finale.
 
-Avec les **mises à jour automatiques**, les pré-versions s’installent aussi. Si la machine était déjà sur la bêta, par la commande ci-dessus par exemple, les mises à jour automatiques attendent que vous confirmiez la bêta sur cette page. Installer à la main reste possible.
+Avec les **mises à jour automatiques**, les pré-versions s’installent aussi, tout de suite si vous choisissez la bêta pendant les heures choisies. Si la machine était déjà sur la bêta, par la commande ci-dessus par exemple, les mises à jour automatiques attendent que vous confirmiez la bêta sur cette page. Installer à la main reste possible.
 
 S’il n’y a pas de choix, la page dit pourquoi : l’add-on Home Assistant, un conteneur que vous gérez vous-même, une copie du code et les paquets 32 bits n’ont pas de bêta. Une installation Docker plus ancienne demande seulement de relancer l’installateur une fois.
 

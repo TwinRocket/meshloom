@@ -35,6 +35,18 @@
           "unsigned_source": "The update source of this machine is not signature-checked, so there is no channel choice.",
           "no_source": "No Meshloom package source was found on this machine.",
           "unknown": "This machine offers no channel choice."
+        },
+        "refusal": {
+          "updateRunning": "An update is running. Try again when it is finished.",
+          "tooSoon": "It was changed a moment ago. Try again in {{seconds}} s.",
+          "noPackage": "The beta has no package for this machine.",
+          "customSource": "The Meshloom package source was not written by the installer.",
+          "unsignedSource": "The Meshloom package source is not signature-checked.",
+          "noSource": "No Meshloom package source was found on this machine.",
+          "noImagePin": "The .env file has no valid MESHLOOM_IMAGE line. Run the installer again.",
+          "noReleaseKey": "The Meshloom release key or gpgv is missing. Run the installer again.",
+          "noChannel": "This install has no channel choice.",
+          "helperFailed": "The update helper stopped on an error."
         }
       }
     }
