@@ -51,7 +51,7 @@ the files are ever reset to placeholders.
   signature nFPM adds is for `debsig-verify` and audit only.
 * **dnf** with `gpgcheck=1` verifies every `.rpm` signature, and with
   `repo_gpgcheck=1` the `repomd.xml.asc`.
-* `SHA256SUMS` (+ `.asc`) covers debs, rpms, the zip and `install.sh`;
+* `SHA256SUMS` (+ `.asc`) covers debs, rpms, the frontend zip, the Windows zip and installer, and `install.sh`;
   `OCI-DIGESTS` (+ `.asc`) pins the image: `ghcr.io/twinrocket/meshloom:X.Y.Z sha256:<index digest>`.
 
 ## Create the key: the easy way (recommended)

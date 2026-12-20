@@ -148,6 +148,8 @@ overload). The figures and how to read them: `docs/dev/plugins-security.md`,
 | `check_signing_environment.py` | Fails unless the `release-signing` environment exists and is limited to selected refs. |
 | `check_signing_keys.sh` | Checks that `pkg/keys/` and the CI signing secret describe the same key. |
 | `package_release_artifact.sh` | Builds the prebuilt-frontend release zip (called by `release.yml`). |
+| `build_windows_zip.ps1` | Builds `meshloom-X.Y.Z-windows-x64.zip` and `Meshloom-Setup.exe`, on Windows (called by `windows-package.yml`). |
+| `wait_for_github_release.sh` | Waits until the release of a tag is public; fails when the Release workflow ended without publishing it (called by `docker.yml`). |
 | `create_github_release.sh` | Creates the GitHub release with changelog notes (called by `release.yml`). Never creates a tag: fails unless `X.Y.Z` exists on origin and points at the built commit. |
 | `build_nfpm_packages.sh` | Builds Meshloom `.deb` and `.rpm` packages with nFPM. |
 | `check_rpm_signed.py` | Fails unless each `.rpm` carries a signature header. |

@@ -19,6 +19,7 @@ Les **réglages** vivent dans la base de données. On les change dans l’interf
 | Service installé depuis un dépôt cloné | Pas de fichier. Ajoutez des lignes `Environment=NOM=valeur` sous `[Service]` avec `sudo systemctl edit meshloom` | `sudo systemctl restart meshloom` |
 | Docker | bloc `environment:` du fichier Compose, ou un `.env` à côté | `docker compose up -d` |
 | Dépôt cloné lancé à la main | L’environnement du shell qui lance `uv run uvicorn` | Relancer la commande |
+| Installeur Windows | Aucune variable à modifier : ce qui se règle est dans l’interface | |
 | Add-on Home Assistant | Aucune variable à modifier : les options de l’add-on (niveau de journal, verrou des extensions) deviennent des variables, et l’add-on définit lui-même les autres. Voir [Sur Home Assistant](/docs/install/#sur-home-assistant) | Redémarrer l’add-on |
 
 Rejouer `install_service.sh` réécrit l’unité systemd principale d’une installation depuis les sources. Un fichier complémentaire créé avec `systemctl edit` est conservé, et `meshloom.env` n’est pas concerné.

@@ -30,7 +30,7 @@ Sa mémoire est petite. Elle retient un nombre limité de contacts et de canaux,
 
 ## Meshloom, le serveur et son interface
 
-Meshloom est un serveur installé sur une machine Linux, plus une interface web. Il se connecte à la radio en USB, par le réseau (TCP) ou en Bluetooth, et montre tout dans un navigateur.
+Meshloom est un serveur installé sur une machine Linux ou un PC Windows, plus une interface web. Il se connecte à la radio en USB, par le réseau (TCP) ou en Bluetooth, et montre tout dans un navigateur.
 
 Deux conséquences pratiques :
 

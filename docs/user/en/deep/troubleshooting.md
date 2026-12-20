@@ -13,6 +13,7 @@ Set `MESHCORE_LOG_LEVEL=DEBUG`, then restart Meshloom.
 
 - **Linux package or Raspberry Pi image:** add the line to `/etc/meshloom/meshloom.env`, then run `sudo systemctl restart meshloom`.
 - **Docker:** add it under `environment:` in `docker-compose.yml`, then run `docker compose up -d`.
+- **Windows installer:** there is no DEBUG level to turn on. The usual log is in `C:\ProgramData\Meshloom\logs`, and the log of the installer is `C:\ProgramData\Meshloom\update\install.log`.
 - **From a source checkout:**
 
 ```bash

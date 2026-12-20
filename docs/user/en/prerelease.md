@@ -5,7 +5,7 @@ level: start
 order: 2.9
 ---
 
-A pre-release (a release candidate, `5.0.0-rc.1` for example) is the next version before it is final. It can have bugs that a stable release would not. A machine only receives one if you run the command below, [switch its package source](#switch-the-package-source) or, with Docker, choose the [beta channel](/en/docs/deep/install-paths/#update-channel).
+A pre-release (a release candidate, `5.0.0-rc.1` for example) is the next version before it is final. It can have bugs that a stable release would not. A machine only receives one if you run the command below or the installer of a pre-release on Windows, [switch its package source](#switch-the-package-source) or choose the [beta](#choose-the-beta-in-meshloom).
 
 The 5.0 pre-release period is over: 5.0.0 is out. If your machine still runs a 5.0.0 release candidate, see [After the final release](#after-the-final-release).
 
@@ -25,9 +25,11 @@ It is the normal installer, with the same questions. When no pre-release is open
 
 It works with the `apt` and `dnf` packages on 64-bit machines, and with Docker. 32-bit machines have no package: Docker covers ARMv7 there. ARMv6 and 32-bit x86 have no image.
 
+On Windows, download **Meshloom-Setup.exe** from the pre-release on the [releases page](https://github.com/TwinRocket/meshloom/releases): see [On Windows](/en/docs/install/#on-windows).
+
 ## Choose the beta in Meshloom
 
-With a Linux package or an installer-managed Docker install, open **Settings > Updates** and choose **Beta**: the page then offers pre-releases, and the final release once it is out. Make a [full backup](/en/docs/backup/) first. The change installs nothing by itself.
+With a Linux package, an installer-managed Docker install or the Windows installer, open **Settings > Updates** and choose **Beta**: the page then offers pre-releases, and the final release once it is out. Make a [full backup](/en/docs/backup/) first. The change installs nothing by itself.
 
 Choose **Stable** to go back. Meshloom never installs an older version: the machine keeps its pre-release until the final release is out.
 

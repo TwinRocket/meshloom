@@ -187,6 +187,8 @@ Le serveur sert `frontend/dist` s’il existe, sinon `frontend/prebuilt` (une in
 
 ### Sous Windows
 
+Pour simplement utiliser Meshloom sous Windows, prenez l’[installeur Windows](/docs/install/#sous-windows). Cette partie sert à travailler sur le code.
+
 Meshloom tourne aussi depuis une copie du code sous Windows, dans PowerShell. Installez d’abord [uv](https://docs.astral.sh/uv/) et Node.js, puis construisez l’interface, une commande à la fois :
 
 ```powershell
@@ -202,7 +204,7 @@ cd ..
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --loop asyncio:SelectorEventLoop
 ```
 
-Sans `--loop asyncio:SelectorEventLoop`, les intégrations MQTT ne fonctionnent pas ; le reste fonctionne. L’installeur Windows n’est pas encore publié, il n’y a donc pas de mise à jour depuis l’interface : mettez à jour la copie du code. Les [extensions](/docs/deep/plugins/) n’y sont pas disponibles.
+Sans `--loop asyncio:SelectorEventLoop`, les intégrations MQTT ne fonctionnent pas ; le reste fonctionne. Une copie du code n’a pas de mise à jour depuis l’interface : mettez à jour la copie. Les [extensions](/docs/deep/plugins/) n’y sont pas disponibles.
 
 ## Base de données et mises à jour
 
@@ -210,11 +212,12 @@ Sans `--loop asyncio:SelectorEventLoop`, les intégrations MQTT ne fonctionnent 
 |--------------|-----------------|
 | Paquet Linux | `/var/lib/meshloom/meshcore.db` |
 | Docker | `./data`, monté sur `/app/data` |
+| Installeur Windows | `C:\ProgramData\Meshloom\data\meshcore.db` |
 | Copie du code | `data/meshcore.db` dans le dossier |
 
 `MESHCORE_DATABASE_PATH` la déplace. Une mise à jour ne remplace jamais votre base : sa structure est mise à niveau au démarrage, étape par étape.
 
-Avec le paquet Linux, les autres comptes de la machine ne peuvent pas lire `/var/lib/meshloom` : utilisez `sudo` pour le consulter ou le copier.
+Avec le paquet Linux, les autres comptes de la machine ne peuvent pas lire `/var/lib/meshloom` : utilisez `sudo` pour le consulter ou le copier. Avec l’installeur Windows, seuls les administrateurs peuvent ouvrir le dossier de données : voir [Vos données sous Windows](/docs/install/#vos-données-sous-windows).
 
 À côté de la base, le fichier `secrets.key` contient la clé qui chiffre dans la base les secrets de vos canaux de notification et de vos intégrations (mots de passe, jetons, adresses webhook et Apprise). Meshloom le crée à son premier démarrage, lisible par son seul utilisateur (mode 0600 ; sous Windows, aussi par SYSTEM et les administrateurs), et ne l’affiche jamais. La base seule ne permet pas de déchiffrer ces secrets.
 
@@ -226,7 +229,7 @@ Le dossier `share-tmp`, juste à côté, ne contient une image que le temps de l
 
 La commande de récupération `meshloom-admin` lit le même fichier ; la façon de la lancer pour chaque installation est dans [Comptes et accès](/docs/deep/access/).
 
-**Réglages → Mises à jour** affiche l’état des mises à jour et peut chercher une nouvelle version (**Vérifier maintenant**). Là où c’est pris en charge, il installe la mise à jour depuis une source signée, soit à la demande (**Installer maintenant**), soit tout seul dans une plage horaire et les jours que vous choisissez. Cela fonctionne pour un paquet Linux et pour une pile Docker gérée par l’assistant. Une copie du code se met à jour comme décrit plus haut. Ailleurs, mettez à jour à la main :
+**Réglages → Mises à jour** affiche l’état des mises à jour et peut chercher une nouvelle version (**Vérifier maintenant**). Là où c’est pris en charge, il installe la mise à jour depuis une source signée, soit à la demande (**Installer maintenant**), soit tout seul dans une plage horaire et les jours que vous choisissez. Cela fonctionne pour un paquet Linux, pour une pile Docker gérée par l’assistant et pour l’installeur Windows. Une copie du code se met à jour comme décrit plus haut. Ailleurs, mettez à jour à la main :
 
 ```bash
 sudo apt-get update && sudo apt-get install --only-upgrade meshloom

@@ -1,25 +1,33 @@
 ## [Unreleased]
 
+### Added
+
+- **Meshloom for Windows, for testers.** Download `Meshloom-Setup.exe` from the release page and open it: Meshloom starts with Windows and updates from **Settings → Updates**. For 64-bit Windows 11 or Windows 10 22H2. Windows warns about an unknown publisher, because the installer is not signed with a Windows certificate, and Smart App Control blocks it where it is on. Windows 10 and Bluetooth radios have not been tested yet, and extensions do not work on Windows. [On Windows](https://meshloom.app/en/docs/install/#on-windows) explains each step.
+
 ### Changed
 
 - **Clearer words to connect a radio.** **Settings → Radio** says USB, network or Bluetooth, what to leave as it is, and what to do when no radio is found.
-- **Getting ready for the Windows installer, not released yet.** An installation made by it will update and choose stable or beta from **Settings → Updates**.
 
 ### Fixed
 
 - **A Bluetooth search without Bluetooth says so in plain words**, and no longer shows a raw error.
+- **Docker: `:latest` no longer moves before the release is out.** The image of a version now waits for its release to be published.
 - **On Windows, the Extensions page no longer offers to pause** extensions that cannot run there.
 
 ### Français
 
+#### Ajouts
+
+- **Meshloom pour Windows, pour les testeurs.** Téléchargez `Meshloom-Setup.exe` depuis la page des versions et ouvrez-le : Meshloom démarre avec Windows et se met à jour depuis **Réglages → Mises à jour**. Pour Windows 11 ou Windows 10 22H2, en 64 bits. Windows parle d’un éditeur inconnu, car l’installeur n’est pas signé avec un certificat Windows, et le Contrôle intelligent des applications le bloque quand il est activé. Windows 10 et les radios Bluetooth n’ont pas encore été testés, et les extensions ne fonctionnent pas sous Windows. [Sous Windows](https://meshloom.app/docs/install/#sous-windows) explique chaque étape.
+
 #### Changements
 
 - **Des mots plus clairs pour relier une radio.** **Réglages → Radio** parle d’USB, de réseau ou de Bluetooth, dit ce qu’il faut laisser tel quel et quoi faire si aucune radio n’est trouvée.
-- **Préparation de l’installeur Windows, pas encore publié.** Une installation faite avec lui se mettra à jour et choisira stable ou bêta depuis **Réglages → Mises à jour**.
 
 #### Corrections
 
 - **Une recherche Bluetooth sans Bluetooth le dit simplement**, et n’affiche plus une erreur brute.
+- **Docker : `:latest` n’avance plus avant la sortie de la version.** L’image d’une version attend maintenant que celle-ci soit publiée.
 - **Sous Windows, la page Extensions ne propose plus de mettre en pause** des extensions qui ne peuvent pas y tourner.
 
 ---

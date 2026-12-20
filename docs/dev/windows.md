@@ -4,11 +4,12 @@ The service host, the updater and the installer for Windows x64 (Windows 10 22H2
 The code is `updater/crates/windows`, on top of `updater/crates/core`, which knows nothing
 of Windows (`updater/README.md`).
 
-**State of the work.** The three programs and the local build script exist. No release
-publishes the zip yet. The host tells the app that it runs on Windows
-(`MESHLOOM_INSTALL_KIND=windows`); the app must know that kind
-(`app/services/install_kind.py`) and start the services below before its update button works.
-Extensions are not available on Windows (`docs/dev/plugins.md`).
+**State of the work.** Every release builds and publishes the zip and the installer, from
+5.2.0-rc.1 on (`docs/dev/releasing.md`, "Windows"). The host tells the app that it runs on
+Windows (`MESHLOOM_INSTALL_KIND=windows`, `app/services/install_kind.py`), and **Settings >
+Updates** starts the services below (`app/services/windows_services.py`). Extensions are not
+available on Windows (`docs/dev/plugins.md`). Windows 10 and a radio over Bluetooth have not
+been tried. The user page is `docs/user/{en,fr}/install.md`, "On Windows".
 
 ## Layout
 
@@ -90,6 +91,9 @@ cannot stop them or change what they run. Arguments given to `StartService` are 
   its zip must be listed in the `SHA256SUMS` of that release, signed by the release key. The
   name of the zip contains the version, so the line of another version cannot be reused. A
   version that is not higher than the installed one is refused.
+- Addresses: `github.com/TwinRocket/meshloom` (then the two hosts GitHub sends its assets to)
+  and `twinrocket.github.io/meshloom`. Sizes: 500 MB for the zip, checked by the build script
+  too, 64 KB for `SHA256SUMS`.
 - The accepted key is the one whose primary fingerprint is in `pkg/keys/FINGERPRINT`, built
   into the programs. The signing subkey can be renewed: each version ships a keyring in
   `keys\`, merged with the built-in one, and only subkeys certified by that primary key count.
@@ -212,6 +216,7 @@ a code it does not know.
 | `new_version_does_not_start` | It failed its trial, or it was started and does not answer | the version in `version`: the old one after a failed trial |
 | `disk_full` | Not enough space | the old version |
 | `network` | The download failed | the old version |
+| `not_available` | The version has no file for Windows, or its signed list is not online yet | the old version |
 | `signature` | Not signed by the release key, or not the signed file | the old version |
 
 Two updates never run together: `state\` holds a lock, which the installer takes too. An
@@ -236,6 +241,13 @@ Meshloom-Setup --uninstall --delete-data
   `files.sha256`, and unpacked again when one is missing or damaged: the new folder is tried,
   Meshloom stops, the folders are swapped, Meshloom starts. If a program holds the old folder
   for 30 seconds, nothing changes and the window asks to restart the computer.
+- Where it looks: on the channel chosen on this computer. When none was chosen, on the beta
+  if this installer came with a release candidate (the build script gives it its version,
+  `MESHLOOM_RELEASE_VERSION`), else on stable. Installing a candidate records the beta when
+  none was chosen, as `get.meshloom.app/next` does elsewhere.
+- A version without a file for Windows is said to be "not available for Windows yet". This is
+  also what the minutes between a release and its signed `SHA256SUMS` look like. No version
+  before 5.2.0-rc.1 has the file.
 - Older version: refused. Without `--zip`, a computer on a beta that follows final releases
   keeps its beta.
 - Messages are in the language of Windows and say what to do. The technical detail is in

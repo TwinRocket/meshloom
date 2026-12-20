@@ -19,6 +19,7 @@ The **environment** holds what must be known before anything starts: where to wr
 | Service installed from a source checkout | No file. Add `Environment=NAME=value` lines under `[Service]` with `sudo systemctl edit meshloom` | `sudo systemctl restart meshloom` |
 | Docker | `environment:` block of the Compose file, or a `.env` next to it | `docker compose up -d` |
 | Checkout run by hand | The environment of the shell that runs `uv run uvicorn` | Restart the command |
+| Windows installer | No variable to edit: what you can change is in the interface | |
 | Home Assistant add-on | No variable to edit: the add-on's options (log level, lock of extensions) become variables, and the add-on sets the others itself. See [On Home Assistant](/en/docs/install/#on-home-assistant) | Restart the add-on |
 
 Re-running `install_service.sh` rewrites the main systemd unit of a source install. A drop-in created with `systemctl edit` is kept, and `meshloom.env` is not involved.
