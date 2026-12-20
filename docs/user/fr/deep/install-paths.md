@@ -59,6 +59,35 @@ Sur une nouvelle installation avec une radio USB, Meshloom tourne dans le conten
 
 Un `docker-compose.yml` existant est d’abord sauvegardé. Si vous l’aviez modifié, l’installateur propose de conserver vos modifications.
 
+#### Canal de mise à jour
+
+L’assistant de mise à jour suit l’un de ces deux canaux : **stable** (versions finales seulement, par défaut) ou **bêta** (versions candidates, puis la version finale). Changer de canal n’installe rien et ne revient jamais à une version plus ancienne : après un retour sur stable, la machine garde sa version jusqu’à la sortie d’une version stable plus récente. Relancer l’installateur garde le canal.
+
+Sur l’hôte, changez de canal avec l’une de ces commandes. La seconde affiche le résultat :
+
+```bash
+sudo systemctl start meshloom-compose-channel-beta.service     # ou meshloom-compose-channel-stable.service
+cat ~/meshloom/update-status/channel.json
+```
+
+Pour interdire le canal bêta sur cette machine, quoi que choisisse un administrateur dans Meshloom :
+
+```bash
+sudo systemctl mask --now meshloom-compose-channel-beta.path meshloom-compose-channel-beta.service
+```
+
+Un assistant installé par Meshloom 5.1.0 ou plus ancien n’a pas de canal : relancez l’installateur pour le mettre à jour.
+
+#### Retirer l’assistant de mise à jour
+
+Avant de supprimer la pile, ou pour la mettre à jour à la main désormais :
+
+```bash
+sudo systemctl disable --now meshloom-compose-update.path meshloom-compose-channel-stable.path meshloom-compose-channel-beta.path
+sudo rm -rf /etc/systemd/system/meshloom-compose-* /usr/lib/systemd/system/meshloom-compose-* /usr/lib/meshloom/compose-update /etc/meshloom/compose-update.env /var/lib/meshloom-compose-update
+sudo systemctl daemon-reload
+```
+
 ## Lancer `install_service.sh` soi-même
 
 Depuis une copie du code :

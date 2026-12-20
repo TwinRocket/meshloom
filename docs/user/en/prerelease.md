@@ -29,14 +29,16 @@ It works with the `apt` and `dnf` packages on 64-bit machines, and with Docker. 
 
 Run the same command again. **Settings > Updates** only looks at stable releases: it does not announce a newer pre-release, and never offers to go back to 4.18.
 
+With Docker, the command also puts the update helper on the [beta channel](/en/docs/deep/install-paths/#update-channel), unless you chose a channel before: the next update installs the newest pre-release, or the final release once it is out.
+
 ## After the final release
 
 **Settings > Updates** offers the final release, and the machine stays on the pre-release until you accept.
 
-- **Docker:** the update pins that final release, and from then on the machine follows stable releases.
+- **Docker:** the update pins that final release. The machine stays on the beta channel if it was there, so a later update can install the next pre-release.
 - **`apt` or `dnf` package:** the machine stays on the pre-release package source. That source serves the final release until the next pre-release comes out. From then on, an update, from **Settings > Updates** or with `apt upgrade` or `dnf upgrade`, installs that pre-release, even though the page offered the final release.
 
-To follow stable releases again, run the usual install command. It moves the package source back to the stable one, and installs the final release if the machine is still on a pre-release, with `apt` and with `dnf` (it upgrades an installed `rpm` package and installs `bubblewrap` if it is missing, so extensions keep their isolation). With Docker, it pins the final release:
+To follow stable releases again, run the usual install command. It moves the package source back to the stable one, and installs the final release if the machine is still on a pre-release, with `apt` and with `dnf` (it upgrades an installed `rpm` package and installs `bubblewrap` if it is missing, so extensions keep their isolation). With Docker, it pins the final release but keeps the channel: go back to stable with `sudo systemctl start meshloom-compose-channel-stable.service`.
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://get.meshloom.app)"

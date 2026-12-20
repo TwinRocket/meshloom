@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+### Added
+
+- **Docker: a stable or beta update channel.** The update helper of a Docker install can follow the release candidates, checked with the Meshloom release key, then the final release. A switch installs nothing and never goes back to an older version. Run the installer again to get the new helper. See [Other install paths](https://meshloom.app/en/docs/deep/install-paths/#update-channel).
+
+### Fixed
+
+- **Docker: a failed download no longer breaks the pinned version.** `.env` keeps the version that runs until the new image is there.
+- **Docker: the update helper tells release candidates apart.** It took `rc.2` and `rc.1` for the same version.
+
+### Français
+
+#### Ajouts
+
+- **Docker : un canal de mise à jour stable ou bêta.** L’assistant de mise à jour d’une installation Docker peut suivre les versions candidates, vérifiées avec la clé de publication de Meshloom, puis la version finale. Changer de canal n’installe rien et ne revient jamais à une version plus ancienne. Relancez l’installateur pour obtenir le nouvel assistant. Voir [Autres chemins d’installation](https://meshloom.app/docs/deep/install-paths/#canal-de-mise-à-jour).
+
+#### Corrections
+
+- **Docker : un téléchargement raté ne casse plus la version épinglée.** `.env` garde la version qui tourne jusqu’à ce que la nouvelle image soit là.
+- **Docker : l’assistant de mise à jour distingue les versions candidates.** Il prenait `rc.2` et `rc.1` pour la même version.
+
 ---
 
 ## [5.1.0] - 2026-12-19

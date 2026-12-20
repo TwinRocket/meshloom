@@ -29,14 +29,16 @@ Il fonctionne avec les paquets `apt` et `dnf` sur les machines 64 bits, et avec 
 
 Relancez la même commande. **Réglages > Mises à jour** ne regarde que les versions stables : la page n’annonce pas une pré-version plus récente, et ne propose jamais de revenir à la 4.18.
 
+Avec Docker, la commande met aussi l’assistant de mise à jour sur le [canal bêta](/docs/deep/install-paths/#canal-de-mise-à-jour), sauf si vous aviez déjà choisi un canal : la mise à jour suivante installe la pré-version la plus récente, ou la version finale une fois sortie.
+
 ## Après la version finale
 
 **Réglages > Mises à jour** propose la version finale, et la machine reste sur la pré-version tant que vous n’acceptez pas.
 
-- **Docker :** la mise à jour épingle cette version finale, et la machine suit ensuite les versions stables.
+- **Docker :** la mise à jour épingle cette version finale. La machine reste sur le canal bêta si elle y était : une mise à jour ultérieure peut installer la pré-version suivante.
 - **Paquet `apt` ou `dnf` :** la machine reste sur la source de paquets des pré-versions. Cette source sert la version finale jusqu’à la sortie de la pré-version suivante. Dès lors, une mise à jour, depuis **Réglages > Mises à jour** ou avec `apt upgrade` ou `dnf upgrade`, installe cette pré-version, même si la page proposait la version finale.
 
-Pour suivre de nouveau les versions stables, lancez la commande d’installation habituelle. Elle remet la source de paquets sur la source stable, et installe la version finale si la machine est encore sur une pré-version, avec `apt` comme avec `dnf` (elle met à jour un paquet `rpm` installé et installe `bubblewrap` s’il manque, pour que les extensions gardent leur isolation). Avec Docker, elle épingle la version finale :
+Pour suivre de nouveau les versions stables, lancez la commande d’installation habituelle. Elle remet la source de paquets sur la source stable, et installe la version finale si la machine est encore sur une pré-version, avec `apt` comme avec `dnf` (elle met à jour un paquet `rpm` installé et installe `bubblewrap` s’il manque, pour que les extensions gardent leur isolation). Avec Docker, elle épingle la version finale mais garde le canal : revenez sur stable avec `sudo systemctl start meshloom-compose-channel-stable.service`.
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://get.meshloom.app)"
