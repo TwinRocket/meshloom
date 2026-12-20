@@ -335,12 +335,71 @@ jobs:
       - name: ntfy integration test
         run: ./scripts/quality/ntfy_integration.sh
 
+  # The Rust updater (updater/, docs/dev/windows.md). Keyless like every job here: no job
+  # that holds the signing key may run cargo (tests/test_updater_workspace.py). rustup reads
+  # the version to install from updater/rust-toolchain.toml.
+  updater:
+    name: Updater (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: updater
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install --no-self-update
+
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: updater
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked --workspace
+
+      # The tests link the library only; this links the three programs.
+      - name: Build
+        run: cargo build --locked --workspace
+
+  updater-dependencies:
+    name: Updater dependencies
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Advisories, licences and sources
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: updater/Cargo.toml
+
   # One stable name to require in branch protection and to `needs:` from other
   # workflows, whatever the matrix above grows into.
   all-quality:
     name: all-quality
     if: ${{ always() }}
-    needs: [backend-lint, backend-checks, backend-windows, plugin-isolation-root, ntfy-integration, frontend-checks]
+    needs: [backend-lint, backend-checks, backend-windows, plugin-isolation-root, ntfy-integration, frontend-checks, updater, updater-dependencies]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
