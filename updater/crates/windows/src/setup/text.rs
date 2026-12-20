@@ -154,8 +154,9 @@ impl Language {
     pub fn failure(self, task: Task, error: &Error, log: Option<&Path>) -> String {
         let words = match error.kind {
             Kind::Busy => self.pick(
-                "Une mise à jour est déjà en cours. Réessayez dans quelques minutes.",
-                "An update is already running. Try again in a few minutes.",
+                "Meshloom est déjà en cours d’installation ou de mise à jour. Réessayez dans \
+                 quelques minutes.",
+                "Meshloom is already being installed or updated. Try again in a few minutes.",
             ),
             _ if task == Task::Uninstall => self.pick(
                 "La désinstallation n’a pas pu se terminer. Redémarrez l’ordinateur, puis \

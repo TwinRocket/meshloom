@@ -206,7 +206,10 @@ a code it does not know.
 | `network` | The download failed | the old version |
 | `signature` | Not signed by the release key, or not the signed file | the old version |
 
-Two updates never run together: `state\` holds a lock, which the installer takes too.
+Two updates never run together: `state\` holds a lock, which the installer takes too. An
+installer that does not get it within 5 seconds says so and changes nothing: it must not clean up
+after a first installation that another window is doing. The one that has the lock cleans up before it
+lets go of it.
 
 ## Installer
 

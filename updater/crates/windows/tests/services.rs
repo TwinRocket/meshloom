@@ -20,7 +20,8 @@ use meshloom_windows::layout::{
     APP_SERVICE, BETA_SERVICE, CHECK_SERVICE, Layout, SETTLE_SERVICE, STABLE_SERVICE, Settings,
     UPDATE_SERVICE,
 };
-use meshloom_windows::setup::install::Setup;
+use meshloom_windows::setup::install::{Progress, Setup};
+use meshloom_windows::setup::text::Step;
 use meshloom_windows::sys::machine::WindowsMachine;
 use meshloom_windows::sys::scm::Service;
 use meshloom_windows::sys::{layout, security, start_menu_shortcut};
@@ -238,6 +239,41 @@ impl Bench {
     }
 }
 
+struct Silent;
+
+impl Progress for Silent {
+    fn step(&self, _: Step) {}
+    fn percent(&self, _: u8) {}
+}
+
+/// Two installers on a computer without Meshloom, through the real entry point. The zip has
+/// no signed list beside it, so the installation always fails.
+fn first_installations(bench: &Bench, settings: &Settings) {
+    let layout = &bench.layout;
+    let setup = Setup {
+        layout: layout.clone(),
+    };
+    let zip = std::env::temp_dir().join("meshloom-1.0.0-windows-x64.zip");
+    fs::write(&zip, "x").unwrap();
+    let install = || setup.install(Some(&zip), *settings, &Silent).unwrap_err();
+
+    // Somebody else is installing: nothing of theirs is touched.
+    let theirs = layout.work().join("theirs.zip");
+    fs::write(&theirs, "half").unwrap();
+    let held = layout.store().lock(Duration::ZERO).unwrap();
+    assert_eq!(install().kind, Kind::Busy);
+    assert!(theirs.is_file());
+    drop(held);
+
+    // Alone, a first installation that fails leaves no program folder.
+    let error = install();
+    assert_ne!(error.kind, Kind::Busy, "{error}");
+    assert!(!layout.program.exists(), "{error}");
+    assert!(setup.log().is_file());
+    fs::remove_file(zip).unwrap();
+    bench.engine(|_, machine| machine.ensure_dirs()).unwrap();
+}
+
 fn process() -> Option<u32> {
     Service::open(APP_SERVICE)
         .unwrap()
@@ -293,12 +329,12 @@ fn a_whole_life_on_this_computer() {
         .engine(|_, machine| machine.ensure_dirs())
         .expect("the folders");
     assert_eq!(security::set_aside(&layout.shared).len(), 1);
-    layout
-        .set_settings(&Settings {
-            port: PORT,
-            keep_awake: false,
-        })
-        .unwrap();
+    let settings = Settings {
+        port: PORT,
+        keep_awake: false,
+    };
+    first_installations(&bench, &settings);
+    layout.set_settings(&settings).unwrap();
 
     // A first installation that Windows refuses.
     let error = bench.update("1.0.0", Spoil::Module).unwrap_err();

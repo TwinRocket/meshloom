@@ -93,19 +93,43 @@ impl Setup {
             machine: &machine,
             log: &log,
         };
-        let result = self.install_with(&engine, zip, settings, progress);
+        let result = self.alone(
+            || machine.ensure_dirs(),
+            || self.install_with(&engine, zip, settings, progress),
+            || self.forget(&log),
+        );
         match &result {
             Ok(version) => log(&format!("installed {version} on port {}", settings.port)),
-            Err(error) => {
-                log(&format!("failed: {error}"));
-                if matches!(layout.current(), Ok(None)) {
-                    self.forget(&log);
-                }
-            }
+            Err(error) => log(&format!("failed: {error}")),
         }
         if net::on_public_network() {
             log("this network is public: the firewall keeps other devices away");
         }
+        result
+    }
+
+    /// Runs `install` while no other installer and no updater works. When it fails and there
+    /// is still no version, `forget` removes what it left, before another run may start: a
+    /// run that did not get the lock removes nothing, the files belong to the one that has it.
+    fn alone<T>(
+        &self,
+        ensure_dirs: impl Fn() -> Result<()>,
+        install: impl FnOnce() -> Result<T>,
+        forget: impl FnOnce(),
+    ) -> Result<T> {
+        let lock = loop {
+            let lock: Lock = self.layout.store().lock(Duration::from_secs(5))?;
+            // The run this one waited for may have removed the folders, the lock included.
+            ensure_dirs()?;
+            if self.layout.state().join("lock").exists() {
+                break lock;
+            }
+        };
+        let result = install();
+        if result.is_err() && matches!(self.layout.current(), Ok(None)) {
+            forget();
+        }
+        drop(lock);
         result
     }
 
@@ -118,9 +142,27 @@ impl Setup {
                 log(&e.message);
             }
         }
-        if remove_tree(&self.layout.program, PATIENCE) != Left::Nothing {
+        if !self.remove_program() {
             log("some files could not be removed");
         }
+    }
+
+    /// The lock goes last and at once: an installer that waits for it then starts from
+    /// nothing, and loses nothing of what it creates.
+    fn remove_program(&self) -> bool {
+        let program = &self.layout.program;
+        let state = self.layout.state();
+        let Ok(entries) = fs::read_dir(program) else {
+            return false;
+        };
+        let mut gone = true;
+        for path in entries.flatten().map(|entry| entry.path()) {
+            if path != state {
+                gone &= remove_tree(&path, PATIENCE) == Left::Nothing;
+            }
+        }
+        gone & (remove_tree(&state, Duration::ZERO) == Left::Nothing)
+            && fs::remove_dir(program).is_ok()
     }
 
     fn install_with(
@@ -132,7 +174,6 @@ impl Setup {
     ) -> Result<Version> {
         let layout = &self.layout;
         let store = layout.store();
-        let _lock: Lock = store.lock(Duration::from_secs(5))?;
         let fetcher = Fetcher::new(Origins::release());
         let current = layout.current()?;
 
@@ -525,6 +566,80 @@ mod tests {
             later.borrow_mut().push(path.to_owned());
         });
         (left, later.into_inner())
+    }
+
+    /// Before the first version is in place.
+    fn installing(setup: &Setup) {
+        let layout = &setup.layout;
+        for folder in [layout.versions(), layout.state(), layout.work()] {
+            fs::create_dir_all(folder).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_second_installer_leaves_the_files_of_the_first() {
+        let dir = TempDir::new();
+        let setup = Setup {
+            layout: test_layout(&dir),
+        };
+        installing(&setup);
+        let download = setup.layout.work().join("x.zip");
+        fs::write(&download, "half").unwrap();
+        let first = setup.layout.store().lock(Duration::ZERO).unwrap();
+        let second = setup.alone(
+            || Ok(()),
+            || -> Result<()> { panic!("it has no lock") },
+            || panic!("the files are not its own"),
+        );
+        assert_eq!(second.unwrap_err().kind, Kind::Busy);
+        assert!(download.is_file());
+        drop(first);
+    }
+
+    #[test]
+    fn a_second_installer_takes_over_after_the_first_has_failed() {
+        let dir = TempDir::new();
+        let setup = Setup {
+            layout: test_layout(&dir),
+        };
+        installing(&setup);
+        let (started, has_started) = std::sync::mpsc::channel();
+        let ensure_dirs = || {
+            installing(&setup);
+            Ok(())
+        };
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                let first = setup.alone(
+                    ensure_dirs,
+                    || -> Result<()> {
+                        fs::write(setup.layout.work().join("x.zip"), "half").unwrap();
+                        started.send(()).unwrap();
+                        // The second one is waiting by then.
+                        thread::sleep(Duration::from_millis(500));
+                        Err(Error::network("no"))
+                    },
+                    || {
+                        assert!(setup.remove_program());
+                        assert!(!setup.layout.program.exists());
+                    },
+                );
+                assert_eq!(first.unwrap_err().kind, Kind::Network);
+            });
+            has_started.recv().unwrap();
+            setup
+                .alone(
+                    ensure_dirs,
+                    || {
+                        assert_eq!(fs::read_dir(setup.layout.work()).unwrap().count(), 0);
+                        let third = setup.layout.store().lock(Duration::ZERO);
+                        assert_eq!(third.unwrap_err().kind, Kind::Busy);
+                        Ok(())
+                    },
+                    || panic!("it worked"),
+                )
+                .unwrap();
+        });
     }
 
     #[test]
