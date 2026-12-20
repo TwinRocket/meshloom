@@ -298,7 +298,7 @@ def _record_last_final(db_path: Path, schema: int) -> None:
         if path.is_file() and path.read_bytes() == content:
             return
         path.unlink(missing_ok=True)
-        _write_private(path, content)
+        write_private(path, content)
     except OSError as exc:
         logger.warning("The schema of this final release could not be recorded: %s", exc)
 
