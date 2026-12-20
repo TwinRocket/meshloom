@@ -1,8 +1,21 @@
 ## [Unreleased]
 
+---
+
+## [5.2.0-rc.1] - 2026-12-20
+
+The first version of Meshloom for Windows, for testers. On the other systems it only brings small corrections. The database does not change. To leave it before the final release, see [Go back](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/en/prerelease.md#go-back).
+
+### Known limits of this pre-release
+
+- **Windows warns you when you open the installer.** It is not signed with a Windows certificate yet: choose **More info**, then **Run anyway**. Where Smart App Control is on, Windows blocks Meshloom, sometimes even its uninstaller. Do not turn that protection off for Meshloom: wait for a signed version.
+- **Tested on Windows 11 with a network (TCP) radio.** Windows 10, USB and Bluetooth radios have not been tested with the installed version, nor has sleep.
+- **No automatic way back.** If a version stops when it starts, run a good `Meshloom-Setup.exe` again: it repairs Meshloom and keeps your data.
+- **Meshloom manages the contacts stored on your radio,** on every system: repeaters that are not favorites leave the radio when it connects, and stay in Meshloom. See [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/en/deep/radio.md).
+
 ### Added
 
-- **Meshloom for Windows, for testers.** Download `Meshloom-Setup.exe` from the release page and open it: Meshloom starts with Windows and updates from **Settings → Updates**. For 64-bit Windows 11 or Windows 10 22H2. Windows warns about an unknown publisher, because the installer is not signed with a Windows certificate, and Smart App Control blocks it where it is on. Windows 10 and Bluetooth radios have not been tested yet, and extensions do not work on Windows. [On Windows](https://meshloom.app/en/docs/install/#on-windows) explains each step.
+- **Meshloom for Windows, for testers.** Download `Meshloom-Setup.exe` from the release page and open it: Meshloom starts with Windows and updates from **Settings → Updates**. For 64-bit Windows 11 or Windows 10 22H2. Windows warns about an unknown publisher, because the installer is not signed with a Windows certificate, and Smart App Control blocks it where it is on. Windows 10 and Bluetooth radios have not been tested yet, and extensions do not work on Windows. [On Windows](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/en/install.md#on-windows) explains each step.
 
 ### Changed
 
@@ -22,9 +35,18 @@
 
 ### Français
 
+La première version de Meshloom pour Windows, pour les testeurs. Sur les autres systèmes, elle n’apporte que de petites corrections. La base de données ne change pas. Pour la quitter avant la version finale, voir [Revenir en arrière](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/fr/prerelease.md#revenir-en-arrière).
+
+#### Limites connues de cette pré-version
+
+- **Windows vous avertit à l’ouverture de l’installeur.** Il n’est pas encore signé avec un certificat Windows : choisissez **Informations complémentaires**, puis **Exécuter quand même**. Si le Contrôle intelligent des applications est activé, Windows bloque Meshloom, parfois même sa désinstallation. Ne désactivez pas cette protection pour Meshloom : attendez une version signée.
+- **Testée sur Windows 11 avec une radio en réseau (TCP).** Windows 10, les radios USB et Bluetooth n’ont pas été testés avec la version installée, ni la mise en veille.
+- **Pas de retour arrière automatique.** Si une version s’arrête au démarrage, relancez un bon `Meshloom-Setup.exe` : il répare Meshloom et garde vos données.
+- **Meshloom gère les contacts enregistrés dans votre radio,** sur tous les systèmes : les répéteurs qui ne sont pas des favoris quittent la radio à la connexion, et restent dans Meshloom. Voir [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/fr/deep/radio.md).
+
 #### Ajouts
 
-- **Meshloom pour Windows, pour les testeurs.** Téléchargez `Meshloom-Setup.exe` depuis la page des versions et ouvrez-le : Meshloom démarre avec Windows et se met à jour depuis **Réglages → Mises à jour**. Pour Windows 11 ou Windows 10 22H2, en 64 bits. Windows parle d’un éditeur inconnu, car l’installeur n’est pas signé avec un certificat Windows, et le Contrôle intelligent des applications le bloque quand il est activé. Windows 10 et les radios Bluetooth n’ont pas encore été testés, et les extensions ne fonctionnent pas sous Windows. [Sous Windows](https://meshloom.app/docs/install/#sous-windows) explique chaque étape.
+- **Meshloom pour Windows, pour les testeurs.** Téléchargez `Meshloom-Setup.exe` depuis la page des versions et ouvrez-le : Meshloom démarre avec Windows et se met à jour depuis **Réglages → Mises à jour**. Pour Windows 11 ou Windows 10 22H2, en 64 bits. Windows parle d’un éditeur inconnu, car l’installeur n’est pas signé avec un certificat Windows, et le Contrôle intelligent des applications le bloque quand il est activé. Windows 10 et les radios Bluetooth n’ont pas encore été testés, et les extensions ne fonctionnent pas sous Windows. [Sous Windows](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/fr/install.md#sous-windows) explique chaque étape.
 
 #### Changements
 
