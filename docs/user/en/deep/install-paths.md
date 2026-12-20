@@ -187,6 +187,8 @@ The server serves `frontend/dist` if it exists, otherwise `frontend/prebuilt` (a
 
 ### On Windows
 
+To simply use Meshloom on Windows, take the [Windows installer](/en/docs/install/#on-windows). This part is for working on the code.
+
 Meshloom also runs from a checkout on Windows, in PowerShell. Install [uv](https://docs.astral.sh/uv/) and Node.js first, then build the interface, one command at a time:
 
 ```powershell
@@ -202,7 +204,7 @@ cd ..
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --loop asyncio:SelectorEventLoop
 ```
 
-Without `--loop asyncio:SelectorEventLoop`, MQTT integrations do not work; everything else does. The Windows installer is not released yet, so there is no update from the interface: update the copy of the code. [Extensions](/en/docs/deep/plugins/) are not available there.
+Without `--loop asyncio:SelectorEventLoop`, MQTT integrations do not work; everything else does. A checkout has no update from the interface: update the copy of the code. [Extensions](/en/docs/deep/plugins/) are not available there.
 
 ## Database and updates
 
@@ -210,11 +212,12 @@ Without `--loop asyncio:SelectorEventLoop`, MQTT integrations do not work; every
 |--------------|----------|
 | Linux package | `/var/lib/meshloom/meshcore.db` |
 | Docker | `./data`, mounted at `/app/data` |
+| Windows installer | `C:\ProgramData\Meshloom\data\meshcore.db` |
 | Copy of the code | `data/meshcore.db` in the folder |
 
 `MESHCORE_DATABASE_PATH` moves it. An update never replaces your database: the structure is upgraded at startup, step by step.
 
-With the Linux package, other accounts on the machine cannot read `/var/lib/meshloom`: use `sudo` to look at it or copy it.
+With the Linux package, other accounts on the machine cannot read `/var/lib/meshloom`: use `sudo` to look at it or copy it. With the Windows installer, only administrators can open the data folder: see [Your data on Windows](/en/docs/install/#your-data-on-windows).
 
 Next to the database, the `secrets.key` file holds the key that encrypts the secrets of your notification channels and integrations in the database (passwords, tokens, webhook and Apprise addresses). Meshloom creates it at its first start, readable by its own user only (mode 0600; on Windows, also by SYSTEM and administrators), and never shows it. The database alone cannot decrypt those secrets.
 
@@ -226,7 +229,7 @@ The `share-tmp` folder, next to it, holds an image only while you share it: Mesh
 
 The recovery command `meshloom-admin` reads the same file; how to run it for each installation is in [Accounts and access](/en/docs/deep/access/).
 
-**Settings → Updates** shows the update status and can check for a new version (**Check now**). Where it is supported, it installs the update from a signed source, either on request (**Install now**) or by itself inside a time window and on the days you choose. This works for a Linux package and for a Docker stack managed by the helper. A copy of the code is updated as described above. Elsewhere, update by hand:
+**Settings → Updates** shows the update status and can check for a new version (**Check now**). Where it is supported, it installs the update from a signed source, either on request (**Install now**) or by itself inside a time window and on the days you choose. This works for a Linux package, for a Docker stack managed by the helper and for the Windows installer. A copy of the code is updated as described above. Elsewhere, update by hand:
 
 ```bash
 sudo apt-get update && sudo apt-get install --only-upgrade meshloom

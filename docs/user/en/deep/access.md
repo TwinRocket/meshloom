@@ -390,6 +390,18 @@ The image installs the Linux package, so the command is the same. Open a shell o
 sudo meshloom-admin reset-password alice
 ```
 
+### Windows installer
+
+Right-click the Start button, choose **Terminal (Admin)** or **PowerShell (Admin)**, and paste:
+
+```powershell
+$app = "C:\Program Files\Meshloom"
+cd "$app\versions\$(Get-Content $app\current)"
+.\python\python.exe -m app.cli --db C:\ProgramData\Meshloom\data\meshcore.db reset-password alice
+```
+
+The other commands work the same way: replace `reset-password alice`.
+
 ### Copy of the code
 
 From the Meshloom folder, as the user that runs it:

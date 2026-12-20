@@ -1341,6 +1341,20 @@ def test_publish_still_cuts_a_stable_release_from_main_with_the_addon(release_re
     assert ":latest" in result.stdout
 
 
+def test_publish_moves_an_addon_left_on_an_earlier_release(release_repo) -> None:
+    """The release before was stopped and its add-on put back (docs/dev/releasing.md)."""
+    repo, _, env = release_repo
+    (repo / "meshloom" / "config.yaml").write_text('name: x\nversion: "4.0.0"\n')
+    (repo / "meshloom" / "Dockerfile").write_text("FROM ghcr.io/twinrocket/meshloom:4.0.0\n")
+    _git(repo, env, "commit", "-q", "-am", "Put the add-on back")
+    _git(repo, env, "push", "-q", "origin", "main")
+    _write_notes(repo)
+    result = _publish(repo, env, NEXT)
+    assert result.returncode == 0, result.stderr
+    assert f'version: "{NEXT}"' in _git(repo, env, "show", "HEAD:meshloom/config.yaml")
+    assert f"meshloom:{NEXT}" in _git(repo, env, "show", "HEAD:meshloom/Dockerfile")
+
+
 def test_publish_refuses_an_rc_from_another_branch(release_repo) -> None:
     repo, _, env = release_repo
     _git(repo, env, "switch", "-q", "-c", "feature")
@@ -1678,6 +1692,8 @@ def _assets_dir(tmp_path: Path, version: str, package_version: str) -> Path:
         f"meshloom-{package_version}-1.x86_64.rpm",
         f"meshloom-{package_version}-1.aarch64.rpm",
         f"meshloom-prebuilt-frontend-v{version}-abc1234.zip",
+        f"meshloom-{version}-windows-x64.zip",
+        "Meshloom-Setup.exe",
     ):
         (assets / name).write_text("x")
     return assets
@@ -1700,7 +1716,7 @@ def test_the_release_takes_the_expected_assets(
 ) -> None:
     result = _list_assets(version, _assets_dir(tmp_path, version, package_version))
     assert result.returncode == 0, result.stderr
-    assert len(result.stdout.splitlines()) == 6
+    assert len(result.stdout.splitlines()) == 8
 
 
 @pytest.mark.parametrize(
@@ -1710,6 +1726,8 @@ def test_the_release_takes_the_expected_assets(
         "evil.deb",
         "notes.txt",
         "meshloom-prebuilt-frontend-v5.0.0-abc.zip",
+        "meshloom-5.0.0-windows-x64.zip",
+        "SHA256SUMS",
     ],
 )
 def test_the_release_refuses_any_other_asset(tmp_path: Path, stray: str) -> None:
@@ -1725,10 +1743,12 @@ def test_the_release_refuses_a_nested_file_and_a_missing_package(tmp_path: Path)
     (assets / "sub").mkdir()
     assert _list_assets("5.0.0", assets).returncode != 0
     (assets / "sub").rmdir()
-    (assets / "meshloom_5.0.0-1_arm64.deb").unlink()
-    result = _list_assets("5.0.0", assets)
-    assert result.returncode != 0
-    assert "is missing" in result.stderr
+    for name in ("meshloom_5.0.0-1_arm64.deb", "Meshloom-Setup.exe"):
+        (assets / name).rename(tmp_path / name)
+        result = _list_assets("5.0.0", assets)
+        assert result.returncode != 0
+        assert f"{name} is missing" in result.stderr
+        (tmp_path / name).rename(assets / name)
 
 
 def test_the_release_refuses_a_symlink(tmp_path: Path) -> None:
@@ -1744,6 +1764,277 @@ def test_the_publish_job_uses_the_asset_allowlist() -> None:
     script = _step(_job("release", "publish"), "Create GitHub release")["run"]
     assert "list_release_assets.sh" in script
     assert "find artifacts" not in script
+
+
+# Windows: built by every release, before anything is public.
+
+
+def test_a_release_builds_windows_before_it_publishes_anything() -> None:
+    windows = _job("release", "windows")
+    assert windows["uses"] == "./.github/workflows/windows-package.yml"
+    assert windows["permissions"] == {"contents": "read"}
+    assert "secrets" not in windows and "if" not in windows
+    assert "windows" in _job("release", "publish")["needs"]
+    # Nothing else of this workflow makes anything public without `publish`.
+    for name, job in _workflow("release")["jobs"].items():
+        writes = {p for p, level in (job.get("permissions") or {}).items() if level == "write"}
+        if name != "publish" and writes:
+            assert "publish" in job["needs"], name
+
+
+def test_the_windows_build_has_no_key_no_secret_and_no_cache() -> None:
+    workflow = _workflow("windows-package")
+    assert workflow["permissions"] == {}
+    (job,) = workflow["jobs"].values()
+    assert job["permissions"] == {"contents": "read"}
+    assert "environment" not in job
+    text = _job_text(job)
+    assert "secrets." not in text and "actions/cache" not in text and "rust-cache" not in text
+    options = {
+        step["uses"].split("@")[0]: step.get("with") for step in job["steps"] if "uses" in step
+    }
+    assert options["astral-sh/setup-uv"]["enable-cache"] is False
+    assert options["actions/setup-node"]["package-manager-cache"] is False
+    assert "cache" not in options["actions/setup-node"]
+    for step in job["steps"]:
+        assert re.search(r"@[0-9a-f]{40}$", step.get("uses", "@" + "0" * 40))
+
+
+def test_a_pull_request_that_touches_the_windows_package_builds_it() -> None:
+    paths = _on("windows-package")["pull_request"]["paths"]
+    assert {"updater/**", "scripts/build/build_windows_zip.ps1"} <= set(paths)
+    for path in paths:
+        assert (ROOT / path.removesuffix("/**")).exists(), path
+
+
+@pytest.mark.parametrize("has_windows", [True, False])
+def test_the_signed_list_covers_the_windows_files(tmp_path: Path, has_windows: bool) -> None:
+    """An older tag, signed again after its armhf package, has nothing for Windows."""
+    script = _step(_job("sign-manifest", "sign-manifest"), "Download release assets")["run"]
+    for name in ("meshloom-*-windows-x64.zip", "Meshloom-Setup.exe"):
+        assert f"--pattern '{name}'" in script
+    stub = tmp_path / "bin" / "gh"
+    stub.parent.mkdir()
+    linux = (
+        "m_1-1_amd64.deb m_1-1_arm64.deb m-1-1.x86_64.rpm m-1-1.aarch64.rpm "
+        "meshloom-prebuilt-frontend-v5.2.0-abc.zip install.sh"
+    )
+    stub.write_text(f"#!/bin/sh\ncd manifest && touch {linux} $WINDOWS_ASSETS\n")
+    stub.chmod(0o755)
+    work = tmp_path / "work"
+    (work / ".github" / "workflows").mkdir(parents=True)
+    if has_windows:
+        (work / ".github" / "workflows" / "windows-package.yml").touch()
+
+    def run(assets: str) -> int:
+        shutil.rmtree(work / "manifest", ignore_errors=True)
+        env = {
+            **os.environ,
+            "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+            "VERSION": "5.2.0",
+            "GITHUB_REPOSITORY": "T/m",
+            "WINDOWS_ASSETS": assets,
+        }
+        script_text = script.replace("${{ inputs.require_armhf }}", "false")
+        return subprocess.run(
+            ["bash", "-e", "-c", script_text], cwd=work, env=env, capture_output=True, check=False
+        ).returncode
+
+    assert run("meshloom-5.2.0-windows-x64.zip Meshloom-Setup.exe") == 0
+    for assets in ("", "Meshloom-Setup.exe", "meshloom-5.1.0-windows-x64.zip Meshloom-Setup.exe"):
+        assert (run(assets) == 0) is not has_windows, assets
+
+
+def _wait_for_release(
+    tmp_path: Path, draft: str, runs: list[dict[str, str]]
+) -> subprocess.CompletedProcess[str]:
+    """`gh` answers `draft` for the release (nothing: there is none) and `runs` for Release."""
+    if shutil.which("jq") is None:
+        pytest.skip("jq not installed")
+    stub = tmp_path / "bin" / "gh"
+    stub.parent.mkdir()
+    (tmp_path / "runs.json").write_text(json.dumps(runs))
+    stub.write_text(
+        "#!/bin/bash\n"
+        "for last; do :; done\n"
+        'if [ "$1" = api ]; then [ -n "$DRAFT" ] || exit 1; echo "$DRAFT"; exit; fi\n'
+        'jq -r "$last" "$RUNS"\n'
+    )
+    stub.chmod(0o755)
+    return subprocess.run(
+        ["bash", str(BUILD / "wait_for_github_release.sh"), "5.2.0"],
+        env={
+            **os.environ,
+            "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+            "DRAFT": draft,
+            "RUNS": str(tmp_path / "runs.json"),
+            "GITHUB_REPOSITORY": "T/m",
+            "MESHLOOM_RELEASE_POLL_SECONDS": "0.1",
+            "MESHLOOM_RELEASE_WAIT_SECONDS": "1",
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("draft", "runs", "message"),
+    [
+        ("false", [], None),
+        ("false", [{"status": "completed"}], None),
+        ("", [{"status": "completed"}], "ended without publishing"),
+        ("true", [{"status": "completed"}], "ended without publishing"),
+        ("", [{"status": "completed"}, {"status": "in_progress"}], "giving up"),
+        ("true", [{"status": "in_progress"}], "giving up"),
+        ("", [], "giving up"),
+    ],
+)
+def test_the_image_waits_for_a_public_release(
+    tmp_path: Path, draft: str, runs: list[dict[str, str]], message: str | None
+) -> None:
+    result = _wait_for_release(tmp_path, draft, runs)
+    if message is None:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0
+        assert message in result.stderr
+
+
+def test_no_tag_names_an_image_before_its_release_is_public() -> None:
+    release = _job("docker", "release")
+    assert "startsWith(github.ref, 'refs/tags/')" in release["if"]
+    assert "packages" not in release["permissions"]
+    assert "wait_for_github_release.sh" in _job_text(release)
+    merge = _job("docker", "merge")
+    assert "release" in merge["needs"]
+    assert (
+        "(needs.release.result == 'success' || !startsWith(github.ref, 'refs/tags/'))"
+        in merge["if"]
+    )
+    # release.yml must never wait for the image before it publishes: each would wait for the
+    # other.
+    assert "docker" not in _job_text(_job("release", "publish"))
+
+
+_WAIT_JOB = "Wait for the release"
+
+
+def _resolve_image(
+    tmp_path: Path, runs: list[dict[str, object]], jobs: dict[int, list[str] | None]
+) -> tuple[subprocess.CompletedProcess[str], bool]:
+    """Run the real step. `jobs`: the failed jobs of a Docker run (None: `gh` fails).
+
+    The image exists from the second `sleep` on. Returns the result and whether it waited.
+    """
+    if shutil.which("jq") is None:
+        pytest.skip("jq not installed")
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (tmp_path / "runs.json").write_text(json.dumps(runs))
+    for run, names in jobs.items():
+        if names is not None:
+            listed = [{"name": "amd64", "conclusion": "success"}]
+            listed += [{"name": name, "conclusion": "failure"} for name in names]
+            (tmp_path / f"jobs-{run}.json").write_text(json.dumps({"jobs": listed}))
+    platforms = [("amd64", None), ("arm64", None), ("arm", "v7")]
+    (tmp_path / "manifests.json").write_text(
+        json.dumps(
+            [{"platform": {"os": "linux", "architecture": a, "variant": v}} for a, v in platforms]
+        )
+    )
+    scripts = {
+        "gh": "for last; do :; done\n"
+        'if [ "$2" = view ]; then f="$STATE/jobs-$3.json"; else f="$STATE/runs.json"; fi\n'
+        '[ -f "$f" ] || exit 1\n'
+        'case " $* " in *" --jq "*) jq -r "$last" "$f";; *) cat "$f";; esac\n',
+        "docker": '[ "$(cat "$STATE/sleeps" 2>/dev/null | wc -l)" -ge 2 ] || exit 1\n'
+        'case "$*" in *Manifests*) cat "$STATE/manifests.json";;\n'
+        f'*) echo \'{{"digest": "sha256:{"a" * 64}"}}\';; esac\n',
+        "sleep": 'echo >> "$STATE/sleeps"\n',
+    }
+    for name, body in scripts.items():
+        (stubs / name).write_text("#!/bin/bash\n" + body)
+        (stubs / name).chmod(0o755)
+    script = _step(_job("sign-manifest", "sign-manifest"), "Resolve the OCI index digest")["run"]
+    result = subprocess.run(
+        ["bash", "-e", "-c", script],
+        env={
+            **os.environ,
+            "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}",
+            "STATE": str(tmp_path),
+            "VERSION": "5.2.0",
+            "GITHUB_REPOSITORY": "T/m",
+            "GITHUB_SERVER_URL": "https://github.com",
+            "GITHUB_OUTPUT": str(tmp_path / "output"),
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    return result, (tmp_path / "sleeps").exists()
+
+
+def _docker_run(run: int, conclusion: str) -> dict[str, object]:
+    status = "completed" if conclusion else "in_progress"
+    return {"databaseId": run, "status": status, "conclusion": conclusion}
+
+
+@pytest.mark.parametrize(
+    ("runs", "jobs", "warned"),
+    [
+        ([_docker_run(1, "failure")], {1: [_WAIT_JOB]}, True),
+        (
+            [_docker_run(2, "failure"), _docker_run(1, "failure")],
+            {1: [_WAIT_JOB], 2: ["amd64"]},
+            True,
+        ),
+        ([_docker_run(2, ""), _docker_run(1, "failure")], {1: ["amd64"]}, False),
+        ([_docker_run(1, "")], {}, False),
+        ([], {}, False),
+        ([_docker_run(1, "failure")], {1: None}, False),
+    ],
+)
+def test_the_signed_list_waits_for_an_image_that_can_still_come(
+    tmp_path: Path, runs: list[dict[str, object]], jobs: dict[int, list[str] | None], warned: bool
+) -> None:
+    """Release was repaired first: Docker had stopped only because it found no release."""
+    result, _ = _resolve_image(tmp_path, runs, jobs)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"digest=sha256:{'a' * 64}" in (tmp_path / "output").read_text()
+    assert result.stdout.count("::warning::") == int(warned)
+    assert ("actions/runs/1" in result.stdout) is warned
+
+
+@pytest.mark.parametrize("failed", [["armv7"], ["armv7", _WAIT_JOB], ["Manifest"], []])
+def test_the_signed_list_stops_at_once_without_an_image(tmp_path: Path, failed: list[str]) -> None:
+    result, waited = _resolve_image(tmp_path, [_docker_run(1, "failure")], {1: failed})
+    assert result.returncode == 1
+    assert "no image to pin" in result.stdout
+    assert not waited
+
+
+def test_the_signer_knows_the_waiting_job_of_docker_by_its_name() -> None:
+    assert _job("docker", "release")["name"] == _WAIT_JOB
+    step = _step(_job("sign-manifest", "sign-manifest"), "Resolve the OCI index digest")
+    assert f'"$stopped" = "{_WAIT_JOB}"' in step["run"]
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job"),
+    [("docker", "build"), ("release", "nfpm-stage"), ("windows-package", "build")],
+)
+def test_a_release_can_be_repaired_days_later(workflow: str, job: str) -> None:
+    """Re-running only the failed jobs takes the files that the first attempt left."""
+    uploads = [
+        step["with"]
+        for step in _job(workflow, job)["steps"]
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    ]
+    assert uploads
+    assert all(upload["retention-days"] >= 14 for upload in uploads)
 
 
 # Origin signatures on a .deb.

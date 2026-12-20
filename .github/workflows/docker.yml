@@ -7,6 +7,10 @@ name: Docker
 # publishing. After a main build, the deploy job calls the redeploy webhooks in
 # EDGE_DEPLOY_WEBHOOKS (stacks on docker-compose.dev.yaml).
 #
+# On a tag, the image gets its names only once the GitHub release is public (`release`
+# job): release.yml runs beside this one, and when it stopped before publishing, `:latest`
+# used to go out alone.
+#
 # One job per architecture rather than one job building all of them: buildx on a
 # single runner shares four cores between three platforms, two of which run under
 # emulation. Split, the release waits for the slowest architecture instead of the
@@ -180,15 +184,38 @@ jobs:
         with:
           name: digest-${{ matrix.slug }}
           path: /tmp/digests/*
-          retention-days: 1
+          # `merge` may run days later, once a Release that had stopped is repaired.
+          retention-days: 14
           if-no-files-found: error
+
+  # After the build, so that it has little left to wait for. release.yml does not wait for
+  # this workflow before it publishes; its `sign-manifest` job, which comes later, does.
+  # sign-manifest.yml knows this job by its name.
+  release:
+    name: Wait for the release
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build.result == 'success' }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Wait until the GitHub release is public
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/build/wait_for_github_release.sh "$GITHUB_REF_NAME"
 
   merge:
     name: Manifest
     # Explicit results for the same reason as `build`: a skipped `quality` must not
-    # skip the publication through the implicit success().
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.matrix.result == 'success' && needs.build.result == 'success' }}
-    needs: [matrix, build]
+    # skip the publication through the implicit success(). `release` is skipped on a branch.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.matrix.result == 'success' && needs.build.result == 'success' && (needs.release.result == 'success' || !startsWith(github.ref, 'refs/tags/')) }}
+    needs: [matrix, build, release]
     runs-on: ubuntu-latest
     permissions:
       contents: read

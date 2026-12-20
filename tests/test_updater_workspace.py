@@ -69,6 +69,21 @@ def test_windows_ships_the_python_of_the_linux_packages() -> None:
         assert f"${windows_name} = '{pinned[1]}'" in windows
 
 
+def test_the_build_script_and_the_programs_agree() -> None:
+    script = (ROOT / "scripts" / "build" / "build_windows_zip.ps1").read_text(encoding="utf-8")
+    windows = UPDATER / "crates" / "windows" / "src"
+    engine = (windows / "engine.rs").read_text(encoding="utf-8")
+    assert "pub const MAX_ZIP: u64 = 500 * 1024 * 1024;" in engine
+    assert "$MaxZip = 500MB" in script
+    # How the installer of a candidate knows that it is one.
+    install = (windows / "setup" / "install.rs").read_text(encoding="utf-8")
+    assert 'option_env!("MESHLOOM_RELEASE_VERSION")' in install
+    assert "MESHLOOM_RELEASE_VERSION = $Version" in script
+    layout = (windows / "layout.rs").read_text(encoding="utf-8")
+    assert "meshloom-{version}-windows-x64.zip" in layout
+    assert '"meshloom-$Version-windows-x64.zip"' in script
+
+
 # What the system has loaded, not only what Python calls modules: `Crypto` opens its files
 # itself, and a wheel can bring a library of its own.
 _LISTING = """

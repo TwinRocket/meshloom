@@ -19,6 +19,7 @@
       "disk_full": "The disk is full. Free some space, then try again.",
       "network": "The download did not finish. Check the Internet connection, then try again.",
       "signature": "Meshloom could not check where the update comes from. Nothing was installed. Try again later.",
+      "not_available": "This version is not available for Windows yet. Nothing was installed. Try again later.",
       "updater_missing": "The update program is missing on this computer. Run the installer to put it back.",
       "updater_disabled": "The update program is turned off on this computer. Run the installer to turn it back on.",
       "updater_refused": "Windows does not let Meshloom start its update program. Run the installer to fix this.",

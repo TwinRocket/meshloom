@@ -66,16 +66,16 @@ rotation steps are in `pkg/keys/README.md`.
    then `preflight`: `check_version_consistency.sh` and a check that the secret
    matches `pkg/keys`. Then it builds the frontend zip and the nFPM `.deb`/`.rpm`
    for amd64 and arm64 (`nfpm-stage` assembles the tree without the key, `nfpm`
-   signs it with nFPM), and publishes the GitHub release with `install.sh`. Then
-   it calls:
+   signs it with nFPM), and the Windows zip and installer ("Windows", below). Once all of
+   them are built, it publishes the GitHub release with `install.sh`. Then it calls:
    - `publish-linux-repo.yml`: rebuilds a **signed apt + dnf repository** and
      deploys it to GitHub Pages (`https://twinrocket.github.io/meshloom`), with
      `InRelease`/`Release.gpg`, `repomd.xml.asc`, `meshloom.gpg` and
      `meshloom.asc`. It fails closed on a missing key, a missing package, an
      unsigned package or one of another version in stable. Its `build` job holds
      the key, its `deploy` job the Pages token.
-   - `sign-manifest.yml`: attaches `SHA256SUMS(.asc)` (debs, rpms, zip,
-     `install.sh`) and `OCI-DIGESTS(.asc)`
+   - `sign-manifest.yml`: attaches `SHA256SUMS(.asc)` (debs, rpms, frontend zip,
+     Windows zip and `Meshloom-Setup.exe`, `install.sh`) and `OCI-DIGESTS(.asc)`
      (`ghcr.io/twinrocket/meshloom:X.Y.Z sha256:<index digest>`). It fails
      closed.
    - the Raspberry Pi image job, and a dispatch of `nfpm-armhf.yml`. The armhf
@@ -92,7 +92,8 @@ rotation steps are in `pkg/keys/README.md`.
      release; `workflow_dispatch` on `docs-site.yml` rebuilds it by hand.
 3. `docker.yml`, triggered by the same tag push, builds the multi-arch GHCR
    image (amd64, arm64, armv7): `:edge` and `:main` on `main`; `:latest`, `:X.Y.Z` and `:X.Y` on `X.Y.Z`
-   tags; `:X.Y.Z-rc.N` alone on `X.Y.Z-rc.N` tags; `:sha-<short>` on all of them. Its `Deploy` job then calls the
+   tags; `:X.Y.Z-rc.N` alone on `X.Y.Z-rc.N` tags; `:sha-<short>` on all of them. On a tag it names the image
+   only once the GitHub release is public ("When a job fails", below). Its `Deploy` job then calls the
    maintainers' deploy webhooks, which live in secrets: on `main` those in
    `EDGE_DEPLOY_WEBHOOKS` (stacks on `docker-compose.dev.yaml`). It runs on `ubuntu-latest` and, when
    `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` are set, sends that service
@@ -106,6 +107,69 @@ rotation steps are in `pkg/keys/README.md`.
 4. `install.sh` embeds the public key, its fingerprint, the compose helper and
    the apt pin. After changing any of them, run
    `scripts/setup/sync_installer_embeds.py`; the tests run it with `--check`.
+
+## Windows
+
+`windows-package.yml` runs `scripts/build/build_windows_zip.ps1` on a GitHub Windows
+machine and hands over two files, `meshloom-X.Y.Z-windows-x64.zip` and `Meshloom-Setup.exe`
+(`docs/dev/windows.md`). `release.yml` calls it for every release, candidates included.
+
+- It runs npm, cargo and uv: no key, no secret, a read-only token, and no cache, neither
+  read nor written. The `SHA256SUMS` signed by `sign-manifest.yml` covers both files. Nothing
+  carries a Windows signature.
+- The same job builds the package on a pull request that changes `updater/`, the build
+  script, `uv.lock`, or either workflow. Its artifact stays 14 days and is never published.
+- `sign-manifest.yml` requires the two files for any tag that has `windows-package.yml`, and
+  not for an older one, which the armhf workflow may still sign again.
+
+## When a job fails
+
+- **Before `publish`** (tests, `preflight`, packages, Windows): no GitHub release, no
+  package, no image. For a final, one thing is public all the same: the add-on, below. A
+  release without its Windows package does not go out, as without a `.deb`: a Windows computer
+  follows the same version numbers as the others, and would find a version that it cannot
+  install. To go out without it all the same, cut the release from a commit that takes
+  Windows out of `release.yml` and `list_release_assets.sh` and deletes
+  `windows-package.yml`.
+- `docker.yml` starts on the same tag and used to publish `:latest` when `release.yml` had
+  stopped on a test (5.1.1). Its `release` job now waits for the public GitHub release
+  (`scripts/build/wait_for_github_release.sh`) and fails when the Release run has ended
+  without one.
+- **After `publish`** the release is public and the rest follows: the image, then `SHA256SUMS`,
+  the apt/dnf repository, the Pi image. A failure there is repaired by re-running the job.
+  Until `SHA256SUMS.asc` is up, a Windows computer and the Docker helper that look for this
+  version install nothing and say so.
+
+### Repair a release that stopped before `publish`
+
+1. Re-run the failed jobs of Release.
+2. As soon as they have started, without waiting for the end, re-run the failed jobs of
+   Docker. Its `release` job waits again, up to 100 minutes. Re-run before Release has
+   started, it fails again at once.
+3. If Docker was forgotten, `sign-manifest` waits 90 minutes for the image and shows a warning
+   with the link of the Docker run to re-run. Past that, or when Docker failed on
+   anything else than that wait, it fails: re-run the failed jobs of Docker, then
+   `sign-manifest`.
+
+The files that one job leaves for the next are kept 14 days. After that, re-run all the jobs
+of both workflows instead of the failed ones.
+
+### Home Assistant while a final is stopped
+
+`publish.sh` pushes `main` before the tag, with the new version in `meshloom/config.yaml` and
+in the `FROM` of `meshloom/Dockerfile`, and Home Assistant reads `main`. From that push until
+the image exists, it offers the new version and the update fails to build, because the base
+image is not there; the installed version stays. That is the length of a build when all
+goes well, and lasts as long as the release is stopped otherwise. A candidate does not touch the
+add-on.
+
+So repair quickly. If it takes more than a few hours, put the `version:` line of `config.yaml`
+and the `FROM` tag of `Dockerfile` back to the previous stable version on `main`, in one pull
+request, and leave `pyproject.toml` and the rest alone. The tests accept an add-on on an
+earlier stable version when both files name the same one (`check_version_consistency.sh
+--addon-may-lag`); a tag is still refused unless all versions are equal. The release is not
+affected: every job reads the tag. Once the image is out, put the new version back the same
+way. If the version is abandoned, the next final `publish.sh` writes both files.
 
 ## Release candidates
 
@@ -127,7 +191,7 @@ from the default branch, and bumping it would offer the rc to every add-on user.
 |---|---|
 | GitHub release | Flagged pre-release, `--latest=false`, at creation and at every edit |
 | Packages | `meshloom_X.Y.Z~rc.N-1_{amd64,arm64}.deb`, `meshloom-X.Y.Z~rc.N-1.{x86_64,aarch64}.rpm`, signed. GitHub turns `~` into `.` in the asset name; the version inside does not change. No armhf |
-| Other assets | `install.sh`, the prebuilt frontend zip, `SHA256SUMS(.asc)`, `OCI-DIGESTS(.asc)`, the Pi Lite image and its manifest |
+| Other assets | `install.sh`, the prebuilt frontend zip, `meshloom-X.Y.Z-rc.N-windows-x64.zip`, `Meshloom-Setup.exe`, `SHA256SUMS(.asc)`, `OCI-DIGESTS(.asc)`, the Pi Lite image and its manifest |
 | Image | `ghcr.io/twinrocket/meshloom:X.Y.Z-rc.N` and `:sha-<short>`, with a provenance attestation |
 | apt/dnf | Suite `testing` |
 
@@ -201,6 +265,8 @@ nothing when that suite serves a stable version.
   fallback. armhf is refused: `testing` has no `binary-armhf`. Docker: it pins the rc by
   the digest in its signed `OCI-DIGESTS`, without the helper's `--bootstrap`, which pins
   the latest stable release.
+- Windows: `Meshloom-Setup.exe` from the GitHub pre-release. It follows the beta on a
+  computer that has chosen no channel (`docs/dev/windows.md`, "Installer").
 - Updates: what the app announces comes from Community (`app/AGENTS.md`, "Updates"). A
   tester gets a newer rc by running `/next` again, or from the beta channel below. `compose-update` refuses to go to an older version, rc numbers included, and
   `apply-update` only ever upgrades.
@@ -390,7 +456,7 @@ No job that runs third-party code holds the key or a write token:
 
 | Workflow | Without the key | With the key |
 |---|---|---|
-| `release.yml` | `frontend` (npm), `nfpm-stage` (`uv sync`) | `preflight`, `nfpm` |
+| `release.yml` | `frontend` (npm), `nfpm-stage` (`uv sync`), `windows` (npm, cargo, `uv sync`) | `preflight`, `nfpm` |
 | `nfpm-armhf.yml` | `frontend` (npm), `assemble` (build backends, under QEMU) | `package` |
 | `publish-linux-repo.yml` | `deploy` (Pages token) | `build` |
 | `sign-manifest.yml` | | `sign-manifest` |

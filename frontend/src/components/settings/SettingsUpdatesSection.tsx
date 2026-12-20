@@ -87,7 +87,7 @@ export function SettingsUpdatesSection({
   const kind = updates?.install_kind;
   const showAddonHelp = kind === 'addon' && !applySupported;
   const showManualHelp = (kind === 'container' || kind === 'source') && !applySupported;
-  const onWindows = kind === 'windows';
+  const onWindows = updates?.install_kind === 'windows';
   const showRecipes = !applySupported && kind !== 'addon' && !onWindows;
   const showInstall = applySupported && updateAvailable && Boolean(onApply);
   const showLegacyHelper = updates?.legacy_update_helper === true;
@@ -290,7 +290,9 @@ export function SettingsUpdatesSection({
         {showManualHelp ? (
           <p className="text-[0.8125rem] text-muted-foreground">{t('updates.manual')}</p>
         ) : null}
-        {onWindows && (!applySupported || showJobError) ? <WindowsInstallerHelp /> : null}
+        {onWindows && (!applySupported || showJobError) ? (
+          <WindowsInstallerHelp updates={updates} />
+        ) : null}
         {showRecipes ? (
           <>
             {/* English comments match README upgrade recipes; UI chrome is i18n. */}

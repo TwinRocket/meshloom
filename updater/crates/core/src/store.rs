@@ -161,9 +161,12 @@ impl Store {
 
     /// The recorded channel; stable until one is chosen.
     pub fn channel(&self) -> Channel {
-        read_small(&self.state_dir.join("channel"))
-            .and_then(|text| text.trim().parse().ok())
-            .unwrap_or(Channel::Stable)
+        self.chosen_channel().unwrap_or(Channel::Stable)
+    }
+
+    /// The recorded channel, if any.
+    pub fn chosen_channel(&self) -> Option<Channel> {
+        read_small(&self.state_dir.join("channel")).and_then(|text| text.trim().parse().ok())
     }
 
     pub fn set_channel(&self, channel: Channel) -> Result<()> {
@@ -452,8 +455,10 @@ mod tests {
         let dir = TempDir::new();
         let store = store(&dir);
         assert_eq!(store.channel(), Channel::Stable);
+        assert_eq!(store.chosen_channel(), None);
         store.set_channel(Channel::Beta).unwrap();
         assert_eq!(store.channel(), Channel::Beta);
+        assert_eq!(store.chosen_channel(), Some(Channel::Beta));
         fs::write(dir.path().join("channel"), "nightly").unwrap();
         assert_eq!(store.channel(), Channel::Stable);
     }

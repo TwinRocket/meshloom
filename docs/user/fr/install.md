@@ -1,9 +1,11 @@
 ---
 title: Installer
-description: Le one-liner Linux, service systemd ou Docker, les mises à jour, et pourquoi il faut garder /bin/bash -c.
+description: Le one-liner Linux, service systemd ou Docker, l’installeur Windows, les mises à jour, et pourquoi il faut garder /bin/bash -c.
 level: start
 order: 2
 ---
+
+Sur un PC Windows, allez directement à [Sous Windows](#sous-windows). Le reste de cette page concerne Linux et Docker.
 
 Le serveur Meshloom est conçu pour Linux. Une machine qui reste allumée fait un bien meilleur hôte qu’un portable qu’on referme : tant que le serveur tourne, il écoute le mesh et écrit ce qu’il entend. (Un Raspberry Pi convient très bien. Il a sa propre [image prête à l’emploi](/docs/rpi/).)
 
@@ -33,7 +35,7 @@ Dans cet ordre :
 
 L’installeur ne configure jamais la radio elle-même. Vous choisissez USB, réseau ou Bluetooth dans l’interface web ensuite (voir [Premier lancement](/docs/first-run/)). Les détails de chaque lien sont dans [Transports radio](/docs/deep/transports/).
 
-Sur un système qui n’est pas Linux (macOS, par exemple), le choix du service n’est pas proposé. Utilisez Docker avec une radio sur le réseau, ou le choix « navigateur seulement », et installez Meshloom sur une machine Linux si vous voulez brancher la radio en USB ou en Bluetooth.
+Sur un système qui n’est ni Linux ni Windows (macOS, par exemple), le choix du service n’est pas proposé. Utilisez Docker avec une radio sur le réseau, ou le choix « navigateur seulement », et installez Meshloom sur une machine Linux si vous voulez brancher la radio en USB ou en Bluetooth.
 
 Pour un service, le script installe un paquet depuis le dépôt Meshloom signé (`apt` sur Debian et Ubuntu, `dnf` sur Fedora). Si le dépôt n’a rien pour votre machine, il se rabat sur le paquet joint à la version GitHub, puis, en dernier recours, sur une installation depuis le code source. Sur une carte ARMv6 (Raspberry Pi 1, Zero et Zero W d’origine), il s’arrête aussitôt : Meshloom n’y fonctionne pas. Voir [Image Raspberry Pi](/docs/rpi/).
 
@@ -87,6 +89,84 @@ sudo docker compose pull && sudo docker compose up -d   # Docker sans l’assist
 ```
 
 Vos données restent où elles étaient : `/var/lib/meshloom` pour le paquet, le dossier `data` à côté de `docker-compose.yml` pour Docker. Les changements de base de données s’appliquent automatiquement au démarrage. **Vous venez de la 4.18 ?** La mise à jour vers la 5.0 ne s’annule pas en place : lisez d’abord [Passer de la 4.18 à la 5.0](/docs/upgrade-4-18/).
+
+## Sous Windows
+
+Meshloom tourne sur un PC ordinaire avec Windows 11, ou Windows 10 version 22H2, en 64 bits. Il démarre avec Windows et travaille en arrière-plan. Vous l’utilisez dans votre navigateur.
+
+**C’est nouveau.** La première version pour Windows, la `5.2.0-rc.1`, est une [pré-version](/docs/prerelease/) destinée aux testeurs. Windows 10 et les radios en Bluetooth n’ont pas encore été testés. Les [extensions](/docs/deep/plugins/) ne fonctionnent pas sous Windows.
+
+### Télécharger et installer sous Windows
+
+1. Ouvrez la [page des versions](https://github.com/TwinRocket/meshloom/releases). Prenez la version la plus récente qui a **Meshloom-Setup.exe** dans sa liste **Assets**, et cliquez sur ce fichier. Une version marquée **Pre-release** est destinée aux testeurs.
+2. Ouvrez le fichier téléchargé. Windows vous avertit : [que faire](#windows-affiche-un-avertissement).
+3. Choisissez si le PC reste allumé quand il est branché. Un PC en veille n’entend rien du mesh. Cliquez sur **Installer** et attendez quelques minutes.
+4. Cliquez sur **Ouvrir Meshloom**, créez votre compte, puis choisissez votre radio : [Premier lancement](/docs/first-run/).
+
+Ensuite, ouvrez **Meshloom** depuis le menu Démarrer.
+
+Si l’installeur dit que cette version n’est pas encore disponible pour Windows, sa publication n’est pas terminée : réessayez une heure plus tard.
+
+### Windows affiche un avertissement
+
+L’installeur n’est pas signé avec un certificat Windows : Windows ne sait donc pas qui l’a fait. Ne continuez qu’avec un fichier qui vient de la page des versions ci-dessus.
+
+- **Windows a protégé votre ordinateur** : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
+- **Éditeur inconnu**, avec une question sur les modifications de votre appareil : cliquez sur **Oui**.
+- **Aucun bouton pour continuer** : le Contrôle intelligent des applications (Smart App Control), une protection de certains PC sous Windows 11, bloque les programmes qu’il ne connaît pas. Nous déconseillons de le désactiver, car il protège tout le PC. Installez Meshloom sur un autre appareil, par exemple un [Raspberry Pi](/docs/rpi/).
+
+### Vérifier le téléchargement
+
+C’est facultatif. Le fichier `SHA256SUMS` de chaque version donne l’empreinte de ses fichiers. Téléchargez-le depuis la même liste **Assets**, puis ouvrez **PowerShell** depuis le menu Démarrer et collez :
+
+```powershell
+cd $HOME\Downloads
+(Get-FileHash Meshloom-Setup.exe).Hash
+Select-String Meshloom-Setup.exe SHA256SUMS
+```
+
+Les deux longs codes doivent être identiques ; les majuscules ne comptent pas. S’ils diffèrent, supprimez le fichier et téléchargez-le de nouveau.
+
+`SHA256SUMS.asc` est la signature de cette liste, faite avec la clé de publication de Meshloom, pour ceux qui utilisent `gpg`. L’installeur vérifie lui-même cette signature pour tout ce qu’il télécharge.
+
+### Ouvrir Meshloom sur votre téléphone
+
+Le téléphone et le PC doivent être sur le même réseau, chez vous.
+
+1. Sur le PC, ouvrez **Paramètres > Réseau et Internet**, puis les **Propriétés** de votre Wi-Fi ou de votre Ethernet. Notez l’**adresse IPv4**, `192.168.1.20` par exemple.
+2. Sur le téléphone, ouvrez `http://192.168.1.20:8000` dans le navigateur, avec votre propre adresse. Si l’installeur a choisi un autre port que `8000`, utilisez celui-là.
+
+Si la page ne s’ouvre pas, Windows considère sans doute votre réseau comme public, et Meshloom y reste fermé aux autres appareils. Chez vous, choisissez **Réseau privé** dans la même fenêtre **Propriétés**. Ne le faites pas sur le réseau d’un hôtel ou d’un café.
+
+L’installeur n’ouvre le pare-feu de Windows que sur les réseaux privés. Si un autre logiciel de sécurité a son propre pare-feu, autorisez-y le port de Meshloom.
+
+### Mettre à jour sous Windows
+
+Ouvrez **Réglages > Mises à jour** dans Meshloom, comme sur les autres systèmes. Un PC installé avec une pré-version suit la bêta : il reçoit les pré-versions suivantes, puis la version finale.
+
+Meshloom essaie d’abord la nouvelle version à côté de l’actuelle. Si Windows la bloque, la version actuelle continue de fonctionner.
+
+Si la page vous demande de lancer l’installeur, téléchargez de nouveau **Meshloom-Setup.exe** et ouvrez-le. Vos données sont conservées.
+
+### Vos données sous Windows
+
+Faites une [sauvegarde complète](/docs/backup/) depuis **Réglages > Base de données**, et gardez le fichier ailleurs que sur ce PC.
+
+Tout se trouve dans le dossier `C:\ProgramData\Meshloom\data`, que seuls les administrateurs peuvent ouvrir. Pour tout copier, historique des messages compris, faites un clic droit sur le bouton Démarrer, choisissez **Terminal (administrateur)** ou **PowerShell (administrateur)**, et collez, avec votre propre destination à la place de `D:\Meshloom-data` :
+
+```powershell
+Stop-Service Meshloom
+Copy-Item C:\ProgramData\Meshloom\data D:\Meshloom-data -Recurse
+Start-Service Meshloom
+```
+
+Cette copie contient des secrets : gardez-la pour vous.
+
+### Désinstaller sous Windows
+
+Ouvrez **Paramètres > Applications > Applications installées** (**Applications et fonctionnalités** sous Windows 10), cherchez **Meshloom** et choisissez **Désinstaller**. Vos messages et vos réglages restent sur le PC, et une nouvelle installation les retrouve.
+
+Pour les effacer aussi, définitivement, supprimez ensuite le dossier `C:\ProgramData\Meshloom`. Windows le cache : collez `C:\ProgramData` dans la barre d’adresse de l’Explorateur de fichiers.
 
 ## Sur Home Assistant
 

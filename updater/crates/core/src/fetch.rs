@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 
-use crate::error::{Context, Error, Result};
+use crate::error::{Context, Error, Kind, Result};
 use crate::trust::Origins;
 
 /// Hosts GitHub sends a release asset to.
@@ -124,7 +124,12 @@ impl Fetcher {
                 (200, _) => return Ok(reply),
                 (301 | 302 | 303 | 307 | 308, Some(next)) => url = next.clone(),
                 (status, _) => {
-                    return Err(Error::network(format!("{url} answered {status}")));
+                    let kind = if status == 404 {
+                        Kind::Unavailable
+                    } else {
+                        Kind::Network
+                    };
+                    return Err(Error::new(kind, format!("{url} answered {status}")));
                 }
             }
         }
@@ -320,6 +325,12 @@ pub(crate) mod tests {
             assert_eq!(web.asked.borrow().as_slice(), [FILE], "{bad}");
             assert!(web.fetcher().redirect_of(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_file_that_is_not_there_is_no_network_failure() {
+        let missing = FakeWeb::default().fetcher().small(FILE, 10).unwrap_err();
+        assert_eq!(missing.kind, Kind::Unavailable);
     }
 
     #[test]

@@ -7,6 +7,8 @@ use std::fmt;
 pub enum Kind {
     /// The download failed, or the server answered something else than expected.
     Network,
+    /// The version has no file for this computer, or its files are not all online yet.
+    Unavailable,
     /// The signature, or the hash it covers, does not match.
     Signature,
     /// Not enough free disk space.
@@ -31,6 +33,7 @@ impl Kind {
     pub fn code(self) -> Option<&'static str> {
         match self {
             Self::Network => Some("network"),
+            Self::Unavailable => Some("not_available"),
             Self::Signature => Some("signature"),
             Self::Space => Some("disk_full"),
             Self::Blocked => Some("blocked_by_windows"),

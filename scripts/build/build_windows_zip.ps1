@@ -6,7 +6,9 @@ Builds meshloom-X.Y.Z-windows-x64.zip and the installer, on Windows x64.
 Needs uv, the Rust toolchain of updater/rust-toolchain.toml (rustup installs it) and, unless
 -SkipFrontend is given, Node. Nothing is installed on this computer and nothing is signed.
 
-Writes to -OutputDir: the zip, Meshloom-Setup.exe, and SHA256SUMS with the line of the zip.
+Writes to -OutputDir: the zip, Meshloom-Setup.exe, and SHA256SUMS with the line of the zip
+(for a test by hand: a release has its own, signed). Releases run it through
+.github/workflows/windows-package.yml.
 Testing the result in a virtual machine, with a throwaway key:
 docs/dev/windows.md, "Test a build".
 
@@ -44,6 +46,8 @@ $PyDate = '20260408'
 $PySha256 = 'd8dad87f274a6e50423ad7d5d01807c87ac6fec6eaff133eff76dabf135eb101'
 # "C:\Program Files\Meshloom\versions\.new-X.Y.Z-rc.N\" comes before, in 260 characters.
 $MaxPath = 180
+# The updater and the installer refuse a larger one: MAX_ZIP in crates/windows/src/engine.rs.
+$MaxZip = 500MB
 
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).ProviderPath
 if (-not $OutputDir) { $OutputDir = Join-Path $Repo 'dist' }
@@ -88,7 +92,7 @@ try {
     $names = @('meshloom-service.exe', 'meshloom-updater.exe', 'Meshloom-Setup.exe')
     $build = @('build', '--release', '--locked', '-p', 'meshloom-windows')
     # A folder of its own: a test build must not be taken for a real one later.
-    $environment = @{ CARGO_TARGET_DIR = Join-Path $work 't' }
+    $environment = @{ CARGO_TARGET_DIR = Join-Path $work 't'; MESHLOOM_RELEASE_VERSION = $Version }
     if ($isTest) {
         $build += @('--features', 'test-build')
         $environment.MESHLOOM_TEST_KEYRING = (Resolve-Path $TestKeyring).ProviderPath
@@ -170,6 +174,8 @@ try {
         $top = Get-ChildItem -Force | ForEach-Object { $_.Name }
         Invoke-Tool $python (@('-m', 'zipfile', '-c', $zip) + $top)
     } finally { Pop-Location }
+    $size = (Get-Item $zip).Length
+    if ($size -gt $MaxZip) { throw "$name is too large for the updater: $size bytes" }
     Copy-Item (Join-Path $bin 'Meshloom-Setup.exe') $OutputDir -Force
     $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
     Write-Text (Join-Path $OutputDir 'SHA256SUMS') "$hash  $name`n"

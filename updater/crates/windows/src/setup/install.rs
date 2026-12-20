@@ -11,7 +11,7 @@ use meshloom_update_core::run::{Env, check_higher, publish_channel, unix_now};
 use meshloom_update_core::sources::Sums;
 use meshloom_update_core::store::{Lock, Phase, State, Status};
 use meshloom_update_core::trust::{Origins, release_keyring};
-use meshloom_update_core::{Context, Error, Kind, Result, Version};
+use meshloom_update_core::{Channel, Context, Error, Kind, Result, Version};
 use sha2::{Digest, Sha256};
 use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
@@ -34,6 +34,10 @@ use crate::sys::{
 /// Windows 10 22H2.
 const OLDEST_BUILD: u32 = 19_045;
 const FIREWALL_RULE: &str = "name=Meshloom";
+
+/// The release this installer came with; the build script gives it. It only chooses where to
+/// look when the computer follows no channel yet.
+const RELEASE: Option<&str> = option_env!("MESHLOOM_RELEASE_VERSION");
 
 /// Where the installer tells how far it is.
 pub trait Progress {
@@ -181,7 +185,9 @@ impl Setup {
         let version = match zip {
             Some(zip) => asset_version(&zip.file_name().unwrap_or_default().to_string_lossy())?,
             None => {
-                let offered = offered(layout, &fetcher, store.channel())?;
+                let channel = channel_to_search(store.chosen_channel(), RELEASE);
+                (engine.log)(&format!("looking on the {channel} channel"));
+                let offered = offered(layout, &fetcher, channel)?;
                 // A beta stays when the computer follows final releases again.
                 current.map_or(offered, |current| current.max(offered))
             }
@@ -227,6 +233,10 @@ impl Setup {
         // Without the Windows firewall service there is no rule to add, and none is needed.
         if let Err(error) = open_firewall(settings.port) {
             (engine.log)(&format!("no firewall rule: {error}"));
+        }
+        // A candidate leads to the next one, then to the final release.
+        if store.chosen_channel().is_none() && !version.is_final() {
+            store.set_channel(Channel::Beta)?;
         }
         engine.switch(&version)?;
         engine.finish(&version, current.as_ref())?;
@@ -355,6 +365,19 @@ impl Setup {
         remove_at_restart(&aside);
         Ok(())
     }
+}
+
+/// The channel chosen on this computer. Without one, the installer of a candidate looks for
+/// candidates too: the latest final release is older than it, and may not exist for Windows.
+fn channel_to_search(chosen: Option<Channel>, release: Option<&str>) -> Channel {
+    let of_a_candidate = release
+        .and_then(|version| version.parse::<Version>().ok())
+        .is_some_and(|version| !version.is_final());
+    chosen.unwrap_or(if of_a_candidate {
+        Channel::Beta
+    } else {
+        Channel::Stable
+    })
 }
 
 fn check_windows() -> Result<()> {
@@ -716,6 +739,16 @@ mod tests {
         assert!(!empty.exists());
         assert!(full.join("a file").is_file());
         assert!(others.iter().all(|folder| folder.is_dir()));
+    }
+
+    #[test]
+    fn the_installer_of_a_candidate_finds_candidates() {
+        use Channel::{Beta, Stable};
+        assert_eq!(channel_to_search(None, Some("5.2.0-rc.1")), Beta);
+        assert_eq!(channel_to_search(None, Some("5.2.0")), Stable);
+        assert_eq!(channel_to_search(None, None), Stable);
+        assert_eq!(channel_to_search(Some(Stable), Some("5.2.0-rc.1")), Stable);
+        assert_eq!(channel_to_search(Some(Beta), Some("5.2.0")), Beta);
     }
 
     #[test]

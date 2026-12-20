@@ -1,0 +1,85 @@
+name: Windows package
+
+# Builds meshloom-X.Y.Z-windows-x64.zip and Meshloom-Setup.exe
+# (scripts/build/build_windows_zip.ps1, docs/dev/windows.md). Two callers, the same job:
+#
+# - release.yml, before it publishes anything: a failure here stops the release.
+# - a pull request that changes what this job runs, so that a tag is not the first try.
+#   Nothing is published; the artifact is there to look at.
+#
+# It runs third-party code (npm, cargo, uv and their build scripts): no signing key, no
+# secret, a token that only reads. It neither reads nor writes a cache, so nothing that
+# another run left behind can end up in a release.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "X.Y.Z or X.Y.Z-rc.N"
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - ".github/workflows/windows-package.yml"
+      - ".github/workflows/release.yml"
+      - "scripts/build/build_windows_zip.ps1"
+      - "updater/**"
+      - "uv.lock"
+
+concurrency:
+  group: windows-package-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  build:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+          enable-cache: false
+
+      # The version comes from updater/rust-toolchain.toml.
+      - name: Install the pinned Rust toolchain
+        shell: bash
+        working-directory: updater
+        run: rustup toolchain install --no-self-update
+
+      # The release gives its version; a pull request takes the one of the project.
+      - name: Build
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:VERSION
+          if (-not $version) {
+            $version = (Get-Content frontend/package.json -Raw | ConvertFrom-Json).version
+          }
+          scripts/build/build_windows_zip.ps1 -Version $version -OutputDir "$env:RUNNER_TEMP/out"
+          Get-ChildItem "$env:RUNNER_TEMP/out" | Get-FileHash | Format-List
+
+      # Not its SHA256SUMS: the signed one of the release covers both files.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: |
+            ${{ runner.temp }}/out/meshloom-*-windows-x64.zip
+            ${{ runner.temp }}/out/Meshloom-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

@@ -95,7 +95,8 @@ updater/              the updater in Rust (cargo workspace): shared core and the
                       service host, updater and installer (README.md, docs/dev/windows.md)
 docs/user/            user docs, published by meshloom.app from the latest X.Y.Z tag, not from main
 docker-compose.dev.yaml  runs ghcr.io/twinrocket/meshloom:edge (never builds; see below)
-.github/workflows/    docker.yml (:edge from main, release images); see docs/dev/releasing.md
+.github/workflows/    docker.yml (:edge from main, release images), windows-package.yml (Windows zip
+                      and installer, called by release.yml); see docs/dev/releasing.md
 tests/radio_bench/    opt-in live-radio suite (marker `radio`), docs/dev/radio-bench.md
 ```
 

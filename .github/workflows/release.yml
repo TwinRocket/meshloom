@@ -1,9 +1,9 @@
 name: Release
 
-# Builds the prebuilt-frontend zip, Linux .deb/.rpm packages, publishes the
-# GitHub release, then bakes the Raspberry Pi Lite image from the arm64 .deb
-# in this same run (a second workflow would not start: GITHUB_TOKEN releases
-# do not trigger on.release). The armhf package is workflow_dispatch'd after
+# Builds the prebuilt-frontend zip, Linux .deb/.rpm packages and the Windows
+# zip and installer, publishes the GitHub release, then bakes the Raspberry Pi
+# Lite image from the arm64 .deb in this same run (a second workflow would not
+# start: GITHUB_TOKEN releases do not trigger on.release). The armhf package is workflow_dispatch'd after
 # publish so QEMU does not block a re-run.
 #
 # Cutting a release (no workflow pushes main or creates a tag): an admin writes
@@ -21,7 +21,13 @@ name: Release
 # SHA256SUMS + OCI-DIGESTS (the OCI index digest) and their .asc on the release;
 # nfpm-armhf.yml re-runs both once the armhf package is attached.
 #
-# Key exposure: every job that runs third-party code (npm, uv, build backends) has
+# This workflow makes nothing public before `publish`, which needs every package, Windows
+# included: a build that fails stops the release. docker.yml waits for that job before it
+# names an image (scripts/build/wait_for_github_release.sh). One thing is public already:
+# publish.sh pushed main, where Home Assistant reads a final version of the add-on. What
+# to do when a release stops: docs/dev/releasing.md, "When a job fails".
+#
+# Key exposure: every job that runs third-party code (npm, uv, cargo, build backends) has
 # no key and no write token. `nfpm-stage` assembles the tree, `nfpm` signs it and
 # runs nothing but the pinned nFPM. Key-holding jobs use the `release-signing`
 # environment; `signing-environment` refuses to go on unless that environment is
@@ -224,7 +230,8 @@ jobs:
         with:
           name: nfpm-stage-${{ matrix.arch }}
           path: stage.tar.gz
-          retention-days: 1
+          # `nfpm` may be re-run days later (docs/dev/releasing.md, "When a job fails").
+          retention-days: 14
           compression-level: 0
           if-no-files-found: error
 
@@ -304,8 +311,18 @@ jobs:
           name: nfpm-${{ matrix.arch }}
           path: dist/*
 
+  # No key here either: it runs npm, cargo and uv. SHA256SUMS, which `sign-manifest`
+  # signs, covers both of its files; they carry no Windows signature.
+  windows:
+    needs: [version, preflight]
+    uses: ./.github/workflows/windows-package.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    permissions:
+      contents: read
+
   publish:
-    needs: [version, frontend, nfpm]
+    needs: [version, frontend, nfpm, windows]
     runs-on: ubuntu-latest
     # Draft + one-file uploads + retries. GitHub's asset API can spend
     # several minutes on a single ~80MB package with no TTY progress.
@@ -321,6 +338,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend-zip
+          path: artifacts
+
+      # Before the packages: were a file of theirs in here, the signed one would replace it.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
           path: artifacts
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -343,7 +366,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Exactly the expected files: the artifacts come from jobs running npm and uv.
+          # Exactly the expected files: the artifacts come from jobs running npm, uv and cargo.
           scripts/build/list_release_assets.sh \
             --version "${{ needs.version.outputs.version }}" --dir artifacts > "$RUNNER_TEMP/assets"
           ASSET_ARGS=()
@@ -402,7 +425,8 @@ jobs:
       pages: write
       id-token: write
 
-  # SHA256SUMS + OCI-DIGESTS and their .asc (packages, zip, install.sh; image digest).
+  # SHA256SUMS + OCI-DIGESTS and their .asc (packages, zips, Windows
+  # installer, install.sh; image digest).
   # Waits for docker.yml's image. Re-run by nfpm-armhf.yml once armhf is attached.
   sign-manifest:
     needs: [version, publish]

@@ -28,6 +28,15 @@ A **Raspberry Pi** can skip the one-liner: flash `meshloom-rpi-lite-arm64.img.xz
 
 From a checkout (development): [CONTRIBUTING.md](CONTRIBUTING.md). Docker image: `ghcr.io/twinrocket/meshloom`. Portainer, HTTPS and systemd: [README_ADVANCED.md](README_ADVANCED.md). Environment variables: [Variables and settings](docs/user/en/deep/environment.md).
 
+### On Windows
+
+64-bit Windows 11, or Windows 10 22H2. New, for testers: the first version is the release
+candidate 5.2.0-rc.1. Download `Meshloom-Setup.exe` from the newest
+[release](https://github.com/TwinRocket/meshloom/releases) that has it and open it. The
+installer is not signed with a Windows certificate, so Windows warns about an unknown
+publisher, and Smart App Control blocks it where it is on. No extensions on Windows. The whole
+guide, from the warning to the phone: [On Windows](docs/user/en/install.md#on-windows).
+
 ### On Home Assistant
 
 Meshloom runs as an add-on. The button opens the dialog on your own instance with
@@ -47,7 +56,7 @@ which works from any install and needs no add-on.
 
 ## Update
 
-On a package or installer-managed Docker install, **Settings → Updates** can install the new, signed Meshloom release (optional automatic updates). That upgrades Meshloom only. **Coming from 4.18?** The 5.0 upgrade changes the database and cannot be undone in place: read [Upgrading from 4.18](docs/user/en/upgrade-4-18.md) first.
+On a package, an installer-managed Docker install or Windows, **Settings → Updates** can install the new, signed Meshloom release (optional automatic updates). That upgrades Meshloom only. **Coming from 4.18?** The 5.0 upgrade changes the database and cannot be undone in place: read [Upgrading from 4.18](docs/user/en/upgrade-4-18.md) first.
 
 Otherwise update by hand, or re-run the installer so it can install the apply helper if it is missing:
 

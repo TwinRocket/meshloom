@@ -59,7 +59,23 @@ describe('SettingsUpdatesSection on Windows', () => {
   });
 
   it.each([
+    ['5.2.0-rc.1', '5.2.0-rc.2', false, 'download/5.2.0-rc.2'],
+    ['5.2.0-rc.1', '5.1.1', false, 'download/5.2.0-rc.1'],
+    ['5.2.0-rc.1', null, false, 'download/5.2.0-rc.1'],
+    ['5.2.0-rc.1', '5.2.0', true, 'latest/download'],
+    ['5.2.0', '5.3.0-rc.1', true, 'latest/download'],
+  ])('on %s with %s published, links an installer that exists', (current, latest, reaches, at) => {
+    const updates = { current, latest, stable_reaches_current: reaches, apply_supported: false };
+    render(<SettingsUpdatesSection updates={status({ install_kind: 'windows', ...updates })} />);
+    expect(installer()).toHaveAttribute(
+      'href',
+      `https://github.com/TwinRocket/meshloom/releases/${at}/Meshloom-Setup.exe`
+    );
+  });
+
+  it.each([
     ['blocked_by_windows', 'blocked_by_windows'],
+    ['not_available', 'not_available'],
     ['from_the_future', 'other'],
     [null, 'other'],
   ])('translates the failure %s', (code, key) => {

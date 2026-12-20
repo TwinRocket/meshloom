@@ -5,7 +5,7 @@ level: start
 order: 2.9
 ---
 
-Une pré-version (une version candidate, `5.0.0-rc.1` par exemple) est la prochaine version avant qu’elle soit finale. Elle peut avoir des bugs qu’une version stable n’aurait pas. Une machine n’en reçoit que si vous lancez la commande ci-dessous, si vous [changez sa source de paquets](#changer-la-source-de-paquets) ou, avec Docker, si vous choisissez le [canal bêta](/docs/deep/install-paths/#canal-de-mise-à-jour).
+Une pré-version (une version candidate, `5.0.0-rc.1` par exemple) est la prochaine version avant qu’elle soit finale. Elle peut avoir des bugs qu’une version stable n’aurait pas. Une machine n’en reçoit que si vous lancez la commande ci-dessous ou l’installeur d’une pré-version sous Windows, si vous [changez sa source de paquets](#changer-la-source-de-paquets) ou si vous choisissez la [bêta](#choisir-la-bêta-dans-meshloom).
 
 La période de pré-version de la 5.0 est terminée : la 5.0.0 est sortie. Si votre machine fait encore tourner une version candidate de la 5.0.0, voir [Après la version finale](#après-la-version-finale).
 
@@ -25,9 +25,11 @@ C’est l’installateur habituel, avec les mêmes questions. Quand aucune pré-
 
 Il fonctionne avec les paquets `apt` et `dnf` sur les machines 64 bits, et avec Docker. Les machines 32 bits n’ont pas de paquet : Docker y couvre l’ARMv7. L’ARMv6 et le x86 32 bits n’ont pas d’image.
 
+Sous Windows, téléchargez **Meshloom-Setup.exe** de la pré-version sur la [page des versions](https://github.com/TwinRocket/meshloom/releases) : voir [Sous Windows](/docs/install/#sous-windows).
+
 ## Choisir la bêta dans Meshloom
 
-Avec un paquet Linux ou une installation Docker faite par l’installateur, ouvrez **Réglages > Mises à jour** et choisissez **Bêta** : la page propose alors les pré-versions, puis la version finale dès sa sortie. Faites d’abord une [sauvegarde complète](/docs/backup/). Ce changement n’installe rien par lui-même, sauf si les mises à jour automatiques sont activées.
+Avec un paquet Linux, une installation Docker faite par l’installateur ou l’installeur Windows, ouvrez **Réglages > Mises à jour** et choisissez **Bêta** : la page propose alors les pré-versions, puis la version finale dès sa sortie. Faites d’abord une [sauvegarde complète](/docs/backup/). Ce changement n’installe rien par lui-même, sauf si les mises à jour automatiques sont activées.
 
 Choisissez **Stable** pour revenir. Meshloom n’installe jamais une version plus ancienne : la machine garde sa pré-version jusqu’à la sortie de la version finale.
 
