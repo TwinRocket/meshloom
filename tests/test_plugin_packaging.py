@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from app.plugins import launch
-from tests.platform_support import NO_PLUGINS, not_on_windows
+from tests.platform_support import LINUX_SCRIPTS, NO_PLUGINS, not_on_windows
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -71,6 +71,7 @@ def _overlay_script() -> str:
     return textwrap.dedent(match.group(1))
 
 
+@not_on_windows(LINUX_SCRIPTS)
 @pytest.mark.parametrize("tag_has_package", [True, False], ids=["5.x-tag", "pre-5.0-tag"])
 def test_armhf_overlay_runs_for_old_and_new_tags(tmp_path: Path, tag_has_package: bool) -> None:
     # The recipe comes from the default branch and rebuilds any tag: a tag older
