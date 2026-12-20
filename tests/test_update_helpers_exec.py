@@ -9,6 +9,7 @@ override is only honoured with MESHLOOM_HELPER_TESTING=1.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -72,6 +73,8 @@ _HOST_TOOLS = [
     "tail",
     "sort",
     "gpgv",
+    "flock",
+    "sha256sum",
 ]
 
 pytestmark = pytest.mark.skipif(
@@ -90,6 +93,7 @@ if os.name != "nt" and hasattr(os, "geteuid") and os.geteuid() == 0:  # pragma: 
 class Signer:
     home: Path
     keyring: Path
+    fingerprint: str
 
     def sign(self, path: Path) -> Path:
         out = path.with_name(path.name + ".asc")
@@ -100,6 +104,16 @@ class Signer:
             capture_output=True,
         )
         return out
+
+    def clearsign(self, path: Path, text: str) -> None:
+        subprocess.run(
+            ["gpg", "--batch", "--yes", "--clearsign", "-o", str(path)],
+            env={**os.environ, "GNUPGHOME": str(self.home)},
+            input=text,
+            text=True,
+            check=True,
+            capture_output=True,
+        )
 
 
 def _make_signer(base: Path, name: str) -> Signer:
@@ -125,7 +139,15 @@ def _make_signer(base: Path, name: str) -> Signer:
     keyring = base / f"{name}.gpg"
     with keyring.open("wb") as handle:
         subprocess.run(["gpg", "--batch", "--export"], env=env, check=True, stdout=handle)
-    return Signer(home=home, keyring=keyring)
+    listing = subprocess.run(
+        ["gpg", "--batch", "--with-colons", "--list-keys"],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    fingerprint = next(ln.split(":")[9] for ln in listing.splitlines() if ln.startswith("fpr:"))
+    return Signer(home=home, keyring=keyring, fingerprint=fingerprint)
 
 
 @pytest.fixture(scope="module")
@@ -582,6 +604,8 @@ def test_apply_update_dnf_fails_closed(dnf_host, repo: str) -> None:
 
 @pytest.fixture
 def compose_host(env_root, signers: dict[str, Signer], tmp_path: Path):
+    if shutil.which("flock") is None:
+        pytest.skip("flock not available")
     root, log, env = env_root
     stubs = Path(env["PATH"].split(":")[0])
     files = tmp_path / "release-files"
@@ -595,7 +619,7 @@ def compose_host(env_root, signers: dict[str, Signer], tmp_path: Path):
             case "$1" in
                 -o) out=$2; shift ;;
                 -w) w=$2; shift ;;
-                --proto | --max-time) shift ;;
+                --proto | --max-time | --max-filesize) shift ;;
                 https://*) url=$1 ;;
             esac
             shift
@@ -604,6 +628,7 @@ def compose_host(env_root, signers: dict[str, Signer], tmp_path: Path):
             */releases/latest) [ -n "$w" ] && printf '%s' "$(cat "$STUB_FILES/location")"; exit 0 ;;
         esac
         rel=${url#https://github.com/TwinRocket/meshloom/releases/download/}
+        rel=${rel#https://twinrocket.github.io/meshloom/apt/dists/}
         [ -f "$STUB_FILES/$rel" ] || exit 22
         cp "$STUB_FILES/$rel" "$out"
         """,
@@ -626,7 +651,14 @@ def compose_host(env_root, signers: dict[str, Signer], tmp_path: Path):
     (compose_dir / ".env").write_text(
         f"MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:4.17.0@{OLD_DIGEST}\nKEEP_ME=1\n"
     )
-    env.update({"STUB_FILES": str(files), "MESHLOOM_COMPOSE_DIR": "/srv/meshloom"})
+    env.update(
+        {
+            "STUB_FILES": str(files),
+            "MESHLOOM_COMPOSE_DIR": "/srv/meshloom",
+            "MESHLOOM_HELPER_FPR": signers["release"].fingerprint,
+            "MESHLOOM_HELPER_LOCK_WAIT": "0",
+        }
+    )
     return root, log, env, files, compose_dir
 
 
@@ -751,18 +783,20 @@ def test_compose_update_refuses_downgrade(compose_host, signers) -> None:
     assert _docker_calls(log) == []
 
 
-@pytest.mark.parametrize("mode", [[], ["--bootstrap"]])
-def test_compose_update_never_goes_from_an_rc_to_an_older_release(
-    compose_host, signers, mode: list[str]
-) -> None:
+def test_compose_update_never_goes_from_an_rc_to_an_older_release(compose_host, signers) -> None:
     root, log, env, files, compose_dir = compose_host
     pin = f"MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:5.0.0-rc.1@{OLD_DIGEST}\n"
     (compose_dir / ".env").write_text(pin)
     _publish(files, signers["release"], "4.18.0")
-    result = _run(COMPOSE_UPDATE, env, *mode)
+    result = _run(COMPOSE_UPDATE, env)
     assert result.returncode == 1
     assert "refusing downgrade from 5.0.0-rc.1 to 4.18.0" in result.stderr
     assert (compose_dir / ".env").read_text() == pin
+    # The installer, run again to refresh the helper, keeps the version and goes on.
+    result = _run(COMPOSE_UPDATE, env, "--bootstrap")
+    assert result.returncode == 0, result.stderr
+    assert (compose_dir / ".env").read_text() == pin
+    assert _status(compose_dir / "update-status/status.json")["version"] == "5.0.0-rc.1"
     assert _docker_calls(log) == []
 
 
@@ -910,6 +944,254 @@ def test_compose_update_apply_needs_a_valid_pin(compose_host, signers) -> None:
     assert _docker_calls(log) == []
 
 
+# ── compose update channels ───────────────────────────────────────────────────
+
+
+def _publish_testing(
+    files: Path,
+    signer: Signer,
+    version: str,
+    *,
+    packages: str | None = None,
+    suite: str = "testing",
+    digest: str | None = None,
+) -> None:
+    """The apt `testing` suite of the project's Pages site, as apt-ftparchive writes it."""
+    if packages is None:
+        packages = f"Package: meshloom\nVersion: {version}\nArchitecture: amd64\n\n"
+    base = files / "testing"
+    (base / "main/binary-amd64").mkdir(parents=True, exist_ok=True)
+    (base / "main/binary-amd64/Packages").write_text(packages)
+    digest = digest or hashlib.sha256(packages.encode()).hexdigest()
+    name = "main/binary-amd64/Packages"
+    signer.clearsign(
+        base / "InRelease",
+        f"Origin: Meshloom\nSuite: {suite}\nSHA1:\n {'1' * 40} {len(packages)} {name}\n"
+        f"SHA256:\n {'2' * 64} 10 {name}.gz\n {digest} {len(packages)} {name}\n"
+        f"SHA512:\n {'3' * 128} {len(packages)} {name}\n",
+    )
+
+
+def _channel(compose_dir: Path) -> dict[str, object]:
+    path = compose_dir / "update-status/channel.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert set(data) == {"schema", "channel", "supported", "reason", "error", "updated_at"}
+    assert data["schema"] == 1 and isinstance(data["updated_at"], int)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o644
+    return data
+
+
+def _pin(compose_dir: Path) -> str:
+    return next(
+        line.split("=", 1)[1]
+        for line in (compose_dir / ".env").read_text().splitlines()
+        if line.startswith("MESHLOOM_IMAGE=")
+    )
+
+
+def test_channel_switch_records_the_choice_and_installs_nothing(compose_host) -> None:
+    root, log, env, files, compose_dir = compose_host
+    hostile = _plant_hostile_app_files(compose_dir / "data", root / "outside")
+    (compose_dir / "data/request-channel-beta").symlink_to(root / "outside")
+    before = (compose_dir / ".env").read_text()
+    for channel in ("beta", "stable", "beta"):
+        result = _run(COMPOSE_UPDATE, env, "--channel", channel)
+        assert result.returncode == 0, result.stderr
+        data = _channel(compose_dir)
+        assert (data["channel"], data["supported"], data["reason"], data["error"]) == (
+            channel,
+            True,
+            None,
+            None,
+        )
+    assert (compose_dir / ".env").read_text() == before
+    # No network, no Docker, and the update's own status stays what it was.
+    assert log.read_text() == ""
+    assert [p.name for p in (compose_dir / "update-status").iterdir()] == ["channel.json"]
+    for path, content in hostile.items():
+        assert path.read_text(encoding="utf-8") == content
+    assert (compose_dir / "data/request-channel-beta").is_symlink()
+    state = root / "var/lib/meshloom-compose-update"
+    assert stat.S_IMODE(state.stat().st_mode) == 0o700
+    assert sorted(p.name for p in state.iterdir()) == ["channel", "lock"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [["--channel"], ["--channel", "edge"], ["--channel", "beta", "x"], ["--channel=beta"], ["x"]],
+)
+def test_helper_refuses_unknown_arguments(compose_host, args: list[str]) -> None:
+    root, log, env, files, compose_dir = compose_host
+    assert _run(COMPOSE_UPDATE, env, *args).returncode == 2
+    assert not (compose_dir / "update-status").exists()
+
+
+def test_channel_is_unsupported_without_a_signed_pin_or_a_key(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    (compose_dir / ".env").write_text("MESHLOOM_IMAGE=registry.example/meshloom:mine\n")
+    assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 1
+    data = _channel(compose_dir)
+    assert (data["channel"], data["supported"], data["reason"]) == (None, False, "custom_source")
+    assert "MESHLOOM_IMAGE" in str(data["error"])
+    (root / KEYRING).unlink()
+    assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 1
+    assert _channel(compose_dir)["reason"] == "unsigned_source"
+    assert not (root / "var/lib/meshloom-compose-update/channel").exists()
+
+
+def test_channel_switch_waits_for_a_running_update(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    _publish(files, signers["release"], "4.18.0")
+    state = root / "var/lib/meshloom-compose-update"
+    state.mkdir(parents=True)
+    held = subprocess.Popen(
+        ["flock", str(state / "lock"), "sh", "-c", "echo held; read _"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    assert held.stdout is not None and held.stdout.readline() == "held\n"
+    try:
+        assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 1
+        data = _channel(compose_dir)
+        assert data["channel"] == "stable"
+        assert "update is running" in str(data["error"])
+        assert _run(COMPOSE_UPDATE, env).returncode == 1
+        assert not (compose_dir / "update-status/status.json").exists()
+        assert _docker_calls(log) == []
+    finally:
+        held.communicate("\n")
+    assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 0
+    assert _channel(compose_dir)["error"] is None
+
+
+@pytest.mark.parametrize("mode", [[], ["--bootstrap"]])
+@pytest.mark.parametrize(
+    ("testing", "stable", "expected"),
+    [
+        ("5.1.0~rc.2-1", "5.0.0", "5.1.0-rc.2"),
+        ("5.1.0-1", "5.1.0", "5.1.0"),
+        ("5.1.0~rc.2-1", "5.1.0", "5.1.0"),
+    ],
+)
+def test_beta_takes_the_higher_of_testing_and_stable(
+    compose_host, signers, mode: list[str], testing: str, stable: str, expected: str
+) -> None:
+    root, log, env, files, compose_dir = compose_host
+    release = signers["release"]
+    _publish(files, release, expected, location=f"{REPO_URL}/releases/tag/{stable}")
+    _publish_testing(files, release, testing)
+    assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 0
+    result = _run(COMPOSE_UPDATE, env, *mode)
+    assert result.returncode == 0, result.stderr
+    assert _pin(compose_dir) == f"ghcr.io/twinrocket/meshloom:{expected}@{DIGEST}"
+    assert _status(compose_dir / "update-status/status.json")["version"] == expected
+    assert _channel(compose_dir)["channel"] == "beta"
+    assert "api.github.com" not in log.read_text()
+
+
+def test_stable_never_reads_the_testing_suite(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    _publish(files, signers["release"], "4.18.0")
+    _publish_testing(files, signers["release"], "5.0.0~rc.1-1")
+    assert _run(COMPOSE_UPDATE, env).returncode == 0
+    assert "github.io" not in log.read_text()
+    assert _pin(compose_dir).startswith("ghcr.io/twinrocket/meshloom:4.18.0@")
+    assert _channel(compose_dir)["channel"] == "stable"
+
+
+def test_back_to_stable_keeps_the_rc_until_stable_is_higher(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    pin = f"ghcr.io/twinrocket/meshloom:5.1.0-rc.2@{OLD_DIGEST}"
+    (compose_dir / ".env").write_text(f"MESHLOOM_IMAGE={pin}\n")
+    _publish(files, signers["release"], "5.0.0")
+    for channel in ("beta", "stable"):
+        assert _run(COMPOSE_UPDATE, env, "--channel", channel).returncode == 0
+    assert _run(COMPOSE_UPDATE, env).returncode == 1
+    assert _pin(compose_dir) == pin
+    _publish(files, signers["release"], "5.1.0")
+    (root / "var/lib/meshloom-compose-update/last-start").unlink()
+    assert _run(COMPOSE_UPDATE, env).returncode == 0
+    assert _pin(compose_dir) == f"ghcr.io/twinrocket/meshloom:5.1.0@{DIGEST}"
+
+
+def _packages(*versions: str) -> str:
+    return "".join(f"Package: meshloom\nVersion: {v}\n\n" for v in versions)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        {"signer": "attacker"},
+        {"suite": "stable"},
+        {"digest": "0" * 64},
+        {"packages": _packages("5.1.0~rc.1-1", "5.1.0~rc.2-1")},
+        {"packages": _packages()},
+        {"packages": "Package: other\nVersion: 5.1.0~rc.1-1\n\n"},
+        {"packages": _packages("5.1.0~rc.0-1")},
+        {"packages": _packages("5.1.0~beta.1-1")},
+        {"packages": _packages("5.1.0~rc.1")},
+        {"packages": _packages("5.1.0~rc.1-1;id")},
+        {"packages": _packages("../../evil-1")},
+    ],
+)
+def test_beta_fails_closed_on_a_suite_it_cannot_trust(
+    compose_host, signers, case: dict[str, str]
+) -> None:
+    root, log, env, files, compose_dir = compose_host
+    _publish(files, signers["release"], "5.0.0")
+    case = dict(case)
+    signer = signers[case.pop("signer", "release")]
+    _publish_testing(files, signer, "5.1.0~rc.1-1", **case)
+    assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 0
+    before = _pin(compose_dir)
+    result = _run(COMPOSE_UPDATE, env)
+    assert result.returncode == 1
+    assert "could not read the beta channel" in result.stderr
+    assert _pin(compose_dir) == before
+    assert _docker_calls(log) == []
+
+
+def test_beta_requires_the_pinned_key_and_ignores_unsigned_text(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    _publish(files, signers["release"], "5.0.0")
+    _publish_testing(files, signers["release"], "5.1.0~rc.1-1")
+    assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 0
+    # A key that is in the keyring but is not the release key.
+    other = {**env, "MESHLOOM_HELPER_FPR": signers["attacker"].fingerprint}
+    assert _run(COMPOSE_UPDATE, other).returncode == 1
+    # Text around the signed block names another Packages.
+    inrelease = files / "testing/InRelease"
+    signed = inrelease.read_text()
+    evil = _packages("9.9.9~rc.1-1")
+    (files / "testing/main/binary-amd64/Packages").write_text(evil)
+    digest = hashlib.sha256(evil.encode()).hexdigest()
+    inrelease.write_text(
+        f"Suite: testing\nSHA256:\n {digest} {len(evil)} main/binary-amd64/Packages\n\n{signed}"
+    )
+    (root / "var/lib/meshloom-compose-update/last-start").unlink()
+    assert _run(COMPOSE_UPDATE, env).returncode == 1
+    assert _docker_calls(log) == []
+
+
+def test_beta_waits_for_the_digest_of_a_fresh_rc(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    _publish(files, signers["release"], "5.0.0")
+    _publish_testing(files, signers["release"], "5.1.0~rc.1-1")
+    assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 0
+    before = _pin(compose_dir)
+    assert _run(COMPOSE_UPDATE, env).returncode == 1
+    error = str(_status(compose_dir / "update-status/status.json")["error"])
+    assert error == "could not download OCI-DIGESTS for 5.1.0-rc.1; try again later"
+    assert _pin(compose_dir) == before
+    assert _docker_calls(log) == []
+
+
+def test_helper_pins_the_published_release_key() -> None:
+    fingerprint = (REPO / "pkg/keys/FINGERPRINT").read_text(encoding="utf-8").strip()
+    assert f'\nRELEASE_FPR="{fingerprint}"\n' in COMPOSE_UPDATE.read_text(encoding="utf-8")
+
+
 def test_installer_embeds_the_current_helpers() -> None:
     result = subprocess.run(
         ["python3", str(REPO / "scripts/setup/sync_installer_embeds.py"), "--check"],
@@ -1047,6 +1329,12 @@ def test_units_pass_systemd_analyze_verify(tmp_path: Path) -> None:
             REPO / "scripts/setup/helpers/meshloom-compose-update.path.in"
         ).read_text(),
     }
+    for channel in ("stable", "beta"):
+        for kind in ("path", "service"):
+            template = REPO / f"scripts/setup/helpers/meshloom-compose-channel.{kind}.in"
+            units[f"meshloom-compose-channel-{channel}.{kind}"] = template.read_text().replace(
+                "@CHANNEL@", channel
+            )
     paths = []
     for name, text in units.items():
         text = text.replace("@COMPOSE_DIR@", "/srv/meshloom")

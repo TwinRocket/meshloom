@@ -27,8 +27,10 @@ def _fn(name: str) -> str:
     text = INSTALL_SH.read_text(encoding="utf-8")
     start = re.search(rf"^{name}\(\) \{{", text, re.MULTILINE)
     assert start, name
-    end = text.index("\n}\n", start.start())
-    return text[start.start() : end + 3]
+    # An embedded file has functions of its own: its end is the heredoc's.
+    last = "\nMESHLOOM_EMBED_EOF\n}\n" if name.startswith("_embed_") else "\n}\n"
+    end = text.index(last, start.start())
+    return text[start.start() : end + len(last)]
 
 
 # What the functions need from the top of the script, and a harmless as_root.
@@ -122,6 +124,7 @@ def test_only_the_refusal_runs_on_a_stable_install() -> None:
         "resolve_prerelease_digest",
         "pin_prerelease_image",
         "install_prerelease_package",
+        "follow_prereleases",
     ):
         calls = list(re.finditer(rf"^[ \t]+{name}\b", text, re.MULTILINE))
         assert calls, name
@@ -324,6 +327,76 @@ def test_docker_with_the_helper_never_bootstraps_on_an_rc() -> None:
         body,
     )
     assert re.search(r"elif ! run_soft [^\n]*--bootstrap", body)
+
+
+@pytest.mark.parametrize(("recorded", "followed"), [("", "beta"), ("stable", "stable")])
+def test_docker_follows_the_next_prereleases_unless_a_channel_was_chosen(
+    recorded: str, followed: str
+) -> None:
+    out = _ok(
+        ("follow_prereleases",),
+        f"""
+        run_soft() {{ "$@"; }}
+        as_root() {{
+            case "$1" in cat) [ -n "{recorded}" ] && echo "{recorded}" ;; *) echo "$*" ;; esac
+        }}
+        follow_prereleases /srv/meshloom
+        """,
+    )
+    assert out.strip() == (
+        "env MESHLOOM_COMPOSE_DIR=/srv/meshloom "
+        f"/usr/lib/meshloom/compose-update --channel {followed}"
+    )
+
+
+def test_the_installer_handles_every_compose_unit(tmp_path: Path) -> None:
+    embeds = (
+        "_embed_compose_update",
+        "_embed_compose_service",
+        "_embed_compose_path",
+        "_embed_channel_service",
+        "_embed_channel_path",
+    )
+    out = _ok(
+        (
+            *embeds,
+            "_stop_compose_update_helper",
+            "install_compose_update_helper",
+            "enable_compose_update_helper",
+        ),
+        f"""
+        INSTALL_LOG=/dev/null
+        for f in prepare_release_key ensure_gpgv install_release_key secure_etc_meshloom; do
+            eval "$f() {{ :; }}"
+        done
+        install_etc_file() {{ :; }}
+        run_soft() {{ "$@"; }}
+        as_root() {{
+            case "$1" in
+                systemctl) echo "$*" >&3; case "$*" in *channel-beta*) return 1 ;; esac ;;
+                install) [ "$2" = -d ] || command install -D "$5" "{tmp_path}$6" ;;
+            esac
+        }}
+        exec 3>&1
+        install_compose_update_helper "{tmp_path}/srv"
+        enable_compose_update_helper
+        """,
+    )
+    units = [f"meshloom-compose-{u}.path" for u in ("update", "channel-stable", "channel-beta")]
+    for unit in units:
+        assert f"systemctl disable --now {unit}" in out
+        assert f"systemctl enable --now {unit}" in out
+    shipped = tmp_path / "usr/lib/systemd/system"
+    for channel in ("stable", "beta"):
+        path = (shipped / f"meshloom-compose-channel-{channel}.path").read_text()
+        assert f"PathChanged={tmp_path}/srv/data/request-channel-{channel}\n" in path
+        assert f"Unit=meshloom-compose-channel-{channel}.service\n" in path
+        service = (shipped / f"meshloom-compose-channel-{channel}.service").read_text()
+        assert f"ExecStart=/usr/lib/meshloom/compose-update --channel {channel}\n" in service
+        assert "@" not in path + service
+    helper = tmp_path / "usr/lib/meshloom/compose-update"
+    subprocess.run(["sh", "-n", str(helper)], check=True)
+    assert helper.read_text().startswith("#!/bin/sh\nset -eu\n")
 
 
 def test_an_image_that_cannot_be_verified_stops_before_any_write() -> None:
