@@ -1678,6 +1678,8 @@ def _assets_dir(tmp_path: Path, version: str, package_version: str) -> Path:
         f"meshloom-{package_version}-1.x86_64.rpm",
         f"meshloom-{package_version}-1.aarch64.rpm",
         f"meshloom-prebuilt-frontend-v{version}-abc1234.zip",
+        f"meshloom-{version}-windows-x64.zip",
+        "Meshloom-Setup.exe",
     ):
         (assets / name).write_text("x")
     return assets
@@ -1700,7 +1702,7 @@ def test_the_release_takes_the_expected_assets(
 ) -> None:
     result = _list_assets(version, _assets_dir(tmp_path, version, package_version))
     assert result.returncode == 0, result.stderr
-    assert len(result.stdout.splitlines()) == 6
+    assert len(result.stdout.splitlines()) == 8
 
 
 @pytest.mark.parametrize(
@@ -1710,6 +1712,8 @@ def test_the_release_takes_the_expected_assets(
         "evil.deb",
         "notes.txt",
         "meshloom-prebuilt-frontend-v5.0.0-abc.zip",
+        "meshloom-5.0.0-windows-x64.zip",
+        "SHA256SUMS",
     ],
 )
 def test_the_release_refuses_any_other_asset(tmp_path: Path, stray: str) -> None:
@@ -1725,10 +1729,12 @@ def test_the_release_refuses_a_nested_file_and_a_missing_package(tmp_path: Path)
     (assets / "sub").mkdir()
     assert _list_assets("5.0.0", assets).returncode != 0
     (assets / "sub").rmdir()
-    (assets / "meshloom_5.0.0-1_arm64.deb").unlink()
-    result = _list_assets("5.0.0", assets)
-    assert result.returncode != 0
-    assert "is missing" in result.stderr
+    for name in ("meshloom_5.0.0-1_arm64.deb", "Meshloom-Setup.exe"):
+        (assets / name).rename(tmp_path / name)
+        result = _list_assets("5.0.0", assets)
+        assert result.returncode != 0
+        assert f"{name} is missing" in result.stderr
+        (tmp_path / name).rename(assets / name)
 
 
 def test_the_release_refuses_a_symlink(tmp_path: Path) -> None:
@@ -1744,6 +1750,85 @@ def test_the_publish_job_uses_the_asset_allowlist() -> None:
     script = _step(_job("release", "publish"), "Create GitHub release")["run"]
     assert "list_release_assets.sh" in script
     assert "find artifacts" not in script
+
+
+# Windows: built by every release, before anything is public.
+
+
+def test_a_release_builds_windows_before_it_publishes_anything() -> None:
+    windows = _job("release", "windows")
+    assert windows["uses"] == "./.github/workflows/windows-package.yml"
+    assert windows["permissions"] == {"contents": "read"}
+    assert "secrets" not in windows and "if" not in windows
+    assert "windows" in _job("release", "publish")["needs"]
+    # Nothing else of this workflow makes anything public without `publish`.
+    for name, job in _workflow("release")["jobs"].items():
+        writes = {p for p, level in (job.get("permissions") or {}).items() if level == "write"}
+        if name != "publish" and writes:
+            assert "publish" in job["needs"], name
+
+
+def test_the_windows_build_has_no_key_no_secret_and_no_cache() -> None:
+    workflow = _workflow("windows-package")
+    assert workflow["permissions"] == {}
+    (job,) = workflow["jobs"].values()
+    assert job["permissions"] == {"contents": "read"}
+    assert "environment" not in job
+    text = _job_text(job)
+    assert "secrets." not in text and "actions/cache" not in text and "rust-cache" not in text
+    options = {
+        step["uses"].split("@")[0]: step.get("with") for step in job["steps"] if "uses" in step
+    }
+    assert options["astral-sh/setup-uv"]["enable-cache"] is False
+    assert options["actions/setup-node"]["package-manager-cache"] is False
+    assert "cache" not in options["actions/setup-node"]
+    for step in job["steps"]:
+        assert re.search(r"@[0-9a-f]{40}$", step.get("uses", "@" + "0" * 40))
+
+
+def test_a_pull_request_that_touches_the_windows_package_builds_it() -> None:
+    paths = _on("windows-package")["pull_request"]["paths"]
+    assert {"updater/**", "scripts/build/build_windows_zip.ps1"} <= set(paths)
+    for path in paths:
+        assert (ROOT / path.removesuffix("/**")).exists(), path
+
+
+@pytest.mark.parametrize("has_windows", [True, False])
+def test_the_signed_list_covers_the_windows_files(tmp_path: Path, has_windows: bool) -> None:
+    """An older tag, signed again after its armhf package, has nothing for Windows."""
+    script = _step(_job("sign-manifest", "sign-manifest"), "Download release assets")["run"]
+    for name in ("meshloom-*-windows-x64.zip", "Meshloom-Setup.exe"):
+        assert f"--pattern '{name}'" in script
+    stub = tmp_path / "bin" / "gh"
+    stub.parent.mkdir()
+    linux = (
+        "m_1-1_amd64.deb m_1-1_arm64.deb m-1-1.x86_64.rpm m-1-1.aarch64.rpm "
+        "meshloom-prebuilt-frontend-v5.2.0-abc.zip install.sh"
+    )
+    stub.write_text(f"#!/bin/sh\ncd manifest && touch {linux} $WINDOWS_ASSETS\n")
+    stub.chmod(0o755)
+    work = tmp_path / "work"
+    (work / ".github" / "workflows").mkdir(parents=True)
+    if has_windows:
+        (work / ".github" / "workflows" / "windows-package.yml").touch()
+
+    def run(assets: str) -> int:
+        shutil.rmtree(work / "manifest", ignore_errors=True)
+        env = {
+            **os.environ,
+            "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+            "VERSION": "5.2.0",
+            "GITHUB_REPOSITORY": "T/m",
+            "WINDOWS_ASSETS": assets,
+        }
+        script_text = script.replace("${{ inputs.require_armhf }}", "false")
+        return subprocess.run(
+            ["bash", "-e", "-c", script_text], cwd=work, env=env, capture_output=True, check=False
+        ).returncode
+
+    assert run("meshloom-5.2.0-windows-x64.zip Meshloom-Setup.exe") == 0
+    for assets in ("", "Meshloom-Setup.exe", "meshloom-5.1.0-windows-x64.zip Meshloom-Setup.exe"):
+        assert (run(assets) == 0) is not has_windows, assets
 
 
 # Origin signatures on a .deb.

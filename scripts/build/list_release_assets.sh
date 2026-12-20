@@ -33,6 +33,8 @@ EXPECTED=(
     "meshloom_${PACKAGE_VERSION}-1_arm64.deb"
     "meshloom-${PACKAGE_VERSION}-1.x86_64.rpm"
     "meshloom-${PACKAGE_VERSION}-1.aarch64.rpm"
+    "meshloom-${VERSION}-windows-x64.zip"
+    "Meshloom-Setup.exe"
 )
 
 for name in "${EXPECTED[@]}"; do
