@@ -1341,6 +1341,20 @@ def test_publish_still_cuts_a_stable_release_from_main_with_the_addon(release_re
     assert ":latest" in result.stdout
 
 
+def test_publish_moves_an_addon_left_on_an_earlier_release(release_repo) -> None:
+    """The release before was stopped and its add-on put back (docs/dev/releasing.md)."""
+    repo, _, env = release_repo
+    (repo / "meshloom" / "config.yaml").write_text('name: x\nversion: "4.0.0"\n')
+    (repo / "meshloom" / "Dockerfile").write_text("FROM ghcr.io/twinrocket/meshloom:4.0.0\n")
+    _git(repo, env, "commit", "-q", "-am", "Put the add-on back")
+    _git(repo, env, "push", "-q", "origin", "main")
+    _write_notes(repo)
+    result = _publish(repo, env, NEXT)
+    assert result.returncode == 0, result.stderr
+    assert f'version: "{NEXT}"' in _git(repo, env, "show", "HEAD:meshloom/config.yaml")
+    assert f"meshloom:{NEXT}" in _git(repo, env, "show", "HEAD:meshloom/Dockerfile")
+
+
 def test_publish_refuses_an_rc_from_another_branch(release_repo) -> None:
     repo, _, env = release_repo
     _git(repo, env, "switch", "-q", "-c", "feature")

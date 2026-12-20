@@ -193,13 +193,44 @@ def test_version_consistency_rejects_non_semver_argument() -> None:
     assert _run([str(BUILD / "check_version_consistency.sh"), "v4.18"]).returncode == 2
 
 
+@pytest.mark.parametrize(
+    ("addon", "image", "accepted"),
+    [
+        ("4.18.0", "4.18.0", True),
+        ("4.9.2", "4.9.2", True),
+        ("4.9.2", "4.18.0", False),
+        ("4.18.0", "4.9.2", False),
+        ("4.18.1", "4.18.1", False),
+        ("4.18.0-rc.1", "4.18.0-rc.1", False),
+    ],
+)
+def test_the_repository_may_keep_the_addon_on_an_earlier_stable_release(
+    tmp_path: Path, addon: str, image: str, accepted: bool
+) -> None:
+    """The state docs/dev/releasing.md asks for while a final is stopped; a tag refuses it."""
+    _version_tree(tmp_path, "4.18.0", docker=image)
+    (tmp_path / "meshloom" / "config.yaml").write_text(f'name: x\nversion: "{addon}"\n')
+    script = str(BUILD / "check_version_consistency.sh")
+    env = {"MESHLOOM_VERSION_ROOT": str(tmp_path)}
+    lagging = _run([script, "--addon-may-lag", "4.18.0"], env)
+    assert (lagging.returncode == 0) is accepted, lagging.stdout
+    strict = _run([script, "4.18.0"], env)
+    assert (strict.returncode == 0) is (addon == image == "4.18.0"), strict.stdout
+
+
+def test_no_release_path_lets_the_addon_lag() -> None:
+    paths = [*(ROOT / ".github" / "workflows").glob("*.yml"), *BUILD.glob("*.sh")]
+    users = {p.name for p in paths if "--addon-may-lag" in p.read_text(encoding="utf-8")}
+    assert users == {"check_version_consistency.sh"}
+
+
 def test_repo_versions_are_self_consistent() -> None:
     version = next(
         ln.split('"')[1]
         for ln in (ROOT / "pyproject.toml").read_text().splitlines()
         if ln.startswith("version = ")
     )
-    out = _run([str(BUILD / "check_version_consistency.sh"), version])
+    out = _run([str(BUILD / "check_version_consistency.sh"), "--addon-may-lag", version])
     assert out.returncode == 0, out.stdout
 
 

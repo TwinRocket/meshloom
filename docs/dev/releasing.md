@@ -163,10 +163,13 @@ image is not there; the installed version stays. That is the length of a build w
 goes well, and lasts as long as the release is stopped otherwise. A candidate does not touch the
 add-on.
 
-So repair quickly. If it takes more than a few hours, put both files back to the previous
-version on `main`, in one pull request (`tests/test_addon_manifest.py` wants them equal). The
-release is not affected: every job reads the tag. Once the image is out, put the new
-version back the same way. If the version is abandoned, the next `publish.sh` writes both files.
+So repair quickly. If it takes more than a few hours, put the `version:` line of `config.yaml`
+and the `FROM` tag of `Dockerfile` back to the previous stable version on `main`, in one pull
+request, and leave `pyproject.toml` and the rest alone. The tests accept an add-on on an
+earlier stable version when both files name the same one (`check_version_consistency.sh
+--addon-may-lag`); a tag is still refused unless all versions are equal. The release is not
+affected: every job reads the tag. Once the image is out, put the new version back the same
+way. If the version is abandoned, the next final `publish.sh` writes both files.
 
 ## Release candidates
 
