@@ -9,9 +9,12 @@ other settings stay in plain text.
 
 - **Key file.** ``secrets.key`` next to the database (``<dir of
   MESHCORE_DATABASE_PATH>/secrets.key``): 32 random bytes, created with mode
-  0600 by ``ensure_key()`` at startup, before the migrations. An existing file
-  is never overwritten; one of the wrong size is moved aside
-  (``secrets.key.invalid-<time>``) and a new key is made. No rotation.
+  0600 (on Windows, an access list for this account, SYSTEM and Administrators)
+  by ``ensure_key()`` at startup, before the migrations. An existing file
+  is never overwritten, but for one case: a key that 5.0 or 5.1 altered while
+  writing it on Windows is repaired (``_undo_text_mode``). Any other file of the
+  wrong size is moved aside (``secrets.key.invalid-<time>``) and a new key is
+  made. No rotation.
   ``probe_available()`` tells, without creating or changing anything, whether a
   key could be loaded or made (previews such as the backup inspection).
 - **Token.** ``v1:`` + base64(12-byte nonce + ciphertext + 16-byte tag), a fresh
@@ -45,6 +48,8 @@ from typing import Any
 
 from Crypto.Cipher import AES
 
+from app.private_file import write_private
+
 logger = logging.getLogger(__name__)
 
 KEY_FILENAME = "secrets.key"
@@ -77,14 +82,34 @@ def key_path() -> Path:
 
 def _create(path: Path) -> bytes:
     key = secrets.token_bytes(KEY_BYTES)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        os.write(fd, key)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    write_private(path, key)
     logger.info("Created the secrets key file %s", path)
     return key
+
+
+def _undo_text_mode(data: bytes) -> bytes | None:
+    """The original of a key that 5.0 or 5.1 altered when writing it on Windows, else None.
+
+    Both only started there with patched imports. Their text-mode descriptor put a 0x0D
+    before every 0x0A of the key and changed nothing else, so a file where each 0x0A
+    follows a 0x0D and that is 32 bytes without those 0x0D has exactly one original."""
+    key = data.replace(b"\r\n", b"\n")
+    if len(key) != KEY_BYTES or key.replace(b"\n", b"\r\n") != data:
+        return None
+    return key
+
+
+def _rewrite(path: Path, key: bytes) -> None:
+    """Replace the altered file by the repaired key; the old file stays if that fails."""
+    temporary = path.with_name(f"{KEY_FILENAME}.repaired")
+    try:
+        temporary.unlink(missing_ok=True)
+        write_private(temporary, key)
+        os.replace(temporary, path)
+    except OSError as exc:
+        logger.warning("The repaired secrets key cannot be written (%s)", type(exc).__name__)
+        return
+    logger.warning("The secrets key file had line endings added by Windows: repaired")
 
 
 def _load(path: Path) -> bytes | None:
@@ -96,7 +121,8 @@ def _load(path: Path) -> bytes | None:
         pass
     try:
         mode = path.stat().st_mode & 0o777
-        if mode & 0o077:
+        # Windows always reports 0666 here; its access list is set at creation.
+        if os.name == "posix" and mode & 0o077:
             try:
                 os.chmod(path, 0o600)
                 logger.warning("The secrets key file was readable by others: mode set to 0600")
@@ -108,6 +134,10 @@ def _load(path: Path) -> bytes | None:
         return None
     if len(key) == KEY_BYTES:
         return key
+    repaired = _undo_text_mode(key)
+    if repaired is not None:
+        _rewrite(path, repaired)
+        return repaired
     aside = path.with_name(f"{KEY_FILENAME}.invalid-{int(time.time())}")
     try:
         os.replace(path, aside)
@@ -180,8 +210,7 @@ def _readable(path: Path, st: os.stat_result) -> bool:
 
     ``_load`` first sets a file readable by others to 0600, which works for its owner
     (or root) and makes it readable to them; otherwise the current mode decides."""
-    euid = os.geteuid()
-    if st.st_mode & 0o077 and euid in (0, st.st_uid):
+    if os.name == "posix" and st.st_mode & 0o077 and os.geteuid() in (0, st.st_uid):
         return True
     return os.access(path, os.R_OK)
 

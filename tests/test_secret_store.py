@@ -129,6 +129,64 @@ def test_a_key_of_the_wrong_size_is_moved_aside(key_file):
     assert len(aside) == 1 and aside[0].read_bytes() == b"short"
 
 
+# Two 0x0A, one of them after a 0x0D of its own.
+LF_KEY = b"\n" + b"k" * 14 + b"\r\n" + b"\r" + b"z" * 14
+
+
+def test_a_key_with_line_endings_survives_a_restart(tmp_path, monkeypatch):
+    """5.0 and 5.1 wrote 0x0A as 0x0D 0x0A on Windows: the next start took the file for
+    an invalid key and made a new one, so every stored secret was lost."""
+    assert len(LF_KEY) == secret_store.KEY_BYTES
+    path = tmp_path / secret_store.KEY_FILENAME
+    secret_store.reset()
+    try:
+        monkeypatch.setattr(secret_store.secrets, "token_bytes", lambda n: LF_KEY[:n])
+        assert secret_store.ensure_key(path)
+        monkeypatch.undo()
+        assert path.read_bytes() == LF_KEY
+        token = secret_store.encrypt(SECRET, AAD)
+        secret_store.reset()
+        assert secret_store.ensure_key(path)
+        assert secret_store.decrypt(token, AAD) == SECRET
+    finally:
+        secret_store.reset()
+
+
+def test_a_key_altered_by_an_older_windows_release_is_repaired(tmp_path, caplog):
+    path = tmp_path / secret_store.KEY_FILENAME
+    path.write_bytes(LF_KEY.replace(b"\n", b"\r\n"))
+    secret_store.reset()
+    try:
+        assert secret_store.ensure_key(path)
+        assert secret_store._key == LF_KEY
+    finally:
+        secret_store.reset()
+    assert path.read_bytes() == LF_KEY
+    assert [p.name for p in tmp_path.iterdir()] == [secret_store.KEY_FILENAME]
+    assert "repaired" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"k" * 33,  # no line ending at all
+        b"\r\n" + b"k" * 30 + b"\n" + b"k",  # a 0x0A that Windows would have altered
+        b"\r\n" * 2 + b"k" * 31,  # 33 bytes once undone
+    ],
+)
+def test_a_file_that_is_not_an_altered_key_is_moved_aside(tmp_path, data):
+    path = tmp_path / secret_store.KEY_FILENAME
+    path.write_bytes(data)
+    secret_store.reset()
+    try:
+        assert secret_store.ensure_key(path)
+    finally:
+        secret_store.reset()
+    assert len(path.read_bytes()) == secret_store.KEY_BYTES
+    aside = list(tmp_path.glob(f"{secret_store.KEY_FILENAME}.invalid-*"))
+    assert [p.read_bytes() for p in aside] == [data]
+
+
 @pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="POSIX, not root")
 def test_ensure_key_never_raises_and_encrypt_then_refuses(tmp_path, monkeypatch):
     folder = tmp_path / "readonly"

@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -16,6 +15,7 @@ import app.services.backup_restore as restore_module
 from app import secret_store
 from app.models import BackupExportV2, BackupRestoreSteps
 from app.services.backup_restore import RestoreOptions, restore_needs_secret_store
+from tests.platform_support import POSIX_MODES, WINDOWS, is_root, not_on_windows
 
 FIXTURES = Path(__file__).parent / "fixtures" / "backup"
 V1_4_18 = json.loads((FIXTURES / "v1_4.18.2_destinations.json").read_text())
@@ -403,7 +403,9 @@ def _snapshot(root: Path) -> dict:
     }
 
 
-not_root = pytest.mark.skipif(os.geteuid() == 0, reason="root ignores permission bits")
+not_root = pytest.mark.skipif(
+    WINDOWS or is_root(), reason="POSIX permission bits, which root ignores"
+)
 
 
 def test_probe_with_a_loaded_key_is_true(tmp_path, probe_at, monkeypatch):
@@ -485,6 +487,7 @@ def test_probe_wrong_size_key_in_an_unwritable_folder_is_false(tmp_path, probe_a
         folder.chmod(0o700)
 
 
+@not_on_windows(POSIX_MODES)
 def test_probe_key_readable_by_group_only_is_true(tmp_path, probe_at):
     """Mode 0044: ``_load`` sets it to 0600 and reads it; the probe changes nothing."""
     path = probe_at(tmp_path / secret_store.KEY_FILENAME)
@@ -495,6 +498,7 @@ def test_probe_key_readable_by_group_only_is_true(tmp_path, probe_at):
     assert secret_store.available() is True
 
 
+@not_on_windows(POSIX_MODES)
 def test_probe_valid_and_wrong_size_keys_are_true_and_untouched(tmp_path, probe_at):
     path = probe_at(tmp_path / secret_store.KEY_FILENAME)
     path.write_bytes(b"\0" * secret_store.KEY_BYTES)
@@ -507,7 +511,16 @@ def test_probe_valid_and_wrong_size_keys_are_true_and_untouched(tmp_path, probe_
     assert list(tmp_path.iterdir()) == [path]
 
 
-@pytest.mark.parametrize("kind", ["folder", "dangling-symlink"])
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "folder",
+        pytest.param(
+            "dangling-symlink",
+            marks=not_on_windows("Windows creates the target of a dangling link"),
+        ),
+    ],
+)
 def test_probe_non_regular_key_path_is_false(tmp_path, probe_at, kind):
     path = probe_at(tmp_path / secret_store.KEY_FILENAME)
     if kind == "folder":
