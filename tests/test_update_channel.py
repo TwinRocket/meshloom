@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app.services import install_kind, oss_updates, update_apply, update_channel
 from app.version_info import AppBuildInfo
+from tests.platform_support import POSIX_MODES, not_on_windows
 
 REASON = {"fr": "À la main.", "en": "By hand."}
 
@@ -563,6 +564,7 @@ async def test_the_switch_is_audited(host: Host, monkeypatch: pytest.MonkeyPatch
     assert record.await_args.kwargs["details"] == {"channel": "beta", "previous": "beta"}
 
 
+@not_on_windows(POSIX_MODES)
 def test_a_leftover_trigger_of_another_mode_is_replaced(host: Host) -> None:
     path = host.data / "request-channel-beta"
     path.write_text("old", encoding="utf-8")
