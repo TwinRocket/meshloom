@@ -8,7 +8,8 @@
 # sources (pyproject.toml, frontend/package.json, meshloom/config.yaml, the FROM
 # tag of meshloom/Dockerfile), the root version of frontend/package-lock.json and
 # uv.lock, checks them, freezes the migrations this version ships
-# (freeze_migrations.py), commits exactly those files (plus CHANGELOG.md), pushes main, then creates and pushes the annotated X.Y.Z tag.
+# (freeze_migrations.py), commits exactly those files (plus CHANGELOG.md), pushes
+# main, then creates and pushes the annotated X.Y.Z tag.
 # The tag starts release.yml and docker.yml; nothing is built here.
 #
 # The tag is pushed only once main is. If main went out but the tag did not,
@@ -17,7 +18,8 @@
 # A release candidate is scripts/build/publish.sh X.Y.Z-rc.N, on main too. It bumps
 # pyproject.toml, frontend/package.json, frontend/package-lock.json and uv.lock only
 # (and freezes its migrations):
-# the Home Assistant add-on reads config.yaml from the default branch, so an rc leaves it and the FROM tag of meshloom/Dockerfile alone.
+# the Home Assistant add-on reads config.yaml from the default branch, so an rc
+# leaves it and the FROM tag of meshloom/Dockerfile alone.
 #
 # The tag is deliberately not GPG-signed: the artifacts it produces are signed by
 # the release key (pkg/keys), which is what clients verify.
