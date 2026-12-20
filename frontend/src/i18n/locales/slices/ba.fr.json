@@ -81,6 +81,7 @@
           "private_key.imported": "Clé privée importée",
           "factory_reset": "Radio réinitialisée (usine)",
           "update.triggered": "Mise à jour lancée",
+          "update.channel_changed": "Canal de mise à jour changé",
           "share.enabled": "Partage activé",
           "share.disabled": "Partage désactivé",
           "share.object_deleted": "Objet partagé supprimé",

@@ -27,13 +27,14 @@ JobPhase = Literal["preparing", "downloading", "installing", "restarting", "done
 DEFAULT_DATA_DIR = Path("/var/lib/meshloom")
 DEFAULT_JOB_PATH = DEFAULT_DATA_DIR / "update-job.json"
 PACKAGE_REQUEST_PATH = DEFAULT_DATA_DIR / "request-update"
+PACKAGE_UNIT_DIR = Path("/usr/lib/systemd/system")
 # Root-owned (StateDirectory=meshloom-update); written only by apply-update.
 PACKAGE_STATUS_PATH = Path("/var/lib/meshloom-update/status.json")
 ATTEMPT_FILE_NAME = "update-attempt.json"
 STATUS_MAX_BYTES = 64 * 1024
 # The helper starts after the request; allow for coarse clocks only.
 STATUS_CLOCK_SKEW_SECONDS = 2
-UPDATE_PATH_UNIT = Path("/usr/lib/systemd/system/meshloom-update.path")
+UPDATE_PATH_UNIT = PACKAGE_UNIT_DIR / "meshloom-update.path"
 AUTO_UPDATE_BACKOFF_SECONDS = 6 * 3600
 APPLYING_TTL_SECONDS = 20 * 60
 APPLY_TIMEOUT_ERROR = "apply timed out"
@@ -43,7 +44,9 @@ HELPER_START_CHECK_SECONDS = 5.0
 _PUBLIC_JOB_KEYS = ("state", "phase", "percent", "error", "started_at")
 _PHASES = {"preparing", "downloading", "installing", "restarting", "done"}
 
-_apply_lock = asyncio.Lock()
+# Held while a helper is being asked for something: an update or a channel change
+# (``update_channel.py``).
+apply_lock = asyncio.Lock()
 
 
 class UpdateApplyBusy(Exception):
@@ -88,30 +91,26 @@ def secure_compose_helper() -> bool:
     return bool(override) and Path(override).parent.is_dir()
 
 
-def write_request_file(path: Path) -> None:
+def write_request_file(path: Path, text: str = "1\n") -> None:
     """Drop a leftover first: PathExists is level-triggered if the file is already there."""
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         path.unlink()
     except FileNotFoundError:
         pass
-    path.write_text("1\n", encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
 
 
-def package_path_unit_present() -> bool:
-    return UPDATE_PATH_UNIT.exists()
-
-
-async def package_path_watcher_active() -> bool:
+async def package_path_watcher_active(unit: Path) -> bool:
     """True only when the packaged .path unit is loaded and actually watching."""
-    if not package_path_unit_present():
+    if not unit.exists():
         return False
     try:
         proc = await asyncio.create_subprocess_exec(
             "systemctl",
             "is-active",
             "--quiet",
-            "meshloom-update.path",
+            unit.name,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
         )
@@ -169,7 +168,7 @@ def public_job_for_client(
     return public
 
 
-def _read_json_object(path: Path) -> dict[str, Any] | None:
+def read_json_object(path: Path) -> dict[str, Any] | None:
     try:
         with path.open("rb") as handle:
             raw = handle.read(STATUS_MAX_BYTES + 1)
@@ -228,15 +227,15 @@ def _normalize_record(
 
 def read_helper_status() -> dict[str, Any] | None:
     """What the root helper last published: status.json, else the legacy job file."""
-    status = _normalize_record(_read_json_object(status_path()), allow_cooldown=True)
+    status = _normalize_record(read_json_object(status_path()), allow_cooldown=True)
     if status is not None:
         return status
     # Pre-4.18 helpers (compose installs not yet migrated) write update-job.json.
-    return _normalize_record(_read_json_object(job_path()))
+    return _normalize_record(read_json_object(job_path()))
 
 
 def read_attempt() -> dict[str, Any] | None:
-    return _normalize_record(_read_json_object(attempt_path()))
+    return _normalize_record(read_json_object(attempt_path()))
 
 
 def read_job() -> dict[str, Any]:
@@ -293,12 +292,12 @@ def write_job(
     }
     if target is not None:
         payload["target"] = target
-    _write_job_file(attempt_path(), json.dumps(payload))
+    write_app_file(attempt_path(), json.dumps(payload))
     return payload
 
 
-def _write_job_file(path: Path, text: str) -> None:
-    """Replace the job file even when a root helper left it unwritable."""
+def write_app_file(path: Path, text: str) -> None:
+    """Replace one of the app's own files even when a root helper left it unwritable."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
     try:
@@ -382,15 +381,29 @@ def last_attempt_recent(job: dict[str, Any], *, now: int | None = None) -> bool:
 
 async def start_package_helper() -> None:
     """Enqueue the packaged oneshot via the path unit, or ``systemctl --no-block``."""
-    if await package_path_watcher_active():
+    if await package_path_watcher_active(UPDATE_PATH_UNIT):
         write_request_file(PACKAGE_REQUEST_PATH)
         return
-    before = (await _unit_properties()).get("ExecMainStartTimestampMonotonic", "")
+    await _start_package_service("meshloom-update.service")
+
+
+async def start_package_channel_helper(channel: str) -> None:
+    """Same for ``set-channel``: one unit per channel, the one that starts is the request."""
+    name = f"meshloom-channel-{channel}"
+    if await package_path_watcher_active(PACKAGE_UNIT_DIR / f"{name}.path"):
+        write_request_file(PACKAGE_REQUEST_PATH.with_name(f"request-channel-{channel}"), "")
+        return
+    await _start_package_service(f"{name}.service")
+
+
+async def _start_package_service(service: str) -> None:
+    """The polkit fallback: ``meshloom.rules`` lets this user start only these units."""
+    before = (await _unit_properties(service)).get("ExecMainStartTimestampMonotonic", "")
     proc = await asyncio.create_subprocess_exec(
         "systemctl",
         "start",
         "--no-block",
-        "meshloom-update.service",
+        service,
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -403,15 +416,15 @@ async def start_package_helper() -> None:
     # --no-block returns 0 even when systemd refuses the start (start limit,
     # failed condition). Check that the oneshot really ran or is running so
     # the UI does not sit on "applying" until the 20 min expiry.
-    await _check_helper_started(before)
+    await _check_helper_started(service, before)
 
 
-async def _unit_properties() -> dict[str, str]:
+async def _unit_properties(service: str) -> dict[str, str]:
     proc = await asyncio.create_subprocess_exec(
         "systemctl",
         "show",
         "--property=ActiveState,Result,ExecMainStartTimestampMonotonic",
-        "meshloom-update.service",
+        service,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
     )
@@ -423,20 +436,20 @@ async def _unit_properties() -> dict[str, str]:
     )
 
 
-async def _check_helper_started(before: str) -> None:
+async def _check_helper_started(service: str, before: str) -> None:
     """Raise unless the oneshot started after ``before`` (its previous start stamp)."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + HELPER_START_CHECK_SECONDS
     props: dict[str, str] = {}
     while loop.time() < deadline:
-        props = await _unit_properties()
+        props = await _unit_properties(service)
         if props.get("ExecMainStartTimestampMonotonic", before) != before:
             return
         if props.get("ActiveState") in {"activating", "active"}:
             return
         await asyncio.sleep(0.5)
     reason = props.get("Result") or props.get("ActiveState") or "unknown"
-    raise RuntimeError(f"meshloom-update.service did not start ({reason})")
+    raise RuntimeError(f"{service} did not start ({reason})")
 
 
 def start_compose_helper() -> None:
@@ -449,7 +462,7 @@ def start_compose_helper() -> None:
 
 
 async def start_apply(kind: str, *, target: str | None = None) -> dict[str, Any]:
-    async with _apply_lock:
+    async with apply_lock:
         expire_stale_applying_job()
         if job_is_applying():
             raise UpdateApplyBusy()

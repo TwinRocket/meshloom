@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import datetime
 from typing import Literal, TypedDict
 
@@ -12,8 +13,10 @@ from app.auth import audit
 from app.auth.permissions import require
 from app.background_tasks import spawn
 from app.repository import AppSettingsRepository
+from app.services import update_channel as channels
 from app.services.install_kind import detect_install_kind, package_channel
 from app.services.oss_updates import (
+    follow_channel_change,
     get_update_status,
     recheck_auto_apply,
     refresh_oss_update_cache,
@@ -43,6 +46,21 @@ class UpdateJobResponse(BaseModel):
     percent: int | None = None
     error: str | None = None
     started_at: int | None = None
+
+
+class UpdateChannelChange(BaseModel):
+    state: Literal["idle", "pending", "failed"] = "idle"
+    channel: channels.UpdateChannel | None = Field(
+        default=None, description="The channel asked for, while pending or failed"
+    )
+    failure: channels.ChannelFailure | None = Field(
+        default=None,
+        description=(
+            "`start_failed`: the helper could not be started; `refused`: it answered no; "
+            "`timeout`: no answer"
+        ),
+    )
+    message: str | None = Field(default=None, description="Why it failed, in English")
 
 
 class AutoUpdateHoldReason(BaseModel):
@@ -81,7 +99,8 @@ class UpdateStatusResponse(BaseModel):
     next_auto_apply_at: int | None = Field(
         description=(
             "Unix time when the next auto-apply window opens, or now if already open; "
-            "null when nothing will auto-apply (off, held, or the last check got no answer)"
+            "null when nothing will auto-apply (off, held, beta not confirmed, or the last "
+            "check got no answer)"
         )
     )
     legacy_update_helper: bool = Field(
@@ -105,7 +124,30 @@ class UpdateStatusResponse(BaseModel):
             "installer would not go back to an older version; false when unknown"
         ),
     )
+    update_channel: channels.UpdateChannel | None = Field(
+        default=None,
+        description=(
+            "The releases this machine follows, read from the machine: final ones, or release "
+            "candidates too; null when unknown or when the install has no channel"
+        ),
+    )
+    channel_choice_supported: bool = False
+    channel_unavailable_reason: channels.ChannelUnavailableReason | None = Field(
+        default=None, description="Why no choice is offered; null when there is one"
+    )
+    channel_change: UpdateChannelChange = Field(default_factory=UpdateChannelChange)
+    beta_confirmed: bool = Field(
+        default=False,
+        description=(
+            "An administrator chose the beta in the app. On the beta without it, nothing "
+            "installs on its own"
+        ),
+    )
     job: UpdateJobResponse
+
+
+class UpdateChannelRequest(BaseModel):
+    channel: channels.UpdateChannel
 
 
 class _UpdateSettingsFields(TypedDict, total=False):
@@ -158,12 +200,15 @@ async def build_update_status() -> UpdateStatusResponse:
     settings = await AppSettingsRepository.get()
     now = datetime.now().astimezone()
     held = bool(catalogue.get("auto_update_held"))
+    channel = channels.channel_view()
+    change, beta_confirmed = channels.settle()
     pending_auto = bool(
         catalogue["update_available"]
         and settings.auto_update
         and supported
         and not held
         and not catalogue.get("check_stale")
+        and (channel.channel != "beta" or beta_confirmed)
     )
     return UpdateStatusResponse(
         current=catalogue["current"],
@@ -195,6 +240,11 @@ async def build_update_status() -> UpdateStatusResponse:
         legacy_update_helper=bool(kind == "compose" and supported and not secure_compose_helper()),
         package_channel=package_channel() if kind == "package" else None,
         stable_reaches_current=bool(catalogue.get("stable_reaches_current")),
+        update_channel=channel.channel,
+        channel_choice_supported=channel.choice_supported,
+        channel_unavailable_reason=channel.unavailable_reason,
+        channel_change=UpdateChannelChange.model_validate(asdict(change)),
+        beta_confirmed=beta_confirmed,
         job=UpdateJobResponse.model_validate(
             public_job_for_client(
                 current=catalogue["current"],
@@ -241,10 +291,41 @@ async def _apply_updates(details: dict) -> UpdateStatusResponse:
         raise HTTPException(status_code=409, detail="update_not_available")
     if status.job.state == "applying":
         raise HTTPException(status_code=409, detail="apply_in_progress")
+    if status.channel_change.state == "pending":
+        raise HTTPException(status_code=409, detail="channel_change_in_progress")
     try:
         await start_apply(status.install_kind, target=status.latest)
     except UpdateApplyBusy as exc:
         raise HTTPException(status_code=409, detail="apply_in_progress") from exc
+    return await build_update_status()
+
+
+@router.post(
+    "/updates/channel",
+    response_model=UpdateStatusResponse,
+    status_code=202,
+    dependencies=[Depends(require("admin"))],
+)
+async def change_update_channel(
+    body: UpdateChannelRequest, actor: audit.RequestActor = audit.SYSTEM_ACTOR
+) -> UpdateStatusResponse:
+    """Ask the machine to follow another channel. Installs nothing.
+
+    Asking for the beta on a machine already there only records the choice, which is
+    what automatic updates wait for.
+    """
+    details = {"channel": body.channel, "previous": channels.effective_channel()}
+    async with audit.audited(actor, "update.channel_changed", details=details):
+        try:
+            requested = await channels.request_channel(body.channel)
+        except channels.ChannelNotSupported as exc:
+            raise HTTPException(status_code=409, detail="channel_not_supported") from exc
+        except channels.ChannelChangeBusy as exc:
+            raise HTTPException(status_code=409, detail="channel_change_in_progress") from exc
+        except UpdateApplyBusy as exc:
+            raise HTTPException(status_code=409, detail="apply_in_progress") from exc
+    if requested:
+        spawn(follow_channel_change(), name="update-channel-change")
     return await build_update_status()
 
 

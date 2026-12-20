@@ -92,6 +92,7 @@ AuditAction = Literal[
     "private_key.imported",
     "factory_reset",
     "update.triggered",
+    "update.channel_changed",
     "notify.channel_changed",
     "notify.rules_changed",
     # Link and file sharing (`app/routers/share.py`, `PATCH /settings`).

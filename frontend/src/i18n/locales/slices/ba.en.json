@@ -81,6 +81,7 @@
           "private_key.imported": "Private key imported",
           "factory_reset": "Radio factory reset",
           "update.triggered": "Update started",
+          "update.channel_changed": "Update channel changed",
           "share.enabled": "Sharing turned on",
           "share.disabled": "Sharing turned off",
           "share.object_deleted": "Shared object deleted",
