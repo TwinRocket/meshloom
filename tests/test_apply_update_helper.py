@@ -149,6 +149,7 @@ def test_channel_units_carry_the_channel_as_a_literal() -> None:
         service = (PKG / f"{name}.service").read_text(encoding="utf-8")
         path_unit = (PKG / f"{name}.path").read_text(encoding="utf-8")
         assert f"\nExecStart=/usr/lib/meshloom/set-channel {channel}\n" in service
+        assert "Environment" not in service
         for line in (
             "User=root",
             "Type=oneshot",

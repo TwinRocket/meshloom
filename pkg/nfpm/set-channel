@@ -24,7 +24,8 @@
 set -eu
 
 # Tests run this script unprivileged against a fake tree. The override is
-# ignored unless MESHLOOM_HELPER_TESTING=1, which systemd never sets.
+# ignored unless MESHLOOM_HELPER_TESTING=1. No shipped unit passes it: the channel units
+# load no EnvironmentFile=, and meshloom.service, which does, goes through `env -i`.
 R=
 APPLY_UPDATE=/usr/lib/meshloom/apply-update
 if [ "${MESHLOOM_HELPER_TESTING:-}" = 1 ]; then

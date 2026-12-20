@@ -304,7 +304,11 @@ def test_postinstall_publishes_the_channel_after_the_source_migration() -> None:
     # The installer writes the source after installing a downloaded package, then
     # restarts the service: that start reports the channel again.
     service = (PKG / "meshloom.service").read_text(encoding="utf-8")
-    assert "\nExecStartPre=-+/usr/lib/meshloom/set-channel --publish\n" in service
+    # Root, in a unit with an EnvironmentFile=: the helper must not see its variables.
+    assert (
+        "\nExecStartPre=-+/usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin "
+        "/usr/lib/meshloom/set-channel --publish\n"
+    ) in service
 
 
 def test_channel_watchers_follow_the_package() -> None:
