@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SettingsUpdatesSection } from '../components/settings/SettingsUpdatesSection';
 import i18n from '../i18n';
+import { WINDOWS_INSTALLER_URL } from '../utils/updateError';
 import type { OssUpdateJob, OssUpdateStatus } from '../types';
 
 const idleJob: OssUpdateJob = {
@@ -32,6 +33,50 @@ function status(overrides: Partial<OssUpdateStatus> = {}): OssUpdateStatus {
     ...overrides,
   };
 }
+
+describe('SettingsUpdatesSection on Windows', () => {
+  const installer = () => screen.queryByRole('link', { name: i18n.t('updates.windows.download') });
+
+  it('updates from the page, with no Linux command', () => {
+    render(
+      <SettingsUpdatesSection updates={status({ install_kind: 'windows' })} onApply={vi.fn()} />
+    );
+    expect(screen.getByText(i18n.t('settings.updates.installKind.windows'))).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: i18n.t('settings.updates.installNow') })
+    ).toBeEnabled();
+    expect(installer()).toBeNull();
+  });
+
+  it('links the installer when the update program is missing', () => {
+    const { container } = render(
+      <SettingsUpdatesSection
+        updates={status({ install_kind: 'windows', apply_supported: false })}
+      />
+    );
+    expect(installer()).toHaveAttribute('href', WINDOWS_INSTALLER_URL);
+    expect(container.textContent).not.toMatch(/apt-get|dnf|docker/i);
+  });
+
+  it.each([
+    ['blocked_by_windows', 'blocked_by_windows'],
+    ['from_the_future', 'other'],
+    [null, 'other'],
+  ])('translates the failure %s', (code, key) => {
+    const job = { ...idleJob, state: 'failed' as const, error: 'raw english detail', code };
+    render(<SettingsUpdatesSection updates={status({ install_kind: 'windows', job })} />);
+    expect(screen.getByText(i18n.t(`updates.error.${key}`))).toBeInTheDocument();
+    expect(screen.queryByText(/raw english detail/)).toBeNull();
+    expect(installer()).toBeInTheDocument();
+  });
+
+  it('keeps the text of the machine elsewhere', () => {
+    const job = { ...idleJob, state: 'failed' as const, error: 'apt failed', code: 'too_soon' };
+    render(<SettingsUpdatesSection updates={status({ job })} />);
+    expect(screen.getByText('apt failed')).toBeInTheDocument();
+    expect(installer()).toBeNull();
+  });
+});
 
 describe('SettingsUpdatesSection', () => {
   it('renders status fields and check/install actions when apply is supported', () => {

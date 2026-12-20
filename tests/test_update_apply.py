@@ -70,7 +70,7 @@ def test_write_and_read_job_round_trip(job_dir: Path) -> None:
     assert job_is_applying(loaded)
     public = public_job(loaded)
     assert "last_attempt" not in public
-    assert set(public) == {"state", "phase", "percent", "error", "started_at"}
+    assert set(public) == {"state", "phase", "percent", "error", "code", "started_at"}
 
 
 def test_versions_match_ignores_leading_v() -> None:

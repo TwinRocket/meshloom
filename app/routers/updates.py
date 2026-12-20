@@ -23,6 +23,7 @@ from app.services.oss_updates import (
 )
 from app.services.update_apply import (
     UpdateApplyBusy,
+    UpdateErrorCode,
     expire_stale_applying_job,
     public_job_for_client,
     secure_compose_helper,
@@ -44,7 +45,10 @@ class UpdateJobResponse(BaseModel):
     state: Literal["idle", "applying", "succeeded", "failed"] = "idle"
     phase: Literal["preparing", "downloading", "installing", "restarting", "done"] | None = None
     percent: int | None = None
-    error: str | None = None
+    error: str | None = Field(default=None, description="Why it failed, in English")
+    code: UpdateErrorCode | None = Field(
+        default=None, description="Why it failed, for the interface to translate; null if unknown"
+    )
     started_at: int | None = None
 
 
@@ -61,6 +65,9 @@ class UpdateChannelChange(BaseModel):
         ),
     )
     message: str | None = Field(default=None, description="Why it failed, in English")
+    code: UpdateErrorCode | None = Field(
+        default=None, description="With `start_failed` on Windows: what stopped it"
+    )
 
 
 class AutoUpdateHoldReason(BaseModel):
@@ -77,7 +84,7 @@ class UpdateStatusResponse(BaseModel):
         default=None,
         description="Where `latest` came from: Community, or the MESHLOOM_UPDATE_LATEST pin",
     )
-    install_kind: Literal["package", "compose", "addon", "container", "source"]
+    install_kind: Literal["package", "compose", "addon", "container", "source", "windows"]
     apply_supported: bool
     auto_update: bool
     auto_update_window_start: str

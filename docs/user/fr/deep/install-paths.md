@@ -202,7 +202,7 @@ cd ..
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --loop asyncio:SelectorEventLoop
 ```
 
-Sans `--loop asyncio:SelectorEventLoop`, les intégrations MQTT ne fonctionnent pas ; le reste fonctionne. Il n’y a pas encore d’installeur Windows ni de mise à jour depuis l’interface, et les [extensions](/docs/deep/plugins/) n’y sont pas disponibles.
+Sans `--loop asyncio:SelectorEventLoop`, les intégrations MQTT ne fonctionnent pas ; le reste fonctionne. L’installeur Windows n’est pas encore publié, il n’y a donc pas de mise à jour depuis l’interface : mettez à jour la copie du code. Les [extensions](/docs/deep/plugins/) n’y sont pas disponibles.
 
 ## Base de données et mises à jour
 

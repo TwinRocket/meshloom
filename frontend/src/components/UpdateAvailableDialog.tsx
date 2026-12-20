@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { OssUpdateJobPhase, OssUpdateStatus } from '../types';
 import { resolveHoldReason } from '../utils/updateHold';
+import { WindowsInstallerHelp } from './WindowsInstallerHelp';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Label } from './ui/label';
@@ -95,7 +96,8 @@ export function UpdateAvailableDialog({
   const kind = updates?.install_kind;
   const showAddonHelp = kind === 'addon' && !applySupported;
   const showManualHelp = (kind === 'container' || kind === 'source') && !applySupported;
-  const showRecipes = !applySupported && kind !== 'addon';
+  const onWindows = kind === 'windows';
+  const showRecipes = !applySupported && kind !== 'addon' && !onWindows;
   const showInstall = applySupported && updates?.update_available === true && Boolean(onApply);
   const blocking = applying && !applyError;
   const showProgress = applying || Boolean(applyError);
@@ -125,7 +127,9 @@ export function UpdateAvailableDialog({
                 : t('updates.progressTitle')
               : applySupported
                 ? t('updates.helpApply')
-                : t('updates.help')}
+                : onWindows
+                  ? t('updates.windows.help')
+                  : t('updates.help')}
           </DialogDescription>
         </DialogHeader>
 
@@ -135,7 +139,10 @@ export function UpdateAvailableDialog({
           <div className="space-y-3">
             <ProgressBar percent={progressPercent} />
             {applyError ? (
-              <p className="text-[0.8125rem] text-destructive">{applyError}</p>
+              <>
+                <p className="text-[0.8125rem] text-destructive">{applyError}</p>
+                {onWindows ? <WindowsInstallerHelp /> : null}
+              </>
             ) : (
               <p className="text-[0.8125rem] text-muted-foreground" aria-live="polite">
                 {progressPhase ? t(`updates.phase.${progressPhase}`) : null}
@@ -150,6 +157,7 @@ export function UpdateAvailableDialog({
             {showManualHelp ? (
               <p className="text-[0.8125rem] text-muted-foreground">{t('updates.manual')}</p>
             ) : null}
+            {onWindows && !applySupported ? <WindowsInstallerHelp /> : null}
             {showRecipes ? (
               <>
                 {/* English comments match README upgrade recipes; UI chrome is i18n. */}

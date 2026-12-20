@@ -6,9 +6,11 @@ import os
 from pathlib import Path
 from typing import Literal
 
-InstallKind = Literal["package", "compose", "addon", "container", "source"]
+from app.services import windows_services
 
-_DECLARED = frozenset({"package", "compose", "addon", "container", "source"})
+InstallKind = Literal["package", "compose", "addon", "container", "source", "windows"]
+
+_DECLARED = frozenset({"package", "compose", "addon", "container", "source", "windows"})
 
 # pkg/nfpm ships meshloom-update.service and /usr/lib/meshloom/apply-update.
 APPLY_UPDATE_BIN = Path("/usr/lib/meshloom/apply-update")
@@ -52,7 +54,8 @@ def detect_install_kind() -> tuple[InstallKind, bool]:
     """Return ``(kind, apply_supported)``.
 
     Addon is only ``MESHLOOM_INSTALL_KIND=addon`` — never inferred from
-    Supervisor tokens or other Home Assistant signals.
+    Supervisor tokens or other Home Assistant signals. Windows is declared too, by the
+    service the Windows installer adds: a checkout on Windows stays ``source``.
     """
     kind, supported = _detect()
     if helper_disabled():
@@ -68,6 +71,8 @@ def _detect() -> tuple[InstallKind, bool]:
         return "compose", _compose_helper_present()
     if declared == "package":
         return "package", _package_helper_present()
+    if declared == "windows":
+        return "windows", windows_services.updater_present()
     if declared in {"container", "source"}:
         return declared, False
 

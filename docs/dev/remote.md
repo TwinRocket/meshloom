@@ -238,7 +238,7 @@ messages up to 1 MiB. Liveness is the `websockets` RFC 6455 ping: every 30 s, dr
 after 60 s without a pong (two missed pongs). There is no application ping, and the
 text `ping` is never sent on this socket.
 
-**HELLO.** The instance sends first: `instance` (`version`, `install_kind`), `plugins:
+**HELLO.** The instance sends first: `instance` (`version`, `install_kind`, where a Windows install says `source`), `plugins:
 {enabled, isolation}` (`remote.plugins_info()`, isolation `null` when unknown; the
 legacy `bots_enabled` is never sent), `gate` (`{gen, revoked}`), the limits it wants
 (the defaults) and `features: []`. The relay must answer its HELLO within 10 s

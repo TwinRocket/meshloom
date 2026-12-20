@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "updates": {
+      "installKind": {
+        "windows": "Windows"
+      }
+    }
+  },
+  "updates": {
+    "windows": {
+      "help": "Une version plus récente de Meshloom est publiée. Installez-la avec l’installeur Windows.",
+      "installer": "Vous pouvez aussi télécharger le dernier installeur et le lancer. Vos données sont conservées.",
+      "download": "Télécharger Meshloom-Setup.exe"
+    },
+    "error": {
+      "blocked_by_windows": "Windows a bloqué un programme de Meshloom. Votre version actuelle continue de fonctionner.",
+      "new_version_does_not_start": "La nouvelle version n’a pas démarré. Lancez l’installeur pour la réparer. Vos données sont conservées.",
+      "disk_full": "Il n’y a plus assez de place sur le disque. Libérez de l’espace, puis réessayez.",
+      "network": "Le téléchargement n’a pas abouti. Vérifiez la connexion à Internet, puis réessayez.",
+      "signature": "Meshloom n’a pas pu vérifier l’origine de la mise à jour. Rien n’a été installé. Réessayez plus tard.",
+      "updater_missing": "Il manque le programme de mise à jour sur cet ordinateur. Lancez l’installeur pour le remettre.",
+      "updater_disabled": "Le programme de mise à jour est désactivé sur cet ordinateur. Lancez l’installeur pour le réactiver.",
+      "updater_refused": "Windows n’autorise pas Meshloom à lancer son programme de mise à jour. Lancez l’installeur pour corriger cela.",
+      "updater_failed": "Le programme de mise à jour n’a pas démarré. Réessayez dans quelques minutes.",
+      "already_running": "Une autre opération est en cours. Réessayez dans quelques minutes.",
+      "too_soon": "Une mise à jour vient d’être demandée. Réessayez dans deux minutes.",
+      "timed_out": "La mise à jour a pris trop de temps. Réessayez, ou lancez l’installeur.",
+      "other": "La mise à jour n’a pas abouti. Réessayez dans quelques minutes."
+    }
+  }
+}

@@ -113,6 +113,31 @@ describe('the update channel choice', () => {
     ).toBeDisabled();
   });
 
+  it('translates what stopped a change on Windows', () => {
+    const failed = (code: string | null) => (
+      <SettingsUpdatesSection
+        updates={status({
+          install_kind: 'windows',
+          channel_change: {
+            state: 'failed',
+            channel: 'beta',
+            failure: 'start_failed',
+            message: 'english detail',
+            code,
+          },
+        })}
+      />
+    );
+    const { rerender } = render(failed('updater_disabled'));
+    expect(screen.getByTestId('updates-channel-failed').textContent).toBe(
+      `${tc('failed.start_failed')} ${i18n.t('updates.error.updater_disabled')}`
+    );
+    rerender(failed(null));
+    expect(screen.getByTestId('updates-channel-failed').textContent).toBe(
+      tc('failed.start_failed')
+    );
+  });
+
   it('says why a change failed', () => {
     const failed = (failure: 'refused' | 'timeout', message: string) => (
       <SettingsUpdatesSection
