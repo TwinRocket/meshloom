@@ -692,6 +692,49 @@ def test_a_final_that_never_finished_does_not_release_the_stable_copy(db_path, m
     assert _kept(db_path) == ["95 5.1.0", "147 5.2.0-rc.1", "154 5.3.0-rc.2"]
 
 
+@pytest.mark.parametrize("stale_record", [False, True])
+@pytest.mark.parametrize(
+    ("earlier", "oldest"),
+    [((("5.1.0", 147),), "95 5.1.0"), ((("5.0.0", 120), ("5.1.0", 147)), "95 5.0.0")],
+)
+def test_the_copy_of_a_final_that_never_finished_stays_with_no_record(
+    db_path, monkeypatch, earlier, oldest, stale_record
+) -> None:
+    """5.0 and 5.1 record nothing, and no candidate made the copy taken when leaving 5.1."""
+    _make_db(db_path, 95)
+    for version, latest in earlier:
+        _upgrade(monkeypatch, db_path, version, latest)
+    record = database_copy.last_final_path(db_path)
+    record.unlink(missing_ok=True)
+    if stale_record:
+        record.write_text("160")
+    stable = "147 5.2.0"
+    _upgrade(monkeypatch, db_path, "5.2.0", 152, stops_at=150)
+    assert _upgrade(monkeypatch, db_path, "5.2.1-rc.1", 154) is None  # Carries on.
+    _upgrade(monkeypatch, db_path, "5.2.1-rc.2", 156)
+    assert _kept(db_path) == [oldest, stable, "154 5.2.1-rc.2"]
+    _upgrade(monkeypatch, db_path, "5.3.0-rc.1", 158)
+    assert _kept(db_path) == [oldest, stable, "156 5.3.0-rc.1"]
+    _upgrade(monkeypatch, db_path, "5.3.0", 160)
+    _upgrade(monkeypatch, db_path, "5.4.0-rc.1", 162)
+    assert _kept(db_path) == [oldest, "160 5.4.0-rc.1"]
+
+
+def test_an_unfinished_final_with_no_record_keeps_the_copy_a_candidate_made(
+    db_path, monkeypatch
+) -> None:
+    """The schema that final leaves is the candidate's: it must not be recorded."""
+    _make_db(db_path, 95)
+    _upgrade(monkeypatch, db_path, "5.1.0", 147)
+    database_copy.last_final_path(db_path).unlink()
+    _upgrade(monkeypatch, db_path, "5.2.0-rc.1", 149)
+    _upgrade(monkeypatch, db_path, "5.2.0", 152, stops_at=150)
+    assert not database_copy.last_final_path(db_path).exists()
+    _upgrade(monkeypatch, db_path, "5.2.1-rc.1", 154)
+    _upgrade(monkeypatch, db_path, "5.2.1-rc.2", 156)
+    assert _kept(db_path) == ["95 5.1.0", "147 5.2.0-rc.1", "154 5.2.1-rc.2"]
+
+
 def test_a_final_with_no_migration_releases_the_stable_copy(db_path, monkeypatch) -> None:
     _make_db(db_path, 95)
     _upgrade(monkeypatch, db_path, "5.1.0", 147)

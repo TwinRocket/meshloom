@@ -36,7 +36,9 @@ the fresher of the two.
 
 ``<db>.last-final-schema`` is that record. Only a final release writes it, once its
 migrations ran, so what was taken when leaving the previous one stays until then. The
-releases before 5.2 write none. A record above the database's schema means an older
+releases before 5.2 write none, so a final that finds no usable record, and no candidate's
+copy, first records the schema it copied: the last final left it, and its copy must stay if
+the migrations never finish. A record above the database's schema means an older
 database was put back: it is removed, or it would look right again once the migrations
 went past it. With no record every candidate's copy counts: a doubt keeps one more copy,
 within the limit of four. An ``:edge`` build carries the version of the last release, so
@@ -236,17 +238,24 @@ def _recorded_last_final(db_path: Path) -> int | None:
         return None
 
 
+def _candidate_copies(copies: list[DatabaseCopy], source_schema: int) -> list[DatabaseCopy]:
+    """Those release candidates made, up to the database's schema.
+
+    Above it: from before an older database was put back.
+    """
+    return [
+        c
+        for c in copies
+        if c.source_schema <= source_schema and not _FINAL_VERSION.fullmatch(c.made_by)
+    ]
+
+
 def _protected_copies(
     copies: list[DatabaseCopy], source_schema: int, version: str, recorded: int | None
 ) -> list[DatabaseCopy]:
     """The copies retention keeps beside the new one, three at most (module doc)."""
     oldest = _lowest(copies)
-    # Above the database's schema: from before an older database was put back.
-    by_candidates = [
-        c
-        for c in copies
-        if c.source_schema <= source_schema and not _FINAL_VERSION.fullmatch(c.made_by)
-    ]
+    by_candidates = _candidate_copies(copies, source_schema)
     line = _FINAL_VERSION.match(version)
     entering_line = _lowest(
         [c for c in by_candidates if line and re.match(re.escape(line[0]) + r"[^0-9]", c.made_by)]
@@ -264,7 +273,7 @@ def _protected_copies(
 
 
 def _record_last_final(db_path: Path, schema: int) -> None:
-    """Best effort: without it, one more copy may stay."""
+    """Best effort: without it, the names of the copies decide which ones stay."""
     path = last_final_path(db_path)
     content = str(schema).encode("utf-8")
     try:
@@ -598,7 +607,9 @@ def _copy_with_retention(
     version = get_app_build_info().version
     recorded = _recorded_last_final(db_path)
     stale_record = recorded is not None and recorded > source_schema
-    kept = _protected_copies(copies, source_schema, version, None if stale_record else recorded)
+    if stale_record:
+        recorded = None
+    kept = _protected_copies(copies, source_schema, version, recorded)
     removable = [copy for copy in copies if copy not in kept]
     leftover = _remove_leftover_temporary(db_path)
     _check_disk_space(db_path, total_bytes, removable, kept, leftover)
@@ -622,6 +633,12 @@ def _copy_with_retention(
     for old in kept:
         if old.source_schema == source_schema and old.path != copy:
             _remove_copy(old.path)
+    if (
+        recorded is None
+        and _FINAL_VERSION.fullmatch(version)
+        and not _candidate_copies(copies, source_schema)
+    ):
+        _record_last_final(db_path, source_schema)
     try:
         marker.unlink(missing_ok=True)
         _write_private(marker, _marker_content(copy).encode("utf-8"))
