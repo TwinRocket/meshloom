@@ -20,10 +20,19 @@ A database does not record the release that last wrote it, so the source is name
 by its schema: a release reads the copy when its highest migration is at least
 that number (87 for 4.18.0 to 4.18.2, 95 for 4.18.3; 4.x never refuses a newer schema).
 
-At most two copies stay: the one with the lowest source schema, which is the way
-back to the oldest release, and the newest. The others are removed before a new
-copy is written, only once the disk check passed. A copy with the same source
-schema is superseded: the database still at that schema is the fresher of the two.
+At most three copies stay: the one with the lowest source schema, which is the way
+back to the oldest release, the newest, and the one at the schema of the last final
+release, which is the way back for a host that follows release candidates (often one
+of the other two). The others are removed before a new copy is written, only once the
+disk check passed. A copy with the same source schema is superseded: the database
+still at that schema is the fresher of the two.
+
+``<db>.last-final-schema`` holds that schema. A final release writes it once its
+migrations ran, so the copy taken when leaving the previous one stays until then. With
+no usable value (the releases before 5.2 write none, or an older database was put back),
+the copies of the same X.Y.Z candidates tell: the lowest is the one taken on entering
+them. With none, the release being left counts as final. An ``:edge`` build carries the
+version of the last release, so it counts as that release.
 
 A marker file (``<db>.migration-in-progress``, naming the copy) stays for the length
 of the migrations. A start that finds it with the database past that copy's schema
@@ -81,6 +90,7 @@ MIN_HEADROOM_BYTES = 64 * MIB
 HEADROOM_DIVISOR = 4
 _BACKUP_STEP_PAGES = 16384
 _FRESH_MARKER = "fresh"
+_FINAL_VERSION = re.compile(r"\d+\.\d+\.\d+")
 FINGERPRINT_MAX_ROWS = 20_000
 USER_DATA_TABLES = ("messages", "raw_packets", "contacts", "fanout_configs", "users", "plugins")
 DOCS_URL = "https://meshloom.app/en/docs/deep/install-paths/#going-back-to-an-older-version"
@@ -106,6 +116,7 @@ class DatabaseCopy:
     path: Path
     source_schema: int
     mtime: float
+    made_by: str
 
 
 def copy_name(db_name: str, source_schema: int, version: str) -> str:
@@ -121,13 +132,17 @@ def marker_path(db_path: Path) -> Path:
     return db_path.with_name(f"{db_path.name}.migration-in-progress")
 
 
+def last_final_path(db_path: Path) -> Path:
+    return db_path.with_name(f"{db_path.name}.last-final-schema")
+
+
 def _temporary_path(db_path: Path) -> Path:
     return db_path.with_name(f"{db_path.name}.copy-in-progress")
 
 
 def list_copies(db_path: Path) -> list[DatabaseCopy]:
     """The finished copies beside ``db_path``, in no particular order."""
-    pattern = re.compile(re.escape(db_path.name) + r"\.schema(\d+)\.before-.+\.db")
+    pattern = re.compile(re.escape(db_path.name) + r"\.schema(\d+)\.before-(.+)\.db")
     copies = []
     try:
         entries = list(os.scandir(db_path.parent))
@@ -137,7 +152,9 @@ def list_copies(db_path: Path) -> list[DatabaseCopy]:
         match = pattern.fullmatch(entry.name)
         if match is None or entry.is_symlink() or not entry.is_file():
             continue
-        copies.append(DatabaseCopy(Path(entry.path), int(match[1]), entry.stat().st_mtime))
+        copies.append(
+            DatabaseCopy(Path(entry.path), int(match[1]), entry.stat().st_mtime, match[2])
+        )
     return copies
 
 
@@ -202,6 +219,40 @@ def _start_again_hint() -> str:
 def _way_back(copies: list[DatabaseCopy]) -> DatabaseCopy | None:
     """The copy retention never removes: lowest source schema, freshest among equals."""
     return min(copies, key=lambda c: (c.source_schema, -c.mtime), default=None)
+
+
+def _last_final_schema(
+    db_path: Path, copies: list[DatabaseCopy], source_schema: int, version: str
+) -> int:
+    """The schema of the last final release that ran on this database (module doc)."""
+    try:
+        recorded = int(last_final_path(db_path).read_text(encoding="utf-8"))
+        if recorded <= source_schema:
+            return recorded
+    except (OSError, ValueError):
+        pass
+    line = _FINAL_VERSION.match(version)
+    candidates = [
+        c.source_schema
+        for c in copies
+        if line
+        and c.source_schema <= source_schema
+        and re.match(re.escape(line[0]) + r"[^0-9.]", c.made_by)
+    ]
+    return min(candidates, default=source_schema)
+
+
+def _record_last_final(db_path: Path, schema: int) -> None:
+    """Best effort: without it, the copies' names tell."""
+    path = last_final_path(db_path)
+    content = str(schema).encode("utf-8")
+    try:
+        if path.is_file() and path.read_bytes() == content:
+            return
+        path.unlink(missing_ok=True)
+        _write_private(path, content)
+    except OSError as exc:
+        logger.warning("The schema of this final release could not be recorded: %s", exc)
 
 
 def _fsync_path(path: Path) -> None:
@@ -432,7 +483,7 @@ def _check_disk_space(
     db_path: Path,
     total_bytes: int,
     removable: list[DatabaseCopy],
-    way_back: DatabaseCopy | None,
+    kept: list[DatabaseCopy],
     leftover: Path | None = None,
 ) -> None:
     needed = total_bytes + max(MIN_HEADROOM_BYTES, total_bytes // HEADROOM_DIVISOR)
@@ -446,9 +497,9 @@ def _check_disk_space(
     hint = ""
     if leftover is not None:
         hint += f" {leftover.name} is left from an interrupted copy and can be deleted."
-    if way_back is not None:
+    for copy in kept:
         hint += (
-            f" The older copy {way_back.path.name} can be deleted if you no longer need to go "
+            f" The older copy {copy.path.name} can be deleted if you no longer need to go "
             "back to that version."
         )
     raise CopyFailedError(
@@ -523,10 +574,15 @@ def _copy_with_retention(
     from app.version_info import get_app_build_info
 
     marker = marker_path(db_path)
-    way_back = _way_back(copies)
-    removable = [copy for copy in copies if copy != way_back]
+    version = get_app_build_info().version
+    last_final = _last_final_schema(db_path, copies, source_schema, version)
+    at_last_final = [copy for copy in copies if copy.source_schema == last_final]
+    protected = (_way_back(copies), _way_back(at_last_final))
+    kept = [copy for copy in copies if copy in protected]
+    removable = [copy for copy in copies if copy not in protected]
     leftover = _remove_leftover_temporary(db_path)
-    _check_disk_space(db_path, total_bytes, removable, way_back, leftover)
+    _check_disk_space(db_path, total_bytes, removable, kept, leftover)
+    _record_last_final(db_path, last_final)
     try:
         for old in removable:
             logger.info("Removing the older database copy %s", old.path.name)
@@ -539,11 +595,12 @@ def _copy_with_retention(
         db_path.with_name(KEY_FILENAME),
         source_schema,
         latest,
-        get_app_build_info().version,
+        version,
         total_bytes,
     )
-    if way_back is not None and way_back.source_schema == source_schema and way_back.path != copy:
-        _remove_copy(way_back.path)
+    for old in kept:
+        if old.source_schema == source_schema and old.path != copy:
+            _remove_copy(old.path)
     try:
         marker.unlink(missing_ok=True)
         _write_private(marker, _marker_content(copy).encode("utf-8"))
@@ -561,7 +618,13 @@ def migrations_finished(db_path_text: str) -> None:
     """The migrations ran to the end: the next start is not an interrupted one."""
     if db_path_text == ":memory:":
         return
+    from app.migrations import latest_known_version
+    from app.version_info import get_app_build_info
+
+    db_path = Path(db_path_text)
+    if _FINAL_VERSION.fullmatch(get_app_build_info().version):
+        _record_last_final(db_path, latest_known_version())
     try:
-        marker_path(Path(db_path_text)).unlink(missing_ok=True)
+        marker_path(db_path).unlink(missing_ok=True)
     except OSError as exc:
         logger.warning("The migration marker could not be removed: %s", exc)
