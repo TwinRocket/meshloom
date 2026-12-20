@@ -419,6 +419,17 @@ describe('SettingsExtensionsSection', () => {
     expect(screen.getByRole('switch')).toBeDisabled();
   });
 
+  it.each([false, true])('offers no pause where nothing can run (paused: %s)', async (paused) => {
+    vi.spyOn(api, 'getPluginsPause').mockResolvedValue({ ...NOT_PAUSED, paused });
+    vi.spyOn(api, 'getPlugins').mockResolvedValue([]);
+    render(<SettingsExtensionsSection health={health({ plugins_disabled_source: 'platform' })} />);
+    expect(await screen.findByText(t('settings.extensions.empty'))).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: t('settings.extensions.pause.button') })
+    ).toBeNull();
+    expect(screen.queryByTestId('plugins-paused-banner')).toBeNull();
+  });
+
   it('asks for acknowledgement before starting an instance that needs a review', async () => {
     const row = instance({
       enabled: false,
