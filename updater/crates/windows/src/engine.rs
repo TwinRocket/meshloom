@@ -439,7 +439,11 @@ pub fn download(
         now,
     };
     let name = asset_name(version);
-    let expected = sources.sums(version)?.hash_of(&name)?;
+    // A signed list without this file: a release published before Meshloom was on Windows.
+    let expected = sources
+        .sums(version)?
+        .hash_of(&name)
+        .map_err(|e| Error::new(Kind::Unavailable, e.message))?;
     let url = sources.asset_url(version, &name);
     engine.receive(&name, &expected, |file| {
         fetcher.copy(&url, MAX_ZIP, DOWNLOAD_LIMIT, file, &mut |done, total| {

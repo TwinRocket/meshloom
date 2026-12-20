@@ -66,7 +66,8 @@ impl Sources<'_> {
         candidate_version(&release, &packages)
     }
 
-    /// The signed file list of `version`.
+    /// The signed file list of `version`. It comes online some minutes after the release,
+    /// once the rest has been published: until then, `Kind::Unavailable`.
     pub fn sums(&self, version: &Version) -> Result<Sums> {
         let text = self
             .fetcher
@@ -182,6 +183,7 @@ fn unhex(text: &str) -> Option<[u8; 32]> {
 #[cfg(all(test, not(feature = "test-build")))]
 mod tests {
     use super::*;
+    use crate::error::Kind;
     use crate::fetch::tests::{FakeWeb, Page};
     use crate::trust::release_keyring;
 
@@ -236,6 +238,14 @@ mod tests {
                 "28cc563bf7754e4fca5d4eb3b085fb1946b8f67f616b148f5511b676c76518ed"
             );
             assert!(sums.hash_of("meshloom-5.1.0-windows-x64.zip").is_err());
+        });
+    }
+
+    #[test]
+    fn a_release_without_its_signed_list_yet_is_not_available() {
+        with(&web(), |s| {
+            let error = s.sums(&"5.2.0".parse().unwrap()).unwrap_err();
+            assert_eq!(error.kind, Kind::Unavailable);
         });
     }
 

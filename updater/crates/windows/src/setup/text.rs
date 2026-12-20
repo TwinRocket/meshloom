@@ -167,6 +167,10 @@ impl Language {
                 "Le téléchargement a échoué. Vérifiez la connexion à Internet et réessayez.",
                 "The download failed. Check the Internet connection and try again.",
             ),
+            Kind::Unavailable => self.pick(
+                "Cette version n’est pas encore disponible pour Windows. Réessayez plus tard.",
+                "This version is not available for Windows yet. Try again later.",
+            ),
             Kind::Signature => self.pick(
                 "Le fichier n’est pas reconnu comme venant de Meshloom. Vérifiez la date de \
                  l’ordinateur, puis téléchargez de nouveau l’installeur.",
@@ -225,8 +229,9 @@ impl Language {
 mod tests {
     use super::*;
 
-    const KINDS: [Kind; 10] = [
+    const KINDS: [Kind; 11] = [
         Kind::Network,
+        Kind::Unavailable,
         Kind::Signature,
         Kind::Space,
         Kind::NotNewer,
