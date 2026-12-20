@@ -379,3 +379,16 @@ def test_framing_is_allowed_from_the_same_origin_when_asked(monkeypatch):
         headers = client.get("/api/health").headers
         assert headers["X-Frame-Options"] == "SAMEORIGIN"
         assert "frame-ancestors 'self'" in headers["Content-Security-Policy"]
+
+
+def test_scripts_are_served_as_javascript(tmp_path):
+    """Windows may declare .js as text/plain in its registry: browsers refuse such modules."""
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<html></html>", encoding="utf-8")
+    for name in ("index.js", "worker.mjs"):
+        (tmp_path / "assets" / name).write_text("1", encoding="utf-8")
+    app = FastAPI()
+    assert register_frontend_static_routes(app, tmp_path)
+    client = TestClient(app)
+    for name in ("index.js", "worker.mjs"):
+        assert "javascript" in client.get(f"/assets/{name}").headers["content-type"]

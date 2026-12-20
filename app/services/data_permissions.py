@@ -49,6 +49,8 @@ def _tighten(path: Path) -> None:
 
 def tighten_database_files(db_path: Path) -> None:
     """Remove other accounts' access to the database and its companions (module doc)."""
+    if os.name != "posix":  # No such modes on Windows, nor a deb/rpm package.
+        return
     if detect_install_kind()[0] != "package":
         return
     name = db_path.name

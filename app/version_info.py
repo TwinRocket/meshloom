@@ -38,7 +38,7 @@ def repo_root() -> Path:
 def _read_build_info(root: Path) -> dict[str, Any] | None:
     build_info_path = root / RELEASE_BUILD_INFO_FILENAME
     try:
-        data = json.loads(build_info_path.read_text())
+        data = json.loads(build_info_path.read_text(encoding="utf-8"))
     except Exception:
         return None
     return data if isinstance(data, dict) else None
@@ -65,7 +65,7 @@ def _build_info_version(build_info: dict[str, Any] | None) -> str | None:
 
 def _pyproject_version(root: Path) -> str | None:
     try:
-        pyproject = tomllib.loads((root / "pyproject.toml").read_text())
+        pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
         project = pyproject.get("project")
         if isinstance(project, dict):
             version = project.get("version")

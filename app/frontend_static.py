@@ -1,5 +1,7 @@
 import logging
+import mimetypes
 import re
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -17,6 +19,19 @@ _THEME_ID_PATTERN = re.compile(r"[a-z0-9-]{1,40}")
 _FOLLOW_OS_THEME_ID = "follow-os"
 ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
 STATIC_FILE_CACHE_CONTROL = "public, max-age=3600"
+# On Windows `mimetypes` reads the registry, where any program may have declared .js as
+# text/plain: the browser then refuses the module scripts and the page stays blank.
+_WEB_TYPES = {
+    ".css": "text/css",
+    ".js": "text/javascript",
+    ".mjs": "text/javascript",
+    ".svg": "image/svg+xml",
+    ".wasm": "application/wasm",
+    ".woff2": "font/woff2",
+}
+if sys.platform == "win32":
+    for _suffix, _type in _WEB_TYPES.items():
+        mimetypes.add_type(_type, _suffix)
 FRONTEND_BUILD_INSTRUCTIONS = (
     "Run 'cd frontend && npm install && npm run build', "
     "or use a release zip that includes frontend/prebuilt."

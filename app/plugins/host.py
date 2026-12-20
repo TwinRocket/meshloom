@@ -462,13 +462,14 @@ class PluginProcess:
     async def wait(self) -> None:
         await self._exited.wait()
 
-    def kill(self, reason: str, sig: int = signal.SIGKILL) -> None:
-        """Signal the child's process group (its own session). The first reason wins."""
+    def kill(self, reason: str, sig: int | None = None) -> None:
+        """Signal the child's process group (its own session), SIGKILL by default. The
+        first reason wins."""
         if self._proc is None or self._proc.returncode is not None:
             return
         if self.kill_reason is None:
             self.kill_reason = reason
-        self._signal_group(sig)
+        self._signal_group(signal.SIGKILL if sig is None else sig)
 
     def _signal_group(self, sig: int) -> None:
         """Through the backend: without `CAP_KILL`, the `setuid` level signals the

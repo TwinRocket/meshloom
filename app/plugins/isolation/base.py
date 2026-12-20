@@ -18,6 +18,10 @@ from typing import Any, ClassVar
 
 from app.plugins import launch
 
+# The account the dedicated-uid level needs. Here so that nothing imports `setuid.py`
+# (POSIX-only modules) before that level is picked.
+ACCOUNT = "meshloom-plugin"
+
 # What `/api/health` and `plugin.init` call each level, in the logs and the docs.
 LEVEL_LABELS = {
     "bwrap": "isolated by bubblewrap",

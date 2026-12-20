@@ -31,7 +31,7 @@ a link to the user docs.
 | Linux, root, no such account or without those capabilities (`--cap-drop ALL`) | `bwrap` if its self-test passes | `none` |
 | Linux, not root, holds `CAP_SETUID` and `CAP_SETGID` and the account exists (Docker with `MESHLOOM_RUN_AS_USER`) | `setuid` | — |
 | Linux, not root (deb/rpm, RPi image, source) | `bwrap` if its self-test passes | `none` |
-| not Linux (macOS, development) | `none` | — |
+| not Linux (macOS, development; on Windows the plugin system is off) | `none` | — |
 
 The bwrap self-test starts the interpreter in the exact sandbox a child gets
 (not just `bwrap true`, which has no `true` to run in an empty root): missing
