@@ -10,7 +10,8 @@
 //!    delete older versions, never one a service still points at.
 //!
 //! The updater is thus always a version that is known to have worked, even after an update
-//! that failed. There is no rollback.
+//! that failed. There is no rollback. A first installation has no such version to protect:
+//! its uninstaller is listed before anything starts, so that it can be removed if it fails.
 //!
 //! [`Machine`] is the part that talks to Windows. The tests replace it and cut the power at
 //! every step.
@@ -58,6 +59,8 @@ pub trait Machine {
     fn point_app(&self, version: &Version) -> Result<()>;
     /// The same for the updater services, the uninstaller and the shortcut.
     fn point_tools(&self, version: &Version) -> Result<()>;
+    /// Puts Meshloom, with its uninstaller, in the list of installed programs.
+    fn point_uninstaller(&self, version: &Version) -> Result<()>;
     /// Programs the services run, and this one.
     fn programs_in_use(&self) -> Result<Vec<PathBuf>>;
 
@@ -129,6 +132,9 @@ impl Engine<'_> {
     pub fn switch(&self, version: &Version) -> Result<()> {
         check_version_dir(&self.layout.version(version), version)?;
         let port = self.layout.settings()?.port;
+        if self.layout.current()?.is_none() {
+            self.machine.point_uninstaller(version)?;
+        }
         let stopped = self
             .machine
             .stop_app()
@@ -365,6 +371,7 @@ mod tests {
         running: Cell<Option<Version>>,
         app_points_at: Cell<Option<Version>>,
         tools_point_at: Cell<Option<Version>>,
+        listed: Cell<Option<Version>>,
         now: Cell<Instant>,
         /// How long the server keeps the one who asks.
         slowness: Duration,
@@ -385,6 +392,7 @@ mod tests {
                 running: Cell::new(None),
                 app_points_at: Cell::new(None),
                 tools_point_at: Cell::new(None),
+                listed: Cell::new(None),
                 now: Cell::new(Instant::now()),
                 slowness: Duration::ZERO,
                 broken: None,
@@ -449,6 +457,12 @@ mod tests {
         fn point_tools(&self, version: &Version) -> Result<()> {
             self.call("point tools")?;
             self.tools_point_at.set(Some(*version));
+            self.listed.set(Some(*version));
+            Ok(())
+        }
+        fn point_uninstaller(&self, version: &Version) -> Result<()> {
+            self.call("list")?;
+            self.listed.set(Some(*version));
             Ok(())
         }
         fn programs_in_use(&self) -> Result<Vec<PathBuf>> {
@@ -533,6 +547,7 @@ mod tests {
                 "create",
                 "flush",
                 "flush",
+                "list",
                 "stop",
                 "flush",
                 "point app",
@@ -556,6 +571,39 @@ mod tests {
         assert_eq!(folders(&fake.layout), ["5.1.0", "5.2.0"]);
         update(&fake, "5.2.1").unwrap();
         assert_eq!(folders(&fake.layout), ["5.2.0", "5.2.1"]);
+    }
+
+    #[test]
+    fn a_first_installation_that_does_not_start_can_be_removed() {
+        let dir = TempDir::new();
+        let mut fake = Fake::new(&layout(&dir));
+        fake.broken = Some(v("5.1.0"));
+        assert!(update(&fake, "5.1.0").is_err());
+        assert_eq!(fake.listed.get(), Some(v("5.1.0")));
+        // Later, the uninstaller that worked stays until the new version has answered.
+        fake.broken = Some(v("5.1.1"));
+        assert!(update(&fake, "5.1.1").is_err());
+        assert_eq!(fake.listed.get(), Some(v("5.1.0")));
+        update(&fake, "5.2.0").unwrap();
+        assert_eq!(fake.listed.get(), Some(v("5.2.0")));
+    }
+
+    #[test]
+    fn a_first_installation_cut_at_any_step_can_be_removed() {
+        for cut in 0.. {
+            let dir = TempDir::new();
+            let fake = Fake::new(&layout(&dir));
+            fake.calls_left.set(cut);
+            let done = update(&fake, "5.1.0").is_ok();
+            let installed = fake.layout.current().unwrap().or(fake.app_points_at.get());
+            assert!(
+                installed.is_none() || fake.listed.get().is_some(),
+                "cut {cut}"
+            );
+            if done {
+                return;
+            }
+        }
     }
 
     #[test]

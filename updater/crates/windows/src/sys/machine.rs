@@ -191,13 +191,17 @@ impl Machine for WindowsMachine<'_> {
             })?
             .set_rights(&rights)?;
         }
-        registry::register(self.layout, version)?;
+        self.point_uninstaller(version)?;
         let shortcut = format!(
             "[InternetShortcut]\r\nURL={}\r\nIconFile={}\r\nIconIndex=0\r\n",
             address(self.layout.settings()?.port),
             registry::icon(self.layout, version)
         );
         fs::write(start_menu_shortcut()?, shortcut).context("could not write the shortcut")
+    }
+
+    fn point_uninstaller(&self, version: &Version) -> Result<()> {
+        registry::register(self.layout, version)
     }
 
     fn programs_in_use(&self) -> Result<Vec<PathBuf>> {

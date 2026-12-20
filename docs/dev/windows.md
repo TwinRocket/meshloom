@@ -100,12 +100,13 @@ replaces it. The database may already have been migrated, so going back would no
 | 1. Remove leftovers, download the zip to `work\`, check its SHA-256 | The old version runs. Leftovers go at the next update. |
 | 2. Unpack to `versions\.new-X`, check the contents, flush the disk | Same. |
 | 3. Rename to `versions\X`, flush | Same. `versions\X` is whole; the next update unpacks it again. |
-| 4. Stop `Meshloom` | The old version starts with Windows. |
-| 5. Replace `current` in one step, flush | Old or new version, each whole. |
-| 6. Point `Meshloom` at the new host | The old host runs the new version: how a version is started does not change between versions. The same if this step fails. |
-| 7. Start, wait for the new version to answer | The new version starts with Windows. |
-| 8. Point the updater services, the uninstaller and the shortcut at the new version | Some still use the previous one, which is still there. |
-| 9. Delete older versions, except the previous one and any that a service uses | Deleted by the next update. |
+| 4. First installation only: list the uninstaller in **Apps & features** | The uninstaller removes what is there. |
+| 5. Stop `Meshloom` | The old version starts with Windows. |
+| 6. Replace `current` in one step, flush | Old or new version, each whole. |
+| 7. Point `Meshloom` at the new host | The old host runs the new version: how a version is started does not change between versions. The same if this step fails. |
+| 8. Start, wait for the new version to answer | The new version starts with Windows. |
+| 9. Point the updater services, the uninstaller and the shortcut at the new version | Some still use the previous one, which is still there. |
+| 10. Delete older versions, except the previous one and any that a service uses | Deleted by the next update. |
 
 After a power cut `status.json` still says `applying`; the app stops believing it after 20
 minutes. The next update starts normally.
@@ -115,10 +116,11 @@ is one, is the right one, and the process that listens on the port was started b
 `Meshloom` service. The version alone is not enough: an anonymous caller is told it only
 before the first account exists, and another program could listen on the port. The wait is 10
 minutes by the clock, because a large database can take minutes to migrate, and ends at the
-third stop.
+third stop. A first installation that fails stays in place, with its uninstaller in
+**Apps & features**.
 
 **How the updater updates itself.** Services point straight at the program in the version
-folder, and are pointed at the new one at step 8. The other choice was a small fixed program
+folder, and are pointed at the new one at step 9. The other choice was a small fixed program
 that starts the right updater. It would never change, so a defect in it could not be fixed
 without the same problem one level up. Changing the command line of a service is one value
 replaced in one step, the previous program stays on the disk, and the updater that runs is
