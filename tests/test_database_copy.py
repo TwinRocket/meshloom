@@ -723,19 +723,20 @@ def test_the_copy_of_a_final_that_never_finished_stays_with_no_record(
     assert _kept(db_path) == [oldest, "160 5.4.0-rc.1"]
 
 
+@pytest.mark.parametrize("final", ["5.1.1", "5.2.0"])
 def test_an_unfinished_final_with_no_record_keeps_the_copy_a_candidate_made(
-    db_path, monkeypatch
+    db_path, monkeypatch, final
 ) -> None:
     """The schema that final leaves is the candidate's: it must not be recorded."""
     _make_db(db_path, 95)
     _upgrade(monkeypatch, db_path, "5.1.0", 147)
     database_copy.last_final_path(db_path).unlink()
-    _upgrade(monkeypatch, db_path, "5.2.0-rc.1", 149)
-    _upgrade(monkeypatch, db_path, "5.2.0", 152, stops_at=150)
+    _upgrade(monkeypatch, db_path, f"{final}-rc.1", 149)
+    _upgrade(monkeypatch, db_path, final, 152, stops_at=150)
     assert not database_copy.last_final_path(db_path).exists()
     _upgrade(monkeypatch, db_path, "5.2.1-rc.1", 154)
     _upgrade(monkeypatch, db_path, "5.2.1-rc.2", 156)
-    assert _kept(db_path) == ["95 5.1.0", "147 5.2.0-rc.1", "154 5.2.1-rc.2"]
+    assert _kept(db_path) == ["95 5.1.0", f"147 {final}-rc.1", "154 5.2.1-rc.2"]
 
 
 def _unfinished_final_then_candidates(monkeypatch, db_path: Path) -> None:
