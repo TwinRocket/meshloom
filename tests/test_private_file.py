@@ -1,6 +1,7 @@
 """``app.private_file``: the bytes of a private file, whatever the platform."""
 
 import csv
+import os
 import subprocess
 
 import pytest
@@ -40,7 +41,10 @@ def test_a_failed_restriction_still_writes_the_file(tmp_path, monkeypatch, caplo
 
 @pytest.mark.skipif(not WINDOWS, reason="Windows access lists")
 def test_only_this_account_system_and_administrators_have_access(tmp_path):
-    path = tmp_path / "file"
+    # Entries copied from such a folder are not flagged as inherited.
+    folder = tmp_path / "private"
+    os.mkdir(folder, 0o700)
+    path = folder / "file"
     write_private(path, b"secret")
     saved = tmp_path / "acl.txt"
     subprocess.run(["icacls", str(path), "/save", str(saved)], check=True, capture_output=True)
@@ -52,4 +56,4 @@ def test_only_this_account_system_and_administrators_have_access(tmp_path):
     aces = {ace.split(")")[0].split(";")[-1] for ace in sddl.split("(")[1:]}
     assert "D:P" in sddl  # nothing is inherited from the folder
     # The built-in administrator account (RID 500) is abbreviated LA.
-    assert aces <= {"SY", "BA", mine, "LA"} and {"SY", "BA"} <= aces
+    assert aces <= {"SY", "BA", mine, "LA"} and {"SY", "BA"} <= aces, sddl

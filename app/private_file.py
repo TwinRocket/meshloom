@@ -38,6 +38,9 @@ def _restrict_on_windows(path: Path) -> None:
         )
         sids = dict.fromkeys((rows[0][1].strip(), *_WINDOWS_TRUSTED_SIDS))
         grants = [f"*{sid}:F" for sid in sids]
+        # First flag what comes from the folder as inherited: some folders' entries are not,
+        # and "/inheritance:r" would then keep them.
+        _run_system32("icacls.exe", str(path), "/reset", "/q")
         _run_system32("icacls.exe", str(path), "/inheritance:r", "/grant:r", *grants, "/q")
     except (OSError, subprocess.SubprocessError, IndexError) as exc:
         logger.warning("Could not restrict access to %s (%s)", path.name, type(exc).__name__)
