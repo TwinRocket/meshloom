@@ -1804,6 +1804,9 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
   - A start that fails gives a `code` (missing, disabled, refused, blocked by Windows). An
     update already running is followed when its status says `applying`. An updater that
     stops without a new status (another run held its lock) is a failure at once.
+  - The updater tidies up after the new version has answered: `public_job_for_client()` says
+    `succeeded` as soon as this process runs the target, on every install kind, while
+    `read_job()` stays `applying` and refuses another update.
   - `code` in `status.json` says why an update failed (`UpdateErrorCode`); an unknown one
     is ignored. The app adds its own (`too_soon`, `timed_out`...). On Windows the interface
     shows only translated text; elsewhere it still shows `error`.
