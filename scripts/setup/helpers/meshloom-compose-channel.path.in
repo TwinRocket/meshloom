@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch Meshloom switch to the @CHANNEL@ channel
+Documentation=https://github.com/TwinRocket/meshloom
+
+[Path]
+# Edge-triggered only. The helper never reads anything under data/.
+PathChanged=@COMPOSE_DIR@/data/request-channel-@CHANNEL@
+Unit=meshloom-compose-channel-@CHANNEL@.service
+
+[Install]
+WantedBy=multi-user.target

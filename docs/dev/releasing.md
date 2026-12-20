@@ -201,19 +201,20 @@ nothing when that suite serves a stable version.
   fallback. armhf is refused: `testing` has no `binary-armhf`. Docker: it pins the rc by
   the digest in its signed `OCI-DIGESTS`, without the helper's `--bootstrap`, which pins
   the latest stable release.
-- Updates: there is no channel. The updater only reads `releases/latest`, so an rc machine
-  is offered nothing until a newer stable exists, then that release. A tester gets a newer
-  rc by running `/next` again. `compose-update` accepts an rc pin, refuses to go from it
-  to an older release, and `apply-update` only ever upgrades.
+- Updates: what the app announces comes from Community (`app/AGENTS.md`, "Updates"). A
+  tester gets a newer rc by running `/next` again, or, with Docker, from the beta channel
+  below. `compose-update` refuses to go to an older version, rc numbers included, and
+  `apply-update` only ever upgrades.
 - Every installer from this version on refuses, before writing anything, to go below an
   installed rc, or to a lower major than the one installed (a 4.18 target on a 5.0, the
-  message `major_below`). A stable target below the installed stable of the same major is
+  message `major_below`). Below an rc, the message says to run `/next` again (it refreshes
+  the Docker update helper) or to wait for the final. A stable target below the installed stable of the same major is
   left alone. The 4.18 installers do not refuse: under Docker they pin 4.18 over the migrated
   database. `docs/user/{en,fr}/prerelease.md` says not to run them there.
 - After the final, an apt or dnf machine stays on `testing`, which serves that final until
   a later rc is published: the updater then announces the stable release and installs that
   rc. The regular installer puts the source back on `stable`. Docker keeps its rc pin until
-  the helper applies the release, then follows `releases/latest`.
+  the helper applies the release, then goes on following its channel.
 - Known limits:
   - With no answer from `releases/latest`, the regular installer has no target, so it does not refuse.
   - On dnf, that missing answer exits 0 with the source on `stable`; `/next` restores it.
@@ -221,12 +222,45 @@ nothing when that suite serves a stable version.
   - It can also refuse after the documented return from a 5.1 rc to 5.0.0: treat before the 5.1 cycle.
   - A failed `up` keeps the rc's pin, and its message does not say to run `/next` again, which repairs it.
   - After a failed `up` the helper stays disabled until `/next` is run again.
+  - On Docker, the stable installer refuses a host whose `.env` pins an rc
+    above stable, even after a return to the stable channel: `/next` refreshes its helper.
 - There is no return command: testers restore their own copy on a fresh 4.18 install or
   use a new instance (`docs/user/{en,fr}/upgrade-4-18.md`).
 - `install.sh` must stay under Linux's limit for one argument (128 KiB, `MAX_ARG_STRLEN`):
   `bash -c "$(curl ...)"` passes the whole file as one, and above it the command does not
   start, with `Argument list too long`. `tests/test_install_prerelease.py` holds it under
   126 000 bytes.
+
+### Update channel on Docker
+
+`scripts/setup/helpers/compose-update` follows `stable` (the `releases/latest` redirect) or
+`beta`: the higher of that release and the `meshloom` version of the apt `testing` suite.
+
+- Beta reads no GitHub API and parses no JSON: `InRelease` (`gpgv`, with the embedded keyring
+  and the pinned primary fingerprint), the SHA-256 it gives for
+  `main/binary-amd64/Packages`, then the one `meshloom` version there (`~rc.` read as
+  `-rc.`). amd64 stands for every architecture: the image is one index. The digest then
+  comes from that tag's signed `OCI-DIGESTS`, as for stable. Anything missing or doubtful
+  is an error that leaves the pin as it is, for example an rc whose `OCI-DIGESTS` is not up yet.
+- The choice is one word in `/var/lib/meshloom-compose-update/channel` (root only; no file
+  means `stable`), written by `compose-update --channel stable|beta`. The app asks with an
+  empty `data/request-channel-stable` or `-beta`; the unit that fires carries the channel
+  (`meshloom-compose-channel-{stable,beta}.{path,service}`) and nothing under `data/` is
+  read. A switch installs nothing and shares a lock with the update.
+- The helper publishes `update-status/channel.json`: `{"schema":1,"channel","supported",
+  "reason","error","updated_at"}`. `reason` is `custom_source` (the image in `.env` is not a
+  signed pin) or `unsigned_source` (no release key or no `gpgv`). No file means a helper
+  without channels.
+- The channel units live in `/usr/lib/systemd/system`, so that `systemctl mask` can lock the
+  beta ones and the installer, run again, leaves the lock in place.
+- The installer keeps the channel. `/next` sets `beta` when none was chosen and the beta units
+  are not masked. `--bootstrap` pins the stable release whatever the channel, as the installer
+  announced, and keeps a pin that is above it: an rc only comes from `/next` or an update.
+- `error` in `channel.json` is about the last switch. An update that ends keeps the error of a
+  switch it made wait too long; the next run clears it.
+- The helper pulls before it writes `.env`, and the installer puts `.env` back after a
+  failed pull: the pin is never on an image the host does not have.
+- `install.sh` carries the helper and its units without their comment lines.
 
 ### The repository's suites
 

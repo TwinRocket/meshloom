@@ -5,7 +5,7 @@ level: start
 order: 2.9
 ---
 
-Une pré-version (une version candidate, `5.0.0-rc.1` par exemple) est la prochaine version avant qu’elle soit finale. Elle peut avoir des bugs qu’une version stable n’aurait pas. Une machine qui ne lance pas la commande ci-dessous n’en reçoit jamais.
+Une pré-version (une version candidate, `5.0.0-rc.1` par exemple) est la prochaine version avant qu’elle soit finale. Elle peut avoir des bugs qu’une version stable n’aurait pas. Une machine n’en reçoit que si vous lancez la commande ci-dessous ou, avec Docker, si vous choisissez le [canal bêta](/docs/deep/install-paths/#canal-de-mise-à-jour).
 
 La période de pré-version de la 5.0 est terminée : la 5.0.0 est sortie. Si votre machine fait encore tourner une version candidate de la 5.0.0, voir [Après la version finale](#après-la-version-finale).
 
@@ -29,18 +29,30 @@ Il fonctionne avec les paquets `apt` et `dnf` sur les machines 64 bits, et avec 
 
 Relancez la même commande. **Réglages > Mises à jour** ne regarde que les versions stables : la page n’annonce pas une pré-version plus récente, et ne propose jamais de revenir à la 4.18.
 
+Avec Docker, la commande met aussi l’assistant de mise à jour sur le [canal bêta](/docs/deep/install-paths/#canal-de-mise-à-jour), sauf si vous aviez déjà choisi un canal ou verrouillé le canal bêta : la mise à jour suivante installe la pré-version la plus récente, ou la version finale une fois sortie.
+
 ## Après la version finale
 
 **Réglages > Mises à jour** propose la version finale, et la machine reste sur la pré-version tant que vous n’acceptez pas.
 
-- **Docker :** la mise à jour épingle cette version finale, et la machine suit ensuite les versions stables.
+- **Docker :** la mise à jour épingle cette version finale. La machine reste sur le canal bêta si elle y était : une mise à jour ultérieure peut installer la pré-version suivante.
 - **Paquet `apt` ou `dnf` :** la machine reste sur la source de paquets des pré-versions. Cette source sert la version finale jusqu’à la sortie de la pré-version suivante. Dès lors, une mise à jour, depuis **Réglages > Mises à jour** ou avec `apt upgrade` ou `dnf upgrade`, installe cette pré-version, même si la page proposait la version finale.
 
-Pour suivre de nouveau les versions stables, lancez la commande d’installation habituelle. Elle remet la source de paquets sur la source stable, et installe la version finale si la machine est encore sur une pré-version, avec `apt` comme avec `dnf` (elle met à jour un paquet `rpm` installé et installe `bubblewrap` s’il manque, pour que les extensions gardent leur isolation). Avec Docker, elle épingle la version finale :
+Pour suivre de nouveau les versions stables :
 
-```bash
-/bin/bash -c "$(curl -fsSL https://get.meshloom.app)"
-```
+1. **Docker seulement :** revenez d’abord sur le canal stable. Si la commande répond `Unit meshloom-compose-channel-stable.service not found`, votre assistant de mise à jour n’a pas de canaux : sautez cette étape.
+
+   ```bash
+   sudo systemctl start meshloom-compose-channel-stable.service
+   ```
+
+2. Lancez la commande d’installation habituelle, une fois la version finale sortie :
+
+   ```bash
+   /bin/bash -c "$(curl -fsSL https://get.meshloom.app)"
+   ```
+
+La commande d’installation remet la source de paquets sur la source stable, et installe la version finale si la machine est encore sur une pré-version, avec `apt` comme avec `dnf` (elle met à jour un paquet `rpm` installé et installe `bubblewrap` s’il manque, pour que les extensions gardent leur isolation). Avec Docker, elle épingle la version finale et garde le canal choisi.
 
 Pour ne remettre que la source de paquets, sans l’installeur, puis mettre à jour comme d’habitude :
 
