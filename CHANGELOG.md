@@ -4,11 +4,19 @@
 
 - **Linux packages can switch between stable releases and the beta.** `sudo /usr/lib/meshloom/set-channel beta` (or `stable`) changes which releases an `apt` or `dnf` install follows, without running the installer again. It installs nothing and never downgrades.
 
+### Changed
+
+- **Release candidates keep your way back to the last final version.** Meshloom used to keep two copies of the database made before an upgrade, the oldest and the latest, so a few release candidates in a row could remove the one made from your last final version. That copy now stays until the next final version has started: three copies at most, four when Meshloom cannot tell which one it is.
+
 ### Français
 
 #### Ajouts
 
 - **Les paquets Linux peuvent passer des versions stables à la bêta, et revenir.** `sudo /usr/lib/meshloom/set-channel beta` (ou `stable`) change les versions que suit une installation `apt` ou `dnf`, sans relancer l’installeur. La commande n’installe rien et ne rétrograde jamais.
+
+#### Modifications
+
+- **Les versions candidates gardent votre chemin de retour vers la dernière version finale.** Meshloom gardait deux copies de la base faites avant une mise à niveau, la plus ancienne et la plus récente : quelques versions candidates de suite pouvaient donc supprimer celle de votre dernière version finale. Cette copie reste maintenant jusqu’au démarrage de la version finale suivante : trois copies au plus, quatre quand Meshloom ne peut pas dire laquelle c’est.
 
 ---
 
