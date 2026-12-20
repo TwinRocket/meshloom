@@ -22,15 +22,22 @@ export function windowsInstallerUrl(status: OssUpdateStatus): string {
 }
 
 /**
+ * The Windows updater tries a new version while it installs it, before it stops the one that
+ * runs: a version that does not start at that phase has changed nothing. The installer would
+ * try the same version again, so it is no help.
+ */
+export function failedItsTrial(status: OssUpdateStatus): boolean {
+  const { state, code, phase } = status.job;
+  return state === 'failed' && code === 'new_version_does_not_start' && phase === 'installing';
+}
+
+/**
  * Why the last update failed. On Windows always a translated sentence: the machine sends a
  * code, and an unknown one gets a general message. Elsewhere the machine's own text.
- *
- * The Windows updater tries a new version while it installs it, before it stops the one that
- * runs: a version that does not start at that phase has changed nothing.
  */
 export function updateErrorText(status: OssUpdateStatus, t: TFunction): string {
   if (status.install_kind === 'windows') {
-    if (status.job.code === 'new_version_does_not_start' && status.job.phase === 'installing') {
+    if (failedItsTrial(status)) {
       return t('updates.error.new_version_failed_trial');
     }
     return t(`updates.error.${status.job.code ?? 'other'}`, {

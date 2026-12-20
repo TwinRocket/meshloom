@@ -87,13 +87,15 @@ describe('SettingsUpdatesSection on Windows', () => {
   });
 
   it.each([
-    ['installing', 'new_version_failed_trial'],
-    ['restarting', 'new_version_does_not_start'],
-  ] as const)('a version that does not start while %s: %s', (phase, key) => {
+    ['installing', 'new_version_failed_trial', false],
+    ['restarting', 'new_version_does_not_start', true],
+  ] as const)('a version that does not start while %s: %s', (phase, key, repair) => {
     const code = 'new_version_does_not_start';
     const job = { ...idleJob, state: 'failed' as const, phase, error: 'raw', code };
     render(<SettingsUpdatesSection updates={status({ install_kind: 'windows', job })} />);
     expect(screen.getByText(i18n.t(`updates.error.${key}`))).toBeInTheDocument();
+    // After a failed trial the old version runs: there is nothing to repair.
+    expect(Boolean(installer())).toBe(repair);
   });
 
   it('keeps the text of the machine elsewhere', () => {

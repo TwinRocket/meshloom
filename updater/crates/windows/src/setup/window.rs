@@ -18,6 +18,7 @@ use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::Graphics::Gdi::{COLOR_3DFACE, CreateFontIndirectW, HBRUSH, UpdateWindow};
 use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::SystemServices::SS_NOPREFIX;
 use windows_sys::Win32::UI::Controls::{
     BST_CHECKED, BST_UNCHECKED, ICC_PROGRESS_CLASS, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX,
     InitCommonControlsEx, PBM_SETPOS, PROGRESS_CLASSW,
@@ -38,6 +39,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use super::args::{Options, USAGE};
 use super::install::{Progress, Setup};
 use super::text::{Language, Step, Task};
+use crate::engine::UNPACKED;
 use crate::layout::Settings;
 use crate::sys::machine::address;
 use crate::sys::{last_error, net, system_dir, wide};
@@ -331,7 +333,15 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
         let (label, button) = (wide("STATIC"), wide("BUTTON"));
         let check = WS_TABSTOP | BS_AUTOCHECKBOX as u32;
         let push = WS_TABSTOP | BS_DEFPUSHBUTTON as u32;
-        add(label.as_ptr(), language.welcome(), 0, 0, [20, 18, 405, 54]);
+        // Without this style, a label takes `&` for the mark of a keyboard shortcut.
+        let words = SS_NOPREFIX;
+        add(
+            label.as_ptr(),
+            language.welcome(),
+            words,
+            0,
+            [20, 18, 405, 54],
+        );
         let keep = add(
             button.as_ptr(),
             language.keep_awake(),
@@ -350,7 +360,7 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
             0,
         );
         // Room for five lines: what to do on a public network.
-        let status = add(label.as_ptr(), "", 0, 0, [20, 116, 405, 78]);
+        let status = add(label.as_ptr(), "", words, 0, [20, 116, 405, 78]);
         let bar = add(PROGRESS_CLASSW, "", 0, 0, [20, 200, 405, 14]);
         let install = add(
             button.as_ptr(),
@@ -364,9 +374,7 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
         state.bar.store(bar, Ordering::SeqCst);
         state.button.store(install, Ordering::SeqCst);
 
-        if net::on_public_network() {
-            state.show(language.public_network());
-        }
+        state.show_advice();
         ShowWindow(window, SW_SHOW);
         UpdateWindow(window);
         SetFocus(install);
@@ -402,8 +410,8 @@ unsafe extern "system" fn on_message(
                 ];
                 if let Some(step) = steps.into_iter().find(|s| *s as usize == wide_value) {
                     state.show(state.language.step(step));
-                    let full = if step == Step::Starting { 100 } else { 0 };
-                    state.set_bar(full);
+                    let done = if step == Step::Starting { UNPACKED } else { 0 };
+                    state.set_bar(done.into());
                 }
                 return 0;
             }
@@ -465,6 +473,15 @@ impl Window {
     fn show(&self, text: &str) {
         // SAFETY: a control of this thread's window and a string with its final zero.
         unsafe { SetWindowTextW(self.status.load(Ordering::SeqCst), wide(text).as_ptr()) };
+    }
+
+    /// What to know before pressing the button: nothing, most of the time.
+    fn show_advice(&self) {
+        self.show(if net::on_public_network() {
+            self.language.public_network()
+        } else {
+            ""
+        });
     }
 
     fn set_bar(&self, percent: usize) {
@@ -537,7 +554,7 @@ impl Window {
             }
             Some(Err(error)) => {
                 self.set_bar(0);
-                self.show("");
+                self.show_advice();
                 self.set_phase(window, Phase::Ready);
                 let text = failure(self.language, Task::Install, &error, Some(&self.setup));
                 message(window, &text, MB_ICONERROR);

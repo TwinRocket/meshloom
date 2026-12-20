@@ -97,6 +97,16 @@ def test_public_job_for_client_hides_failed_when_already_current(job_dir: Path) 
     assert visible["error"]
 
 
+def test_public_job_for_client_is_done_once_the_new_version_runs(job_dir: Path) -> None:
+    write_job(state="applying", phase="restarting", percent=90, target="1.2.3")
+    assert public_job_for_client(current="1.2.2", latest="1.2.3")["state"] == "applying"
+
+    done = public_job_for_client(current="1.2.3", latest="1.2.3")
+    assert (done["state"], done["phase"], done["percent"]) == ("succeeded", "done", None)
+    # The helper has not ended: another update must still wait for it.
+    assert job_is_applying()
+
+
 def test_last_attempt_recent_uses_backoff(job_dir: Path) -> None:
     write_job(state="failed", phase="installing", error="boom", last_attempt=1_000)
     assert last_attempt_recent(read_job(), now=1_000 + 60) is True

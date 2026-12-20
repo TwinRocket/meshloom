@@ -364,6 +364,7 @@ mod tests {
             (Kind::Signature, "signature"),
             (Kind::Space, "disk_full"),
             (Kind::Blocked, "blocked_by_windows"),
+            (Kind::FailedTrial, "new_version_does_not_start"),
             (Kind::DoesNotStart, "new_version_does_not_start"),
         ] {
             let status = status(&Error::new(kind, "why"));

@@ -1184,9 +1184,13 @@ On Windows (`install_kind` `windows`) the way to update by hand is the link of
 `WindowsInstallerHelp`, never the Linux and Docker commands, and a failure is the translated
 `job.code` (`utils/updateError.ts`, slice `windowsinstall`), never the English `job.error`.
 `new_version_does_not_start` while `installing` is a failed trial: the old version still
-runs, and the message says so. The restart may take 15 minutes there, 5 elsewhere
+runs, the message says so and the installer is not offered (`failedItsTrial`). The restart may take 15 minutes there, 5 elsewhere
 (`useOssUpdates.ts`). A refused channel change is translated from the helper's sentence
 (`utils/channelRefusal.ts`); an unknown one is shown as it is, except on Windows.
+
+The update in progress is kept in `sessionStorage` (its target, install kind and the version
+it left) so that a reloaded tab follows it. It is forgotten when a failure is closed, when the
+request is refused, and as soon as another version than the one it left runs.
 
 `auto_update_held` means Community asked not to auto-apply this update.
 `UpdateHoldBanner` (auto-update on, dismissal remembered per target version in

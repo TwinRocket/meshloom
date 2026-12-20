@@ -17,6 +17,8 @@
 - **The text of notifications is readable in the light themes**, like the version line of **Update available**.
 - **When the machine refuses a channel change, the reason is in your language.**
 - **On Windows, the page waits long enough for a slow restart**, and says that your version keeps working when the new one fails its trial.
+- **The message of a failed update no longer comes back** once you have closed it, or once you have installed another version.
+- **An update shows as done as soon as the new version runs**, instead of staying on “Restarting”.
 
 ### Français
 
@@ -37,6 +39,8 @@
 - **Le texte des notifications est lisible dans les thèmes clairs**, comme la ligne de version de **Mise à jour disponible**.
 - **Quand la machine refuse un changement de canal, la raison est dans votre langue.**
 - **Sous Windows, la page attend assez longtemps un redémarrage lent**, et dit que votre version continue de fonctionner quand la nouvelle échoue à son essai.
+- **Le message d’une mise à jour échouée ne revient plus** une fois que vous l’avez fermé, ou que vous avez installé une autre version.
+- **Une mise à jour est indiquée comme terminée dès que la nouvelle version tourne**, au lieu de rester sur « Redémarrage ».
 
 ---
 

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { OssUpdateJobPhase, OssUpdateStatus } from '../types';
+import { failedItsTrial } from '../utils/updateError';
 import { resolveHoldReason } from '../utils/updateHold';
 import { WindowsInstallerHelp } from './WindowsInstallerHelp';
 import { Button } from './ui/button';
@@ -141,7 +142,9 @@ export function UpdateAvailableDialog({
             {applyError ? (
               <>
                 <p className="text-[0.8125rem] text-destructive">{applyError}</p>
-                {onWindows ? <WindowsInstallerHelp updates={updates} /> : null}
+                {onWindows && !failedItsTrial(updates) ? (
+                  <WindowsInstallerHelp updates={updates} />
+                ) : null}
               </>
             ) : (
               <p className="text-[0.8125rem] text-muted-foreground" aria-live="polite">

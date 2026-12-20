@@ -176,14 +176,26 @@ def public_job_for_client(
     current: str | None = None,
     latest: str | None = None,
 ) -> dict[str, Any]:
-    """Hide a leftover failed job when this process is already on the target."""
+    """Say the update is done when this process already runs the target.
+
+    A failed job is then a leftover. One still ``applying`` is a helper that tidies up
+    after the new version answered, which can take minutes (old versions to delete).
+    ``read_job`` keeps the raw state: no other update starts meanwhile.
+    """
     raw = job if job is not None else read_job()
     public = public_job(raw)
-    if public.get("state") != "failed":
+    if public.get("state") not in {"failed", "applying"}:
         return public
     target = raw.get("target") if isinstance(raw.get("target"), str) else None
     if versions_match(current, target) or versions_match(current, latest):
-        return {**public, "state": "succeeded", "phase": "done", "error": None, "code": None}
+        return {
+            **public,
+            "state": "succeeded",
+            "phase": "done",
+            "percent": None,
+            "error": None,
+            "code": None,
+        }
     return public
 
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { versionsMatch } from '../../hooks/useOssUpdates';
 import type { OssUpdateChannel, OssUpdateSettingsPatch, OssUpdateStatus } from '../../types';
 import { cn } from '../../lib/utils';
-import { updateErrorText } from '../../utils/updateError';
+import { failedItsTrial, updateErrorText } from '../../utils/updateError';
 import { resolveHoldReason } from '../../utils/updateHold';
 import { WindowsInstallerHelp } from '../WindowsInstallerHelp';
 import { Button } from '../ui/button';
@@ -290,7 +290,7 @@ export function SettingsUpdatesSection({
         {showManualHelp ? (
           <p className="text-[0.8125rem] text-muted-foreground">{t('updates.manual')}</p>
         ) : null}
-        {onWindows && (!applySupported || showJobError) ? (
+        {onWindows && (!applySupported || (showJobError && !failedItsTrial(updates))) ? (
           <WindowsInstallerHelp updates={updates} />
         ) : null}
         {showRecipes ? (
