@@ -6,7 +6,7 @@ targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknow
 [advisories]
 yanked = "deny"
 # None of these reaches the updater, which only checks signatures: it holds no private key.
-# They come with pgp 0.22. pgp 0.23 drops them; it was one day old when this was written.
+# They come with pgp 0.22. pgp 0.23 drops them; it was one day old when this was written (docs/dev/windows.md, "Checks").
 ignore = [
     { id = "RUSTSEC-2023-0071", reason = "rsa: timing of private key operations" },
     { id = "RUSTSEC-2026-0387", reason = "crypto-bigint: timing of operations on secrets" },

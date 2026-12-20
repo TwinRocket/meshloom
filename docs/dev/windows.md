@@ -202,7 +202,7 @@ always one that came with a version that has started.
 
 | `state` | `phase` | Meaning |
 | --- | --- | --- |
-| `applying` | `preparing`, `downloading`, `installing`, `restarting` | Running, with `percent` while it downloads and unpacks |
+| `applying` | `preparing`, `downloading`, `installing`, `restarting` | Running, with `percent` while it downloads and unpacks. Unpacking ends at 90: the trial and the start come after |
 | `succeeded` | `done` | The new version answers |
 | `failed` | where it stopped | `code` for the app, when there is one; `error`, in English, for the log |
 | `cooldown` | | Asked less than 120 seconds after the last one |
@@ -218,6 +218,10 @@ a code it does not know.
 | `network` | The download failed | the old version |
 | `not_available` | The version has no file for Windows, or its signed list is not online yet | the old version |
 | `signature` | Not signed by the release key, or not the signed file | the old version |
+
+The update ends with steps 9 and 10, which can take a minute after the new version has
+answered. The app does not wait for them: once it runs the version that was asked, it shows the
+update as done (`public_job_for_client`), and still refuses another one until the updater ends.
 
 Two updates never run together: `state\` holds a lock, which the installer takes too. An
 installer that does not get it within 5 seconds says so and changes nothing: it must not clean up
@@ -258,7 +262,7 @@ Meshloom-Setup --uninstall --delete-data
 - The firewall rule opens the port on private networks only. Without the Windows firewall
   service no rule can be added: `install.log` says so and the installation goes on.
 - On a network that Windows calls public, phones cannot reach Meshloom. The window says so
-  before and after the installation, with the setting to change. The installer never changes it.
+  before and after the installation, failed or not, with the setting to change. The installer never changes it.
   It asks the firewall for the profiles in use: with a private network and a public one at the
   same time, it says nothing.
 - Uninstalling keeps `data` unless `--delete-data` is given. A program cannot delete itself:
@@ -285,6 +289,11 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo deny check
 ```
+
+**RUSTSEC-2023-0071 (`rsa`, the Marvin attack) does not apply.** It measures the time of
+operations with a private key; the updater holds none and only verifies signatures
+(`crates/core/src/openpgp.rs`). `rsa` 0.10 needs `pgp` 0.23, which renews the whole
+cryptography and came out on 2026-12-19: take it in its own change, then clean `deny.toml`.
 
 CI runs them on Linux and Windows (job `updater` of `all-quality.yml`). The steps of an update
 are tested on both against a computer in memory that loses power at every step. On Linux,
