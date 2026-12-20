@@ -22,7 +22,8 @@ name: Release
 # nfpm-armhf.yml re-runs both once the armhf package is attached.
 #
 # Nothing is public before `publish`, which needs every package, Windows included: a
-# build that fails stops the release.
+# build that fails stops the release. docker.yml waits for that job before it names an
+# image (scripts/build/wait_for_github_release.sh).
 #
 # Key exposure: every job that runs third-party code (npm, uv, cargo, build backends) has
 # no key and no write token. `nfpm-stage` assembles the tree, `nfpm` signs it and

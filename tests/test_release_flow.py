@@ -1831,6 +1831,79 @@ def test_the_signed_list_covers_the_windows_files(tmp_path: Path, has_windows: b
         assert (run(assets) == 0) is not has_windows, assets
 
 
+def _wait_for_release(
+    tmp_path: Path, draft: str, runs: list[dict[str, str]]
+) -> subprocess.CompletedProcess[str]:
+    """`gh` answers `draft` for the release (nothing: there is none) and `runs` for Release."""
+    if shutil.which("jq") is None:
+        pytest.skip("jq not installed")
+    stub = tmp_path / "bin" / "gh"
+    stub.parent.mkdir()
+    (tmp_path / "runs.json").write_text(json.dumps(runs))
+    stub.write_text(
+        "#!/bin/bash\n"
+        "for last; do :; done\n"
+        'if [ "$1" = api ]; then [ -n "$DRAFT" ] || exit 1; echo "$DRAFT"; exit; fi\n'
+        'jq -r "$last" "$RUNS"\n'
+    )
+    stub.chmod(0o755)
+    return subprocess.run(
+        ["bash", str(BUILD / "wait_for_github_release.sh"), "5.2.0"],
+        env={
+            **os.environ,
+            "PATH": f"{stub.parent}{os.pathsep}{os.environ['PATH']}",
+            "DRAFT": draft,
+            "RUNS": str(tmp_path / "runs.json"),
+            "GITHUB_REPOSITORY": "T/m",
+            "MESHLOOM_RELEASE_POLL_SECONDS": "0.1",
+            "MESHLOOM_RELEASE_WAIT_SECONDS": "1",
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("draft", "runs", "message"),
+    [
+        ("false", [], None),
+        ("false", [{"status": "completed"}], None),
+        ("", [{"status": "completed"}], "ended without publishing"),
+        ("true", [{"status": "completed"}], "ended without publishing"),
+        ("", [{"status": "completed"}, {"status": "in_progress"}], "giving up"),
+        ("true", [{"status": "in_progress"}], "giving up"),
+        ("", [], "giving up"),
+    ],
+)
+def test_the_image_waits_for_a_public_release(
+    tmp_path: Path, draft: str, runs: list[dict[str, str]], message: str | None
+) -> None:
+    result = _wait_for_release(tmp_path, draft, runs)
+    if message is None:
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0
+        assert message in result.stderr
+
+
+def test_no_tag_names_an_image_before_its_release_is_public() -> None:
+    release = _job("docker", "release")
+    assert "startsWith(github.ref, 'refs/tags/')" in release["if"]
+    assert "packages" not in release["permissions"]
+    assert "wait_for_github_release.sh" in _job_text(release)
+    merge = _job("docker", "merge")
+    assert "release" in merge["needs"]
+    assert (
+        "(needs.release.result == 'success' || !startsWith(github.ref, 'refs/tags/'))"
+        in merge["if"]
+    )
+    # release.yml must never wait for the image before it publishes: each would wait for the
+    # other.
+    assert "docker" not in _job_text(_job("release", "publish"))
+
+
 # Origin signatures on a .deb.
 
 needs_gpgv = pytest.mark.skipif(
