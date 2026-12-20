@@ -1,6 +1,7 @@
 //! The entry in "Apps & features".
 
 use std::ffi::c_void;
+use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 
 use meshloom_update_core::{Result, Version};
@@ -82,7 +83,7 @@ pub fn register(layout: &Layout, version: &Version) -> Result<()> {
     }
     let key = Key(key);
     let setup = layout.exe(version, "Meshloom-Setup.exe");
-    let icon = icon(layout, version);
+    let icon = icon(layout, version).display().to_string();
     key.text("DisplayName", "Meshloom")?;
     key.text("DisplayVersion", &version.to_string())?;
     key.text("Publisher", "TwinRocket")?;
@@ -96,12 +97,9 @@ pub fn register(layout: &Layout, version: &Version) -> Result<()> {
     key.number("NoRepair", 1)
 }
 
-pub fn icon(layout: &Layout, version: &Version) -> String {
-    layout
-        .version(version)
-        .join(r"frontend\dist\favicon.ico")
-        .display()
-        .to_string()
+/// The programs hold the icon of Meshloom (`build.rs`).
+pub fn icon(layout: &Layout, version: &Version) -> PathBuf {
+    layout.exe(version, "meshloom-service.exe")
 }
 
 pub fn unregister() -> Result<()> {

@@ -195,7 +195,7 @@ impl Machine for WindowsMachine<'_> {
         let shortcut = format!(
             "[InternetShortcut]\r\nURL={}\r\nIconFile={}\r\nIconIndex=0\r\n",
             address(self.layout.settings()?.port),
-            registry::icon(self.layout, version)
+            registry::icon(self.layout, version).display()
         );
         fs::write(start_menu_shortcut()?, shortcut).context("could not write the shortcut")
     }
