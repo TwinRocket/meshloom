@@ -260,9 +260,11 @@ each file in it, `0700` on each subdirectory but `plugins/`, whose tree is
 `0755`/`0644`; the server's umask becomes `077`, so later files are born
 private, and each plugin directory is opened up again (`0755`/`0644`) right
 before its child starts. `/data/options.json` (the add-on's options) becomes
-`0600`. Symbolic links are never followed. `request-update` is skipped
-(`HELPER_TRIGGER_FILES`): the host helpers watch it with `PathChanged=`, which a
-chmod fires too, so the first 5.0 start on a 4.18 stack would start the helper.
+`0600`. Symbolic links are never followed. `request-update`, `request-channel-stable` and
+`request-channel-beta` are skipped (`HELPER_TRIGGER_FILES`): the host helpers watch
+them with `PathChanged=`, which a chmod fires too, so a start would run an old update
+or channel request again. `docker-entrypoint.sh` leaves the same three files out of
+its startup chown for the same reason.
 
 ### Known limits of the OS layer
 

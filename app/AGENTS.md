@@ -1773,7 +1773,8 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
     is true (`oss_updates.stable_release_reaches()`: Community's latest final release,
     never the `MESHLOOM_UPDATE_LATEST` pin, is at or above the running version).
   - The trigger files are excluded from the startup chmod
-    (`plugins/isolation/permissions.py`): `PathChanged=` fires on a mode change too.
+    (`plugins/isolation/permissions.py`) and from the startup chown
+    (`docker-entrypoint.sh`): `PathChanged=` fires on a mode or owner change too.
 - **Status, root to app.** The helper writes `/var/lib/meshloom-update/status.json`
   (root-owned `StateDirectory`, 0644); the app only reads it. The app keeps its own
   memory in `update-attempt.json`, in its data directory.

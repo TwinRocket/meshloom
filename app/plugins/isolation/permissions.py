@@ -39,6 +39,7 @@ CODE_FILE_MODE = 0o644
 SERVER_UMASK = 0o077
 PLUGINS_DIRNAME = "plugins"
 # Watched by the `meshloom-*.path` / `meshloom-compose-*.path` units (`PathChanged=`).
+# docker-entrypoint.sh leaves the same names out of its chown.
 HELPER_TRIGGER_FILES = frozenset(
     {"request-update", "request-channel-stable", "request-channel-beta"}
 )
