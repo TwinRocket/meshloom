@@ -1,6 +1,8 @@
-//! Ports: is one free, and which process listens on it.
+//! Ports: is one free, and which process listens on it. And the kind of network.
 
-use std::ptr::null_mut;
+use std::ffi::c_void;
+use std::net::{Ipv4Addr, UdpSocket};
+use std::ptr::{null, null_mut};
 
 use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE, NO_ERROR};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
@@ -11,9 +13,13 @@ use windows_sys::Win32::Networking::WinSock::{
     WSACleanup, WSADATA, WSAEACCES, WSAEADDRINUSE, WSAGetLastError, WSAStartup, bind, closesocket,
     socket,
 };
+use windows_sys::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
+use windows_sys::core::{GUID, HRESULT};
 
 /// No program listens on `port`, on any address, and Windows does not reserve it.
 pub fn is_free(port: u16) -> bool {
@@ -136,6 +142,68 @@ pub fn parent(process: u32) -> Option<u32> {
     }
 }
 
+/// Windows takes every network this computer is on for a public one. The firewall rule of
+/// Meshloom is for private ones, so no other device reaches it there.
+///
+/// False when nothing is known, and without any network: there is then nothing to say.
+pub fn on_public_network() -> bool {
+    // Finds the way out, and sends nothing: that is what `connect` does with UDP. The
+    // address is one kept for documentation.
+    let connected = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
+        .is_ok_and(|socket| socket.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).is_ok());
+    // A thread of its own: COM must be set up and released in the same one.
+    connected
+        && std::thread::spawn(active_profiles)
+            .join()
+            .ok()
+            .flatten()
+            .is_some_and(|profiles| profiles & (PRIVATE | PUBLIC) == PUBLIC)
+}
+
+/// `NET_FW_PROFILE2_PRIVATE` and `NET_FW_PROFILE2_PUBLIC`.
+const PRIVATE: i32 = 2;
+const PUBLIC: i32 = 4;
+
+/// The firewall profiles in use, asked from the firewall itself.
+fn active_profiles() -> Option<i32> {
+    // `netfw.h`. This crate uses `windows-sys`, which has no COM interface, and needs one
+    // method of one of them.
+    const NET_FW_POLICY2: GUID = GUID::from_u128(0xe2b3c97f_6ae1_41ac_817a_f6f92166d7dd);
+    const I_NET_FW_POLICY2: GUID = GUID::from_u128(0x98325047_c671_4174_8d81_defcd3f03186);
+    type Unknown = *mut *const Methods;
+    #[repr(C)]
+    struct Methods {
+        query_interface: *const c_void,
+        add_ref: *const c_void,
+        release: unsafe extern "system" fn(Unknown) -> u32,
+        /// `IDispatch`.
+        dispatch: [*const c_void; 4],
+        current_profile_types: unsafe extern "system" fn(Unknown, *mut i32) -> HRESULT,
+    }
+    // SAFETY: the interface has the methods above, in this order, for ever: that is the rule
+    // of COM. The object is released before COM is.
+    unsafe {
+        if CoInitializeEx(null(), COINIT_MULTITHREADED as u32) < 0 {
+            return None;
+        }
+        let mut policy: Unknown = null_mut();
+        let mut profiles = 0;
+        let mut status = CoCreateInstance(
+            &NET_FW_POLICY2,
+            null_mut(),
+            CLSCTX_INPROC_SERVER,
+            &I_NET_FW_POLICY2,
+            (&raw mut policy).cast(),
+        );
+        if status >= 0 && !policy.is_null() {
+            status = ((**policy).current_profile_types)(policy, &raw mut profiles);
+            ((**policy).release)(policy);
+        }
+        CoUninitialize();
+        (status >= 0).then_some(profiles)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::net::{Ipv4Addr, Ipv6Addr, TcpListener};
@@ -161,6 +229,14 @@ mod tests {
         assert!(can_bind(port));
         assert!(!is_free(port));
         assert!(table(AF_INET6).contains(&(port, std::process::id())));
+    }
+
+    #[test]
+    fn knows_the_firewall_profiles_in_use() {
+        // Domain, private or public, whatever the computer: at least one, and no other bit.
+        let profiles = active_profiles().unwrap();
+        assert!(profiles & 7 != 0 && profiles & !7 == 0, "{profiles:#x}");
+        on_public_network();
     }
 
     #[test]

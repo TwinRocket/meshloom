@@ -24,8 +24,9 @@ use super::{last_error, wide};
 /// How long the service manager may wait between two signs of life while stopping.
 const STOP_HINT_MS: u32 = 40_000;
 
-/// What the service does. An error makes the service manager see a failure.
-pub type Body = fn(&Running) -> std::result::Result<(), ()>;
+/// What the service does. An error makes the service manager see a failure, with this number,
+/// which is not zero.
+pub type Body = fn(&Running) -> std::result::Result<(), u32>;
 
 /// The running service, as its body sees it.
 pub struct Running {
@@ -80,9 +81,9 @@ unsafe extern "system" fn main(_count: u32, _arguments: *mut PWSTR) {
         return;
     }
     service.handle.store(handle, Ordering::SeqCst);
-    service.report(SERVICE_RUNNING, false);
-    let failed = (service.body)(service).is_err();
-    service.report(SERVICE_STOPPED, failed);
+    service.report(SERVICE_RUNNING, 0);
+    let failure = (service.body)(service).err().unwrap_or(0);
+    service.report(SERVICE_STOPPED, failure);
 }
 
 unsafe extern "system" fn control(
@@ -120,10 +121,10 @@ impl Running {
 
     /// Tells the service manager that the stop goes on.
     pub fn still_stopping(&self) {
-        self.report(SERVICE_STOP_PENDING, false);
+        self.report(SERVICE_STOP_PENDING, 0);
     }
 
-    fn report(&self, state: SERVICE_STATUS_CURRENT_STATE, failed: bool) {
+    fn report(&self, state: SERVICE_STATUS_CURRENT_STATE, failure: u32) {
         let pending = state == SERVICE_STOP_PENDING;
         let accepts = state == SERVICE_RUNNING && self.can_stop;
         let status = SERVICE_STATUS {
@@ -134,12 +135,12 @@ impl Running {
             } else {
                 0
             },
-            dwWin32ExitCode: if failed {
+            dwWin32ExitCode: if failure != 0 {
                 ERROR_SERVICE_SPECIFIC_ERROR
             } else {
                 NO_ERROR
             },
-            dwServiceSpecificExitCode: u32::from(failed),
+            dwServiceSpecificExitCode: failure,
             dwCheckPoint: if pending {
                 self.checkpoint.fetch_add(1, Ordering::SeqCst) + 1
             } else {

@@ -2,6 +2,7 @@
 //! `docs/dev/windows.md` describes the whole.
 
 pub mod engine;
+pub mod files;
 pub mod health;
 pub mod layout;
 pub mod logfile;

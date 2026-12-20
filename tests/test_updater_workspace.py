@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -64,6 +67,41 @@ def test_windows_ships_the_python_of_the_linux_packages() -> None:
         pinned = re.search(rf"MESHLOOM_STANDALONE_{linux_name}:-([\d.]+)\}}", linux)
         assert pinned
         assert f"${windows_name} = '{pinned[1]}'" in windows
+
+
+def _compiled_modules(code: str, tmp_path: Path) -> set[str]:
+    """Compiled files a fresh Python has loaded after ``code``."""
+    listing = (
+        "import json, sys\n"
+        "files = {getattr(m, '__file__', None) or '' for m in list(sys.modules.values())}\n"
+        "print(json.dumps([f for f in files if f.endswith(('.so', '.pyd'))]))\n"
+    )
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(ROOT),
+        "MESHCORE_DATABASE_PATH": str(tmp_path / "x.db"),
+    }
+    done = subprocess.run(
+        [sys.executable, "-c", f"{code}\n{listing}"],
+        cwd=tmp_path,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return set(json.loads(done.stdout.splitlines()[-1]))
+
+
+def test_the_windows_check_loads_what_the_app_loads(tmp_path: Path) -> None:
+    """Windows can refuse any compiled module. The check that runs before an update is only
+    worth something if it meets them all."""
+    script = UPDATER / "crates" / "windows" / "src" / "check.py"
+    checked = _compiled_modules(
+        f"import runpy; runpy.run_path({str(script)!r}, run_name='__main__')", tmp_path
+    )
+    assert not list(tmp_path.iterdir()), "the check writes nothing"
+    missed = _compiled_modules("import app.main", tmp_path) - checked
+    assert not missed, f"add the packages of these files to MODULES in {script}"
 
 
 def test_the_trusted_key_is_the_committed_one() -> None:

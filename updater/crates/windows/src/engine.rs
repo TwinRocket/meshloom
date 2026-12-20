@@ -2,8 +2,9 @@
 //!
 //! The order is what makes a power cut harmless (`docs/dev/windows.md` has the table):
 //!
-//! 1. unpack into `versions\.new-X`, check it, flush the disk, rename it to `versions\X`:
-//!    a folder with a version's name is always whole;
+//! 1. unpack into `versions\.new-X`, check it, run its programs once ([`Machine::try_out`]),
+//!    flush the disk, rename it to `versions\X`: a folder with a version's name is always
+//!    whole, and Windows accepted to run what is in it;
 //! 2. stop Meshloom, replace `current` in one step, point the Meshloom service at the new
 //!    host program, start, wait for an answer from the new version;
 //! 3. only then point the updater services and the uninstaller at the new programs, and
@@ -26,8 +27,9 @@ use meshloom_update_core::fetch::Fetcher;
 use meshloom_update_core::run::{Backend, Progress, unix_now};
 use meshloom_update_core::sources::Sources;
 use meshloom_update_core::trust::release_keyring;
-use meshloom_update_core::{Channel, Context, Error, Result, Version};
+use meshloom_update_core::{Channel, Context, Error, Kind, Result, Version};
 
+use crate::files;
 use crate::layout::{Layout, asset_name, check_version_dir};
 
 pub const MAX_ZIP: u64 = 500 * 1024 * 1024;
@@ -47,6 +49,11 @@ pub trait Machine {
     fn free_space(&self, path: &Path) -> Result<u64>;
     /// Returns once everything written to the disk of `path` is on it.
     fn flush(&self, path: &Path) -> Result<()>;
+
+    /// Runs the programs of the version unpacked in `dir`, for a moment and without any
+    /// effect. Fails when Windows refuses one of them or when one does not work. The
+    /// running version is not touched.
+    fn try_out(&self, dir: &Path) -> Result<()>;
 
     /// Returns once the Meshloom service is stopped, or when there is none.
     fn stop_app(&self) -> Result<()>;
@@ -82,20 +89,43 @@ impl Engine<'_> {
             self.remove(&entry.context("could not read the work folder")?.path())?;
         }
         for (name, path) in self.version_dirs()? {
-            if name.starts_with(".new-") {
+            if name.starts_with(".new-") || name.starts_with(".old-") {
                 self.remove(&path)?;
             }
         }
         Ok(())
     }
 
-    /// A file in the work folder, which only administrators can write to: what was checked
-    /// there stays what it was.
-    pub fn work_file(&self, name: &str) -> Result<(PathBuf, File)> {
+    /// Writes `name` in the work folder, which only administrators can write to: what is
+    /// checked there stays what it was. `fill` returns the SHA-256 of what it has written,
+    /// which must be `expected`. A file that is not whole is removed at once.
+    pub fn receive(
+        &self,
+        name: &str,
+        expected: &[u8; 32],
+        fill: impl FnOnce(&mut File) -> Result<[u8; 32]>,
+    ) -> Result<PathBuf> {
         let path = self.layout.work().join(name);
-        let file =
+        let mut file =
             File::create_new(&path).context(format_args!("could not create {}", path.display()))?;
-        Ok((path, file))
+        let done = fill(&mut file).and_then(|hash| {
+            file.flush().context("could not write the download")?;
+            if hash == *expected {
+                Ok(())
+            } else {
+                Err(Error::signature(format!(
+                    "{name} does not match the signed file list"
+                )))
+            }
+        });
+        drop(file);
+        if let Err(error) = done {
+            if let Err(e) = self.remove(&path) {
+                (self.log)(&e.message);
+            }
+            return Err(error);
+        }
+        Ok(path)
     }
 
     pub fn check_space(&self, needed: u64) -> Result<()> {
@@ -103,29 +133,95 @@ impl Engine<'_> {
         check_space(free, needed + MARGIN)
     }
 
-    /// Unpacks a verified zip as `versions\<version>`.
+    /// Unpacks a verified zip as `versions\<version>`, once its programs are known to run
+    /// here. After a failure nothing of it is left, and the current version still runs.
+    ///
+    /// When `version` is the current one, its folder is replaced: Meshloom is then stopped,
+    /// and it is for the caller to start it.
     pub fn unpack(&self, zip: &Path, version: &Version, progress: Progress) -> Result<()> {
+        let fresh = self.layout.versions().join(format!(".new-{version}"));
+        let done = self
+            .unpack_to(&fresh, zip, version, progress)
+            .and_then(|()| self.put_in_place(&fresh, version));
+        // At once: a full disk must not stay full until the next update.
+        for path in [&fresh, zip] {
+            if let Err(e) = self.remove(path) {
+                (self.log)(&e.message);
+            }
+        }
+        done
+    }
+
+    fn unpack_to(
+        &self,
+        fresh: &Path,
+        zip: &Path,
+        version: &Version,
+        progress: Progress,
+    ) -> Result<()> {
         let file = File::open(zip).context("could not open the download")?;
         let archive = Archive::open(file, Limits::default())?;
         let total = archive.unpacked_size();
         self.check_space(total)?;
 
+        self.remove(fresh)?;
+        self.machine.create_protected_dir(fresh)?;
+        archive.unpack(fresh, &mut |done| progress(percent(done, total)))?;
+        check_version_dir(fresh, version)?;
+        files::write_list(fresh)?;
+        (self.log)(&format!("trying {version}"));
+        self.machine.try_out(fresh)?;
+        self.machine.flush(fresh)
+    }
+
+    fn put_in_place(&self, fresh: &Path, version: &Version) -> Result<()> {
         let target = self.layout.version(version);
-        if self.layout.current()? == Some(*version) {
-            return Err(Error::other(format!("{version} is already in place")));
+        let is_current = self.layout.current()? == Some(*version);
+        // The service runs from the folder to replace.
+        let stopped = if is_current {
+            self.machine.stop_app()
+        } else {
+            Ok(())
+        };
+        let replaced = stopped.and_then(|()| self.replace(&target, fresh, version));
+        if replaced.is_err() && is_current {
+            self.start_again();
         }
-        // Left by a run cut short before the switch: never started.
-        self.remove(&target)?;
-        let fresh = self.layout.versions().join(format!(".new-{version}"));
-        self.remove(&fresh)?;
-        self.machine.create_protected_dir(&fresh)?;
-        archive.unpack(&fresh, &mut |done| progress(percent(done, total)))?;
-        check_version_dir(&fresh, version)?;
-        self.machine.flush(&fresh)?;
-        self.patiently(|| fs::rename(&fresh, &target))
-            .context(format_args!("could not create {}", target.display()))?;
-        self.machine.flush(&target)?;
-        self.remove(zip)
+        replaced?;
+        self.machine.flush(&target)
+    }
+
+    /// Puts `fresh` where `target` is. Moving a folder fails as a whole when a program holds
+    /// a file in it, so `target` is moved aside first, and deleted only at the end.
+    fn replace(&self, target: &Path, fresh: &Path, version: &Version) -> Result<()> {
+        let held = |e: io::Error| {
+            let what = format!("could not replace {}: {e}", target.display());
+            Error::new(Kind::InUse, what)
+        };
+        let aside = self.layout.versions().join(format!(".old-{version}"));
+        self.remove(&aside)?;
+        let exists = fs::symlink_metadata(target).is_ok();
+        if exists {
+            self.patiently(|| fs::rename(target, &aside))
+                .map_err(held)?;
+        }
+        if let Err(e) = self.patiently(|| fs::rename(fresh, target)) {
+            if exists && let Err(e) = fs::rename(&aside, target) {
+                (self.log)(&format!("could not put {} back: {e}", target.display()));
+            }
+            return Err(held(e));
+        }
+        if let Err(e) = self.remove(&aside) {
+            // The next run tries again.
+            (self.log)(&e.message);
+        }
+        Ok(())
+    }
+
+    pub fn start_again(&self) {
+        if let Err(e) = self.machine.start_app() {
+            (self.log)(&format!("could not start Meshloom again: {e}"));
+        }
     }
 
     /// Runs `version` instead of the current one, and returns once it answers.
@@ -141,9 +237,7 @@ impl Engine<'_> {
             .and_then(|()| self.layout.set_current(version));
         if let Err(error) = stopped {
             // Nothing has changed: the current version goes on.
-            if let Err(e) = self.machine.start_app() {
-                (self.log)(&format!("could not start Meshloom again: {e}"));
-            }
+            self.start_again();
             return Err(error);
         }
         if let Err(e) = self.machine.flush(&self.layout.program) {
@@ -152,12 +246,24 @@ impl Engine<'_> {
         // Started even when the service could not be changed: the old host runs the new
         // version too, and Meshloom must not stay stopped.
         let pointed = self.machine.point_app(version);
-        let started = self.machine.start_app();
+        // Whatever the cause, the new version is now the current one and it is down.
+        let started = self
+            .machine
+            .start_app()
+            .map_err(|e| Error::new(Kind::DoesNotStart, e.message));
         pointed.and(started)?;
         self.wait_for(version, port)
     }
 
+    /// Returns once `version`, which has been started, answers.
     fn wait_for(&self, version: &Version, port: u16) -> Result<()> {
+        let failure = |what: String| {
+            let logs = self.layout.logs();
+            Error::new(
+                Kind::DoesNotStart,
+                format!("Meshloom {version} {what}; see {}", logs.display()),
+            )
+        };
         // By the clock: asking takes time too, and the program that answers is not trusted.
         let start = self.machine.now();
         let mut stops = 0;
@@ -170,19 +276,13 @@ impl Engine<'_> {
             if stopped && !was_stopped {
                 stops += 1;
                 if stops >= MAX_STOPS {
-                    return Err(Error::other(format!(
-                        "Meshloom {version} stops as soon as it starts; see {}",
-                        self.layout.logs().display()
-                    )));
+                    return Err(failure("stops as soon as it starts".to_owned()));
                 }
             }
             was_stopped = stopped;
             self.machine.pause(Duration::from_secs(1));
         }
-        Err(Error::other(format!(
-            "Meshloom {version} does not answer on port {port}; see {}",
-            self.layout.logs().display()
-        )))
+        Err(failure(format!("does not answer on port {port}")))
     }
 
     /// After `version` has answered: everything else follows it, and old versions go,
@@ -298,6 +398,12 @@ impl Backend for WindowsBackend<'_> {
         self.engine.switch(target)
     }
 
+    fn confirm(&mut self, target: &Version, previous: Option<&Version>) -> Result<()> {
+        self.previous = previous.copied();
+        let port = self.engine.layout.settings()?.port;
+        self.engine.wait_for(target, port)
+    }
+
     fn finish(&mut self, target: &Version) -> Result<()> {
         self.engine.finish(target, self.previous.as_ref())
     }
@@ -334,27 +440,18 @@ pub fn download(
     };
     let name = asset_name(version);
     let expected = sources.sums(version)?.hash_of(&name)?;
-    let (path, mut file) = engine.work_file(&name)?;
     let url = sources.asset_url(version, &name);
-    let hash = fetcher.copy(
-        &url,
-        MAX_ZIP,
-        DOWNLOAD_LIMIT,
-        &mut file,
-        &mut |done, total| progress(total.map_or(0, |total| percent(done, total))),
-    )?;
-    file.flush().context("could not write the download")?;
-    if hash != expected {
-        return Err(Error::signature(format!(
-            "{name} does not match the signed file list"
-        )));
-    }
-    Ok(path)
+    engine.receive(&name, &expected, |file| {
+        fetcher.copy(&url, MAX_ZIP, DOWNLOAD_LIMIT, file, &mut |done, total| {
+            progress(total.map_or(0, |total| percent(done, total)));
+        })
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use std::cell::{Cell, RefCell};
+    use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
     use meshloom_update_core::testing::TempDir;
     use zip::ZipWriter;
@@ -363,7 +460,7 @@ mod tests {
     use super::*;
     use crate::layout::tests::{layout, version_files};
 
-    /// A computer in memory. It loses power (every call fails) after `calls_left` calls.
+    /// A computer in memory. It loses power (nothing runs any more) after `calls_left` calls.
     struct Fake {
         layout: Layout,
         calls_left: Cell<usize>,
@@ -381,7 +478,11 @@ mod tests {
         stuck: bool,
         /// Its service cannot be changed.
         frozen: bool,
+        /// Windows does not let the programs of this version run.
+        refused: Option<Version>,
     }
+
+    struct PowerCut;
 
     impl Fake {
         fn new(layout: &Layout) -> Self {
@@ -398,13 +499,15 @@ mod tests {
                 broken: None,
                 stuck: false,
                 frozen: false,
+                refused: None,
             }
         }
 
         fn call(&self, name: &str) -> Result<()> {
             let left = self.calls_left.get();
             if left == 0 {
-                return Err(Error::other("power cut"));
+                // Not an error: nobody is left to handle it.
+                resume_unwind(Box::new(PowerCut));
             }
             self.calls_left.set(left - 1);
             self.calls.borrow_mut().push(name.to_owned());
@@ -422,6 +525,16 @@ mod tests {
         }
         fn flush(&self, _: &Path) -> Result<()> {
             self.call("flush")
+        }
+        fn try_out(&self, dir: &Path) -> Result<()> {
+            self.call("try")?;
+            let name = dir.file_name().unwrap().to_str().unwrap();
+            let version: Version = name.strip_prefix(".new-").unwrap().parse().unwrap();
+            check_version_dir(dir, &version)?;
+            if self.refused == Some(version) {
+                return Err(Error::new(Kind::Blocked, "os error 4551"));
+            }
+            Ok(())
         }
         fn stop_app(&self) -> Result<()> {
             self.call("stop")?;
@@ -513,6 +626,24 @@ mod tests {
         engine.finish(&v(to), previous.as_ref())
     }
 
+    /// The same, with the power going after `calls` calls. True when it went through.
+    fn update_cut_after(machine: &Fake, calls: usize, to: &str) -> bool {
+        machine.calls_left.set(calls);
+        let done = catch_unwind(AssertUnwindSafe(|| update(machine, to)));
+        // Power is back.
+        machine.calls_left.set(usize::MAX);
+        match done {
+            Ok(result) => {
+                result.unwrap();
+                true
+            }
+            Err(cause) => {
+                assert!(cause.is::<PowerCut>(), "a bug, not a power cut");
+                false
+            }
+        }
+    }
+
     fn folders(layout: &Layout) -> Vec<String> {
         let mut names: Vec<_> = fs::read_dir(layout.versions())
             .unwrap()
@@ -545,6 +676,7 @@ mod tests {
             *fake.calls.borrow(),
             [
                 "create",
+                "try",
                 "flush",
                 "flush",
                 "list",
@@ -593,8 +725,7 @@ mod tests {
         for cut in 0.. {
             let dir = TempDir::new();
             let fake = Fake::new(&layout(&dir));
-            fake.calls_left.set(cut);
-            let done = update(&fake, "5.1.0").is_ok();
+            let done = update_cut_after(&fake, cut, "5.1.0");
             let installed = fake.layout.current().unwrap().or(fake.app_points_at.get());
             assert!(
                 installed.is_none() || fake.listed.get().is_some(),
@@ -665,11 +796,9 @@ mod tests {
             let dir = TempDir::new();
             let fake = Fake::new(&layout(&dir));
             update(&fake, "5.1.0").unwrap();
-            fake.calls_left.set(cut);
-            let done = update(&fake, "5.2.0").is_ok();
+            let done = update_cut_after(&fake, cut, "5.2.0");
 
-            // Power is back: the service manager starts what `current` names.
-            fake.calls_left.set(usize::MAX);
+            // The service manager starts what `current` names.
             let current = fake.layout.current().unwrap().unwrap();
             check_version_dir(&fake.layout.version(&current), &current).unwrap();
             for pointed in [fake.app_points_at.get(), fake.tools_point_at.get()] {
@@ -684,7 +813,7 @@ mod tests {
             assert_eq!(fake.layout.current().unwrap(), Some(v("5.3.0")));
             assert!(!folders(&fake.layout).iter().any(|n| n.starts_with('.')));
             if done {
-                assert!(cut >= 8, "every step was cut");
+                assert!(cut >= 9, "every step was cut");
                 return;
             }
         }
@@ -702,10 +831,92 @@ mod tests {
             log: &|_| {},
         };
         assert!(engine.unpack(&zip, &v("5.2.0"), &mut |_| {}).is_err());
-        assert_eq!(folders(&fake.layout), [".new-5.2.0"]);
-        engine.clean_leftovers().unwrap();
+        // Nothing waits for the next update to be cleaned.
         assert!(folders(&fake.layout).is_empty());
         assert_eq!(fs::read_dir(fake.layout.work()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_version_windows_refuses_changes_nothing() {
+        let dir = TempDir::new();
+        let mut fake = Fake::new(&layout(&dir));
+        // On a first installation.
+        fake.refused = Some(v("5.1.0"));
+        assert_eq!(update(&fake, "5.1.0").unwrap_err().kind, Kind::Blocked);
+        assert_eq!(fake.layout.current().unwrap(), None);
+        assert_eq!(fake.listed.get(), None);
+        assert!(folders(&fake.layout).is_empty());
+
+        fake.refused = Some(v("5.2.0"));
+        update(&fake, "5.1.0").unwrap();
+        fake.calls.borrow_mut().clear();
+        assert_eq!(update(&fake, "5.2.0").unwrap_err().kind, Kind::Blocked);
+        assert_eq!(*fake.calls.borrow(), ["create", "try"], "never stopped");
+        assert_eq!(fake.running.get(), Some(v("5.1.0")));
+        assert_eq!(fake.layout.current().unwrap(), Some(v("5.1.0")));
+        assert_eq!(folders(&fake.layout), ["5.1.0"]);
+        assert_eq!(fs::read_dir(fake.layout.work()).unwrap().count(), 0);
+        update(&fake, "5.3.0").unwrap();
+    }
+
+    #[test]
+    fn a_damaged_version_is_replaced_by_the_same_one() {
+        for cut in 0.. {
+            let dir = TempDir::new();
+            let fake = Fake::new(&layout(&dir));
+            update(&fake, "5.1.0").unwrap();
+            let folder = fake.layout.version(&v("5.1.0"));
+            fs::remove_file(folder.join("app/main.py")).unwrap();
+            assert!(files::check_list(&folder).is_err());
+            let done = update_cut_after(&fake, cut, "5.1.0");
+            if !done {
+                // Run again, as the user would.
+                update(&fake, "5.1.0").unwrap();
+            }
+            files::check_list(&folder).unwrap();
+            assert_eq!(folders(&fake.layout), ["5.1.0"]);
+            assert_eq!(fake.running.get(), Some(v("5.1.0")));
+            if done {
+                return;
+            }
+        }
+    }
+
+    #[test]
+    fn a_damaged_version_that_cannot_be_replaced_goes_on() {
+        let dir = TempDir::new();
+        let mut fake = Fake::new(&layout(&dir));
+        update(&fake, "5.1.0").unwrap();
+        fake.stuck = true;
+        assert!(update(&fake, "5.1.0").is_err());
+        assert_eq!(fake.running.get(), Some(v("5.1.0")));
+        assert_eq!(folders(&fake.layout), ["5.1.0"]);
+    }
+
+    #[test]
+    fn a_download_that_is_not_whole_is_removed_at_once() {
+        let dir = TempDir::new();
+        let fake = Fake::new(&layout(&dir));
+        let engine = Engine {
+            layout: &fake.layout,
+            machine: &fake,
+            log: &|_| {},
+        };
+        let left = || fs::read_dir(fake.layout.work()).unwrap().count();
+        let write = |file: &mut File| file.write_all(b"half").context("write");
+        let full = engine.receive("x", &[0; 32], |file| {
+            write(file)?;
+            Err(Error::new(Kind::Space, "full"))
+        });
+        assert_eq!(full.unwrap_err().kind, Kind::Space);
+        assert_eq!(left(), 0);
+        let other = engine.receive("x", &[0; 32], |file| write(file).map(|()| [1; 32]));
+        assert_eq!(other.unwrap_err().kind, Kind::Signature);
+        assert_eq!(left(), 0);
+        engine
+            .receive("x", &[0; 32], |file| write(file).map(|()| [0; 32]))
+            .unwrap();
+        assert_eq!(left(), 1);
     }
 
     #[test]

@@ -158,8 +158,8 @@ try {
     $tooLong = Get-ChildItem $stage -Recurse -Force |
         Where-Object { $_.FullName.Length - $stage.Length - 1 -gt $MaxPath }
     if ($tooLong) { throw "paths over $MaxPath characters: $($tooLong.FullName -join ', ')" }
-    # The server starts far enough to load every compiled dependency of the web stack.
-    Invoke-Tool $python @('-c', 'import sys, uvicorn, fastapi, aiosqlite, cryptography, meshcore; print(sys.version)')
+    # The check that each computer runs before it installs this version.
+    Invoke-Tool $python @((Join-Path $Repo 'updater\crates\windows\src\check.py'))
 
     Write-Host '[windows] Zip'
     $name = "meshloom-$Version-windows-x64.zip"

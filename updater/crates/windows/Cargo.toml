@@ -28,8 +28,6 @@ test = false
 meshloom-update-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-
-[target.'cfg(windows)'.dependencies]
 sha2.workspace = true
 
 [target.'cfg(windows)'.dependencies.windows-sys]

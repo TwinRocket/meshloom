@@ -46,6 +46,10 @@ pub trait Backend {
     /// Returns once `target` runs and answers.
     fn restart(&mut self, target: &Version) -> Result<()>;
 
+    /// The end of a `restart` cut half-way: `target` took the place of `previous` and has
+    /// been started by the system. Returns once it answers.
+    fn confirm(&mut self, target: &Version, previous: Option<&Version>) -> Result<()>;
+
     /// After a success. Its failure is logged, never reported as a failed update.
     fn finish(&mut self, target: &Version) -> Result<()>;
 }
@@ -115,7 +119,7 @@ pub fn run_update(env: &Env, backend: &mut dyn Backend) -> Outcome {
             }
             Err(error) => {
                 run.installed = backend.installed().ok().flatten();
-                run.publish(&run.status(State::Failed).error(&error.message));
+                run.publish(&run.status(State::Failed).failure(&error));
                 (env.log)(&format!("failed: {error}"));
                 Outcome::Failed(error)
             }
@@ -123,6 +127,51 @@ pub fn run_update(env: &Env, backend: &mut dyn Backend) -> Outcome {
     };
     publish_channel(env, backend, None, started);
     outcome
+}
+
+/// Says how an update ended when the run itself could not: a power cut, most of the time.
+/// Does nothing while an update runs, or when the last one has said how it ended.
+pub fn settle(env: &Env, backend: &mut dyn Backend) {
+    let Ok(_lock) = env.store.lock(Duration::ZERO) else {
+        return;
+    };
+    let Some(cut) = env.store.unfinished() else {
+        return;
+    };
+    let installed = backend.installed().ok().flatten();
+    let mut run = Run {
+        env,
+        started: cut.started_at,
+        installed,
+        phase: cut.phase,
+    };
+    let result = match installed {
+        // Cut after the switch: the new version is there and only its answer is missing.
+        Some(version) if cut.version.is_some_and(|old| old != version) => {
+            (env.log)(&format!("the update to {version} was cut; checking it"));
+            run.enter(Phase::Restarting);
+            backend
+                .confirm(&version, cut.version.as_ref())
+                .map(|()| version)
+        }
+        _ => Err(Error::other(
+            "the update was interrupted before it changed anything",
+        )),
+    };
+    match result {
+        Ok(version) => {
+            if let Err(e) = backend.finish(&version) {
+                (env.log)(&format!("after the update: {e}"));
+            }
+            run.phase = Phase::Done;
+            run.publish(&run.status(State::Succeeded).percent(100));
+            (env.log)(&format!("updated to {version}"));
+        }
+        Err(error) => {
+            run.publish(&run.status(State::Failed).failure(&error));
+            (env.log)(&format!("failed: {error}"));
+        }
+    }
 }
 
 /// Records which channel this host follows. Installs nothing.
@@ -309,6 +358,11 @@ mod tests {
         fn restart(&mut self, _: &Version) -> Result<()> {
             self.step("restart")
         }
+        fn confirm(&mut self, target: &Version, previous: Option<&Version>) -> Result<()> {
+            assert_eq!(target.to_string(), self.installed);
+            assert_eq!(previous, Some(&"5.1.0".parse().unwrap()));
+            self.step("confirm")
+        }
         fn finish(&mut self, _: &Version) -> Result<()> {
             self.step("finish")
         }
@@ -420,6 +474,55 @@ mod tests {
         fake.panic = true;
         assert!(matches!(bench.update(&mut fake), Outcome::Failed(_)));
         assert_eq!(bench.read("status.json")["state"], "failed");
+    }
+
+    #[test]
+    fn an_update_that_was_cut_is_settled() {
+        let cut_at = |bench: &Bench, phase| {
+            let old = "5.1.0".parse().unwrap();
+            let status = Status::new(State::Applying, phase, 900, 950, Some(&old));
+            bench.store.write_status(&status.percent(40)).unwrap();
+        };
+        let settle = |bench: &Bench, fake: &mut Fake| {
+            bench.with(|env| super::settle(env, fake));
+            bench.read("status.json")
+        };
+
+        // Before the switch: the old version is still there.
+        let bench = Bench::new();
+        cut_at(&bench, Phase::Downloading);
+        let mut fake = Fake::new("5.1.0", "");
+        let status = settle(&bench, &mut fake);
+        assert!(fake.steps.is_empty());
+        assert_eq!(status["state"], "failed");
+        assert_eq!(status["phase"], "downloading");
+        assert_eq!(
+            status["started_at"], 900,
+            "the app matches its request on it"
+        );
+        assert_eq!(status.get("code"), None);
+
+        // After the switch, when the new version answers.
+        cut_at(&bench, Phase::Restarting);
+        let mut fake = Fake::new("5.2.0", "");
+        let status = settle(&bench, &mut fake);
+        assert_eq!(fake.steps, ["confirm", "finish"]);
+        assert_eq!(status["state"], "succeeded");
+        assert_eq!(status["version"], "5.2.0");
+
+        // And when it does not.
+        cut_at(&bench, Phase::Restarting);
+        fake.stop_at = "confirm";
+        assert_eq!(settle(&bench, &mut fake)["state"], "failed");
+
+        // Nothing to settle: a run that ended, and one that still goes on.
+        let mut fake = Fake::new("5.1.0", "");
+        assert_eq!(settle(&bench, &mut fake)["state"], "failed");
+        cut_at(&bench, Phase::Restarting);
+        let held = bench.store.lock(Duration::ZERO).unwrap();
+        assert_eq!(settle(&bench, &mut fake)["state"], "applying");
+        drop(held);
+        assert!(fake.steps.is_empty());
     }
 
     #[test]

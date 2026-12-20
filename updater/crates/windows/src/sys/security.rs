@@ -5,7 +5,7 @@
 
 use std::fs;
 use std::os::windows::fs::MetadataExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 
 use meshloom_update_core::run::unix_now;
@@ -184,7 +184,7 @@ fn set_rights(path: &Path, sddl: &str) -> Result<()> {
 }
 
 /// Owned by the administrators or the system, so not made by an ordinary user.
-fn is_trusted(path: &Path) -> Result<bool> {
+pub fn is_trusted(path: &Path) -> Result<bool> {
     let meta = fs::symlink_metadata(path).context(path.display())?;
     if !meta.is_dir() || meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
         return Ok(false);
@@ -222,6 +222,26 @@ pub enum Existing {
     Keep,
 }
 
+const UNTRUSTED: &str = ".untrusted-";
+
+/// The folders `ensure_dir` has moved aside to make room for `path`.
+pub fn set_aside(path: &Path) -> Vec<PathBuf> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let prefix = format!("{name}{UNTRUSTED}").to_lowercase();
+    let Some(Ok(entries)) = path.parent().map(fs::read_dir) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            name.to_lowercase()
+                .strip_prefix(&prefix)
+                .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .collect()
+}
+
 /// Makes sure `path` is a folder with the rights `sddl`.
 ///
 /// Any user can create `ProgramData\Meshloom` before the installer does, and would then own
@@ -235,7 +255,7 @@ pub fn ensure_dir(path: &Path, sddl: &str, existing: Existing) -> Result<()> {
             };
         }
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let aside = path.with_file_name(format!("{name}.untrusted-{}", unix_now()));
+        let aside = path.with_file_name(format!("{name}{UNTRUSTED}{}", unix_now()));
         fs::rename(path, &aside).context(format_args!(
             "{} was not made by Meshloom and could not be moved aside",
             path.display()

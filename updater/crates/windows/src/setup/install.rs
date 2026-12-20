@@ -11,7 +11,7 @@ use meshloom_update_core::run::{Env, check_higher, publish_channel, unix_now};
 use meshloom_update_core::sources::Sums;
 use meshloom_update_core::store::{Lock, Phase, State, Status};
 use meshloom_update_core::trust::{Origins, release_keyring};
-use meshloom_update_core::{Context, Error, Result, Version};
+use meshloom_update_core::{Context, Error, Kind, Result, Version};
 use sha2::{Digest, Sha256};
 use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
@@ -22,14 +22,14 @@ use windows_sys::Win32::System::SystemInformation::{
 use super::args::Options;
 use super::text::Step;
 use crate::engine::{Engine, MAX_ZIP, WindowsBackend, download, offered};
-use crate::layout::{
-    APP_SERVICE, BETA_SERVICE, DEFAULT_PORT, Layout, STABLE_SERVICE, Settings, UPDATE_SERVICE,
-    asset_version,
-};
+use crate::files;
+use crate::layout::{APP_SERVICE, CHECK_SERVICE, DEFAULT_PORT, Layout, Settings, asset_version};
 use crate::logfile::Journal;
-use crate::sys::machine::{WindowsMachine, is_under};
+use crate::sys::machine::{UPDATER_SERVICES, WindowsMachine, is_under};
 use crate::sys::scm::Service;
-use crate::sys::{layout, net, registry, run_system_tool, start_menu_shortcut, system_dir, wide};
+use crate::sys::{
+    layout, net, registry, run_system_tool, security, start_menu_shortcut, system_dir, wide,
+};
 
 /// Windows 10 22H2.
 const OLDEST_BUILD: u32 = 19_045;
@@ -71,7 +71,12 @@ impl Setup {
         }
     }
 
-    /// Installs or updates, and returns once Meshloom answers.
+    /// What the installer did, for whoever looks into a problem.
+    pub fn log(&self) -> PathBuf {
+        self.layout.update().join("install.log")
+    }
+
+    /// Installs, updates or repairs, and returns once Meshloom answers.
     pub fn install(
         &self,
         zip: Option<&Path>,
@@ -81,7 +86,7 @@ impl Setup {
         let layout = &self.layout;
         let machine = WindowsMachine { layout };
         machine.ensure_dirs()?;
-        let journal = Journal::new(&layout.update().join("install.log"));
+        let journal = Journal::new(&self.log());
         let log = |line: &str| journal.line(line);
         let engine = Engine {
             layout,
@@ -91,9 +96,31 @@ impl Setup {
         let result = self.install_with(&engine, zip, settings, progress);
         match &result {
             Ok(version) => log(&format!("installed {version} on port {}", settings.port)),
-            Err(error) => log(&format!("failed: {error}")),
+            Err(error) => {
+                log(&format!("failed: {error}"));
+                if matches!(layout.current(), Ok(None)) {
+                    self.forget(&log);
+                }
+            }
+        }
+        if net::on_public_network() {
+            log("this network is public: the firewall keeps other devices away");
         }
         result
+    }
+
+    /// A first installation that stopped before anything ran leaves its log and the folders
+    /// of `ProgramData`, nothing else.
+    fn forget(&self, log: &dyn Fn(&str)) {
+        let check = Service::open(CHECK_SERVICE).and_then(|s| s.map_or(Ok(()), Service::delete));
+        for done in [check, registry::unregister()] {
+            if let Err(e) = done {
+                log(&e.message);
+            }
+        }
+        if remove_tree(&self.layout.program, PATIENCE) != Left::Nothing {
+            log("some files could not be removed");
+        }
     }
 
     fn install_with(
@@ -112,13 +139,29 @@ impl Setup {
         progress.step(Step::Searching);
         let version = match zip {
             Some(zip) => asset_version(&zip.file_name().unwrap_or_default().to_string_lossy())?,
-            None => offered(layout, &fetcher, store.channel())?,
+            None => {
+                let offered = offered(layout, &fetcher, store.channel())?;
+                // A beta stays when the computer follows final releases again.
+                current.map_or(offered, |current| current.max(offered))
+            }
         };
         let there = current.map_or_else(|| "no version".to_owned(), |v| v.to_string());
         (engine.log)(&format!("installing {version}; {there} was there"));
-        // The same version again only repairs the services and changes the settings.
-        if current != Some(version) {
-            if let Some(current) = &current {
+        // The same version again repairs the services and changes the settings. Its files are
+        // unpacked again only when one is missing or damaged.
+        let again = current == Some(version);
+        let whole = again
+            && match files::check_list(&layout.version(&version)) {
+                Ok(()) => true,
+                Err(error) => {
+                    (engine.log)(&format!("repairing {version}: {error}"));
+                    false
+                }
+            };
+        if !whole {
+            if let Some(current) = &current
+                && !again
+            {
                 check_higher(current, &version)?;
             }
             progress.step(Step::Downloading);
@@ -134,7 +177,12 @@ impl Setup {
             engine.unpack(&zip, &version, &mut percent)?;
         }
         progress.step(Step::Starting);
-        layout.set_settings(&settings)?;
+        if let Err(error) = layout.set_settings(&settings) {
+            if again {
+                engine.start_again();
+            }
+            return Err(error);
+        }
         // Without the Windows firewall service there is no rule to add, and none is needed.
         if let Err(error) = open_firewall(settings.port) {
             (engine.log)(&format!("no firewall rule: {error}"));
@@ -182,18 +230,46 @@ impl Setup {
         } else {
             None
         };
-        for name in [UPDATE_SERVICE, STABLE_SERVICE, BETA_SERVICE, APP_SERVICE] {
+        let updaters = UPDATER_SERVICES.map(|(name, ..)| name);
+        for name in updaters.into_iter().chain([CHECK_SERVICE, APP_SERVICE]) {
             if let Some(service) = Service::open(name)? {
                 service.delete()?;
             }
         }
         close_firewall();
-        remove_if_there(&start_menu_shortcut()?, |path| fs::remove_file(path))?;
         drop(lock);
         self.step_aside()?;
-        let left = self.remove_folders(delete_data, PATIENCE, &remove_at_restart);
+        let mut left = self.remove_folders(delete_data, PATIENCE, &remove_at_restart);
+        let shortcut = start_menu_shortcut()?;
+        if remove_if_there(&shortcut, |path| fs::remove_file(path)).is_err() {
+            left.push(shortcut);
+        }
+        self.remove_set_aside(delete_data);
         registry::unregister()?;
         Ok(left)
+    }
+
+    /// The folders that were in the way at an installation (`security::ensure_dir`). Nobody
+    /// knows what is in them, so only empty ones go; with the data, also those that belong
+    /// to the administrators.
+    fn remove_set_aside(&self, delete_data: bool) {
+        let layout = &self.layout;
+        for folder in [
+            &layout.program,
+            &layout.shared,
+            &layout.update(),
+            &layout.data(),
+            &layout.logs(),
+        ] {
+            for aside in security::set_aside(folder) {
+                if fs::remove_dir(&aside).is_err()
+                    && delete_data
+                    && security::is_trusted(&aside).unwrap_or(false)
+                {
+                    remove_tree(&aside, Duration::ZERO);
+                }
+            }
+        }
     }
 
     /// `later` gets the folders that are empty but still held open.
@@ -253,7 +329,8 @@ fn check_windows() -> Result<()> {
         system.Anonymous.Anonymous.wProcessorArchitecture
     };
     if version.dwBuildNumber < OLDEST_BUILD || architecture != PROCESSOR_ARCHITECTURE_AMD64 {
-        return Err(Error::other(
+        return Err(Error::new(
+            Kind::Unsupported,
             "Meshloom needs 64-bit (x64) Windows 10 22H2 or Windows 11",
         ));
     }
@@ -291,26 +368,22 @@ fn copy_checked(engine: &Engine, zip: &Path) -> Result<PathBuf> {
         return Err(Error::other(format!("{name} is larger than expected")));
     }
     engine.check_space(size)?;
-    let (path, file) = engine.work_file(name)?;
-    let mut copy = Hashing {
-        file,
-        hasher: Sha256::new(),
-    };
-    io::copy(&mut source.take(MAX_ZIP), &mut copy).context("could not copy the zip")?;
-    if <[u8; 32]>::from(copy.hasher.finalize()) != expected {
-        return Err(Error::signature(format!(
-            "{name} does not match the signed file list"
-        )));
-    }
-    Ok(path)
+    engine.receive(name, &expected, |file| {
+        let mut copy = Hashing {
+            file,
+            hasher: Sha256::new(),
+        };
+        io::copy(&mut source.take(MAX_ZIP), &mut copy).context("could not copy the zip")?;
+        Ok(copy.hasher.finalize().into())
+    })
 }
 
-struct Hashing {
-    file: File,
+struct Hashing<'a> {
+    file: &'a mut File,
     hasher: Sha256,
 }
 
-impl Write for Hashing {
+impl Write for Hashing<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         let written = self.file.write(bytes)?;
         self.hasher.update(&bytes[..written]);
@@ -506,6 +579,28 @@ mod tests {
         assert_eq!(layout.current().unwrap(), None);
         drop((program, data));
         assert_eq!(remove(&setup, true), (vec![], vec![]));
+    }
+
+    #[test]
+    fn only_empty_folders_set_aside_go_with_the_rest() {
+        let dir = TempDir::new();
+        let setup = installed(&dir);
+        let aside = |name: &str| setup.layout.program.with_file_name(name);
+        let empty = aside("program.untrusted-1766000000");
+        let full = aside("shared.untrusted-1766000000");
+        let others = [
+            aside("program.untrusted-"),
+            aside("program.untrusted-x"),
+            aside("other.untrusted-1"),
+        ];
+        for folder in others.iter().chain([&empty, &full]) {
+            fs::create_dir(folder).unwrap();
+        }
+        fs::write(full.join("a file"), "x").unwrap();
+        setup.remove_set_aside(false);
+        assert!(!empty.exists());
+        assert!(full.join("a file").is_file());
+        assert!(others.iter().all(|folder| folder.is_dir()));
     }
 
     #[test]

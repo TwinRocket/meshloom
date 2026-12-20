@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use meshloom_update_core::{Error, Result};
 use windows_sys::Win32::Foundation::{
     ERROR_SERVICE_ALREADY_RUNNING, ERROR_SERVICE_DOES_NOT_EXIST, ERROR_SERVICE_MARKED_FOR_DELETE,
-    ERROR_SERVICE_NOT_ACTIVE, GetLastError,
+    ERROR_SERVICE_NOT_ACTIVE, ERROR_SERVICE_SPECIFIC_ERROR, GetLastError, NO_ERROR,
 };
 use windows_sys::Win32::Security::DACL_SECURITY_INFORMATION;
 use windows_sys::Win32::System::Services::{
@@ -21,12 +21,30 @@ use windows_sys::Win32::System::Services::{
     SERVICE_CONFIG_SERVICE_SID_INFO, SERVICE_CONTROL_STOP, SERVICE_DEMAND_START,
     SERVICE_DESCRIPTIONW, SERVICE_ERROR_NORMAL, SERVICE_FAILURE_ACTIONS_FLAG,
     SERVICE_FAILURE_ACTIONSW, SERVICE_PRESHUTDOWN_INFO, SERVICE_REQUIRED_PRIVILEGES_INFOW,
-    SERVICE_SID_INFO, SERVICE_SID_TYPE_UNRESTRICTED, SERVICE_STATUS, SERVICE_STATUS_PROCESS,
-    SERVICE_STOPPED, SERVICE_WIN32_OWN_PROCESS, SetServiceObjectSecurity, StartServiceW,
+    SERVICE_SID_INFO, SERVICE_SID_TYPE_UNRESTRICTED, SERVICE_START, SERVICE_STATUS,
+    SERVICE_STATUS_PROCESS, SERVICE_STOPPED, SERVICE_WIN32_OWN_PROCESS, SetServiceObjectSecurity,
+    StartServiceW,
 };
 
 use super::security::Descriptor;
-use super::{last_error, program_of, read_wide, wide};
+use super::{last_error, program_of, read_wide, wide, win32_error};
+
+/// Starts a service with no other right on it, as the Meshloom account.
+pub fn start_only(name: &str) -> Result<()> {
+    let manager = manager(SC_MANAGER_CONNECT)?;
+    // SAFETY: a live handle and a string with its final zero.
+    let handle = unsafe { OpenServiceW(manager.0, wide(name).as_ptr(), SERVICE_START) };
+    if handle.is_null() {
+        return Err(last_error(format_args!(
+            "could not open the {name} service"
+        )));
+    }
+    Service {
+        name: name.into(),
+        handle: Handle(handle),
+    }
+    .start()
+}
 
 struct Handle(SC_HANDLE);
 
@@ -279,7 +297,36 @@ impl Service {
         Ok((status.dwProcessId != 0).then_some(status.dwProcessId))
     }
 
+    /// Waits for it to end, and returns the number it ended with: 0 when all went well.
+    pub fn result(&self, limit: Duration) -> Result<u32> {
+        let start = Instant::now();
+        loop {
+            let status = self.status()?;
+            if status.dwCurrentState == SERVICE_STOPPED {
+                return match status.dwWin32ExitCode {
+                    NO_ERROR => Ok(0),
+                    ERROR_SERVICE_SPECIFIC_ERROR => Ok(status.dwServiceSpecificExitCode),
+                    code => {
+                        let what = format!("the {} service failed", self.name);
+                        Err(win32_error(what, code))
+                    }
+                };
+            }
+            if start.elapsed() > limit {
+                return Err(Error::other(format!(
+                    "the {} service does not end",
+                    self.name
+                )));
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    }
+
     pub fn is_stopped(&self) -> Result<bool> {
+        Ok(self.status()?.dwCurrentState == SERVICE_STOPPED)
+    }
+
+    fn status(&self) -> Result<SERVICE_STATUS> {
         let mut status = SERVICE_STATUS::default();
         // SAFETY: a live handle and a place for the result.
         if unsafe { QueryServiceStatus(self.handle.0, &raw mut status) } == 0 {
@@ -288,7 +335,7 @@ impl Service {
                 self.name
             )));
         }
-        Ok(status.dwCurrentState == SERVICE_STOPPED)
+        Ok(status)
     }
 
     /// Returns once it is stopped.

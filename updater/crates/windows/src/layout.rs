@@ -5,7 +5,8 @@
 //!   current                          the version that runs, one line
 //!   settings.json                    port, keep awake
 //!   versions\5.2.0\                  one folder per version, never changed once named
-//!   versions\.new-5.3.0\             being unpacked
+//!   versions\.new-5.3.0\             being unpacked, then tried
+//!   versions\.old-5.2.0\             a damaged version that has just been replaced
 //!   state\                           administrators only: lock, cooldown, channel
 //!   work\                            administrators only: downloads
 //! ProgramData\Meshloom\
@@ -28,6 +29,10 @@ pub const APP_SERVICE: &str = "Meshloom";
 pub const UPDATE_SERVICE: &str = "MeshloomUpdate";
 pub const STABLE_SERVICE: &str = "MeshloomChannelStable";
 pub const BETA_SERVICE: &str = "MeshloomChannelBeta";
+/// Says how an update ended when a power cut kept it from saying so itself.
+pub const SETTLE_SERVICE: &str = "MeshloomSettle";
+/// Tries a version before it replaces the current one.
+pub const CHECK_SERVICE: &str = "MeshloomCheck";
 pub const DEFAULT_PORT: u16 = 8000;
 
 /// What a version folder must hold to be started.

@@ -15,7 +15,55 @@ pub enum Kind {
     NotNewer,
     /// Another update or channel switch holds the lock.
     Busy,
+    /// Windows refused to run a program: Smart App Control, a policy, the antivirus.
+    Blocked,
+    /// The version is in place, or about to be, and does not run.
+    DoesNotStart,
+    /// Another program holds files that must be replaced.
+    InUse,
+    /// This computer cannot run Meshloom.
+    Unsupported,
     Other,
+}
+
+impl Kind {
+    /// `code` in `status.json`, for the failures the app has its own words for.
+    pub fn code(self) -> Option<&'static str> {
+        match self {
+            Self::Network => Some("network"),
+            Self::Signature => Some("signature"),
+            Self::Space => Some("disk_full"),
+            Self::Blocked => Some("blocked_by_windows"),
+            Self::DoesNotStart => Some("new_version_does_not_start"),
+            Self::NotNewer | Self::Busy | Self::InUse | Self::Unsupported | Self::Other => None,
+        }
+    }
+
+    /// What an error of the system is about.
+    pub fn of(error: &std::io::Error) -> Self {
+        if error.kind() == std::io::ErrorKind::StorageFull {
+            Self::Space
+        } else if error.raw_os_error().is_some_and(is_refusal) {
+            Self::Blocked
+        } else {
+            Self::Other
+        }
+    }
+}
+
+/// Every Windows error (`winerror.h`) that means "this program may not run here". No other
+/// system has errors with these numbers.
+pub const REFUSALS: [i32; 17] = [
+    225,  // ERROR_VIRUS_INFECTED
+    226,  // ERROR_VIRUS_DELETED
+    786,  // ERROR_ACCESS_DISABLED_NO_SAFER_UI_BY_POLICY
+    1260, // ERROR_ACCESS_DISABLED_BY_POLICY
+    // ERROR_SYSTEM_INTEGRITY_*: Smart App Control and App Control for Business.
+    4550, 4551, 4552, 4553, 4554, 4555, 4556, 4557, 4558, 4559, 4580, 4581, 4582,
+];
+
+pub fn is_refusal(code: i32) -> bool {
+    REFUSALS.contains(&code)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,13 +110,22 @@ pub trait Context<T> {
 
 impl<T> Context<T> for std::io::Result<T> {
     fn context(self, what: impl fmt::Display) -> Result<T> {
-        self.map_err(|e| {
-            let kind = if e.kind() == std::io::ErrorKind::StorageFull {
-                Kind::Space
-            } else {
-                Kind::Other
-            };
-            Error::new(kind, format!("{what}: {e}"))
-        })
+        self.map_err(|e| Error::new(Kind::of(&e), format!("{what}: {e}")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refusal_of_windows_is_told_from_the_rest() {
+        let kind = |code| Kind::of(&std::io::Error::from_raw_os_error(code));
+        // The one met in practice, with Smart App Control on.
+        assert_eq!(kind(4551), Kind::Blocked);
+        assert_eq!(kind(1260), Kind::Blocked);
+        assert_eq!(kind(5), Kind::Other);
+        let full = Err::<(), _>(std::io::Error::from(std::io::ErrorKind::StorageFull));
+        assert_eq!(full.context("x").unwrap_err().kind, Kind::Space);
     }
 }

@@ -3,16 +3,19 @@
 //! It holds no privilege: the service manager starts it as `NT SERVICE\Meshloom`. Every
 //! process it starts is in one job, which ends with it, so nothing survives a stop or a
 //! crash. It leaves restarting to the service manager.
+//!
+//! `meshloom-service.exe check` is the other mode, for a version that nobody uses yet
+//! (`check.rs`).
 
 use std::io::{BufRead, BufReader, Read};
 use std::os::windows::process::CommandExt;
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::ptr::null;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use meshloom_update_core::run::unix_now;
 use meshloom_update_core::{Context, Error, Result};
 use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::System::Console::{
@@ -30,8 +33,8 @@ use windows_sys::Win32::System::Power::{
 use windows_sys::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, GetCurrentProcess};
 
 use super::service::{self, Running};
-use super::{last_error, layout};
-use crate::layout::{Layout, Settings};
+use super::{check, last_error, layout, scm};
+use crate::layout::{Layout, SETTLE_SERVICE, Settings};
 use crate::logfile::{LogFile, timestamp};
 
 /// The server closes its radio link and its database well within this.
@@ -44,23 +47,46 @@ const MAX_LINE: u64 = 64 * 1024;
 type Log = Arc<Mutex<LogFile>>;
 
 fn note(log: &Log, text: &str) {
-    let line = format!("{} [service] {text}", timestamp(unix_now()));
+    let line = format!("{} [service] {text}", timestamp());
     log.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .line(line.as_bytes());
 }
 
 /// Entry point of the program.
-pub fn main() -> Result<()> {
+pub fn main(args: &[String]) -> Result<()> {
+    if args == [check::ARGUMENT] {
+        return service::run(true, try_this_version);
+    }
     service::run(true, |running| {
-        let layout = layout().map_err(|_| ())?;
+        let layout = layout().map_err(|_| 1_u32)?;
         let log = Arc::new(Mutex::new(LogFile::new(
             layout.logs().join("meshloom.log"),
             LOG_SIZE,
             LOG_FILES,
         )));
-        serve(running, &layout, &log).map_err(|e| note(&log, &e.message))
+        serve(running, &layout, &log).map_err(|e| {
+            note(&log, &e.message);
+            1
+        })
     })
+}
+
+/// The version to try is the one this program came with.
+fn try_this_version(running: &Running) -> std::result::Result<(), u32> {
+    let failure = check::Finding::Crash.number();
+    hold_children().map_err(|_| failure)?;
+    let me = std::env::current_exe().map_err(|_| failure)?;
+    let dir = me.ancestors().nth(2).ok_or(failure)?.to_owned();
+    let python = thread::spawn(move || check::python(&dir));
+    while !python.is_finished() {
+        if running.must_stop_within(Duration::from_millis(100)) {
+            // Python goes with this process: they share a job.
+            return Err(check::Finding::Slow.number());
+        }
+    }
+    let found = python.join().map_err(|_| failure)?;
+    found.map_err(check::Finding::number)
 }
 
 fn serve(running: &Running, layout: &Layout, log: &Log) -> Result<()> {
@@ -90,6 +116,13 @@ fn serve(running: &Running, layout: &Layout, log: &Log) -> Result<()> {
         child.stdout.take().map(|out| copy_lines(out, log)),
         child.stderr.take().map(|out| copy_lines(out, log)),
     ];
+    // A run of the updater that was cut could not say how it ended. The service started here
+    // does nothing while an update is really running.
+    if layout.store().unfinished().is_some()
+        && let Err(e) = scm::start_only(SETTLE_SERVICE)
+    {
+        note(log, &e.message);
+    }
     let result = watch(running, &mut child, settings.keep_awake, log);
     for reader in readers.into_iter().flatten() {
         // A process of its own could keep the pipe open: the job ends it with this one.
@@ -133,14 +166,25 @@ fn server_command(layout: &Layout, settings: &Settings) -> Result<Command> {
     let version = layout
         .current()?
         .ok_or_else(|| Error::other("no installed version; run the installer again"))?;
-    let dir = layout.version(&version);
-    let mut command = Command::new(dir.join("python").join("python.exe"));
+    let mut command = python_command(&layout.version(&version));
     command
         .args(["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0"])
         .args(["--port", &settings.port.to_string(), "--no-proxy-headers"])
         // MQTT needs a selector event loop.
         .args(["--loop", "asyncio:SelectorEventLoop"])
-        .current_dir(&dir);
+        .env("MESHLOOM_INSTALL_KIND", "windows")
+        .env("MESHCORE_DATABASE_PATH", layout.data().join("meshcore.db"))
+        .env(
+            "MESHLOOM_UPDATE_STATUS_PATH",
+            layout.update().join("status.json"),
+        );
+    Ok(command)
+}
+
+/// The Python of the version in `dir`, in that folder, with nothing of another Python.
+pub fn python_command(dir: &Path) -> Command {
+    let mut command = Command::new(dir.join("python").join("python.exe"));
+    command.current_dir(dir);
     // Variables of another Python on this computer must not reach this one.
     for (name, _) in std::env::vars_os() {
         if name
@@ -156,13 +200,8 @@ fn server_command(layout: &Layout, settings: &Settings) -> Result<Command> {
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONNOUSERSITE", "1")
         // The program folder is read-only.
-        .env("PYTHONDONTWRITEBYTECODE", "1")
-        .env("MESHCORE_DATABASE_PATH", layout.data().join("meshcore.db"))
-        .env(
-            "MESHLOOM_UPDATE_STATUS_PATH",
-            layout.update().join("status.json"),
-        );
-    Ok(command)
+        .env("PYTHONDONTWRITEBYTECODE", "1");
+    command
 }
 
 /// Copies what the server writes to the log, one line at a time.
@@ -346,6 +385,7 @@ mod tests {
                 .and_then(|(_, v)| v.map(|v| v.to_str().unwrap().to_owned()))
         };
         assert_eq!(env("PYTHONUTF8").as_deref(), Some("1"));
+        assert_eq!(env("MESHLOOM_INSTALL_KIND").as_deref(), Some("windows"));
         assert!(
             env("MESHCORE_DATABASE_PATH")
                 .unwrap()

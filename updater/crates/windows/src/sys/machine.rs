@@ -14,16 +14,18 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::scm::{Definition, Service};
 use super::security::{self, Existing};
-use super::{command_line, last_error, net, registry, start_menu_shortcut, wide};
+use super::{check, command_line, last_error, net, registry, start_menu_shortcut, wide};
 use crate::engine::Machine;
 use crate::health;
-use crate::layout::{APP_SERVICE, BETA_SERVICE, Layout, STABLE_SERVICE, UPDATE_SERVICE};
+use crate::layout::{
+    APP_SERVICE, BETA_SERVICE, Layout, SETTLE_SERVICE, STABLE_SERVICE, UPDATE_SERVICE,
+};
 
 const STOP_LIMIT: Duration = Duration::from_secs(90);
 
 /// The services that run `meshloom-updater.exe`, with the one thing each does. The word is
 /// in the service's own command line, which the app cannot change.
-pub const UPDATER_SERVICES: [(&str, &str, &str); 3] = [
+pub const UPDATER_SERVICES: [(&str, &str, &str); 4] = [
     (
         UPDATE_SERVICE,
         "update",
@@ -38,6 +40,11 @@ pub const UPDATER_SERVICES: [(&str, &str, &str); 3] = [
         BETA_SERVICE,
         "channel-beta",
         "Makes Meshloom follow beta versions too. Installs nothing.",
+    ),
+    (
+        SETTLE_SERVICE,
+        "settle",
+        "Says how an update ended when the computer was turned off during it.",
     ),
 ];
 
@@ -128,6 +135,10 @@ impl Machine for WindowsMachine<'_> {
         Ok(())
     }
 
+    fn try_out(&self, dir: &Path) -> Result<()> {
+        check::try_out(dir)
+    }
+
     fn stop_app(&self) -> Result<()> {
         match Service::open(APP_SERVICE)? {
             Some(service) => service.stop(STOP_LIMIT),
@@ -206,7 +217,8 @@ impl Machine for WindowsMachine<'_> {
 
     fn programs_in_use(&self) -> Result<Vec<PathBuf>> {
         let mut programs = vec![std::env::current_exe().context("could not find this program")?];
-        for name in [APP_SERVICE, UPDATE_SERVICE, STABLE_SERVICE, BETA_SERVICE] {
+        let updaters = UPDATER_SERVICES.map(|(name, ..)| name);
+        for name in [APP_SERVICE].into_iter().chain(updaters) {
             if let Some(service) = Service::open(name)? {
                 programs.extend(service.program()?);
             }

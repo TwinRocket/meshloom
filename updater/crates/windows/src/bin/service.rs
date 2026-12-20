@@ -2,7 +2,8 @@
 
 #[cfg(windows)]
 fn main() {
-    if let Err(error) = meshloom_windows::sys::host::main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Err(error) = meshloom_windows::sys::host::main(&args) {
         eprintln!("{error}");
         std::process::exit(1);
     }

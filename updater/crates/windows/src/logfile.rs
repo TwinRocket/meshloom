@@ -2,7 +2,7 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub struct LogFile {
     path: PathBuf,
@@ -70,42 +70,31 @@ impl LogFile {
     }
 }
 
-/// `2026-12-20 04:05:06Z`, for the programs that log their own lines.
-pub fn timestamp(unix: u64) -> String {
-    let (days, seconds) = (unix / 86_400, unix % 86_400);
-    // Days to a date, by H. Hinnant's `civil_from_days`, for dates after 1970.
-    let z = days + 719_468;
-    let era = z / 146_097;
-    let day_of_era = z % 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted + 2) / 5 + 1;
-    let month = if shifted < 10 {
-        shifted + 3
-    } else {
-        shifted - 9
-    };
-    let year = year_of_era + era * 400 + u64::from(month <= 2);
+/// `2026-12-20 04:05:06`, by the clock on the wall, as the server dates its own lines.
+#[cfg(windows)]
+pub fn timestamp() -> String {
+    use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+    let mut now = windows_sys::Win32::Foundation::SYSTEMTIME::default();
+    // SAFETY: a place for the result.
+    unsafe { GetLocalTime(&raw mut now) };
     format!(
-        "{year:04}-{month:02}-{day:02} {:02}:{:02}:{:02}Z",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+        now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond
     )
 }
 
 /// A log shared by the threads of one program, each line dated.
+#[cfg(windows)]
 pub struct Journal(std::sync::Mutex<LogFile>);
 
+#[cfg(windows)]
 impl Journal {
-    pub fn new(path: &Path) -> Self {
+    pub fn new(path: &std::path::Path) -> Self {
         Self(std::sync::Mutex::new(LogFile::new(path, 1024 * 1024, 2)))
     }
 
     pub fn line(&self, text: &str) {
-        let stamp = timestamp(meshloom_update_core::run::unix_now());
+        let stamp = timestamp();
         if let Ok(mut file) = self.0.lock() {
             file.line(format!("{stamp} {text}").as_bytes());
         }
@@ -137,11 +126,14 @@ mod tests {
         assert_eq!(read("a.log"), "line 8\r\nnext\r\n");
     }
 
+    #[cfg(windows)]
     #[test]
-    fn dates_are_right() {
-        assert_eq!(timestamp(0), "1970-01-01 00:00:00Z");
-        assert_eq!(timestamp(951_782_400), "2000-02-29 00:00:00Z");
-        assert_eq!(timestamp(1_797_724_800 + 3_661), "2026-12-20 01:01:01Z");
-        assert_eq!(timestamp(1_830_297_599), "2027-12-31 23:59:59Z");
+    fn lines_are_dated_as_the_server_dates_its_own() {
+        let stamp = timestamp();
+        let shape: String = stamp
+            .chars()
+            .map(|c| if c.is_ascii_digit() { '0' } else { c })
+            .collect();
+        assert_eq!(shape, "0000-00-00 00:00:00");
     }
 }

@@ -16,7 +16,10 @@ Rules:
 - The privileged side never reads anything the app writes. The app starts it and reads its
   status.
 - A version comes only from a source signed with the release key of `pkg/keys`.
-- No automatic rollback, on any platform.
+- No automatic rollback, on any platform. A version is tried before the running one stops,
+  where the platform allows it.
+- `status.json` has a `code` when an update failed for a reason the app can explain
+  (`Kind::code` in `crates/core/src/error.rs`).
 - No job that holds the signing key runs cargo (`tests/test_updater_workspace.py`).
 - Few dependencies. `deny.toml` lists the accepted licences and explains each advisory that
   is set aside.

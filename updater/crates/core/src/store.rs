@@ -45,6 +45,18 @@ pub enum Phase {
     Done,
 }
 
+impl Phase {
+    fn parse(text: &str) -> Option<Self> {
+        Some(match text {
+            "preparing" => Self::Preparing,
+            "downloading" => Self::Downloading,
+            "installing" => Self::Installing,
+            "restarting" => Self::Restarting,
+            _ => return None,
+        })
+    }
+}
+
 /// `status.json`. `version` is the installed version, not the target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Status {
@@ -53,9 +65,21 @@ pub struct Status {
     pub phase: Phase,
     pub percent: Option<u8>,
     pub error: Option<String>,
+    /// Why it failed, in a word the app can translate. Absent when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<&'static str>,
     pub started_at: u64,
     pub updated_at: u64,
     pub version: Option<String>,
+}
+
+/// An update that `status.json` still calls running.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unfinished {
+    pub phase: Phase,
+    pub started_at: u64,
+    /// The version that was installed when it started.
+    pub version: Option<Version>,
 }
 
 /// `channel.json`, the format of the Compose and package helpers.
@@ -153,6 +177,23 @@ impl Store {
         write_json(&self.status_dir.join("status.json"), status)
     }
 
+    /// The update that `status.json` says is running. It is true only while something holds
+    /// the lock; otherwise that run was cut, by a power cut for example.
+    ///
+    /// Only the privileged side writes this file, so it may read it too.
+    pub fn unfinished(&self) -> Option<Unfinished> {
+        let text = read_small(&self.status_dir.join("status.json"))?;
+        let status: Value = serde_json::from_str(&text).ok()?;
+        if status["state"] != "applying" {
+            return None;
+        }
+        Some(Unfinished {
+            phase: Phase::parse(status["phase"].as_str()?)?,
+            started_at: status["started_at"].as_u64()?,
+            version: status["version"].as_str().and_then(|v| v.parse().ok()),
+        })
+    }
+
     pub fn write_channel(&self, report: &ChannelReport) -> Result<()> {
         write_json(&self.status_dir.join("channel.json"), report)
     }
@@ -182,6 +223,7 @@ impl Status {
             phase,
             percent: None,
             error: None,
+            code: None,
             started_at,
             updated_at: now,
             version: version.map(ToString::to_string),
@@ -196,6 +238,13 @@ impl Status {
     pub fn error(mut self, message: &str) -> Self {
         self.error = Some(one_line(message));
         self
+    }
+
+    pub fn failure(self, error: &Error) -> Self {
+        Self {
+            code: error.kind.code(),
+            ..self.error(&error.message)
+        }
     }
 }
 
@@ -295,6 +344,52 @@ mod tests {
             "{\"schema\":1,\"state\":\"applying\",\"phase\":\"downloading\",\"percent\":42,\
              \"error\":null,\"started_at\":10,\"updated_at\":12,\"version\":\"5.1.0\"}\n"
         );
+    }
+
+    #[test]
+    fn a_failure_the_app_can_translate_has_a_code() {
+        let dir = TempDir::new();
+        let store = store(&dir);
+        let status = |error: &Error| {
+            let status = Status::new(State::Failed, Phase::Installing, 10, 12, None);
+            store.write_status(&status.failure(error)).unwrap();
+            let text = fs::read(dir.path().join("status.json")).unwrap();
+            serde_json::from_slice::<Value>(&text).unwrap()
+        };
+        for (kind, code) in [
+            (Kind::Network, "network"),
+            (Kind::Signature, "signature"),
+            (Kind::Space, "disk_full"),
+            (Kind::Blocked, "blocked_by_windows"),
+            (Kind::DoesNotStart, "new_version_does_not_start"),
+        ] {
+            let status = status(&Error::new(kind, "why"));
+            assert_eq!(status["code"], code);
+            assert_eq!(status["error"], "why");
+        }
+        assert_eq!(status(&Error::other("why")).get("code"), None);
+    }
+
+    #[test]
+    fn finds_an_update_that_never_ended() {
+        let dir = TempDir::new();
+        let store = store(&dir);
+        assert_eq!(store.unfinished(), None);
+        let version: Version = "5.1.0".parse().unwrap();
+        let status = |state| Status::new(state, Phase::Installing, 10, 12, Some(&version));
+        store.write_status(&status(State::Applying)).unwrap();
+        let expected = Unfinished {
+            phase: Phase::Installing,
+            started_at: 10,
+            version: Some(version),
+        };
+        assert_eq!(store.unfinished(), Some(expected));
+        for state in [State::Succeeded, State::Failed, State::Cooldown] {
+            store.write_status(&status(state)).unwrap();
+            assert_eq!(store.unfinished(), None);
+        }
+        fs::write(dir.path().join("status.json"), "{\"state\":\"applying\"}").unwrap();
+        assert_eq!(store.unfinished(), None);
     }
 
     #[test]

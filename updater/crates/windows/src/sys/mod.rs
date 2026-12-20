@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::ptr::null_mut;
 
-use meshloom_update_core::{Context, Error, Result};
+use meshloom_update_core::{Context, Error, Kind, Result};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
@@ -17,6 +17,7 @@ use windows_sys::core::{GUID, PWSTR};
 
 use crate::layout::Layout;
 
+pub mod check;
 pub mod host;
 pub mod machine;
 pub mod net;
@@ -33,12 +34,15 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 
 /// The last Windows error of this thread, after `what`.
 pub fn last_error(what: impl std::fmt::Display) -> Error {
-    Error::other(format!("{what}: {}", std::io::Error::last_os_error()))
+    system_error(what, &std::io::Error::last_os_error())
 }
 
 pub(crate) fn win32_error(what: impl std::fmt::Display, code: u32) -> Error {
-    let error = std::io::Error::from_raw_os_error(code.cast_signed());
-    Error::other(format!("{what}: {error}"))
+    system_error(what, &std::io::Error::from_raw_os_error(code.cast_signed()))
+}
+
+fn system_error(what: impl std::fmt::Display, error: &std::io::Error) -> Error {
+    Error::new(Kind::of(error), format!("{what}: {error}"))
 }
 
 /// Reads a string that ends with a zero.

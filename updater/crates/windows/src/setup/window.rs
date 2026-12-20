@@ -27,7 +27,7 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_DEFPUSHBUTTON, CW_USEDEFAULT, CreateWindowExW,
     DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, IDC_ARROW, IDYES,
-    IsDialogMessageW, LoadCursorW, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION,
+    IsDialogMessageW, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION,
     MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, MSG, MessageBoxW,
     NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassW, SPI_GETNONCLIENTMETRICS,
     SW_SHOW, SendMessageW, SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage,
@@ -37,10 +37,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use super::args::{Options, USAGE};
 use super::install::{Progress, Setup};
-use super::text::{Language, Step};
+use super::text::{Language, Step, Task};
 use crate::layout::Settings;
 use crate::sys::machine::address;
-use crate::sys::{last_error, system_dir, wide};
+use crate::sys::{last_error, net, system_dir, wide};
 
 pub const DONE: i32 = 0;
 pub const FAILED: i32 = 1;
@@ -55,19 +55,14 @@ pub fn main(args: Vec<String>) -> i32 {
         Err(why) => {
             say(&format!("{why}\n\n{USAGE}"));
             if !has_console() {
-                message(
-                    null_mut(),
-                    language,
-                    &format!("{why}\n\n{USAGE}"),
-                    MB_ICONERROR,
-                );
+                message(null_mut(), &format!("{why}\n\n{USAGE}"), MB_ICONERROR);
             }
             return USAGE_ERROR;
         }
     };
     let setup = match Setup::new() {
         Ok(setup) => setup,
-        Err(error) => return fail(&options, language, &error),
+        Err(error) => return fail(&options, language, &error, None),
     };
     if options.uninstall {
         uninstall(&setup, &options, language)
@@ -77,24 +72,31 @@ pub fn main(args: Vec<String>) -> i32 {
         match window(setup, options, language) {
             Ok(code) => code,
             Err(error) => {
-                message(
-                    null_mut(),
-                    language,
-                    &language.failure(&error),
-                    MB_ICONERROR,
-                );
+                let text = language.failure(Task::Install, &error, None);
+                message(null_mut(), &text, MB_ICONERROR);
                 FAILED
             }
         }
     }
 }
 
-fn fail(options: &Options, language: Language, error: &Error) -> i32 {
+fn fail(options: &Options, language: Language, error: &Error, setup: Option<&Setup>) -> i32 {
     say(&error.message);
     if !options.silent {
-        message(null_mut(), language, &language.failure(error), MB_ICONERROR);
+        let task = if options.uninstall {
+            Task::Uninstall
+        } else {
+            Task::Install
+        };
+        let text = failure(language, task, error, setup);
+        message(null_mut(), &text, MB_ICONERROR);
     }
     FAILED
+}
+
+fn failure(language: Language, task: Task, error: &Error, setup: Option<&Setup>) -> String {
+    let log = setup.map(Setup::log).filter(|log| log.is_file());
+    language.failure(task, error, log.as_deref())
 }
 
 fn language() -> Language {
@@ -120,16 +122,14 @@ fn say(text: &str) {
     }
 }
 
-fn message(owner: HWND, language: Language, text: &str, style: MESSAGEBOX_STYLE) -> i32 {
-    let (text, title) = (wide(text), wide(title(language)));
+/// The title names no task: the same boxes speak of installing and of uninstalling.
+fn message(owner: HWND, text: &str, style: MESSAGEBOX_STYLE) -> i32 {
+    let (text, title) = (wide(text), wide(format!("Meshloom{TEST}")));
     // SAFETY: strings with their final zero.
     unsafe { MessageBoxW(owner, text.as_ptr(), title.as_ptr(), style) }
 }
 
-fn title(language: Language) -> String {
-    let test = if IS_TEST_BUILD { " - TEST BUILD" } else { "" };
-    format!("{}{test}", language.title())
-}
+const TEST: &str = if IS_TEST_BUILD { " - TEST BUILD" } else { "" };
 
 // ── without a window ─────────────────────────────────────────────────────────
 
@@ -157,9 +157,12 @@ fn silent(setup: &Setup, options: &Options) -> i32 {
     match setup.install(options.zip.as_deref(), settings, &Quiet) {
         Ok(version) => {
             say(&format!("Meshloom {version} is at {}", address(port)));
+            if net::on_public_network() {
+                say(Language::English.public_network());
+            }
             DONE
         }
-        Err(error) => fail(options, Language::English, &error),
+        Err(error) => fail(options, Language::English, &error, Some(setup)),
     }
 }
 
@@ -171,7 +174,7 @@ fn uninstall(setup: &Setup, options: &Options, language: Language) -> i32 {
             (language.confirm_uninstall(), MB_ICONQUESTION)
         };
         let style = MB_YESNO | MB_DEFBUTTON2 | icon;
-        if message(null_mut(), language, question, style) != IDYES {
+        if message(null_mut(), question, style) != IDYES {
             return FAILED;
         }
     }
@@ -184,11 +187,11 @@ fn uninstall(setup: &Setup, options: &Options, language: Language) -> i32 {
             };
             say(&text);
             if !options.silent {
-                message(null_mut(), language, &text, MB_OK | icon);
+                message(null_mut(), &text, MB_OK | icon);
             }
             code
         }
-        Err(error) => fail(options, language, &error),
+        Err(error) => fail(options, language, &error, Some(setup)),
     }
 }
 
@@ -269,6 +272,8 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(on_message),
             hInstance: instance,
+            // The first resource of `build.rs`.
+            hIcon: LoadIconW(instance, std::ptr::without_provenance(1)),
             hCursor: LoadCursorW(null_mut(), IDC_ARROW),
             hbrBackground: (COLOR_3DFACE + 1) as usize as HBRUSH,
             lpszClassName: class.as_ptr(),
@@ -279,12 +284,12 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
         let window = CreateWindowExW(
             0,
             class.as_ptr(),
-            wide(title(language)).as_ptr(),
+            wide(format!("{}{TEST}", language.title())).as_ptr(),
             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             px(460),
-            px(270),
+            px(314),
             null_mut(),
             null_mut(),
             instance,
@@ -344,20 +349,24 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
             } as usize,
             0,
         );
-        let status = add(label.as_ptr(), "", 0, 0, [20, 116, 405, 36]);
-        let bar = add(PROGRESS_CLASSW, "", 0, 0, [20, 154, 405, 14]);
+        // Room for five lines: what to do on a public network.
+        let status = add(label.as_ptr(), "", 0, 0, [20, 116, 405, 78]);
+        let bar = add(PROGRESS_CLASSW, "", 0, 0, [20, 200, 405, 14]);
         let install = add(
             button.as_ptr(),
             language.install(),
             push,
             ID_INSTALL,
-            [275, 186, 150, 30],
+            [275, 230, 150, 30],
         );
         state.keep_awake.store(keep, Ordering::SeqCst);
         state.status.store(status, Ordering::SeqCst);
         state.bar.store(bar, Ordering::SeqCst);
         state.button.store(install, Ordering::SeqCst);
 
+        if net::on_public_network() {
+            state.show(language.public_network());
+        }
         ShowWindow(window, SW_SHOW);
         UpdateWindow(window);
         SetFocus(install);
@@ -409,7 +418,7 @@ unsafe extern "system" fn on_message(
             WM_CLOSE => {
                 if state.phase() == Phase::Working {
                     let text = state.language.busy_closing();
-                    message(window, state.language, text, MB_ICONINFORMATION);
+                    message(window, text, MB_ICONINFORMATION);
                 } else {
                     // SAFETY: this thread's window.
                     unsafe { DestroyWindow(window) };
@@ -479,7 +488,7 @@ impl Window {
             (port, Some(free)) => {
                 let question = self.language.port_in_use(port, free);
                 let style = MB_YESNO | MB_ICONQUESTION;
-                if message(window, self.language, &question, style) != IDYES {
+                if message(window, &question, style) != IDYES {
                     return;
                 }
                 free
@@ -516,16 +525,22 @@ impl Window {
         match result {
             Some(Ok(_)) => {
                 self.set_bar(100);
-                self.show(self.language.done());
                 self.set_phase(window, Phase::Installed);
-                open_browser(self.port.load(Ordering::SeqCst));
+                if net::on_public_network() {
+                    // The browser would hide the advice; the button opens it.
+                    let advice = self.language.public_network();
+                    self.show(&format!("{} {advice}", self.language.done()));
+                } else {
+                    self.show(self.language.done());
+                    open_browser(self.port.load(Ordering::SeqCst));
+                }
             }
             Some(Err(error)) => {
                 self.set_bar(0);
                 self.show("");
                 self.set_phase(window, Phase::Ready);
-                let text = self.language.failure(&error);
-                message(window, self.language, &text, MB_ICONERROR);
+                let text = failure(self.language, Task::Install, &error, Some(&self.setup));
+                message(window, &text, MB_ICONERROR);
             }
             None => {}
         }
