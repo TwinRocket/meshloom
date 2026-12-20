@@ -14,6 +14,7 @@ SCRIPT = PKG / "apply-update"
 SERVICE = PKG / "meshloom-update.service"
 PATH_UNIT = PKG / "meshloom-update.path"
 POLKIT = PKG / "meshloom-update.polkit"
+SET_CHANNEL = PKG / "set-channel"
 NFPM = PKG / "nfpm.yaml.tmpl"
 
 _SYSTEM_UPGRADE = re.compile(
@@ -122,3 +123,43 @@ def test_update_unit_and_polkit_are_start_only() -> None:
     assert "PathExists" not in path_unit
     assert "PathChanged=/var/lib/meshloom/request-update" in path_unit
     assert "Unit=meshloom-update.service" in path_unit
+
+
+def test_polkit_allows_exactly_the_three_package_services() -> None:
+    polkit = POLKIT.read_text(encoding="utf-8")
+    assert re.findall(r'lookup\("unit"\) == "([^"]+)"', polkit) == [
+        "meshloom-update.service",
+        "meshloom-channel-stable.service",
+        "meshloom-channel-beta.service",
+    ]
+    assert polkit.count("==") == 6
+
+
+def test_set_channel_never_touches_app_files() -> None:
+    active = _active_shell(SET_CHANNEL.read_text(encoding="utf-8"))
+    assert "/var/lib/meshloom/" not in active
+    assert "request-channel" not in active
+    assert "chown" not in active
+
+
+def test_channel_units_carry_the_channel_as_a_literal() -> None:
+    nfpm = NFPM.read_text(encoding="utf-8")
+    for channel in ("stable", "beta"):
+        name = f"meshloom-channel-{channel}"
+        service = (PKG / f"{name}.service").read_text(encoding="utf-8")
+        path_unit = (PKG / f"{name}.path").read_text(encoding="utf-8")
+        assert f"\nExecStart=/usr/lib/meshloom/set-channel {channel}\n" in service
+        for line in (
+            "User=root",
+            "Type=oneshot",
+            "StartLimitIntervalSec=0",
+            "StateDirectory=meshloom-update",
+            "StateDirectoryMode=0755",
+        ):
+            assert f"\n{line}\n" in service
+        assert f"\nPathChanged=/var/lib/meshloom/request-channel-{channel}\n" in path_unit
+        assert f"\nUnit={name}.service\n" in path_unit
+        assert "PathExists" not in path_unit
+        for unit in (f"{name}.service", f"{name}.path"):
+            assert f"dst: /usr/lib/systemd/system/{unit}" in nfpm
+    assert "dst: /usr/lib/meshloom/set-channel\n    file_info:\n      mode: 0755" in nfpm

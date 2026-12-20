@@ -73,7 +73,8 @@ rm -f /var/lib/meshloom/update-job.json
 
 # Move the official package source to signature checking. Only a source that
 # points at the official repository is touched; a mirror is left alone and the
-# update helper will refuse it until it is signed.
+# update helper will refuse it until it is signed. The suite is kept: only
+# set-channel and the installers move a host between stable and testing.
 migrate_apt_source() {
     list=/etc/apt/sources.list.d/meshloom.list
     [ -f "$list" ] && [ -f "$KEYRING" ] || return 0
@@ -81,8 +82,12 @@ migrate_apt_source() {
     if grep -q "signed-by=${KEYRING}" "$list" && ! grep -q 'trusted=yes' "$list"; then
         return 0
     fi
+    suite=stable
+    if grep -q "^[[:space:]]*deb[[:space:]].*${OFFICIAL_URL}/apt[[:space:]][[:space:]]*testing[[:space:]]" "$list"; then
+        suite=testing
+    fi
     tmp=$(mktemp /etc/apt/sources.list.d/.meshloom.XXXXXX)
-    printf '%s\n' "deb [signed-by=${KEYRING}] ${OFFICIAL_URL}/apt stable main" >"$tmp"
+    printf '%s\n' "deb [signed-by=${KEYRING}] ${OFFICIAL_URL}/apt ${suite} main" >"$tmp"
     chmod 0644 "$tmp"
     mv -f "$tmp" "$list"
     echo "==> Meshloom apt source now checks the repository signature."
@@ -96,11 +101,13 @@ migrate_dnf_source() {
         && grep -q "^gpgkey=file://${KEYRING_ASC}" "$repo"; then
         return 0
     fi
+    prefix=
+    if grep -q "^baseurl=${OFFICIAL_URL}/rpm/testing/" "$repo"; then prefix=testing/; fi
     tmp=$(mktemp /etc/yum.repos.d/.meshloom.XXXXXX)
     cat >"$tmp" <<EOF
 [meshloom]
 name=Meshloom
-baseurl=${OFFICIAL_URL}/rpm/\$basearch
+baseurl=${OFFICIAL_URL}/rpm/${prefix}\$basearch
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
@@ -113,6 +120,9 @@ EOF
 
 migrate_apt_source
 migrate_dnf_source
+
+# Report the channel of the source as it is now. It never changes the source.
+/usr/lib/meshloom/set-channel --publish || true
 
 # Kiosk image flashed before 5.0.0: the image, not the deb, installed the
 # autostart entry and the setup helper, so they identify it. The launcher is not
@@ -178,6 +188,10 @@ if command -v systemctl >/dev/null 2>&1; then
     # wants/ symlink. Before 4.18 this ran only with systemd up, so baked
     # Raspberry Pi images never watched for update requests.
     systemctl enable meshloom-update.path || true
+    # One call each: enabling a unit the operator masked fails.
+    for channel in stable beta; do
+        systemctl enable "meshloom-channel-$channel.path" || true
+    done
 fi
 
 # Deb: $1=configure $2=old-version. RPM %post: $1>=2 on upgrade.
@@ -235,6 +249,10 @@ if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
     # apply, so the watcher can start right away.
     systemctl stop meshloom-update.path || true
     systemctl start meshloom-update.path || true
+    for channel in stable beta; do
+        systemctl stop "meshloom-channel-$channel.path" || true
+        systemctl start "meshloom-channel-$channel.path" || true
+    done
     # Fresh install leaves meshloom off so the operator can set the radio first.
     if is_upgrade "$@"; then
         systemctl enable meshloom || true

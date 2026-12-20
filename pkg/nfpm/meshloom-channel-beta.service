@@ -1,0 +1,23 @@
+[Unit]
+Description=Follow the Meshloom beta channel
+Documentation=https://github.com/TwinRocket/meshloom
+# No systemd start limit: hitting it fails the .path unit for good. The helper's
+# cooldown is the rate limit.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+User=root
+# The channel is a literal here: the unit that fired is the whole request.
+ExecStart=/usr/lib/meshloom/set-channel beta
+TimeoutStartSec=1min
+# Root-owned status directory the app only reads (channel.json).
+StateDirectory=meshloom-update
+StateDirectoryMode=0755
+UMask=0022
+# It rewrites one package source file and nothing else.
+ProtectSystem=strict
+ReadWritePaths=-/etc/apt/sources.list.d -/etc/yum.repos.d
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes

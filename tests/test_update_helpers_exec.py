@@ -1,6 +1,7 @@
 """Execute the privileged update helpers against hostile inputs.
 
-The helpers (pkg/nfpm/apply-update, scripts/setup/helpers/compose-update,
+The helpers (pkg/nfpm/apply-update, pkg/nfpm/set-channel,
+scripts/setup/helpers/compose-update,
 docker-entrypoint.sh) run for real, unprivileged, against a fake root in
 tmp_path. External commands (apt-get, dnf, docker, curl, systemctl, setpriv…)
 are PATH stubs; gpgv is the real one with an ephemeral key. The fake-root
@@ -22,6 +23,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 APPLY_UPDATE = REPO / "pkg" / "nfpm" / "apply-update"
+SET_CHANNEL = REPO / "pkg" / "nfpm" / "set-channel"
 COMPOSE_UPDATE = REPO / "scripts" / "setup" / "helpers" / "compose-update"
 ENTRYPOINT = REPO / "docker-entrypoint.sh"
 PIN = REPO / "pkg" / "nfpm" / "meshloom.pref"
@@ -72,6 +74,7 @@ _HOST_TOOLS = [
     "tail",
     "sort",
     "gpgv",
+    "flock",
 ]
 
 pytestmark = pytest.mark.skipif(
@@ -163,6 +166,7 @@ def env_root(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
         installed=$(cat "$STUB_PKG" 2>/dev/null || true)
         """
     _write_exec(stubs / "systemctl", common + "exit 0\n")
+    _write_exec(stubs / "dpkg", common + 'printf "%s\\n" "${STUB_ARCH:-amd64}"\n')
     _write_exec(
         stubs / "dpkg-query",
         common
@@ -314,7 +318,9 @@ def test_apply_update_happy_path_phases_and_status(apt_host) -> None:
     assert (root / "var/lib/meshloom/request-update").is_symlink()
     assert "evil" not in log.read_text()
     leftovers = [p.name for p in (root / "var/lib/meshloom-update").iterdir()]
-    assert sorted(leftovers) == ["last-start", "status.json"]
+    assert sorted(leftovers) == ["last-start", "lock", "status.json"]
+    # A lock file the app could open is one it could hold.
+    assert stat.S_IMODE((root / "var/lib/meshloom-update/lock").stat().st_mode) == 0o600
     assert stat.S_IMODE((root / "var/lib/meshloom-update").stat().st_mode) == 0o755
 
 
@@ -561,6 +567,23 @@ def test_apply_update_reports_no_newer_version_as_failure(apt_host, dnf_host, ma
     assert status["version"] == "4.17.0-1"
 
 
+def test_apply_update_on_stable_below_the_installed_rc_is_no_newer_version(apt_host) -> None:
+    """What real apt says then: the installed version falls under the -1 pin."""
+    root, log, env = apt_host
+    _write_exec(
+        Path(env["PATH"].split(":")[0]) / "apt-cache",
+        """
+        echo "meshloom:"
+        echo "  Installed: 5.2.0~rc.1-1"
+        echo "  Candidate: (none)"
+        """,
+    )
+    assert _run(APPLY_UPDATE, env).returncode == 1
+    assert not [call for call in _apt_calls(log) if "install" in call]
+    status = _status(root / "var/lib/meshloom-update/status.json")
+    assert "no newer meshloom" in str(status["error"])
+
+
 @pytest.mark.parametrize(
     "repo",
     [
@@ -575,6 +598,312 @@ def test_apply_update_dnf_fails_closed(dnf_host, repo: str) -> None:
     result = _run(APPLY_UPDATE, env)
     assert result.returncode == 1
     assert not [line for line in log.read_text().splitlines() if line.startswith("dnf ")]
+
+
+# ── package channel helper (set-channel) ─────────────────────────────────────
+
+_APT_LIST = "etc/apt/sources.list.d/meshloom.list"
+_APT_STABLE = f"deb [signed-by=/{KEYRING}] {OFFICIAL}/apt stable main\n"
+_APT_TESTING = _APT_STABLE.replace(" stable ", " testing ")
+_TESTING_REPO = _GOOD_REPO.replace("/rpm/$", "/rpm/testing/$")
+_CHANNEL_KEYS = {"schema", "channel", "supported", "reason", "error", "updated_at"}
+
+
+def _channel(root: Path) -> dict[str, object]:
+    path = root / "var/lib/meshloom-update/channel.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert set(data) == _CHANNEL_KEYS
+    assert data["schema"] == 1
+    assert isinstance(data["updated_at"], int)
+    assert data["supported"] is (data["reason"] is None)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o644
+    return data
+
+
+def _forget_last_change(root: Path) -> None:
+    (root / "var/lib/meshloom-update/last-channel-change").unlink()
+
+
+def _tree(directory: Path) -> dict[str, str]:
+    return {
+        str(p.relative_to(directory)): p.read_text() for p in directory.rglob("*") if p.is_file()
+    }
+
+
+def test_set_channel_changes_only_the_apt_suite(apt_host) -> None:
+    root, log, env = apt_host
+    hostile = _plant_hostile_app_files(root / "var/lib/meshloom", root / "outside")
+    (root / "var/lib/meshloom/request-channel-beta").symlink_to(root / "outside")
+    source = root / _APT_LIST
+    source.write_text("# kept\n\n" + _APT_STABLE)
+    before = _tree(root / "etc")
+
+    result = _run(SET_CHANNEL, env, "beta")
+    assert result.returncode == 0, result.stderr
+    assert _tree(root / "etc") == {
+        **before,
+        "apt/sources.list.d/meshloom.list": "# kept\n\n" + _APT_TESTING,
+    }
+    assert stat.S_IMODE(source.stat().st_mode) == 0o644
+    state = _channel(root)
+    assert (state["channel"], state["supported"], state["error"]) == ("beta", True, None)
+
+    _forget_last_change(root)
+    assert _run(SET_CHANNEL, env, "stable").returncode == 0
+    assert _tree(root / "etc") == before
+    assert _channel(root)["channel"] == "stable"
+
+    # It installs nothing, and leaves what the app can write alone.
+    assert _apt_calls(log) == []
+    for path, content in hostile.items():
+        assert path.read_text(encoding="utf-8") == content
+    assert (root / "var/lib/meshloom/request-channel-beta").is_symlink()
+    leftovers = sorted(p.name for p in (root / "var/lib/meshloom-update").iterdir())
+    assert leftovers == ["channel.json", "last-channel-change", "lock"]
+
+
+def test_set_channel_changes_only_the_dnf_baseurl(dnf_host) -> None:
+    root, log, env = dnf_host
+    source = root / "etc/yum.repos.d/meshloom.repo"
+    source.write_text(_GOOD_REPO)
+    assert _run(SET_CHANNEL, env, "beta").returncode == 0
+    assert _tree(root / "etc") == {"yum.repos.d/meshloom.repo": _TESTING_REPO}
+    assert _channel(root)["channel"] == "beta"
+    _forget_last_change(root)
+    assert _run(SET_CHANNEL, env, "stable").returncode == 0
+    assert _tree(root / "etc") == {"yum.repos.d/meshloom.repo": _GOOD_REPO}
+    assert not [line for line in log.read_text().splitlines() if line.startswith("dnf ")]
+
+
+@pytest.mark.parametrize(
+    ("files", "reason"),
+    [
+        ({_APT_LIST: None}, "no_source"),
+        ({_APT_LIST: "# " + _APT_STABLE}, "no_source"),
+        (
+            {_APT_LIST: _APT_STABLE.replace("signed-by=", "trusted=yes signed-by=")},
+            "unsigned_source",
+        ),
+        ({_APT_LIST: f"deb {OFFICIAL}/apt stable main\n"}, "unsigned_source"),
+        ({"etc/apt/preferences.d/meshloom.pref": None}, "unsigned_source"),
+        # A mirror, another suite, another keyring, an extra option, a second line.
+        ({_APT_LIST: _APT_STABLE.replace(OFFICIAL, "https://mirror.invalid")}, "custom_source"),
+        ({_APT_LIST: _APT_STABLE.replace(" stable ", " nightly ")}, "custom_source"),
+        ({_APT_LIST: _APT_STABLE.replace("/usr/share", "/etc")}, "custom_source"),
+        ({_APT_LIST: _APT_STABLE.replace("[", "[arch=amd64 ")}, "custom_source"),
+        ({_APT_LIST: _APT_STABLE + _APT_TESTING}, "custom_source"),
+        ({"etc/apt/sources.list.d/zz.list": _APT_TESTING}, "custom_source"),
+        (
+            {
+                _APT_LIST: None,
+                "etc/apt/sources.list.d/meshloom.sources": f"Types: deb\nURIs: {OFFICIAL}/apt\n"
+                f"Suites: stable\nComponents: main\nSigned-By: /{KEYRING}\n",
+            },
+            "custom_source",
+        ),
+    ],
+)
+def test_set_channel_refuses_an_unexpected_apt_source(apt_host, files, reason) -> None:
+    root, _log, env = apt_host
+    for relpath, content in files.items():
+        if content is None:
+            (root / relpath).unlink()
+        else:
+            (root / relpath).write_text(content)
+    before = _tree(root / "etc")
+    assert _run(SET_CHANNEL, env, "--publish").returncode == 0
+    state = _channel(root)
+    assert (state["channel"], state["reason"], state["error"]) == (None, reason, None)
+    for channel in ("beta", "stable"):
+        assert _run(SET_CHANNEL, env, channel).returncode == 1
+        state = _channel(root)
+        assert (state["channel"], state["reason"]) == (None, reason)
+        assert state["error"]
+    assert _tree(root / "etc") == before
+
+
+def test_set_channel_refuses_a_symlinked_source(apt_host) -> None:
+    root, _log, env = apt_host
+    target = root / "elsewhere.list"
+    (root / _APT_LIST).rename(target)
+    (root / _APT_LIST).symlink_to(target)
+    assert _run(SET_CHANNEL, env, "beta").returncode == 1
+    assert _channel(root)["reason"] == "custom_source"
+    assert (root / _APT_LIST).is_symlink()
+    assert target.read_text() == _APT_STABLE
+
+
+@pytest.mark.parametrize(
+    ("files", "reason"),
+    [
+        ({"meshloom.repo": _GOOD_REPO.replace("\ngpgcheck=1", "\ngpgcheck=0")}, "unsigned_source"),
+        (
+            {"meshloom.repo": _GOOD_REPO.replace(OFFICIAL, "https://mirror.invalid")},
+            "custom_source",
+        ),
+        ({"meshloom.repo": _GOOD_REPO.replace("enabled=1", "enabled=0")}, "custom_source"),
+        ({"meshloom.repo": _GOOD_REPO, "zz.repo": _TESTING_REPO}, "custom_source"),
+        (
+            {"meshloom.repo": _GOOD_REPO, "../dnf/repos.override.d/99.repo": "[meshloom]\nx=1\n"},
+            "custom_source",
+        ),
+        ({"fedora.repo": "[fedora]\ngpgcheck=1\n"}, "no_source"),
+    ],
+)
+def test_set_channel_refuses_an_unexpected_dnf_source(dnf_host, files, reason) -> None:
+    root, _log, env = dnf_host
+    (root / "etc/dnf/repos.override.d").mkdir(parents=True)
+    for name, content in files.items():
+        (root / "etc/yum.repos.d" / name).write_text(content)
+    before = _tree(root / "etc")
+    assert _run(SET_CHANNEL, env, "beta").returncode == 1
+    state = _channel(root)
+    assert (state["channel"], state["reason"]) == (None, reason)
+    assert _tree(root / "etc") == before
+
+
+def test_set_channel_refuses_beta_on_armhf(apt_host) -> None:
+    root, _log, env = apt_host
+    env["STUB_ARCH"] = "armhf"
+    assert _run(SET_CHANNEL, env, "beta").returncode == 1
+    state = _channel(root)
+    assert (state["channel"], state["supported"], state["reason"]) == ("stable", False, "armhf")
+    assert "architecture" in str(state["error"])
+    assert (root / _APT_LIST).read_text() == _APT_STABLE
+    # A host that got there some other way can still leave.
+    (root / _APT_LIST).write_text(_APT_TESTING)
+    assert _run(SET_CHANNEL, env, "stable").returncode == 0
+    assert (root / _APT_LIST).read_text() == _APT_STABLE
+
+
+def test_set_channel_cooldown_covers_changes_only(apt_host) -> None:
+    root, _log, env = apt_host
+    # Asking for the current channel is not a change.
+    assert _run(SET_CHANNEL, env, "stable").returncode == 0
+    assert _run(SET_CHANNEL, env, "beta").returncode == 0
+    assert _run(SET_CHANNEL, env, "beta").returncode == 0
+    assert _run(SET_CHANNEL, env, "stable").returncode == 1
+    state = _channel(root)
+    assert (state["channel"], state["supported"]) == ("beta", True)
+    assert "too recently" in str(state["error"])
+    assert (root / _APT_LIST).read_text() == _APT_TESTING
+
+
+def test_set_channel_publish_changes_nothing_else(apt_host) -> None:
+    """What postinstall runs, while apply-update holds the lock."""
+    root, _log, env = apt_host
+    state_dir = root / "var/lib/meshloom-update"
+    state_dir.mkdir(parents=True)
+    (root / _APT_LIST).write_text(_APT_TESTING)
+    before = _tree(root / "etc")
+    with subprocess.Popen(
+        ["flock", str(state_dir / "lock"), "sh", "-c", "echo held; read _"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as holder:
+        assert holder.stdout is not None
+        assert holder.stdout.readline() == "held\n"
+        result = _run(SET_CHANNEL, env, "--publish")
+        holder.communicate("\n")
+    assert result.returncode == 0, result.stderr
+    assert _channel(root)["channel"] == "beta"
+    assert _tree(root / "etc") == before
+    assert not (state_dir / "last-channel-change").exists()
+
+
+def test_the_two_package_helpers_share_a_lock(apt_host) -> None:
+    root, log, env = apt_host
+    stub = Path(env["PATH"].split(":")[0]) / "flock"
+    _write_exec(stub, 'echo "flock $*" >>"$STUB_LOG"; exit 1\n')
+    assert _run(SET_CHANNEL, env, "beta").returncode == 1
+    assert "an update is running" in str(_channel(root)["error"])
+    assert (root / _APT_LIST).read_text() == _APT_STABLE
+    assert _run(APPLY_UPDATE, env).returncode == 1
+    assert _apt_calls(log) == []
+    status = _status(root / "var/lib/meshloom-update/status.json")
+    assert status["error"] == "another Meshloom update task is running"
+    assert len([line for line in log.read_text().splitlines() if line.startswith("flock ")]) == 2
+
+
+def test_set_channel_reports_a_failed_rewrite(apt_host) -> None:
+    root, _log, env = apt_host
+    directory = root / "etc/apt/sources.list.d"
+    directory.chmod(0o555)
+    try:
+        assert _run(SET_CHANNEL, env, "beta").returncode != 0
+    finally:
+        directory.chmod(0o755)
+    state = _channel(root)
+    assert state["channel"] == "stable"
+    assert state["error"] == "the channel could not be changed"
+
+
+@pytest.mark.parametrize("args", [[], ["testing"], ["beta", "x"], ["--publish", "beta"], [""]])
+def test_set_channel_takes_only_a_known_channel(apt_host, args) -> None:
+    root, _log, env = apt_host
+    assert _run(SET_CHANNEL, env, *args).returncode == 2
+    assert not (root / "var/lib/meshloom-update").exists()
+
+
+def test_set_channel_refuses_unsafe_contexts(apt_host) -> None:
+    root, _log, env = apt_host
+    elsewhere = root / "elsewhere"
+    elsewhere.mkdir()
+    (root / "var/lib").mkdir(parents=True)
+    (root / "var/lib/meshloom-update").symlink_to(elsewhere)
+    assert _run(SET_CHANNEL, env, "beta").returncode == 1
+    assert list(elsewhere.iterdir()) == []
+    del env["MESHLOOM_HELPER_TESTING"]
+    result = _run(SET_CHANNEL, env, "beta")
+    assert result.returncode == 1
+    assert "must run as root" in result.stderr
+    assert (root / _APT_LIST).read_text() == _APT_STABLE
+
+
+@pytest.mark.parametrize(
+    ("manager", "old", "new"),
+    [
+        ("apt", f"deb [trusted=yes] {OFFICIAL}/apt stable main\n", _APT_STABLE),
+        ("apt", f"deb [trusted=yes] {OFFICIAL}/apt testing main\n", _APT_TESTING),
+        ("apt", _APT_TESTING, _APT_TESTING),
+        ("dnf", _GOOD_REPO.replace("repo_gpgcheck=1\n", ""), _GOOD_REPO),
+        ("dnf", _TESTING_REPO.replace("repo_gpgcheck=1\n", ""), _TESTING_REPO),
+        ("dnf", _TESTING_REPO, _TESTING_REPO),
+    ],
+)
+def test_postinstall_migration_keeps_the_suite_and_the_channel_helper_knows_it(
+    apt_host, dnf_host, manager, old, new
+) -> None:
+    """What the migration writes is what set-channel recognises."""
+    root, _log, env = apt_host if manager == "apt" else dnf_host
+    path = root / (_APT_LIST if manager == "apt" else "etc/yum.repos.d/meshloom.repo")
+    path.write_text(old)
+    (root / KEYRING).parent.mkdir(parents=True, exist_ok=True)
+    (root / KEYRING).with_suffix(".asc").write_text("key")
+    postinst = (REPO / "pkg/nfpm/postinstall.sh").read_text(encoding="utf-8")
+    start = postinst.index("migrate_apt_source() {")
+    functions = postinst[start : postinst.index("\nmigrate_apt_source\n", start)]
+    for prefix in ("/etc/apt/", "/etc/yum.repos.d/"):
+        functions = functions.replace(f"={prefix}", f"={root}{prefix}")
+        functions = functions.replace(f"mktemp {prefix}", f"mktemp {root}{prefix}")
+    # KEYRING is tested on disk and written in the source: shadow the test only.
+    functions = functions.replace('[ -f "$KEYRING" ]', "true")
+    functions = functions.replace('[ -f "$KEYRING_ASC" ]', "true")
+    script = (
+        f'set -e\nOFFICIAL_URL="{OFFICIAL}"\nKEYRING=/{KEYRING}\n'
+        f"KEYRING_ASC=/{KEYRING[:-4]}.asc\n{functions}\nmigrate_{manager}_source\n"
+    )
+    done = subprocess.run(
+        ["sh", "-c", script], env=env, capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    assert path.read_text() == new
+    if manager == "dnf":
+        for name in ("apt-get", "dpkg"):
+            (Path(env["PATH"].split(":")[0]) / name).unlink(missing_ok=True)
+    assert _run(SET_CHANNEL, env, "--publish").returncode == 0
+    assert _channel(root)["channel"] == ("beta" if "testing" in new else "stable")
 
 
 # ── compose helper (compose-update) ───────────────────────────────────────────
@@ -974,6 +1303,11 @@ def test_units_pass_systemd_analyze_verify(tmp_path: Path) -> None:
     units = {
         "meshloom-update.service": (REPO / "pkg/nfpm/meshloom-update.service").read_text(),
         "meshloom-update.path": (REPO / "pkg/nfpm/meshloom-update.path").read_text(),
+        **{
+            name: (REPO / "pkg/nfpm" / name).read_text()
+            for channel in ("stable", "beta")
+            for name in (f"meshloom-channel-{channel}.service", f"meshloom-channel-{channel}.path")
+        },
         "meshloom-compose-update.service": (
             REPO / "scripts/setup/helpers/meshloom-compose-update.service.in"
         ).read_text(),
@@ -985,6 +1319,7 @@ def test_units_pass_systemd_analyze_verify(tmp_path: Path) -> None:
     for name, text in units.items():
         text = text.replace("@COMPOSE_DIR@", "/srv/meshloom")
         text = text.replace("/usr/lib/meshloom/apply-update", str(fake_exec))
+        text = text.replace("/usr/lib/meshloom/set-channel", str(fake_exec))
         text = text.replace("/usr/lib/meshloom/compose-update", str(fake_exec))
         text = text.replace("Requires=docker.service\n", "")
         path = tmp_path / name
