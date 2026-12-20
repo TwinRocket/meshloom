@@ -35,6 +35,9 @@ use crate::layout::{Layout, asset_name, check_version_dir};
 pub const MAX_ZIP: u64 = 500 * 1024 * 1024;
 /// Free space to leave for the database and the system.
 const MARGIN: u64 = 200 * 1024 * 1024;
+/// Where the progress of an installation stands once the files are unpacked: trying the
+/// programs, flushing the disk and starting Meshloom can take minutes more.
+pub const UNPACKED: u8 = 90;
 const DOWNLOAD_LIMIT: Duration = Duration::from_secs(45 * 60);
 /// A large database can take minutes to migrate at the first start of a version.
 const START_LIMIT: Duration = Duration::from_secs(10 * 60);
@@ -166,7 +169,7 @@ impl Engine<'_> {
 
         self.remove(fresh)?;
         self.machine.create_protected_dir(fresh)?;
-        archive.unpack(fresh, &mut |done| progress(percent(done, total)))?;
+        archive.unpack(fresh, &mut |done| progress(unpacked(done, total)))?;
         check_version_dir(fresh, version)?;
         files::write_list(fresh)?;
         (self.log)(&format!("trying {version}"));
@@ -354,6 +357,12 @@ pub fn percent(done: u64, total: u64) -> u8 {
     (done.min(total) * 100)
         .checked_div(total)
         .map_or(0, |p| u8::try_from(p).unwrap_or(100))
+}
+
+/// The same, up to [`UNPACKED`].
+fn unpacked(done: u64, total: u64) -> u8 {
+    let all = u16::from(percent(done, total));
+    u8::try_from(all * u16::from(UNPACKED) / 100).unwrap_or(UNPACKED)
 }
 
 /// The update service's platform.
@@ -955,5 +964,24 @@ mod tests {
         assert_eq!(percent(0, 0), 0);
         assert_eq!(percent(1, 3), 33);
         assert_eq!(percent(9, 3), 100);
+    }
+
+    #[test]
+    fn unpacking_does_not_claim_the_end_of_the_installation() {
+        let dir = TempDir::new();
+        let fake = Fake::new(&layout(&dir));
+        let zip = fake.layout.work().join("x.zip");
+        make_zip(&zip, "5.1.0");
+        let engine = Engine {
+            layout: &fake.layout,
+            machine: &fake,
+            log: &|_| {},
+        };
+        let mut seen = Vec::new();
+        engine
+            .unpack(&zip, &v("5.1.0"), &mut |percent| seen.push(percent))
+            .unwrap();
+        assert!(seen.is_sorted());
+        assert_eq!(seen.last(), Some(&UNPACKED));
     }
 }
