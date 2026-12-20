@@ -5,7 +5,7 @@ level: start
 order: 2.9
 ---
 
-Une pré-version (une version candidate, `5.0.0-rc.1` par exemple) est la prochaine version avant qu’elle soit finale. Elle peut avoir des bugs qu’une version stable n’aurait pas. Une machine qui ne lance pas la commande ci-dessous n’en reçoit jamais.
+Une pré-version (une version candidate, `5.0.0-rc.1` par exemple) est la prochaine version avant qu’elle soit finale. Elle peut avoir des bugs qu’une version stable n’aurait pas. Une machine reste sur les versions stables tant que vous ne lancez pas la commande ci-dessous, ou que vous ne [changez pas sa source de paquets](#changer-la-source-de-paquets).
 
 La période de pré-version de la 5.0 est terminée : la 5.0.0 est sortie. Si votre machine fait encore tourner une version candidate de la 5.0.0, voir [Après la version finale](#après-la-version-finale).
 
@@ -42,7 +42,26 @@ Pour suivre de nouveau les versions stables, lancez la commande d’installation
 /bin/bash -c "$(curl -fsSL https://get.meshloom.app)"
 ```
 
-Pour ne remettre que la source de paquets, sans l’installeur, puis mettre à jour comme d’habitude :
+Pour ne remettre que la source de paquets, voir [Changer la source de paquets](#changer-la-source-de-paquets).
+
+## Changer la source de paquets
+
+Pour un paquet `apt` ou `dnf`, à partir de Meshloom 5.1.1. Cela change les versions que la machine suit et n’installe rien ; mettez ensuite à jour comme d’habitude :
+
+```bash
+sudo /usr/lib/meshloom/set-channel stable   # versions stables
+sudo /usr/lib/meshloom/set-channel beta     # pré-versions, puis la version finale
+```
+
+De retour sur les versions stables, la machine garde sa pré-version jusqu’à la sortie d’une version stable plus récente : rien n’est rétrogradé. La commande ne modifie que la source écrite par l’installeur, et ne touche ni à un miroir ni à une source que vous avez modifiée. La bêta n’est pas disponible sur les machines 32 bits.
+
+Pour interdire la bêta sur une machine :
+
+```bash
+sudo systemctl mask --now meshloom-channel-beta.path meshloom-channel-beta.service
+```
+
+Sur une version plus ancienne, modifiez la source vous-même :
 
 ```bash
 sudo sed -i 's# testing main# stable main#' /etc/apt/sources.list.d/meshloom.list   # apt

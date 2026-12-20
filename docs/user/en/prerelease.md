@@ -5,7 +5,7 @@ level: start
 order: 2.9
 ---
 
-A pre-release (a release candidate, `5.0.0-rc.1` for example) is the next version before it is final. It can have bugs that a stable release would not. A machine that does not run the command below never receives one.
+A pre-release (a release candidate, `5.0.0-rc.1` for example) is the next version before it is final. It can have bugs that a stable release would not. A machine stays on stable releases until you run the command below, or [switch its package source](#switch-the-package-source).
 
 The 5.0 pre-release period is over: 5.0.0 is out. If your machine still runs a 5.0.0 release candidate, see [After the final release](#after-the-final-release).
 
@@ -42,7 +42,26 @@ To follow stable releases again, run the usual install command. It moves the pac
 /bin/bash -c "$(curl -fsSL https://get.meshloom.app)"
 ```
 
-To move only the package source back, without the installer, then update as usual:
+To move only the package source back, see [Switch the package source](#switch-the-package-source).
+
+## Switch the package source
+
+For an `apt` or `dnf` package, from Meshloom 5.1.1. This changes which releases the machine follows and installs nothing; update as usual afterwards:
+
+```bash
+sudo /usr/lib/meshloom/set-channel stable   # stable releases
+sudo /usr/lib/meshloom/set-channel beta     # pre-releases, then the final release
+```
+
+Back on stable, the machine keeps its pre-release until a newer stable release is out: nothing is downgraded. The command only changes the source written by the installer, and leaves a mirror or a source you edited alone. The beta is not available on 32-bit machines.
+
+To forbid the beta on a machine:
+
+```bash
+sudo systemctl mask --now meshloom-channel-beta.path meshloom-channel-beta.service
+```
+
+On an older version, edit the source yourself:
 
 ```bash
 sudo sed -i 's# testing main# stable main#' /etc/apt/sources.list.d/meshloom.list   # apt

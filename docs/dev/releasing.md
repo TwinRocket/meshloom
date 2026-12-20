@@ -192,8 +192,7 @@ nothing when that suite serves a stable version.
   fallback. armhf is refused: `testing` has no `binary-armhf`. Docker: it pins the rc by
   the digest in its signed `OCI-DIGESTS`, without the helper's `--bootstrap`, which pins
   the latest stable release.
-- Updates: there is no channel. The updater only reads `releases/latest`, so an rc machine
-  is offered nothing until a newer stable exists, then that release. A tester gets a newer
+- Updates: the updater only reads `releases/latest`, so an rc machine is offered nothing until a newer stable exists, then that release. A tester gets a newer
   rc by running `/next` again. `compose-update` accepts an rc pin, refuses to go from it
   to an older release, and `apply-update` only ever upgrades.
 - Every installer from this version on refuses, before writing anything, to go below an
@@ -203,8 +202,9 @@ nothing when that suite serves a stable version.
   database. `docs/user/{en,fr}/prerelease.md` says not to run them there.
 - After the final, an apt or dnf machine stays on `testing`, which serves that final until
   a later rc is published: the updater then announces the stable release and installs that
-  rc. The regular installer puts the source back on `stable`. Docker keeps its rc pin until
-  the helper applies the release, then follows `releases/latest`.
+  rc. The regular installer or `set-channel stable` (below) puts the source back on
+  `stable`. Docker keeps its rc pin until the helper applies the release, then follows
+  `releases/latest`.
 - Known limits:
   - With no answer from `releases/latest`, the regular installer has no target, so it does not refuse.
   - On dnf, that missing answer exits 0 with the source on `stable`; `/next` restores it.
@@ -218,6 +218,33 @@ nothing when that suite serves a stable version.
   `bash -c "$(curl ...)"` passes the whole file as one, and above it the command does not
   start, with `Argument list too long`. `tests/test_install_prerelease.py` holds it under
   126 000 bytes.
+
+### Switching a package install between suites
+
+`/usr/lib/meshloom/set-channel stable|beta` (root, `pkg/nfpm/set-channel`) rewrites the
+suite of the apt or dnf source and installs nothing: channel `beta` is suite `testing`.
+`apply-update` then installs from there. Nothing goes down on the way back: the host keeps
+its release candidate until `stable` serves something higher, with `apply-update`, `apt
+upgrade` and `dnf upgrade` alike.
+
+- The app asks by touching `/var/lib/meshloom/request-channel-stable` or
+  `request-channel-beta`. Each has its own `meshloom-channel-<channel>.path` and
+  `.service`, the channel is a literal in `ExecStart=`, and root never reads, deletes or
+  chowns the file. Polkit lets `meshloom` start those two services, as a fallback.
+- The package source is the only truth. `/var/lib/meshloom-update/channel.json` reports it
+  (its shape is in the header of `set-channel`); postinstall and every start of
+  `meshloom.service` publish it again (`--publish`), so an edit by hand or by the installer
+  shows after a restart. No file means a package older than the helper.
+- Only the exact source `install.sh` and `postinstall.sh` write is changed, after the
+  signature checks of `apply-update` (`--check-sources`). Anything else is refused
+  (`custom_source`, `unsigned_source`, `no_source`), and so is beta on armhf (`armhf`).
+  The form of the source lives in those two files and in `set-channel`: change the three together.
+- It shares a lock with `apply-update` and allows one change every 10 s.
+- postinstall may make a source signed, but keeps its suite: only `set-channel` and the
+  installers move a host.
+- To forbid a channel on a host, mask both units:
+  `systemctl mask --now meshloom-channel-beta.path meshloom-channel-beta.service`.
+  Upgrades keep the mask.
 
 ### The repository's suites
 

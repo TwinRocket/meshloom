@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Added
+
+- **Linux packages can switch between stable releases and the beta.** `sudo /usr/lib/meshloom/set-channel beta` (or `stable`) changes which releases an `apt` or `dnf` install follows, without running the installer again. It installs nothing and never downgrades.
+
+### Français
+
+#### Ajouts
+
+- **Les paquets Linux peuvent passer des versions stables à la bêta, et revenir.** `sudo /usr/lib/meshloom/set-channel beta` (ou `stable`) change les versions que suit une installation `apt` ou `dnf`, sans relancer l’installeur. La commande n’installe rien et ne rétrograde jamais.
+
 ---
 
 ## [5.1.0] - 2026-12-19
