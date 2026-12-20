@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../components/LocationPickerModal', () => ({
@@ -526,6 +526,49 @@ describe('SettingsModal', () => {
     expect(
       screen.getByText(i18n.t('settings.radio.bleUnavailable', { reason: 'No Bluetooth adapter' }))
     ).toBeInTheDocument();
+  });
+
+  it('clears a Bluetooth scan error when switching back to USB', async () => {
+    vi.mocked(api.scanRadioBle).mockRejectedValue(
+      new ApiError('No Bluetooth adapter', 503, { code: 'ble_scan_no_adapter' })
+    );
+    renderModal();
+    openRadioSection();
+    openRadioTab('tabConnection');
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: i18n.t('settings.radio.transportBle') })
+    );
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.radio.bleScan') }));
+    const message = i18n.t('errors.ble_scan_no_adapter');
+    expect(await screen.findByText(message)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.radio.transportSerial') }));
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
+  it('drops a Bluetooth scan error that arrives after switching to USB', async () => {
+    let fail: (err: unknown) => void = () => {};
+    vi.mocked(api.scanRadioBle).mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        })
+    );
+    renderModal();
+    openRadioSection();
+    openRadioTab('tabConnection');
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: i18n.t('settings.radio.transportBle') })
+    );
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.radio.bleScan') }));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.radio.transportSerial') }));
+    await act(async () => {
+      fail(new ApiError('No Bluetooth adapter', 503, { code: 'ble_scan_no_adapter' }));
+    });
+
+    expect(screen.queryByText(i18n.t('errors.ble_scan_no_adapter'))).toBeNull();
   });
 
   it('translates why no serial port is listed', async () => {
