@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/windows"]
+
+[workspace.package]
+# Not the Meshloom version: a binary takes the version it installs from the signed
+# release and the installed one from the `current` pointer.
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license-file = "../LICENSE.md"
+repository = "https://github.com/TwinRocket/meshloom"
+publish = false
+
+[workspace.dependencies]
+meshloom-update-core = { path = "crates/core" }
+pgp = { version = "0.22.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+windows-sys = "0.61"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -42,6 +42,15 @@ updates:
       python-minor-patch:
         update-types: [minor, patch]
 
+  # The Rust updater. Its toolchain (updater/rust-toolchain.toml) is moved by hand.
+  - package-ecosystem: cargo
+    directory: "/updater"
+    schedule:
+      interval: weekly
+    groups:
+      cargo-minor-patch:
+        update-types: [minor, patch]
+
   - package-ecosystem: docker
     directory: "/"
     schedule:

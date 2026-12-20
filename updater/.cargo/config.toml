@@ -1,0 +1,4 @@
+# The Windows binaries need no Visual C++ runtime on the target machine, and look for
+# the system DLLs in System32 only (0x800), never next to the downloaded installer.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]

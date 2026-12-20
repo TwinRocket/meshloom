@@ -1,0 +1,37 @@
+# cargo deny check, run by CI: known vulnerabilities, licences, sources.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+
+[advisories]
+yanked = "deny"
+# None of these reaches the updater, which only checks signatures: it holds no private key.
+# They come with pgp 0.22. pgp 0.23 drops them; it was one day old when this was written.
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = "rsa: timing of private key operations" },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint: timing of operations on secrets" },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek: AVX-512 code, built by nightly compilers only" },
+]
+
+[licenses]
+# Permissive licences only.
+allow = [
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+# The licence of this repository, in LICENSE.md.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

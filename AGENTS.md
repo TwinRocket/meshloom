@@ -28,6 +28,7 @@ Developer reference, `docs/dev/`:
 - `remote.md`: Meshloom Remote on the instance (identity, registration, device passes, enrolment, access requests, revocation, the relay link interface).
 - `radio-bench.md`: the opt-in live-radio suite.
 - `loomguard.md`: LoomGuard repeaters (the `LG_STATS` decoder and its vectors, the settings catalogue, the fetching rules, the dashboard block).
+- `windows.md`: Meshloom on Windows (layout, services, rights, trust, the steps of an update and a power cut at each, the installer, testing a build).
 - `plugins.md`, `plugins-security.md`, `plugins/`: the plugin system and its isolation.
 
 User docs: `docs/user/` (en, fr). Environment variables for users:
@@ -87,8 +88,11 @@ pkg/keys/             public release key and its procedure (README.md)
 pkg/nfpm/             .deb/.rpm packaging, systemd units, root helpers apply-update and set-channel,
                       fail2ban filter and jail (fail2ban/, disabled by default; docs/dev/auth-fail-log.md)
 scripts/quality/      all_quality.sh (the gate)
-scripts/build/        publish.sh (release), tag_release.sh (recovery); see CONTRIBUTING.md
+scripts/build/        publish.sh (release), tag_release.sh (recovery); see CONTRIBUTING.md;
+                      build_windows_zip.ps1 (local Windows test build, docs/dev/windows.md)
 scripts/setup/        install.sh and the embeds it carries (sync_installer_embeds.py)
+updater/              the updater in Rust (cargo workspace): shared core and the Windows
+                      service host, updater and installer (README.md, docs/dev/windows.md)
 docs/user/            user docs, published by meshloom.app from the latest X.Y.Z tag, not from main
 docker-compose.dev.yaml  runs ghcr.io/twinrocket/meshloom:edge (never builds; see below)
 .github/workflows/    docker.yml (:edge from main, release images); see docs/dev/releasing.md
@@ -202,6 +206,10 @@ uv run python scripts/setup/sync_installer_embeds.py --check   # install.sh embe
 scripts/build/check_signing_keys.sh                              # pkg/keys consistent
 ```
 
+`updater/` (Rust) is checked by its own CI jobs, not by `all_quality.sh`. After a change there,
+run in `updater/`: `cargo fmt`, `cargo clippy --locked --workspace --all-targets -- -D warnings`,
+`cargo test --locked --workspace` (rustup installs the pinned toolchain).
+
 The e2e tests (`tests/e2e`, Playwright) need a real radio and are not part of
 the gate (`CONTRIBUTING.md`). Neither is the radio bench (`tests/radio_bench`,
 skipped unless `MESHLOOM_RADIO_BENCH_URL` is set): it drives a running instance
@@ -279,7 +287,7 @@ MESHLOOM_RADIO_BENCH_URL=http://host:8010 MESHLOOM_RADIO_BENCH_PROXY=host:5011 \
   (`docs/dev/releasing.md`). It must reach no stable user: no `:latest`, no `:X.Y`, no
   `stable` suite, no add-on bump, no site rebuild, no armhf. Keep that true, and
   covered by `tests/test_release_flow.py`.
-- No job that runs third-party code (npm, `uv sync`, a Docker build) may hold the
+- No job that runs third-party code (npm, `uv sync`, cargo, a Docker build) may hold the
   signing key or a write token; key-holding jobs declare
   `environment: release-signing` and receive the key as a named secret, never
   through `secrets: inherit`.

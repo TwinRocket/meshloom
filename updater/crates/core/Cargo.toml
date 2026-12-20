@@ -1,0 +1,27 @@
+[package]
+name = "meshloom-update-core"
+description = "What every Meshloom updater backend shares: versions, channels, status files, signed sources"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+pgp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+rustls.workspace = true
+ureq.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Throwaway release key and download origin, baked in at compile time, so that a local
+# build can be tested in a virtual machine (docs/dev/windows.md, "Test a build"). Never
+# in a release: tests/test_updater_workspace.py checks that no workflow turns it on.
+test-build = []

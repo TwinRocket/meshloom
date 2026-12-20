@@ -1,0 +1,312 @@
+# Meshloom on Windows
+
+The service host, the updater and the installer for Windows x64 (Windows 10 22H2 and 11).
+The code is `updater/crates/windows`, on top of `updater/crates/core`, which knows nothing
+of Windows (`updater/README.md`).
+
+**State of the work.** The three programs and the local build script exist. No release
+publishes the zip yet. The host tells the app that it runs on Windows
+(`MESHLOOM_INSTALL_KIND=windows`); the app must know that kind
+(`app/services/install_kind.py`) and start the services below before its update button works.
+Extensions are not available on Windows (`docs/dev/plugins.md`).
+
+## Layout
+
+```text
+C:\Program Files\Meshloom\          administrators and the system write, users read
+  current                           the version that runs: "5.2.0"
+  settings.json                     {"port":8000,"keep_awake":false}
+  versions\5.2.0\                   one folder per version, never changed once named
+    files.sha256                    its files as unpacked, for a repair
+    python\                         private CPython, dependencies in Lib\site-packages
+    app\  meshloom_plugin\  frontend\dist\  build_info.json
+    bin\                            meshloom-service.exe, meshloom-updater.exe, Meshloom-Setup.exe
+    keys\                           release keyring of that version
+  versions\.new-5.3.0\              being unpacked, then tried
+  versions\.old-5.2.0\              a damaged version that has just been replaced
+  state\                            administrators only: lock, last start, channel
+  work\                             administrators only: downloads
+C:\ProgramData\Meshloom\            the service passes through
+  data\                             the service writes: meshcore.db, secrets.key
+  logs\                             the service writes: meshloom.log, five files of 5 MB
+  update\                           the service reads: status.json, channel.json,
+                                    updater.log, install.log
+```
+
+`crates/windows/src/layout.rs` holds these names, `sys/security.rs` the rights, written in
+SDDL. Both folders are asked from Windows, not from environment variables.
+
+Any user can create `ProgramData\Meshloom` before the installer runs, and would own it. A
+folder that does not belong to the administrators or the system, or that is a link, is renamed
+`Meshloom.untrusted-<time>` and a new one is created. The installer never changes rights
+inside an existing `data`. Uninstalling removes such a folder when it is empty, and with
+`--delete-data` also when it belongs to the administrators. Any other one stays: nobody knows
+what is in it.
+
+The logs are dated in local time, like those of the app.
+
+## Services
+
+| Service | Account | Program | Starts |
+| --- | --- | --- | --- |
+| `Meshloom` | `NT SERVICE\Meshloom` | `meshloom-service.exe` | with Windows |
+| `MeshloomUpdate` | LocalSystem | `meshloom-updater.exe service update` | on demand |
+| `MeshloomChannelStable` | LocalSystem | `meshloom-updater.exe service channel-stable` | on demand |
+| `MeshloomChannelBeta` | LocalSystem | `meshloom-updater.exe service channel-beta` | on demand |
+| `MeshloomSettle` | LocalSystem | `meshloom-updater.exe service settle` | on demand, by the host |
+| `MeshloomCheck` | LocalService | `meshloom-service.exe check` | on demand, by the updater and the installer |
+
+The app starts the first three updater services and reads `status.json` and `channel.json`.
+It needs nothing else.
+
+**The host** (`sys/host.rs`) reads `current` and runs, from the folder of that version:
+
+```text
+python\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port <port> --no-proxy-headers
+    --loop asyncio:SelectorEventLoop
+```
+
+- Environment: every inherited `PYTHON*` variable is dropped, then `PYTHONUTF8=1`,
+  `PYTHONUNBUFFERED=1`, `PYTHONNOUSERSITE=1`, `PYTHONDONTWRITEBYTECODE=1`,
+  `MESHLOOM_INSTALL_KIND=windows`, `MESHCORE_DATABASE_PATH` (in `data`) and
+  `MESHLOOM_UPDATE_STATUS_PATH` (in `update`).
+- Privileges: only `SeChangeNotifyPrivilege`. A service account normally also gets the right
+  to impersonate its clients, a known way up to the system account.
+- Stop: Ctrl+Break, which uvicorn takes as a clean stop, then 30 seconds, then the process is
+  ended. All processes are in one job that ends with the host. The service asks for the
+  "preshutdown" notice, with 45 seconds: an ordinary shutdown leaves 5.
+- Crash: the host stops with an error and the service manager starts it again after 5
+  seconds, 30 seconds, then every 2 minutes.
+- Keep awake, when chosen in the installer: the computer does not go to sleep while it is
+  plugged in. The screen still turns off.
+
+**The updater services.** The Meshloom account can start and query them, nothing else: it
+cannot stop them or change what they run. Arguments given to `StartService` are not read
+(`sys/service.rs`). What to do is in the command line of the service.
+
+## Trust
+
+- A version comes from the release page (stable) or from the signed package index (beta), and
+  its zip must be listed in the `SHA256SUMS` of that release, signed by the release key. The
+  name of the zip contains the version, so the line of another version cannot be reused. A
+  version that is not higher than the installed one is refused.
+- The accepted key is the one whose primary fingerprint is in `pkg/keys/FINGERPRINT`, built
+  into the programs. The signing subkey can be renewed: each version ships a keyring in
+  `keys\`, merged with the built-in one, and only subkeys certified by that primary key count.
+  The full policy is at the top of `crates/core/src/openpgp.rs`.
+- **An installation that stays off past the expiry of its subkey** cannot check a newer
+  release: run the latest `Meshloom-Setup.exe`.
+- Nothing the app writes is read by a privileged program. `/api/health` is the one exception
+  that cannot be avoided: the answer is cut at 64 KB and 5 seconds, compared, and thrown away.
+- The programs are not signed with a Windows certificate (owner decision). SmartScreen warns
+  when the installer is opened from the Internet, and Smart App Control, where it is on,
+  refuses them: see "Trying a version first".
+- DLLs are searched in `System32` only, the C runtime is linked in.
+
+## Update
+
+`crates/windows/src/engine.rs`. The installer runs the same steps. There is no rollback: if
+the new version does not start, the status says so and the next update, or the installer,
+replaces it. The database may already have been migrated, so going back would not be safe.
+That is why a version is tried before the running one stops.
+
+| Step | If the power goes |
+| --- | --- |
+| 1. Remove leftovers, download the zip to `work\`, check its SHA-256 | The old version runs. Leftovers go at the next update. |
+| 2. Unpack to `versions\.new-X`, check the contents, try the programs, flush the disk | Same. |
+| 3. Rename to `versions\X`, flush | Same. `versions\X` is whole; the next update unpacks it again. |
+| 4. First installation only: list the uninstaller in **Apps & features** | The uninstaller removes what is there. |
+| 5. Stop `Meshloom` | The old version starts with Windows. |
+| 6. Replace `current` in one step, flush | Old or new version, each whole. |
+| 7. Point `Meshloom` at the new host | The old host runs the new version: how a version is started does not change between versions. The same if this step fails. |
+| 8. Start, wait for the new version to answer | The new version starts with Windows. |
+| 9. Point the updater services, the uninstaller and the shortcut at the new version | Some still use the previous one, which is still there. |
+| 10. Delete older versions, except the previous one and any that a service uses | Deleted by the next update. |
+
+A failure in steps 1 to 3 removes the download and the new folder at once, so that a full disk
+does not stay full. After a power cut they stay until the next update.
+
+### Trying a version first
+
+Windows can refuse a program that nobody signed (Smart App Control, a policy of an
+organisation, the antivirus), and it says so only when the program starts. Meshloom once
+switched to a version that Windows then refused, and stayed down. So, at the end of step 2,
+while the old version runs (`crates/windows/src/sys/check.rs`):
+
+1. `bin\meshloom-updater.exe check` runs, and does nothing;
+2. `bin\meshloom-service.exe check` runs as the `MeshloomCheck` service, under `LocalService`,
+   an account with no more rights than the one of Meshloom;
+3. it runs `check.py` with `python\python.exe` and the environment of the server. The script
+   imports what the app needs, down to its compiled files, the Bluetooth ones included. It opens
+   no database and no port, and does not import the app.
+
+`tests/test_updater_workspace.py` compares the compiled files that the script loads with those
+that the app loads when it starts and, on Windows, when it looks for a Bluetooth radio. Three
+packages (`httptools`, `websockets`, `PyYAML`) have an optional compiled part and work without it:
+those are not tried, so that a refusal there does not stop an update.
+
+When Windows accepts `python.exe` but refuses `python313.dll`, Python ends before its first line
+with an `NTSTATUS`. It is translated to the Windows error, so the code is `blocked_by_windows`
+there too.
+
+Each has a deadline: 1 minute for the updater, 3 for Python, 3 and a half for the service.
+Any refusal or failure ends the update: state `failed` with its code, the new folder removed,
+the running version never stopped. On a first installation the program folder goes too, and
+only `install.log` and the folders of `ProgramData` stay.
+
+The two `check` arguments and the number the service ends with (`Finding`) are read by the
+updater of an **older** version: do not change them. The result says which module failed by its
+position in `check.py`, because a service can answer only a number.
+
+Not covered: `Meshloom-Setup.exe` itself is not tried, a protection can change its mind after
+the check, and the app itself (its own code, the migration of the database) is only tried for
+real at step 8.
+
+### After a power cut
+
+`status.json` still says `applying`. Nothing the host could write there would be trusted, as it
+runs without privilege. So when it starts Meshloom and sees that word, it starts
+`MeshloomSettle`, which takes no input. If an update really runs, it holds the lock and
+`MeshloomSettle` ends at once. Otherwise:
+
+- the installed version is the one from before: `failed`, the update can be asked again;
+- it is another one: the switch was done. `MeshloomSettle` waits for an answer as in step 8, does
+  steps 9 and 10, then says `succeeded`, or `failed` with `new_version_does_not_start`.
+
+`status.json` is in a folder that only administrators and the system write to. When the updater
+alone dies and Meshloom does not restart, the app stops believing `applying` after 20 minutes.
+
+**"The new version answers"** means: `/api/health` answers 200, the version in it, when there
+is one, is the right one, and the process that listens on the port was started by the
+`Meshloom` service. The version alone is not enough: an anonymous caller is told it only
+before the first account exists, and another program could listen on the port. The wait is 10
+minutes by the clock, because a large database can take minutes to migrate, and ends at the
+third stop. A first installation that fails stays in place, with its uninstaller in
+**Apps & features**.
+
+**How the updater updates itself.** Services point straight at the program in the version
+folder, and are pointed at the new one at step 9. The other choice was a small fixed program
+that starts the right updater. It would never change, so a defect in it could not be fixed
+without the same problem one level up. Changing the command line of a service is one value
+replaced in one step, the previous program stays on the disk, and the updater that runs is
+always one that came with a version that has started.
+
+### States
+
+`status.json` and `channel.json` have the format of the Linux helpers, which
+`app/services/update_apply.py` reads.
+
+| `state` | `phase` | Meaning |
+| --- | --- | --- |
+| `applying` | `preparing`, `downloading`, `installing`, `restarting` | Running, with `percent` while it downloads and unpacks |
+| `succeeded` | `done` | The new version answers |
+| `failed` | where it stopped | `code` for the app, when there is one; `error`, in English, for the log |
+| `cooldown` | | Asked less than 120 seconds after the last one |
+
+`code` is there only with `failed`, and only for a reason the app can explain. A reader ignores
+a code it does not know.
+
+| `code` | Meaning | What runs |
+| --- | --- | --- |
+| `blocked_by_windows` | Smart App Control, a policy or the antivirus refused the new programs | the old version |
+| `new_version_does_not_start` | It failed its trial, or it was started and does not answer | the version in `version`: the old one after a failed trial |
+| `disk_full` | Not enough space | the old version |
+| `network` | The download failed | the old version |
+| `signature` | Not signed by the release key, or not the signed file | the old version |
+
+Two updates never run together: `state\` holds a lock, which the installer takes too. An
+installer that does not get it within 5 seconds says so and changes nothing: it must not clean up
+after a first installation that another window is doing. The one that has the lock cleans up before it
+lets go of it.
+
+## Installer
+
+`Meshloom-Setup.exe` is one window, in French or English like Windows, and asks for
+administrator rights. Options and exit codes: `crates/windows/src/setup/args.rs`.
+
+```text
+Meshloom-Setup --silent --zip C:\x\meshloom-5.2.0-windows-x64.zip --port 8080 --keep-awake
+Meshloom-Setup --uninstall --silent
+Meshloom-Setup --uninstall --delete-data
+```
+
+- `--zip` needs `SHA256SUMS` and `SHA256SUMS.asc` beside the file. The zip is copied to
+  `work\`, and the copy is checked.
+- Same version: the services are repaired and the settings changed. Its files are compared with
+  `files.sha256`, and unpacked again when one is missing or damaged: the new folder is tried,
+  Meshloom stops, the folders are swapped, Meshloom starts. If a program holds the old folder
+  for 30 seconds, nothing changes and the window asks to restart the computer.
+- Older version: refused. Without `--zip`, a computer on a beta that follows final releases
+  keeps its beta.
+- Messages are in the language of Windows and say what to do. The technical detail is in
+  `install.log`, in English. With `--silent` it also goes to the console.
+- Port already used: the window offers the next free one; `--silent` stops with code 3 and
+  names it. An installation keeps its port. The check reads the list of listening ports and
+  never listens itself: the Windows firewall would ask about the installer.
+- The firewall rule opens the port on private networks only. Without the Windows firewall
+  service no rule can be added: `install.log` says so and the installation goes on.
+- On a network that Windows calls public, phones cannot reach Meshloom. The window says so
+  before and after the installation, with the setting to change. The installer never changes it.
+  It asks the firewall for the profiles in use: with a private network and a public one at the
+  same time, it says nothing.
+- Uninstalling keeps `data` unless `--delete-data` is given. A program cannot delete itself:
+  a copy stays in `Program Files` as `Meshloom-uninstall-<time>.tmp` until the next restart.
+- A folder held by another program does not stop the uninstallation. An empty one goes at the
+  next restart; one that still has files is named at the end, when everything else is done, with
+  exit code 1.
+- Windows makes a profile for the account of the service, in `C:\Windows\ServiceProfiles\Meshloom`.
+  Meshloom writes nothing in it. Windows keeps it open until the next start of the computer,
+  even when the service is gone, so it stays after an uninstallation. An administrator
+  can then remove it: **System Properties** > **Advanced** > **User Profiles**, or
+  `Get-CimInstance Win32_UserProfile` and `Remove-CimInstance`. The uninstaller does not try:
+  the documented call, `DeleteProfileW`, still failed with "in use" two and a half minutes after
+  the service was deleted (tried in CI on Windows Server).
+- The icon comes from `frontend/public`. `build.rs` writes the resource file itself, so the build
+  needs no resource compiler.
+
+## Checks
+
+```bash
+cd updater
+cargo fmt --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace
+cargo deny check
+```
+
+CI runs them on Linux and Windows (job `updater` of `all-quality.yml`). The steps of an update
+are tested on both against a computer in memory that loses power at every step. On Linux,
+`crates/core/tests/gpgv.rs` compares the signature check with `gpgv` on throwaway keys.
+
+`crates/windows/tests/services.rs` installs services and writes to `Program Files`, so it runs
+only on the throwaway Windows machines of CI (`MESHLOOM_CI_SERVICES`). With a small server
+instead of Meshloom, it goes through a first installation, versions that do not work, an update,
+a repair, two power cuts and the uninstallation. Everywhere else it does nothing.
+
+Still to test by hand in a virtual machine: the window, a real Smart App Control, a real download
+and signature, the firewall rule seen from a phone.
+
+## Test a build
+
+On Windows x64, with uv, rustup and Node. A test build trusts a throwaway key instead of the
+release key, and its window and its log say `TEST BUILD`. Never publish one.
+
+```bash
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --passphrase '' --quick-gen-key "Meshloom test" ed25519 cert never
+FPR=$(gpg --with-colons -k | awk -F: '/^fpr/ {print $10; exit}')
+gpg --batch --passphrase '' --quick-add-key "$FPR" ed25519 sign 1y
+gpg --export "$FPR" > test.gpg
+```
+
+```powershell
+scripts\build\build_windows_zip.ps1 -Version 5.2.0 -OutputDir out -TestKeyring test.gpg -TestFingerprint $FPR
+```
+
+Sign the list (`gpg --armor --detach-sign out/SHA256SUMS`), copy `out` to the virtual machine
+and run `Meshloom-Setup.exe --zip meshloom-5.2.0-windows-x64.zip`.
+
+To test an update too, build with `-TestOrigin https://host`. The programs then read
+`https://host/repo/releases/latest`, `https://host/repo/releases/download/X.Y.Z/` and, for the
+beta channel, `https://host/pages/`, laid out like the real ones. The certificate of that host
+must be trusted by the virtual machine.
