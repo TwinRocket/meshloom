@@ -26,11 +26,13 @@ contents:
     dst: /usr/lib/systemd/system/meshloom.service
     file_info:
       mode: 0644
-  - src: __PKGDIR__/apply-update
+  # One program (updater/crates/linux) under two names, and two files rather than a link:
+  # while dpkg or rpm replaces them, each name is the old command or the new one.
+  - src: __UPDATER__
     dst: /usr/lib/meshloom/apply-update
     file_info:
       mode: 0755
-  - src: __PKGDIR__/set-channel
+  - src: __UPDATER__
     dst: /usr/lib/meshloom/set-channel
     file_info:
       mode: 0755

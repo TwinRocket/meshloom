@@ -16,7 +16,8 @@ TimeoutStartSec=30min
 # Root-owned status directory the app only reads (status.json).
 StateDirectory=meshloom-update
 StateDirectoryMode=0755
-# Root-only scratch space for the APT::Status-Fd FIFO.
+# Where the shell helper of 5.1 keeps a pipe. It can be running when this file replaces its
+# own unit, and systemd only removes the directory of a unit that names it.
 RuntimeDirectory=meshloom-update
 RuntimeDirectoryMode=0700
 UMask=0022

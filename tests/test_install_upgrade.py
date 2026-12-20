@@ -365,27 +365,34 @@ def test_packaging_works_from_a_relative_stage_dir(tmp_path: Path) -> None:
     interpreter.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     interpreter.chmod(0o755)
 
-    result = subprocess.run(
-        [
-            "bash",
-            str(script),
-            "--version",
-            "9.9.9",
-            "--arch",
-            "armhf",
-            "--stage-dir",
-            "stage",
-            "--package-only",
-            "--output-dir",
-            "out",
-        ],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
-        env={"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path)},
-    )
+    def pack() -> subprocess.CompletedProcess[str]:
+        args = ["--version", "9.9.9", "--arch", "armhf", "--stage-dir", "stage"]
+        return subprocess.run(
+            ["bash", str(script), *args, "--package-only", "--updater", "updater"]
+            + ["--output-dir", "out"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=False,
+            env={"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path)},
+        )
 
+    # Root will run the updater: a program, for this processor, and not a link to something.
+    updater = tmp_path / "updater"
+    elf = b"\x7fELF" + bytes(14)
+    assert "No updater" in pack().stderr
+    for wrong in (b"#!/bin/sh\n" + bytes(20), elf + b"\x3e\x00"):
+        updater.write_bytes(wrong)
+        assert "is not a program for armhf" in pack().stderr
+    (tmp_path / "real").write_bytes(elf + b"\x28\x00")
+    updater.unlink()
+    updater.symlink_to("real")
+    assert "No updater" in pack().stderr
+    assert not calls.exists()
+
+    updater.unlink()
+    (tmp_path / "real").rename(updater)
+    result = pack()
     assert result.returncode == 0, result.stderr
     invocations = calls.read_text(encoding="utf-8")
     assert "--packager deb" in invocations

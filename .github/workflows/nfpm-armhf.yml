@@ -5,8 +5,8 @@ name: Packages (armhf)
 # Recipe (this file, Dockerfile, script) comes from the default branch; app
 # sources come from the tag so a rattrapage uses the already-fixed builder.
 #
-# Three jobs so the signing key meets no third-party code: `frontend` runs npm,
-# `assemble` runs the build backends, and only `package` holds the key. X.Y.Z only:
+# Separate jobs so the signing key meets no third-party code: `frontend` runs npm,
+# `updater` cargo, `assemble` the build backends, and only `package` holds the key. X.Y.Z only:
 # a release candidate has no armhf package.
 
 on:
@@ -69,6 +69,31 @@ jobs:
         with:
           name: frontend-dist-armhf
           path: frontend/dist
+          retention-days: 1
+          if-no-files-found: error
+
+  # The root side of the package (updater/crates/linux), cross-compiled without QEMU. From the
+  # default branch, like the rest of pkg/nfpm. No key, no write token, no cache.
+  updater:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out recipe
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Build
+        run: scripts/build/build_linux_updater.sh --arch armhf --output "$RUNNER_TEMP/out/updater-armhf"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-updater-armhf
+          path: ${{ runner.temp }}/out/updater-armhf
           retention-days: 1
           if-no-files-found: error
 
@@ -175,7 +200,7 @@ jobs:
   # Holds the key and runs only the checked-out scripts and the pinned nFPM. The
   # tree from `assemble` is data here: it is packed, never executed.
   package:
-    needs: [version, assemble]
+    needs: [version, assemble, updater]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release-signing
@@ -204,6 +229,11 @@ jobs:
           mkdir "$RUNNER_TEMP/stage-armhf"
           tar -xpzf "$RUNNER_TEMP/stage-artifact/stage-armhf.tar.gz" -C "$RUNNER_TEMP/stage-armhf"
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-updater-armhf
+          path: ${{ runner.temp }}/linux-updater
+
       - name: Install nFPM
         run: scripts/build/install_nfpm.sh
 
@@ -223,6 +253,7 @@ jobs:
             --version "${{ needs.version.outputs.version }}" \
             --arch armhf \
             --stage-dir "$RUNNER_TEMP/stage-armhf" \
+            --updater "$RUNNER_TEMP/linux-updater/updater-armhf" \
             --package-only \
             --output-dir dist
 

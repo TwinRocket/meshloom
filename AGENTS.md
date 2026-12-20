@@ -21,6 +21,7 @@ Developer reference, `docs/dev/`:
 - `backup.md`: full backup sections and restore hooks.
 - `community-client.md`: the Community client; `frontend-community.md`: its frontend state.
 - `releasing.md`: branches, images, the release chain.
+- `linux-packages.md`: `apply-update` and `set-channel` of the `.deb`/`.rpm`, a Rust program (`updater/crates/linux`), and the upgrade from the shell helpers.
 - `ble-pairing.md`: BLE pairing through BlueZ.
 - `feed.md`: the Feed's performance budget and the guards (query plans, store load test, row memoisation).
 - `auth-fail-log.md`: the `AUTH_FAIL` log line (one per refused credential), the contract log watchers and the ban follow.
@@ -85,7 +86,7 @@ meshloom/             the Home Assistant add-on (not a Python package): config.y
 meshloom_plugin/      plugin child runtime (runner, RPC framing, import policy): stdlib only,
                       shipped next to app/ (docs/dev/plugins.md, "Runner")
 pkg/keys/             public release key and its procedure (README.md)
-pkg/nfpm/             .deb/.rpm packaging, systemd units, root helpers apply-update and set-channel,
+pkg/nfpm/             .deb/.rpm packaging, systemd units, root update helper (built from updater/crates/linux),
                       fail2ban filter and jail (fail2ban/, disabled by default; docs/dev/auth-fail-log.md)
 scripts/quality/      all_quality.sh (the gate)
 scripts/build/        publish.sh (release), tag_release.sh (recovery); see CONTRIBUTING.md;

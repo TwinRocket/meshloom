@@ -11,6 +11,8 @@ on:
       - "scripts/build/check_*"
       - "scripts/build/install_nfpm.sh"
       - "scripts/build/build_nfpm_packages.sh"
+      - "scripts/build/build_linux_updater.sh"
+      - "updater/**"
       - "scripts/test/fail2ban_filter.sh"
       - "docs/dev/auth-fail-log.md"
       - "scripts/build/neutralize_project_version.py"
@@ -58,6 +60,13 @@ jobs:
       - name: Install nFPM
         run: scripts/build/install_nfpm.sh
 
+      # Every architecture of a release, so that a tag is not the first try.
+      - name: Build the updater
+        run: |
+          for arch in amd64 arm64 armhf; do
+            scripts/build/build_linux_updater.sh --arch "$arch" --output "$RUNNER_TEMP/updater-$arch"
+          done
+
       # Three steps: the armhf release path is --deps-only, --skip-deps, then
       # --package-only. Exercising that split here (still amd64, no QEMU)
       # is cheaper than discovering it when publishing.
@@ -79,6 +88,7 @@ jobs:
             --version "$VERSION" \
             --arch amd64 \
             --stage-dir stage-amd64 \
+            --updater "$RUNNER_TEMP/updater-amd64" \
             --package-only \
             --output-dir dist
 
@@ -100,6 +110,18 @@ jobs:
       # piped or not, with the real runuser and the user created above.
       - name: Check meshloom-admin keeps root's terminal from the child
         run: sudo scripts/test/meshloom_admin_tty.sh
+
+      # The two commands of the updater, as files (pkg/nfpm/nfpm.yaml.tmpl says why), and
+      # they answer. Nothing to fix on this machine: it has no Meshloom source.
+      - name: Check the updater in the amd64 package
+        run: |
+          deb="$(ls dist/meshloom_*_amd64.deb | head -n 1)"
+          unpack="$(mktemp -d)"
+          dpkg-deb -x "$deb" "$unpack"
+          cd "$unpack/usr/lib/meshloom"
+          [ "$(stat -c '%F %a' apply-update set-channel | sort -u)" = "regular file 755" ]
+          ./apply-update --check-sources | grep -x 'no Meshloom apt source found'
+          ./set-channel 2>&1 | grep -x 'Usage: set-channel stable|beta|--publish'
 
       # The kiosk launcher ships at the path images flashed before 5.0 use.
       - name: Check the kiosk launcher in the amd64 package

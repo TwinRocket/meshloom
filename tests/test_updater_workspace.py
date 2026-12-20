@@ -16,7 +16,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 UPDATER = ROOT / "updater"
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
-RUST_TOOL = re.compile(r"\b(cargo|rustup|rustc)\b|rust-cache|rust-toolchain|build_windows_zip")
+RUST_TOOL = re.compile(
+    r"\b(cargo|rustup|rustc)\b|rust-cache|rust-toolchain|build_(windows_zip|linux_updater)"
+)
 
 
 def _jobs(path: Path) -> dict[str, dict[str, Any]]:
@@ -34,6 +36,52 @@ def test_no_job_with_the_signing_key_runs_cargo() -> None:
             signing += 1
             assert not RUST_TOOL.search(text), f"{path.name}: {name}"
     assert signing >= 4
+
+
+def test_a_job_with_the_signing_key_only_packs_the_updater() -> None:
+    """`build_nfpm_packages.sh` calls cargo, except with --package-only."""
+    packing = 0
+    for path in WORKFLOWS:
+        for name, job in _jobs(path).items():
+            if "release-signing" not in json.dumps(job):
+                continue
+            for step in job.get("steps", []):
+                calls = re.sub(r"\\\n", " ", step.get("run", "")).splitlines()
+                for call in calls:
+                    if re.search(r"^\s*scripts/build/build_nfpm_packages\.sh", call):
+                        packing += 1
+                        assert "--package-only" in call, f"{path.name}: {name}"
+    assert packing == 2
+
+
+def test_a_release_builds_the_linux_updater_without_a_cache() -> None:
+    release = _jobs(ROOT / ".github" / "workflows" / "release.yml")["linux-updater"]
+    armhf = _jobs(ROOT / ".github" / "workflows" / "nfpm-armhf.yml")["updater"]
+    for job in (release, armhf):
+        assert job["permissions"] == {"contents": "read"}
+        assert "build_linux_updater.sh" in json.dumps(job)
+        assert "cache" not in json.dumps(job)
+
+
+def test_the_ci_runs_the_commands_of_the_linux_packages() -> None:
+    """Their tests are skipped where this variable is not set."""
+    steps = _jobs(ROOT / ".github" / "workflows" / "all-quality.yml")["updater"]["steps"]
+    ours = [step for step in steps if "MESHLOOM_LINUX_UPDATER" in step.get("env", {})]
+    assert len(ours) == 1
+    assert ours[0]["if"] == "runner.os == 'Linux'"
+    assert "pytest tests/test_update_helpers_exec.py" in ours[0]["run"]
+
+
+def test_the_linux_packages_ship_the_updater_as_two_files() -> None:
+    """A link would point to nothing, or to the other version's program, while a package
+    manager replaces the files one by one."""
+    template = (ROOT / "pkg" / "nfpm" / "nfpm.yaml.tmpl").read_text(encoding="utf-8")
+    for name in ("apply-update", "set-channel"):
+        assert (
+            f"  - src: __UPDATER__\n    dst: /usr/lib/meshloom/{name}\n"
+            "    file_info:\n      mode: 0755\n"
+        ) in template
+        assert not (ROOT / "pkg" / "nfpm" / name).exists()
 
 
 def test_no_workflow_makes_a_test_build() -> None:
