@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -128,6 +129,11 @@ def serial_ports_unavailable_reason() -> str:
     """Advisory copy when the host currently lists no serial devices."""
     if _running_in_container():
         return "No serial ports are visible. Map the device into the container."
+    if sys.platform == "win32":
+        return (
+            "No serial ports are visible. Plug in the radio, then look for its COM port "
+            "(such as COM3) in Device Manager. A missing USB driver hides it."
+        )
     return (
         "No serial ports are visible. Plug in the radio, or check that this "
         "process can access /dev/ttyUSB* / /dev/ttyACM* (dialout group on Linux)."

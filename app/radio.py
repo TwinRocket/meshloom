@@ -163,6 +163,13 @@ def _format_reconnect_failure(
 
         if isinstance(exc, SerialException):
             port = serial_port or _extract_serial_port_from_error(exc) or "the serial port"
+            if platform.system() == "Windows" and "PermissionError(13" in str(exc):
+                # Also for some seconds after the radio restarts, until Windows frees the port.
+                message = (
+                    f"Could not open serial port {port}: Windows refused access. "
+                    "Another program may be using it, or the radio is still restarting."
+                )
+                return (message, message, False)
             message = (
                 f"Could not connect to serial port {port}. "
                 "Did the radio get disconnected or change serial ports?"
