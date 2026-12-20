@@ -20,19 +20,27 @@ A database does not record the release that last wrote it, so the source is name
 by its schema: a release reads the copy when its highest migration is at least
 that number (87 for 4.18.0 to 4.18.2, 95 for 4.18.3; 4.x never refuses a newer schema).
 
-At most three copies stay: the one with the lowest source schema, which is the way
-back to the oldest release, the newest, and the one at the schema of the last final
-release, which is the way back for a host that follows release candidates (often one
-of the other two). The others are removed before a new copy is written, only once the
-disk check passed. A copy with the same source schema is superseded: the database
-still at that schema is the fresher of the two.
+Three copies stay, four when in doubt, the new one included:
 
-``<db>.last-final-schema`` holds that schema. A final release writes it once its
-migrations ran, so the copy taken when leaving the previous one stays until then. With
-no usable value (the releases before 5.2 write none, or an older database was put back),
-the copies of the same X.Y.Z candidates tell: the lowest is the one taken on entering
-them. With none, the release being left counts as final. An ``:edge`` build carries the
-version of the last release, so it counts as that release.
+- the one with the lowest source schema, the way back to the oldest release;
+- the one taken when leaving the last final release, the way back for a host that
+  follows release candidates: the lowest of those the candidates of this X.Y.Z made;
+- the next lowest one a candidate made, or taken at the recorded schema, since the last
+  final release on record. It is nearly always the previous one. It differs when a line
+  of candidates had no final, or when the record is missing or too low;
+- the new one.
+
+The others are removed before a new copy is written, only once the disk check passed. A
+copy with the same source schema is superseded: the database still at that schema is
+the fresher of the two.
+
+``<db>.last-final-schema`` is that record. Only a final release writes it, once its
+migrations ran, so what was taken when leaving the previous one stays until then. The
+releases before 5.2 write none. A record above the database's schema means an older
+database was put back: it is removed, or it would look right again once the migrations
+went past it. With no record every candidate's copy counts: a doubt keeps one more copy,
+within the limit of four. An ``:edge`` build carries the version of the last release, so
+it counts as that release.
 
 A marker file (``<db>.migration-in-progress``, naming the copy) stays for the length
 of the migrations. A start that finds it with the database past that copy's schema
@@ -216,34 +224,47 @@ def _start_again_hint() -> str:
     )
 
 
-def _way_back(copies: list[DatabaseCopy]) -> DatabaseCopy | None:
-    """The copy retention never removes: lowest source schema, freshest among equals."""
+def _lowest(copies: list[DatabaseCopy]) -> DatabaseCopy | None:
+    """The lowest source schema, freshest among equals."""
     return min(copies, key=lambda c: (c.source_schema, -c.mtime), default=None)
 
 
-def _last_final_schema(
-    db_path: Path, copies: list[DatabaseCopy], source_schema: int, version: str
-) -> int:
-    """The schema of the last final release that ran on this database (module doc)."""
+def _recorded_last_final(db_path: Path) -> int | None:
     try:
-        recorded = int(last_final_path(db_path).read_text(encoding="utf-8"))
-        if recorded <= source_schema:
-            return recorded
+        return int(last_final_path(db_path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        pass
-    line = _FINAL_VERSION.match(version)
-    candidates = [
-        c.source_schema
+        return None
+
+
+def _protected_copies(
+    copies: list[DatabaseCopy], source_schema: int, version: str, recorded: int | None
+) -> list[DatabaseCopy]:
+    """The copies retention keeps beside the new one, three at most (module doc)."""
+    oldest = _lowest(copies)
+    # Above the database's schema: from before an older database was put back.
+    by_candidates = [
+        c
         for c in copies
-        if line
-        and c.source_schema <= source_schema
-        and re.match(re.escape(line[0]) + r"[^0-9.]", c.made_by)
+        if c.source_schema <= source_schema and not _FINAL_VERSION.fullmatch(c.made_by)
     ]
-    return min(candidates, default=source_schema)
+    line = _FINAL_VERSION.match(version)
+    entering_line = _lowest(
+        [c for c in by_candidates if line and re.match(re.escape(line[0]) + r"[^0-9]", c.made_by)]
+    )
+    since_final = _lowest(
+        [
+            c
+            for c in copies
+            if c != oldest
+            and (c.source_schema == recorded or c in by_candidates)
+            and c.source_schema >= (recorded or 0)
+        ]
+    )
+    return [c for c in copies if c in (oldest, entering_line, since_final)]
 
 
 def _record_last_final(db_path: Path, schema: int) -> None:
-    """Best effort: without it, the copies' names tell."""
+    """Best effort: without it, one more copy may stay."""
     path = last_final_path(db_path)
     content = str(schema).encode("utf-8")
     try:
@@ -575,20 +596,20 @@ def _copy_with_retention(
 
     marker = marker_path(db_path)
     version = get_app_build_info().version
-    last_final = _last_final_schema(db_path, copies, source_schema, version)
-    at_last_final = [copy for copy in copies if copy.source_schema == last_final]
-    protected = (_way_back(copies), _way_back(at_last_final))
-    kept = [copy for copy in copies if copy in protected]
-    removable = [copy for copy in copies if copy not in protected]
+    recorded = _recorded_last_final(db_path)
+    stale_record = recorded is not None and recorded > source_schema
+    kept = _protected_copies(copies, source_schema, version, None if stale_record else recorded)
+    removable = [copy for copy in copies if copy not in kept]
     leftover = _remove_leftover_temporary(db_path)
     _check_disk_space(db_path, total_bytes, removable, kept, leftover)
-    _record_last_final(db_path, last_final)
     try:
+        if stale_record:
+            last_final_path(db_path).unlink(missing_ok=True)
         for old in removable:
             logger.info("Removing the older database copy %s", old.path.name)
             _remove_copy(old.path)
     except OSError as exc:
-        logger.warning("An older database copy could not be removed: %s", exc)
+        logger.warning("An older database copy or its record could not be removed: %s", exc)
 
     copy = _make_copy(
         db_path,

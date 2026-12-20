@@ -628,7 +628,58 @@ def test_the_copy_of_the_last_final_stays_until_the_next_final_ran(
         assert _kept(db_path) == kept
         # 5.0 and 5.1 record nothing, and the file can be lost within a line.
         if version == "5.1.0" or (not recorded and "-rc" in version):
+            database_copy.last_final_path(db_path).unlink(missing_ok=True)
+
+
+def test_a_record_too_low_does_not_lose_the_copy_of_the_last_final(db_path, monkeypatch) -> None:
+    """An older database put back, then 5.1.0, which writes no record; 5.2 has no final."""
+    _make_db(db_path, 95)
+    _upgrade(monkeypatch, db_path, "5.1.0", 147)
+    stable = "147 5.2.0-rc.1"
+    for version, latest, kept in (
+        ("5.2.0-rc.1", 149, ["95 5.1.0", stable]),
+        ("5.2.0-rc.2", 151, ["95 5.1.0", stable, "149 5.2.0-rc.2"]),
+        ("5.2.0-rc.3", 153, ["95 5.1.0", stable, "151 5.2.0-rc.3"]),
+        ("5.3.0-rc.1", 155, ["95 5.1.0", stable, "153 5.3.0-rc.1"]),
+        ("5.3.0-rc.2", 157, ["95 5.1.0", stable, "153 5.3.0-rc.1", "155 5.3.0-rc.2"]),
+    ):
+        database_copy.last_final_path(db_path).write_text("95")
+        _upgrade(monkeypatch, db_path, version, latest)
+        assert _kept(db_path) == kept
+
+
+def test_a_final_whose_record_failed_does_not_lose_its_copy(db_path, monkeypatch) -> None:
+    """The record still names 5.1: the copies of both lines stay, whichever is right."""
+    _make_db(db_path, 95)
+    _upgrade(monkeypatch, db_path, "5.1.0", 147)
+    _upgrade(monkeypatch, db_path, "5.2.0-rc.1", 149)
+    _upgrade(monkeypatch, db_path, "5.2.0", 151)
+    database_copy.last_final_path(db_path).write_text("147")
+    for version, latest in (("5.3.0-rc.1", 153), ("5.3.0-rc.2", 155), ("5.3.0-rc.3", 157)):
+        _upgrade(monkeypatch, db_path, version, latest)
+    assert _kept(db_path) == ["95 5.1.0", "147 5.2.0-rc.1", "151 5.3.0-rc.1", "155 5.3.0-rc.3"]
+
+
+def test_a_record_lost_between_two_lines_of_candidates_keeps_more(db_path, monkeypatch) -> None:
+    """5.2 never had a final: 5.1 is still the last one. The next final releases the copies."""
+    _make_db(db_path, 95)
+    stable = "147 5.2.0-rc.1"
+    for version, latest, kept in (
+        ("5.1.0", 147, ["95 5.1.0"]),
+        ("5.2.0-rc.1", 149, ["95 5.1.0", stable]),
+        ("5.2.0-rc.2", 151, ["95 5.1.0", stable, "149 5.2.0-rc.2"]),
+        ("5.3.0-rc.1", 153, ["95 5.1.0", stable, "151 5.3.0-rc.1"]),
+        ("5.3.0-rc.2", 155, ["95 5.1.0", stable, "151 5.3.0-rc.1", "153 5.3.0-rc.2"]),
+        ("5.3.0-rc.3", 157, ["95 5.1.0", stable, "151 5.3.0-rc.1", "155 5.3.0-rc.3"]),
+        ("5.4.0-rc.1", 159, ["95 5.1.0", stable, "157 5.4.0-rc.1"]),
+        ("5.4.0-rc.2", 161, ["95 5.1.0", stable, "157 5.4.0-rc.1", "159 5.4.0-rc.2"]),
+        ("5.4.0", 163, ["95 5.1.0", stable, "157 5.4.0-rc.1", "161 5.4.0"]),
+        ("5.5.0-rc.1", 165, ["95 5.1.0", "163 5.5.0-rc.1"]),
+    ):
+        if version == "5.3.0-rc.1":
             database_copy.last_final_path(db_path).unlink()
+        _upgrade(monkeypatch, db_path, version, latest)
+        assert _kept(db_path) == kept
 
 
 def test_a_final_that_never_finished_does_not_release_the_stable_copy(db_path, monkeypatch) -> None:
@@ -665,6 +716,7 @@ def test_going_back_to_the_stable_copy_then_trying_the_candidates_again(
     _upgrade(monkeypatch, db_path, "5.3.0-rc.2", 154)
     _upgrade(monkeypatch, db_path, "5.3.0-rc.3", 156)
     assert _kept(db_path) == ["95 5.1.0", "147 5.3.0-rc.1", "154 5.3.0-rc.3"]
+    assert not database_copy.last_final_path(db_path).exists()
 
 
 @pytest.mark.parametrize("content", [b"", b"\xff\xfe", b"not a number"])
