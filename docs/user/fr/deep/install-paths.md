@@ -158,7 +158,16 @@ Le serveur sert `frontend/dist` s’il existe, sinon `frontend/prebuilt` (une in
 
 ### Sous Windows
 
-Meshloom tourne aussi depuis une copie du code sous Windows, dans PowerShell. Installez d’abord [uv](https://docs.astral.sh/uv/) et Node.js, construisez l’interface comme ci-dessus, puis démarrez le serveur avec une option de plus :
+Meshloom tourne aussi depuis une copie du code sous Windows, dans PowerShell. Installez d’abord [uv](https://docs.astral.sh/uv/) et Node.js, puis construisez l’interface, une commande à la fois :
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run build
+cd ..
+```
+
+`npm.cmd` plutôt que `npm`, car PowerShell peut refuser d’exécuter des scripts. Démarrez ensuite le serveur avec une option de plus :
 
 ```powershell
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --loop asyncio:SelectorEventLoop
