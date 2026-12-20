@@ -7,6 +7,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
+pytestmark = not_on_windows(LINUX_SCRIPTS)
+
 REPO = Path(__file__).resolve().parents[1]
 
 

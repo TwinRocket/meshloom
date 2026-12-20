@@ -13,7 +13,6 @@ import contextlib
 import json
 import logging
 import os
-import pwd
 import shutil
 import signal
 import stat
@@ -24,6 +23,13 @@ import time
 from pathlib import Path
 
 import pytest
+
+from tests.platform_support import NO_PLUGINS, WINDOWS, skip_module_on_windows
+
+if WINDOWS:
+    skip_module_on_windows(NO_PLUGINS)
+
+import pwd
 
 from app.plugins import launch
 from app.plugins.isolation import bwrap as bwrap_module

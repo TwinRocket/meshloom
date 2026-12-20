@@ -69,9 +69,8 @@ from typing import Any
 
 from app.plugins import launch
 from app.plugins.isolation import permissions, uid_lease
-from app.plugins.isolation.base import IsolationBackend
+from app.plugins.isolation.base import ACCOUNT, IsolationBackend
 
-ACCOUNT = "meshloom-plugin"
 # The uid and gid the Docker image gives the opt-in account by default (Dockerfile,
 # `PLUGIN_UID`). No child runs under it since per-instance uids; the
 # releases before ran every instance under it, so startup still purges it. An image

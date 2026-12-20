@@ -12,6 +12,7 @@ import pytest
 from app.plugins import package as pkg
 from app.plugins.errors import PluginValidationError
 from app.plugins.package import extract_package, validate_package
+from tests.platform_support import POSIX_MODES, not_on_windows
 
 ROOT = Path(__file__).resolve().parent.parent
 VECTORS = json.loads((ROOT / "docs/dev/plugins/vectors/manifest.json").read_text("utf-8"))
@@ -305,6 +306,7 @@ def test_config_schema_is_validated_with_a_path():
     assert refused(build(files)) == ["config_schema_invalid"]
 
 
+@not_on_windows(POSIX_MODES)
 def test_extraction_writes_plain_files_after_validation(tmp_path):
     dest = tmp_path / "out"
     result = extract_package(build(), dest)
@@ -415,6 +417,7 @@ def test_extraction_cleans_up_on_failure(tmp_path, monkeypatch):
     assert existing.is_dir() and list(existing.iterdir()) == []
 
 
+@not_on_windows(POSIX_MODES)
 def test_extracted_directories_are_0755(tmp_path):
     dest = tmp_path / "out"
     old = __import__("os").umask(0o002)

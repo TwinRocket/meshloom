@@ -33,6 +33,8 @@ To put MeshCore firmware on a radio from your browser (companion, repeater or ro
 
 A serial port can only be used by one program at a time. If another MeshCore app, a serial console or a second Meshloom holds the port, connection attempts keep failing. After three identical "Serial Connection started" lines, Meshloom stops repeating them and writes one `WARNING` that mentions possible port contention.
 
+On Windows, ports are named `COM3`, `COM4` and so on; Device Manager lists them. If the radio has no port, install the USB driver of its board. After the radio restarts, Windows may refuse the port for a few seconds: Meshloom keeps trying.
+
 With Docker, give the container access to the device in `docker-compose.yml`. The transport itself is still chosen in the interface; inside the container the radio is at `/dev/meshcore-radio`:
 
 ```yaml

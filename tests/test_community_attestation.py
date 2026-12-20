@@ -37,7 +37,7 @@ from tests.share_fakes import PUBLIC_IP, Dns, Recorder, json_response
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "attestation_vectors.json"
 VECTORS_SHA256 = "bdd266cd699257590247c50f80c3852695497d69bc931c0e37270d2e764bc46c"
-VECTORS = json.loads(VECTORS_PATH.read_text())
+VECTORS = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 
 # The real functions, before the conftest fixture replaces them.
 REAL_ATTESTATION_FOR = ca.attestation_for
@@ -641,7 +641,9 @@ def test_every_attestation_code_is_translated():
     for lang in ("en", "fr"):
         errors: dict[str, str] = {}
         for name in ("ah", "remote"):
-            errors.update(json.loads((slices / f"{name}.{lang}.json").read_text())["errors"])
+            errors.update(
+                json.loads((slices / f"{name}.{lang}.json").read_text(encoding="utf-8"))["errors"]
+            )
         for code in codes:
             assert errors.get(code, "").strip(), f"errors.{code} missing in {lang}"
 

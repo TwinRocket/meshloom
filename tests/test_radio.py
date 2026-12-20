@@ -850,6 +850,33 @@ class TestReconnectLock:
             "Did the radio get disconnected or change serial ports?",
         )
 
+    @pytest.mark.asyncio
+    async def test_a_com_port_windows_still_holds_is_retried_without_traceback(
+        self, monkeypatch, caplog
+    ):
+        """Windows refuses the COM port for some seconds after the radio restarts."""
+        from app.radio import RadioManager
+
+        monkeypatch.setattr("app.radio.platform.system", lambda: "Windows")
+        rm = RadioManager()
+        rm.connect = AsyncMock(
+            side_effect=SerialException(
+                "could not open port 'COM3': PermissionError(13, 'Access is denied.', None, 5)"
+            )
+        )
+        rm._transport_snapshot = _snapshot(transport="serial", serial_port="COM3")
+        with (
+            patch("app.websocket.broadcast_health"),
+            patch("app.websocket.broadcast_error") as mock_broadcast_error,
+            caplog.at_level(logging.INFO, logger="app.radio"),
+        ):
+            for _ in range(5):
+                assert await rm.reconnect(broadcast_on_success=False) is False
+
+        assert mock_broadcast_error.call_count == 3
+        assert "COM3: Windows refused access" in mock_broadcast_error.call_args_list[0].args[1]
+        assert not [r for r in caplog.records if r.exc_info]
+
 
 class TestReconnectLogging:
     """An unreachable TCP radio logged a 30-line traceback every 5 s."""

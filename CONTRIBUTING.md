@@ -24,6 +24,8 @@ uv run uvicorn app.main:app --reload --no-proxy-headers
 
 Radio transport is configured in the web UI after startup (`app_settings.radio_transport`). An empty serial port means auto-detect. Do not set `MESHCORE_SERIAL_PORT` / `MESHCORE_TCP_HOST` / `MESHCORE_BLE_ADDRESS` to choose a transport: an existing database with no stored transport imports them once (upgrade path); a new database ignores them (`app/services/radio_transport.py`).
 
+On Windows, start it with `uv run uvicorn app.main:app --no-proxy-headers --loop asyncio:SelectorEventLoop`: MQTT does not work with the event loop uvicorn picks there by default. Plugins are not available on Windows. The quality gate needs a POSIX shell (WSL); `uv run pytest tests/` runs natively, and CI runs it on Windows.
+
 ### Frontend
 
 ```bash

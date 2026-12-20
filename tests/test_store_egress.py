@@ -33,6 +33,7 @@ from app.plugins.store_egress import (
 )
 from app.repository import AppSettingsRepository
 from app.repository.plugins import PluginRepository
+from tests.platform_support import NO_PLUGINS, not_on_windows
 from tests.share_fakes import PUBLIC_IP, Dns, Recorder
 
 _RealAsyncClient = httpx.AsyncClient
@@ -214,6 +215,7 @@ class TestOffNothingLeaves:
         assert recorder.requests == []
         assert dns.lookups == []
 
+    @not_on_windows(NO_PLUGINS)
     async def test_plugin_install_and_reinstall_make_no_request(
         self, test_db, dns, recorder, community
     ):
@@ -354,6 +356,7 @@ class TestOn:
 
 
 class TestRefreshLoop:
+    @not_on_windows(NO_PLUGINS)
     async def test_enabling_starts_it_and_disabling_stops_it(self, test_db, dns, recorder):
         await _online_instance()
         ran = asyncio.Event()
@@ -473,6 +476,7 @@ class TestReviewFollowUps:
         assert ok.status_code == 200
         assert _hosts(recorder) == ["github.com"]
 
+    @not_on_windows(NO_PLUGINS)
     async def test_ticks_are_never_closer_than_the_minimum_gap(self, test_db, monkeypatch):
         await _online_instance()
         await AppSettingsRepository.update(store_online=True)
@@ -492,6 +496,7 @@ class TestReviewFollowUps:
         assert await store_egress.run_store_refresh() is True
         assert calls == [1, 1]
 
+    @not_on_windows(NO_PLUGINS)
     async def test_off_then_on_within_the_gap_waits_only_the_rest_of_it(self, test_db, monkeypatch):
         """A tick skipped by the minimum gap must not push the next
         refresh 6 h away."""
@@ -541,6 +546,7 @@ class TestReviewFollowUps:
         assert delays[1] == store_egress.MIN_REFRESH_GAP_S - 120
         await store_egress.stop_store_refresh()
 
+    @not_on_windows(NO_PLUGINS)
     async def test_writing_true_again_does_not_trigger_a_refresh(self, test_db, dns, recorder):
         await _online_instance()
         calls: list[int] = []

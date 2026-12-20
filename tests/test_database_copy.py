@@ -29,6 +29,8 @@ from app.database_copy import (
     marker_path,
     prepare_for_migrations,
 )
+from app.private_file import write_private
+from tests.platform_support import POSIX_MODES, WINDOWS, not_on_windows
 
 ROOT = Path(__file__).resolve().parents[1]
 LATEST = migrations.latest_known_version()
@@ -122,7 +124,8 @@ async def test_pending_migrations_on_a_populated_database_make_a_copy_first(db_p
     conn.close()
     assert key_copy_path(copy).read_bytes() == b"k" * 32
     for path in (copy, key_copy_path(copy)):
-        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        if not WINDOWS:
+            assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert not marker_path(db_path).exists()
     leftovers = [
         n for n in _names(db_path.parent) if "copy-in-progress" in n and not n.endswith(".lock")
@@ -400,9 +403,9 @@ def test_a_second_process_is_refused_and_leaves_the_temporary_alone(db_path) -> 
 
 def test_a_partial_write_is_finished(tmp_path, monkeypatch) -> None:
     real = os.write
-    monkeypatch.setattr(database_copy.os, "write", lambda fd, data: real(fd, bytes(data)[:1]))
+    monkeypatch.setattr(os, "write", lambda fd, data: real(fd, bytes(data)[:1]))
     path = tmp_path / "file"
-    database_copy._write_private(path, b"abcd")
+    write_private(path, b"abcd")
     assert path.read_bytes() == b"abcd"
 
 
@@ -987,6 +990,7 @@ def test_a_marker_naming_no_copy_is_ignored(db_path) -> None:
     assert prepare_for_migrations(str(db_path)) is not None
 
 
+@not_on_windows(POSIX_MODES)
 def test_the_copy_is_never_wider_than_0600_even_with_an_open_umask(db_path) -> None:
     _make_db(db_path, 87)
     (db_path.parent / "secrets.key").write_bytes(b"k" * 32)
@@ -1098,6 +1102,7 @@ uvicorn.run(main.app, port=0)
     assert result.returncode == 3, result.stderr[-500:]
 
 
+@not_on_windows("terminate() ends the process at once there")
 def test_a_normal_shutdown_does_not_arm_the_forced_exit(tmp_path) -> None:
     script = """
 import uvicorn

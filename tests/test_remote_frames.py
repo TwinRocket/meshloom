@@ -19,7 +19,7 @@ from app.services import remote_frames as rf
 from app.services import remote_relay
 
 VECTORS: dict[str, Any] = json.loads(
-    (Path(__file__).parent / "fixtures" / "remote_frames_vectors.json").read_text()
+    (Path(__file__).parent / "fixtures" / "remote_frames_vectors.json").read_text(encoding="utf-8")
 )
 FRAMES = {frame["id"]: frame for frame in VECTORS["frames"]}
 

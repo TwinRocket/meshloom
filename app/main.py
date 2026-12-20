@@ -1,44 +1,5 @@
-import logging
-import sys
-
-# ---------------------------------------------------------------------------
-# Windows event-loop advisory for MQTT fanout
-# ---------------------------------------------------------------------------
-# On Windows, uvicorn's default event loop (ProactorEventLoop) does not
-# implement add_reader()/add_writer(), which paho-mqtt (via aiomqtt) requires.
-# We cannot fix this from inside the app — the loop is already created by the
-# time this module is imported.  Log a prominent warning so Windows operators
-# who want MQTT know to add ``--loop none`` to their uvicorn command.
-# ---------------------------------------------------------------------------
-if sys.platform == "win32":
-    import asyncio as _asyncio
-
-    try:
-        _loop = _asyncio.get_event_loop()
-    except RuntimeError:
-        _loop = None
-    _is_proactor = _loop is not None and type(_loop).__name__ == "ProactorEventLoop"
-    if _is_proactor:
-        print(
-            "\n" + "!" * 78 + "\n"
-            "  NOTE FOR WINDOWS USERS\n" + "!" * 78 + "\n"
-            "\n"
-            "  The running event loop is ProactorEventLoop, which is not\n"
-            "  compatible with MQTT fanout (aiomqtt / paho-mqtt).\n"
-            "\n"
-            "  If you use MQTT integrations, restart with --loop none:\n"
-            "\n"
-            "    uv run uvicorn app.main:app \033[1m--loop none\033[0m"
-            " [... other options ...]\n"
-            "\n"
-            "  Everything else works fine as-is.\n"
-            "\n" + "!" * 78 + "\n",
-            file=sys.stderr,
-            flush=True,
-        )
-    del _loop, _is_proactor
-
 import asyncio
+import logging
 import os
 import threading
 import time
@@ -126,6 +87,7 @@ from app.services.radio_scheduled_reboot import start_scheduled_reboot, stop_sch
 from app.services.radio_stats import start_radio_stats_sampling, stop_radio_stats_sampling
 from app.services.stale_contacts import start_stale_contact_purge, stop_stale_contact_purge
 from app.version_info import get_app_build_info
+from app.windows_loop import warn_if_mqtt_cannot_run
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -198,6 +160,7 @@ async def _backfill_raw_packet_types() -> None:
 async def lifespan(app: FastAPI):
     """Manage database and radio connection lifecycle."""
     set_not_dumpable()
+    warn_if_mqtt_cannot_run()
     db_path = Path(server_settings.database_path)
     file_existed = db_path.is_file() and db_path.stat().st_size > 0
 

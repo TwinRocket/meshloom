@@ -16,6 +16,9 @@ import re
 import subprocess
 
 from app.services.legacy_env_settings import ENV_BOT_LOCK
+from tests.platform_support import LINUX_SCRIPTS, not_on_windows
+
+pytestmark = not_on_windows(LINUX_SCRIPTS)
 
 SERVICE_SCRIPT = "scripts/setup/install_service.sh"
 DOCKER_SCRIPT = "scripts/setup/install_docker.sh"

@@ -94,6 +94,8 @@ try:
 except ImportError:  # Windows
     fcntl = None
 
+from app.private_file import write_private
+
 logger = logging.getLogger(__name__)
 
 MIB = 1024 * 1024
@@ -296,7 +298,7 @@ def _record_last_final(db_path: Path, schema: int) -> None:
         if path.is_file() and path.read_bytes() == content:
             return
         path.unlink(missing_ok=True)
-        _write_private(path, content)
+        write_private(path, content)
     except OSError as exc:
         logger.warning("The schema of this final release could not be recorded: %s", exc)
 
@@ -311,18 +313,6 @@ def _fsync_path(path: Path) -> None:
         os.fsync(fd)
     except OSError:
         pass
-    finally:
-        os.close(fd)
-
-
-def _write_private(path: Path, data: bytes) -> None:
-    """A new file holding ``data``, mode ``0600`` from its first byte."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        remaining = memoryview(data)
-        while remaining:
-            remaining = remaining[os.write(fd, remaining) :]
-        os.fsync(fd)
     finally:
         os.close(fd)
 
@@ -426,7 +416,7 @@ def _mark_fresh(db_path: Path) -> None:
     marker = marker_path(db_path)
     try:
         marker.unlink(missing_ok=True)
-        _write_private(marker, _FRESH_MARKER.encode("utf-8"))
+        write_private(marker, _FRESH_MARKER.encode("utf-8"))
     except OSError as exc:
         logger.debug("The first-start marker could not be written: %s", exc)
 
@@ -501,7 +491,7 @@ def _make_copy(
         # The key lands first: a copy that exists under its final name is complete.
         key = key_copy_path(copy)
         if key_file.is_file():
-            _write_private(temporary_key, key_file.read_bytes())
+            write_private(temporary_key, key_file.read_bytes())
             os.replace(temporary_key, key)
         else:
             key.unlink(missing_ok=True)
@@ -657,7 +647,7 @@ def _copy_with_retention(
         _record_last_final(db_path, source_schema)
     try:
         marker.unlink(missing_ok=True)
-        _write_private(marker, _marker_content(copy).encode("utf-8"))
+        write_private(marker, _marker_content(copy).encode("utf-8"))
         _fsync_path(marker.parent)
     except OSError as exc:
         raise CopyFailedError(

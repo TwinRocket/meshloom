@@ -205,7 +205,7 @@ def _emitted_event_types() -> tuple[set[str], list[str]]:
     emitted: set[str] = set()
     refused: list[str] = []
     for source in APP_DIR.rglob("*.py"):
-        tree = ast.parse(source.read_text(), str(source))
+        tree = ast.parse(source.read_text(encoding="utf-8"), str(source))
         aliases = _aliases(tree)
         relative = source.relative_to(APP_DIR.parent).as_posix()
         for node in ast.walk(tree):

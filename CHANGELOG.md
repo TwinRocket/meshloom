@@ -13,6 +13,8 @@
 
 - **Docker: a failed download no longer breaks the pinned version.** `.env` keeps the version that runs until the new image is there.
 - **Docker: the update helper tells release candidates apart.** It took `rc.2` and `rc.1` for the same version.
+- **Meshloom starts on Windows again, from a checkout.** 5.0 and 5.1 stopped at once there. Extensions stay unavailable on Windows, and there is no Windows installer yet. The install guide has the command, with the option MQTT needs.
+- **On Windows, messages about the serial port name COM ports.** Meshloom also says when Windows refuses the port, for example while the radio restarts.
 
 ### Français
 
@@ -29,6 +31,8 @@
 
 - **Docker : un téléchargement raté ne casse plus la version épinglée.** `.env` garde la version qui tourne jusqu’à ce que la nouvelle image soit là.
 - **Docker : l’assistant de mise à jour distingue les versions candidates.** Il prenait `rc.2` et `rc.1` pour la même version.
+- **Meshloom démarre de nouveau sous Windows, depuis une copie du code.** Les versions 5.0 et 5.1 s’y arrêtaient aussitôt. Les extensions restent indisponibles sous Windows, et il n’y a pas encore d’installeur Windows. Le guide d’installation donne la commande, avec l’option dont MQTT a besoin.
+- **Sous Windows, les messages sur le port série parlent de ports COM.** Meshloom dit aussi quand Windows refuse le port, par exemple pendant que la radio redémarre.
 
 ---
 

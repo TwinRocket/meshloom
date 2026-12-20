@@ -22,6 +22,7 @@ from app.config import settings
 from app.net.egress_guard import StreamedBody
 from app.repository import AppSettingsRepository
 from app.services import share, share_upload
+from tests.platform_support import POSIX_MODES, WINDOWS, not_on_windows
 from tests.share_fakes import Dns, Recorder, json_response
 
 
@@ -30,9 +31,9 @@ def _community_on(community_on):
     """Links & Files and Remote need Community on."""
 
 
-VECTORS = json.loads((Path(__file__).parent / "fixtures" / "links_files_vectors.json").read_text())[
-    "files"
-]
+VECTORS = json.loads(
+    (Path(__file__).parent / "fixtures" / "links_files_vectors.json").read_text(encoding="utf-8")
+)["files"]
 PNG = bytes.fromhex(VECTORS["fixtures"]["png_1x1"]["body_hex"])
 PNG_SHA = VECTORS["fixtures"]["png_1x1"]["sha256"]
 CASE = next(c for c in VECTORS["cases"] if c["id"] == "valid_file_public")
@@ -583,12 +584,14 @@ class TestTempDirectory:
             chunks(), content_type="image/png", length=len(PNG)
         ) as staged:
             assert staged.path.parent == data_dir.resolve() / "share-tmp"
-            assert stat.S_IMODE(staged.path.parent.stat().st_mode) == 0o700
-            assert stat.S_IMODE(staged.path.stat().st_mode) == 0o600
+            if not WINDOWS:
+                assert stat.S_IMODE(staged.path.parent.stat().st_mode) == 0o700
+                assert stat.S_IMODE(staged.path.stat().st_mode) == 0o600
             assert staged.sha256 == PNG_SHA
             assert staged.path.read_bytes() == PNG
         assert not staged.path.exists()
 
+    @not_on_windows(POSIX_MODES)
     async def test_a_loose_directory_is_tightened(self, data_dir):
         directory = data_dir / "share-tmp"
         directory.mkdir(mode=0o755)
@@ -609,7 +612,7 @@ class TestTempDirectory:
         (directory / "link").symlink_to(outside)
         (directory / "subdir").mkdir()
         assert share_upload.clean_tmp_directory() == 2
-        assert outside.read_text() == "keep"
+        assert outside.read_text(encoding="utf-8") == "keep"
         assert sorted(os.listdir(directory)) == ["subdir"]
 
     def test_startup_cleanup_without_a_directory(self, data_dir):

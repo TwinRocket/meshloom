@@ -17,18 +17,19 @@ missing, or installed but refused by the system), which `/api/health` reports as
 
 import logging
 import os
-import pwd
 import shutil
 import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from app.plugins.isolation import bwrap as bwrap_backend
-from app.plugins.isolation.base import IsolationBackend
+from app.plugins.isolation.base import ACCOUNT, IsolationBackend
 from app.plugins.isolation.none import NoneBackend
-from app.plugins.isolation.setuid import ACCOUNT, SetuidBackend
+
+if TYPE_CHECKING:
+    from pwd import struct_passwd
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,27 @@ class Selection:
         return self.backend.level
 
 
-def _account(getpwnam: Callable[[str], pwd.struct_passwd]) -> tuple[int, int] | None:
+# `pwd`, `os.geteuid` and the `setuid` module do not exist on Windows, where this module
+# is imported all the same: they are looked up once the platform is known to be Linux.
+
+
+def _geteuid() -> int:
+    return os.geteuid()
+
+
+def _getpwnam(name: str) -> "struct_passwd":
+    import pwd
+
+    return pwd.getpwnam(name)
+
+
+def _setuid_backend(uid: int, gid: int) -> IsolationBackend:
+    from app.plugins.isolation.setuid import SetuidBackend
+
+    return SetuidBackend(uid, gid)
+
+
+def _account(getpwnam: "Callable[[str], struct_passwd]") -> tuple[int, int] | None:
     try:
         entry = getpwnam(ACCOUNT)
     except KeyError:
@@ -100,9 +121,9 @@ def root_can_switch_uid(caps: int) -> bool:
 def detect(
     *,
     platform: str = sys.platform,
-    geteuid: Callable[[], int] = os.geteuid,
+    geteuid: Callable[[], int] = _geteuid,
     capabilities: Callable[[], int] = effective_capabilities,
-    getpwnam: Callable[[str], pwd.struct_passwd] = pwd.getpwnam,
+    getpwnam: "Callable[[str], struct_passwd]" = _getpwnam,
     which: Callable[[str], str | None] = shutil.which,
     bwrap_probe: Callable[
         [str], tuple[IsolationBackend | None, tuple[str, ...]]
@@ -117,7 +138,7 @@ def detect(
         if account is None:
             fallbacks.append(f"running as root but the account {ACCOUNT} does not exist")
         elif root_can_switch_uid(capabilities()):
-            return Selection(SetuidBackend(*account))
+            return Selection(_setuid_backend(*account))
         else:
             fallbacks.append(
                 "running as root without the capabilities to run plugins under other uids "
@@ -126,7 +147,7 @@ def detect(
     elif can_switch_uid(capabilities()):
         account = _account(getpwnam)
         if account is not None and account[0] != geteuid():
-            return Selection(SetuidBackend(*account))
+            return Selection(_setuid_backend(*account))
         fallbacks.append(
             f"CAP_SETUID and CAP_SETGID held but the account {ACCOUNT} does not exist "
             "or is the server's own"
