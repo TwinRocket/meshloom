@@ -1,0 +1,21 @@
+{
+  "settings": {
+    "radio": {
+      "serialPortHelp": "Only one radio plugged in? Keep Auto-detect.",
+      "serialBaudrateHelp": "Keep 115200 unless your radio's manual says otherwise.",
+      "serialMissing": {
+        "container": "No radio found over USB. The container needs access to the device.",
+        "windows": "No radio found over USB. Plug it in, then refresh. If it does not show up, the USB driver of its board may be missing.",
+        "host": "No radio found over USB. Plug it in, then refresh. If it does not show up, check that Meshloom may use the port (dialout group on Linux)."
+      }
+    }
+  },
+  "errors": {
+    "ble_scan_no_adapter": "This machine has no usable Bluetooth. Plug the radio in over USB, or add a Bluetooth adapter.",
+    "ble_scan_adapter_off": "Bluetooth is off on this machine. Turn it on, then try again.",
+    "ble_scan_denied": "Meshloom is not allowed to use Bluetooth on this machine.",
+    "ble_scan_timeout": "The Bluetooth scan took too long. Try again.",
+    "ble_scan_unavailable": "Bluetooth is not available in this Meshloom installation.",
+    "ble_scan_failed": "The Bluetooth scan failed ({{error}})"
+  }
+}

@@ -12,13 +12,13 @@ Tant qu’aucun transport n’est enregistré, la radio reste en pause et la bar
 ## Choisir le transport
 
 1. Ouvrez **Réglages > Radio**. Sur une installation neuve, la bannière **Connecter une radio** ou le bouton **Connecter** de la barre d’état y mènent.
-2. Dans **Transport**, choisissez **Série**, **TCP** ou **Bluetooth**.
+2. Dans **Liaison avec la radio**, choisissez **USB (série)**, **Réseau (TCP)** ou **Bluetooth**.
 3. Remplissez les champs qui apparaissent, puis appuyez sur **Enregistrer et connecter**.
 
 | Transport | Champs | Remarques |
 |---|---|---|
-| Série | **Port série**, **Débit** | Le port se choisit dans une liste. **Détection automatique** (le choix par défaut) convient quand une seule radio est branchée. **Actualiser les ports** relance la recherche. Le débit est `115200` ; ne le changez que si votre firmware l’exige. |
-| TCP | **Hôte TCP**, **Port TCP** | L’hôte est une adresse IP ou un nom. Le port vaut `5000` par défaut. |
+| USB (série) | **Port de la radio**, **Vitesse (bauds)** | Le port se choisit dans une liste. **Détection automatique** (le choix par défaut) convient quand une seule radio est branchée. **Actualiser les ports** relance la recherche. La vitesse est `115200` ; ne la changez que si votre firmware l’exige. |
+| Réseau (TCP) | **Adresse de la radio**, **Port réseau** | L’adresse est une adresse IP ou un nom. Le port vaut `5000` par défaut. |
 | Bluetooth | **Adresse BLE**, **PIN BLE** | **Rechercher** liste les radios proches ; cliquez sur l’une d’elles pour remplir l’adresse. Le PIN est obligatoire (il s’affiche sur l’écran de la radio). Sous Linux, Meshloom appaire lui-même la radio avec ce PIN (voir [Appairage](#appairage)). Une fois enregistré, laissez le champ PIN vide pour le conserver. |
 
 Ne définissez pas `MESHCORE_SERIAL_PORT`, `MESHCORE_TCP_HOST` ni `MESHCORE_BLE_ADDRESS` pour choisir un transport : ces variables ne sont plus lues. Une base existante qui les contenait peut les importer une seule fois, au premier démarrage après une mise à jour.

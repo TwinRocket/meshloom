@@ -36,7 +36,7 @@ Variables such as `MESHCORE_SERIAL_PORT`, `MESHCORE_TCP_HOST` and `MESHCORE_BLE_
 ## "Radio Disconnected", or it never connects
 
 1. Check the cable and the power, or the address of the radio for TCP and Bluetooth.
-2. In **Settings > Radio**, check the serial port (try **Refresh ports**), the TCP host and port, or the Bluetooth address and PIN.
+2. In **Settings > Radio**, check the radio port (try **Refresh ports**), the radio's address and network port, or the Bluetooth address and PIN.
 3. Make sure nothing else holds the radio: a serial port serves one program at a time (see "Serial port contention" below).
 4. A radio running repeater firmware does not answer a client. It needs companion firmware.
 5. Meshloom retries on its own every five seconds. **Reconnect** forces an attempt.

@@ -68,6 +68,8 @@ export interface RadioTransportCapabilities {
   serial: boolean;
   ble: boolean;
   serial_unavailable_reason: string | null;
+  /** The same, to translate: `settings.radio.serialMissing.<code>`. */
+  serial_unavailable_code?: 'container' | 'windows' | 'host' | null;
   ble_unavailable_reason: string | null;
 }
 

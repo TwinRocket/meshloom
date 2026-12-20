@@ -6,6 +6,7 @@ from app.models import RadioTransportSnapshot
 from app.repository.radio_transport import RadioTransportRepository, validate_transport_update
 from app.services.radio_identity import wipe_mesh_identity_data
 from app.services.radio_transport import (
+    BleScanError,
     maybe_import_legacy_env,
     probe_ble_available,
     scan_ble_devices,
@@ -153,6 +154,45 @@ async def test_scan_ble_devices_maps_bleak_devices(monkeypatch) -> None:
     found = await scan_ble_devices()
     assert found == [("AA:BB:CC:DD:EE:FF", "MeshCore-node"), ("11:22:33:44:55:66", None)]
     assert calls == [{"timeout": 5.0}]
+
+
+@pytest.mark.parametrize(
+    ("reason", "code"),
+    [
+        ("NO_BLUETOOTH", "ble_scan_no_adapter"),
+        ("NO_BLE_CENTRAL_ROLE", "ble_scan_no_adapter"),
+        ("POWERED_OFF", "ble_scan_adapter_off"),
+        ("DENIED_BY_SYSTEM", "ble_scan_denied"),
+        ("UNKNOWN", "ble_scan_failed"),
+        (None, "ble_scan_failed"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_scan_that_cannot_run_says_why(monkeypatch, reason, code) -> None:
+    import bleak
+    from bleak.exc import (
+        BleakBluetoothNotAvailableError,
+        BleakBluetoothNotAvailableReason,
+        BleakError,
+    )
+
+    error = (
+        BleakBluetoothNotAvailableError("Not today", BleakBluetoothNotAvailableReason[reason])
+        if reason
+        else BleakError("Not today")
+    )
+
+    class _Scanner:
+        @staticmethod
+        async def discover(**_kwargs):
+            raise error
+
+    monkeypatch.setattr(bleak, "BleakScanner", _Scanner, raising=False)
+    with pytest.raises(BleScanError) as caught:
+        await scan_ble_devices()
+    assert caught.value.code == code
+    # Not the Python tuple of the two arguments.
+    assert str(caught.value) == "Not today"
 
 
 def test_meshcore_ble_transport_imports_installed_bleak() -> None:

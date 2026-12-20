@@ -12,13 +12,13 @@ Until a transport is saved, the radio stays paused and the status bar says so.
 ## Choose the transport
 
 1. Open **Settings > Radio**. On a new install, the **Connect a radio** banner or the **Connect** button in the status bar takes you there.
-2. In **Transport**, pick **Serial**, **TCP** or **Bluetooth**.
+2. In **Radio connection**, pick **USB (serial)**, **Network (TCP)** or **Bluetooth**.
 3. Fill in the fields below, then press **Save and connect**.
 
 | Transport | Fields | Notes |
 |---|---|---|
-| Serial | **Serial port**, **Baud rate** | The port is a drop-down list. **Auto-detect** (the default) works when one radio is plugged in. **Refresh ports** rescans. The baud rate is `115200`; leave it unless your firmware says otherwise. |
-| TCP | **TCP host**, **TCP port** | The host is an IP address or a name. The port defaults to `5000`. |
+| USB (serial) | **Radio port**, **Speed (baud)** | The port is a drop-down list. **Auto-detect** (the default) works when one radio is plugged in. **Refresh ports** rescans. The speed is `115200`; leave it unless your firmware says otherwise. |
+| Network (TCP) | **Radio address**, **Network port** | The address is an IP address or a name. The port defaults to `5000`. |
 | Bluetooth | **BLE address**, **BLE PIN** | **Scan** lists nearby radios; click one to fill the address. The PIN is required (it is shown on the radio's screen). On Linux, Meshloom pairs the radio itself with this PIN (see [Pairing](#pairing)). Once saved, leave the PIN field empty to keep it. |
 
 Do not set `MESHCORE_SERIAL_PORT`, `MESHCORE_TCP_HOST` or `MESHCORE_BLE_ADDRESS` to pick a transport: these variables are no longer read. An existing database that had them may import them once, at the first start after an upgrade.

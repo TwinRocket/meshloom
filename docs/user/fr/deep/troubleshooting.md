@@ -36,7 +36,7 @@ Les variables `MESHCORE_SERIAL_PORT`, `MESHCORE_TCP_HOST` et `MESHCORE_BLE_ADDRE
 ## « Radio déconnectée », ou la connexion n’aboutit jamais
 
 1. Vérifiez le câble et l’alimentation, ou l’adresse de la radio en TCP et en Bluetooth.
-2. Dans **Réglages > Radio**, vérifiez le port série (essayez **Actualiser les ports**), l’hôte et le port TCP, ou l’adresse et le PIN Bluetooth.
+2. Dans **Réglages > Radio**, vérifiez le port de la radio (essayez **Actualiser les ports**), l’adresse de la radio et son port réseau, ou l’adresse et le PIN Bluetooth.
 3. Assurez-vous que rien d’autre ne tient la radio : un port série ne sert qu’un programme à la fois (voir « Contention du port série » plus bas).
 4. Une radio qui tourne avec le firmware répéteur ne répond pas à un client. Il lui faut le firmware companion.
 5. Meshloom réessaie tout seul toutes les cinq secondes. **Reconnecter** force une tentative.
