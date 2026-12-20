@@ -13,7 +13,6 @@ pytestmark = not_on_windows(LINUX_SCRIPTS)
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "pkg" / "nfpm"
-APPLY = (PKG / "apply-update").read_text(encoding="utf-8")
 PRERM = (PKG / "preremove.sh").read_text(encoding="utf-8")
 POSTRM = PKG / "postremove.sh"
 POSTINST = (PKG / "postinstall.sh").read_text(encoding="utf-8")
@@ -236,13 +235,6 @@ def test_postremove_mentions_kept_data_only_on_removal(arg: str, said: bool) -> 
     )
     assert result.returncode == 0, result.stderr
     assert ("left in place" in result.stdout) is said
-
-
-def test_apply_update_starts_service_after_packages() -> None:
-    apt_at = APPLY.index("apt-get install")
-    start_at = APPLY.index("systemctl start meshloom")
-    succeed_at = APPLY.index("\nsucceed\n")
-    assert apt_at < start_at < succeed_at
 
 
 def test_posttrans_recovers_disabled_upgrade() -> None:

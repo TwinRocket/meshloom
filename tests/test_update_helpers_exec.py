@@ -1,11 +1,18 @@
 """Execute the privileged update helpers against hostile inputs.
 
-The helpers (pkg/nfpm/apply-update, pkg/nfpm/set-channel,
+The helpers (apply-update and set-channel of the packages,
 scripts/setup/helpers/compose-update,
 docker-entrypoint.sh) run for real, unprivileged, against a fake root in
 tmp_path. External commands (apt-get, dnf, docker, curl, systemctl, setpriv…)
 are PATH stubs; gpgv is the real one with an ephemeral key. The fake-root
 override is only honoured with MESHLOOM_HELPER_TESTING=1.
+
+The two package commands are one compiled program (updater/crates/linux). Its tests run
+only when MESHLOOM_LINUX_UPDATER names it: the `updater` job of the CI does that, and so
+does scripts/quality/all_quality.sh where cargo is installed. By hand:
+
+    scripts/build/build_linux_updater.sh --output /tmp/updater
+    MESHLOOM_LINUX_UPDATER=/tmp/updater PYTHONPATH=. uv run pytest tests/test_update_helpers_exec.py
 """
 
 from __future__ import annotations
@@ -15,10 +22,13 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import textwrap
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,8 +37,10 @@ import pytest
 from app.plugins.isolation.permissions import HELPER_TRIGGER_FILES
 
 REPO = Path(__file__).resolve().parents[1]
-APPLY_UPDATE = REPO / "pkg" / "nfpm" / "apply-update"
-SET_CHANNEL = REPO / "pkg" / "nfpm" / "set-channel"
+LINUX_UPDATER = os.environ.get("MESHLOOM_LINUX_UPDATER", "")
+# Names in a directory of the test, see _commands.
+APPLY_UPDATE = "apply-update"
+SET_CHANNEL = "set-channel"
 COMPOSE_UPDATE = REPO / "scripts" / "setup" / "helpers" / "compose-update"
 ENTRYPOINT = REPO / "docker-entrypoint.sh"
 PIN = REPO / "pkg" / "nfpm" / "meshloom.pref"
@@ -234,10 +246,40 @@ def env_root(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
     return root, log, env
 
 
-def _run(script: Path, env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+def _commands(env: dict[str, str]) -> None:
+    """The program of the packages, under the two names it is installed with."""
+    if not LINUX_UPDATER:
+        pytest.skip("MESHLOOM_LINUX_UPDATER is not set (see the top of this file)")
+    for name in (APPLY_UPDATE, SET_CHANNEL):
+        (Path(env["HOME"]) / name).symlink_to(Path(LINUX_UPDATER).resolve(strict=True))
+
+
+def _argv(script: Path | str, env: dict[str, str], *args: str) -> list[str]:
+    if isinstance(script, Path):
+        return ["sh", str(script), *args]
+    return [str(Path(env["HOME"]) / script), *args]
+
+
+def _run(script: Path | str, env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["sh", str(script), *args], env=env, capture_output=True, text=True, timeout=60, check=False
+        _argv(script, env, *args), env=env, capture_output=True, text=True, timeout=60, check=False
     )
+
+
+@contextmanager
+def _held(lock: Path) -> Iterator[None]:
+    """Another program has the lock, the way the shell helpers of 5.1 take it."""
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with subprocess.Popen(
+        ["flock", str(lock), "sh", "-c", "echo held; read _"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as holder:
+        assert holder.stdout is not None
+        assert holder.stdout.readline() == "held\n"
+        yield
+        holder.communicate("\n")
 
 
 def _status(path: Path) -> dict[str, object]:
@@ -274,9 +316,21 @@ def _apt_stub(stubs: Path) -> None:
         [ -f "$STUB_STATUS" ] && sed 's/^/  status /' "$STUB_STATUS" >>"$STUB_LOG"
         [ "${STUB_RC_APT:-0}" = 0 ] || exit "$STUB_RC_APT"
         case "$*" in
-            *APT::Status-Fd=3*install*)
-                echo "dlstatus:1:40:Downloading" >&3
-                echo "pmstatus:meshloom:70:Installing" >&3
+            *APT::Status-Fd=*install*)
+                fd=${*#*APT::Status-Fd=}
+                fd=${fd%% *}
+                echo "dlstatus:1:40.5:Downloading" >&"$fd"
+                # The status is published before the next line is read.
+                while ! grep -q '"percent":40,' "$STUB_STATUS"; do sleep 0.05; done
+                sed 's/^/  status /' "$STUB_STATUS" >>"$STUB_LOG"
+                echo "pmstatus:meshloom:70.1:Installing" >&"$fd"
+                while ! grep -q '"percent":70,' "$STUB_STATUS"; do sleep 0.05; done
+                sed 's/^/  status /' "$STUB_STATUS" >>"$STUB_LOG"
+                [ "${STUB_RC_INSTALL:-0}" = 0 ] || exit "$STUB_RC_INSTALL"
+                if [ -n "${STUB_APT_WAITS:-}" ]; then
+                    : >"$STUB_APT_WAITS.ready"
+                    while [ ! -e "$STUB_APT_WAITS" ]; do sleep 0.05; done
+                fi
                 [ -n "${STUB_NEW_VERSION:-}" ] && printf '%s' "$STUB_NEW_VERSION" >"$STUB_PKG"
                 ;;
         esac
@@ -288,6 +342,7 @@ def _apt_stub(stubs: Path) -> None:
 @pytest.fixture
 def apt_host(env_root: tuple[Path, Path, dict[str, str]], signers: dict[str, Signer]):
     root, log, env = env_root
+    _commands(env)
     _apt_stub(Path(env["PATH"].split(":")[0]))
     (root / "etc/apt/sources.list.d").mkdir(parents=True)
     (root / "etc/apt/preferences.d").mkdir(parents=True)
@@ -322,20 +377,31 @@ def test_apply_update_happy_path_phases_and_status(apt_host) -> None:
     assert status["version"] == "4.18.0-1"
 
     lines = log.read_text().splitlines()
-    calls = _apt_calls(log)
-    assert "update" in calls[0] and "AllowUnauthenticated=false" in calls[0]
-    assert "install -y --only-upgrade meshloom" in calls[1]
-    assert "APT::Status-Fd=3" in calls[1]
-    phases = [
-        json.loads(line[len("  status ") :])["phase"]
-        for line in lines
-        if line.startswith("  status ")
+    # The whole of what apt is asked: the meshloom package, never the system.
+    secure = (
+        "-o Acquire::AllowInsecureRepositories=false"
+        " -o Acquire::AllowDowngradeToInsecureRepositories=false"
+        " -o APT::Get::AllowUnauthenticated=false"
+    )
+    assert [re.sub(r"Status-Fd=\d+", "Status-Fd=N", call) for call in _apt_calls(log)] == [
+        f"apt-get {secure} update",
+        f"apt-get {secure} -o APT::Status-Fd=N -o Dpkg::Options::=--force-confdef"
+        " -o Dpkg::Options::=--force-confold install -y --only-upgrade meshloom",
     ]
-    # preparing (update) -> downloading/installing (install) -> restarting (systemctl).
-    assert phases[0] == "preparing"
-    assert "downloading" in phases
-    assert phases.index("downloading") < phases.index("restarting")
-    assert "systemctl start meshloom" in log.read_text() or "systemctl is-active" in log.read_text()
+    states = [json.loads(line[len("  status ") :]) for line in lines if line[:9] == "  status "]
+    steps = [(s["phase"], s["percent"], s["version"]) for s in states if s["state"] == "applying"]
+    assert list(dict.fromkeys(steps)) == [
+        ("preparing", None, "4.17.0-1"),
+        ("downloading", None, "4.17.0-1"),
+        ("downloading", 40, "4.17.0-1"),
+        ("installing", 70, "4.17.0-1"),
+        ("restarting", 90, "4.17.0-1"),
+    ]
+    assert [line for line in lines if line.startswith("systemctl ")][:3] == [
+        "systemctl daemon-reload",
+        "systemctl enable meshloom",
+        "systemctl is-active --quiet meshloom",
+    ]
 
     # Nothing the app can write was read, followed, deleted or changed.
     for path, content in hostile.items():
@@ -484,6 +550,127 @@ def test_apply_update_reports_apt_failure(apt_host) -> None:
     assert status["error"] == "apt-get update failed"
 
 
+def test_apply_update_reports_a_failed_install(apt_host) -> None:
+    root, _log, env = apt_host
+    env["STUB_RC_INSTALL"] = "100"
+    assert _run(APPLY_UPDATE, env).returncode == 1
+    status = _status(root / "var/lib/meshloom-update/status.json")
+    assert (status["state"], status["phase"], status["percent"]) == ("failed", "downloading", None)
+    assert status["error"] == "apt-get install --only-upgrade meshloom failed"
+    assert status["version"] == "4.17.0-1"
+
+
+def test_apply_update_installs_a_package_that_is_not_there(apt_host) -> None:
+    root, log, env = apt_host
+    Path(env["STUB_PKG"]).write_text("")
+    assert _run(APPLY_UPDATE, env).returncode == 0
+    assert _apt_calls(log)[1].endswith(" install -y meshloom")
+    status = _status(root / "var/lib/meshloom-update/status.json")
+    assert (status["state"], status["version"]) == ("succeeded", "4.18.0-1")
+
+
+def test_apply_update_starts_a_server_that_stayed_down(apt_host) -> None:
+    root, log, env = apt_host
+    started = root / "started"
+    _write_exec(
+        Path(env["PATH"].split(":")[0]) / "systemctl",
+        f"""
+        echo "systemctl $*" >>"$STUB_LOG"
+        case "$1" in
+            start) : >"{started}" ;;
+            is-active) [ -e "{started}" ] ;;
+            *) exit 1 ;;
+        esac
+        """,
+    )
+    assert _run(APPLY_UPDATE, env).returncode == 0
+    calls = [line.split()[1] for line in log.read_text().splitlines() if line[:9] == "systemctl"]
+    assert calls[:5] == ["daemon-reload", "enable", "is-active", "start", "is-active"]
+
+
+def _interrupted_update(env: dict[str, str]) -> tuple[subprocess.Popen[str], Path]:
+    """An update whose apt waits for the returned file to appear."""
+    go = Path(env["HOME"]) / "go"
+    running = subprocess.Popen(
+        _argv(APPLY_UPDATE, env),
+        env={**env, "STUB_APT_WAITS": str(go)},
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    deadline = time.monotonic() + 30
+    while not go.with_name("go.ready").exists():
+        assert time.monotonic() < deadline and running.poll() is None
+        time.sleep(0.05)
+    return running, go
+
+
+def test_a_stopped_update_waits_for_apt_and_says_so(apt_host) -> None:
+    root, _log, env = apt_host
+    running, go = _interrupted_update(env)
+    running.send_signal(signal.SIGTERM)
+    time.sleep(0.3)
+    assert running.poll() is None, "apt is never left alone in the middle of an install"
+    go.touch()
+    running.communicate(timeout=30)
+    assert running.returncode == 143
+    status = _status(root / "var/lib/meshloom-update/status.json")
+    assert status["state"] == "failed"
+    assert re.fullmatch(r"update failed \(exit \d+\)", str(status["error"]))
+
+
+def test_a_killed_update_keeps_the_lock_until_apt_is_done(apt_host) -> None:
+    root, log, env = apt_host
+    env["MESHLOOM_HELPER_LOCK_SECONDS"] = "0"
+    running, go = _interrupted_update(env)
+    running.kill()
+    # Not communicate(): apt still has the pipe.
+    running.wait(timeout=30)
+    path = root / "var/lib/meshloom-update/status.json"
+    # Nobody could say how it ended: the app stops waiting by itself.
+    assert _status(path)["state"] == "applying"
+    (root / "var/lib/meshloom-update/last-start").unlink()
+    assert _run(SET_CHANNEL, env, "beta").returncode == 1
+    assert "an update is running" in str(_channel(root)["error"])
+    assert (root / _APT_LIST).read_text() == _APT_STABLE
+    calls = len(_apt_calls(log))
+    assert _run(APPLY_UPDATE, env).returncode == 1
+    assert _status(path)["error"] == "another Meshloom update task is running"
+    assert len(_apt_calls(log)) == calls
+
+    go.touch()
+    running.communicate(timeout=30)
+    env["STUB_NEW_VERSION"] = "4.18.1-1"
+    env["MESHLOOM_HELPER_LOCK_SECONDS"] = "10"
+    result = _run(APPLY_UPDATE, env)
+    assert result.returncode == 0, result.stderr
+    assert _status(path)["version"] == "4.18.1-1"
+
+
+def test_check_sources_only_prints(apt_host) -> None:
+    root, log, env = apt_host
+    assert _run(APPLY_UPDATE, env, "--check-sources").stdout == ""
+    (root / _APT_LIST).write_text(f"deb {OFFICIAL}/apt stable main\n")
+    (root / "etc/apt/preferences.d/meshloom.pref").unlink()
+    result = _run(APPLY_UPDATE, env, "--check-sources")
+    assert (result.returncode, result.stdout.splitlines()) == (
+        0,
+        [
+            f"{root / _APT_LIST}: no signed-by=",
+            f"missing apt pin {root}/etc/apt/preferences.d/meshloom.pref",
+        ],
+    )
+    assert not (root / "var/lib/meshloom-update").exists()
+    assert log.read_text() == ""
+
+
+def test_the_program_does_nothing_under_another_name(apt_host) -> None:
+    root, log, env = apt_host
+    (Path(env["HOME"]) / SET_CHANNEL).rename(Path(env["HOME"]) / "updater")
+    assert _run("updater", env, "beta").returncode == 2
+    assert not (root / "var/lib/meshloom-update").exists()
+    assert log.read_text() == ""
+
+
 def test_apply_update_refuses_symlinked_state_dir(apt_host) -> None:
     root, log, env = apt_host
     elsewhere = root / "elsewhere"
@@ -509,6 +696,8 @@ def test_apply_update_ignores_root_override_without_testing_flag(apt_host) -> No
 @pytest.fixture
 def dnf_host(env_root):
     root, log, env = env_root
+    if not (Path(env["HOME"]) / APPLY_UPDATE).exists():  # A test may ask for both machines.
+        _commands(env)
     (root / "etc/yum.repos.d").mkdir(parents=True)
     env["STUB_STATUS"] = str(root / "var/lib/meshloom-update/status.json")
     return root, log, env
@@ -821,16 +1010,8 @@ def test_set_channel_publish_changes_nothing_else(apt_host) -> None:
     state_dir.mkdir(parents=True)
     (root / _APT_LIST).write_text(_APT_TESTING)
     before = _tree(root / "etc")
-    with subprocess.Popen(
-        ["flock", str(state_dir / "lock"), "sh", "-c", "echo held; read _"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        text=True,
-    ) as holder:
-        assert holder.stdout is not None
-        assert holder.stdout.readline() == "held\n"
+    with _held(state_dir / "lock"):
         result = _run(SET_CHANNEL, env, "--publish")
-        holder.communicate("\n")
     assert result.returncode == 0, result.stderr
     assert _channel(root)["channel"] == "beta"
     assert _tree(root / "etc") == before
@@ -839,25 +1020,23 @@ def test_set_channel_publish_changes_nothing_else(apt_host) -> None:
 
 def test_the_two_package_helpers_share_a_lock(apt_host) -> None:
     root, log, env = apt_host
-    stub = Path(env["PATH"].split(":")[0]) / "flock"
-    _write_exec(stub, 'echo "flock $*" >>"$STUB_LOG"; exit 1\n')
-    assert _run(SET_CHANNEL, env, "beta").returncode == 1
-    assert "an update is running" in str(_channel(root)["error"])
-    assert (root / _APT_LIST).read_text() == _APT_STABLE
-    assert _run(APPLY_UPDATE, env).returncode == 1
+    env["MESHLOOM_HELPER_LOCK_SECONDS"] = "0"
+    with _held(root / "var/lib/meshloom-update/lock"):
+        assert _run(SET_CHANNEL, env, "beta").returncode == 1
+        assert "an update is running" in str(_channel(root)["error"])
+        assert (root / _APT_LIST).read_text() == _APT_STABLE
+        assert _run(APPLY_UPDATE, env).returncode == 1
     assert _apt_calls(log) == []
     status = _status(root / "var/lib/meshloom-update/status.json")
     assert status["error"] == "another Meshloom update task is running"
-    assert len([line for line in log.read_text().splitlines() if line.startswith("flock ")]) == 2
 
 
 def test_set_channel_publish_keeps_a_recent_error(apt_host) -> None:
     """The restart that ends an update publishes: the refusal it caused must stay."""
     root, _log, env = apt_host
-    stub = Path(env["PATH"].split(":")[0]) / "flock"
-    _write_exec(stub, "exit 1\n")
-    assert _run(SET_CHANNEL, env, "beta").returncode == 1
-    stub.unlink()
+    env["MESHLOOM_HELPER_LOCK_SECONDS"] = "0"
+    with _held(root / "var/lib/meshloom-update/lock"):
+        assert _run(SET_CHANNEL, env, "beta").returncode == 1
     path = root / "var/lib/meshloom-update/channel.json"
 
     def aged(seconds: int) -> dict[str, object]:
