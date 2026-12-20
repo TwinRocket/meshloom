@@ -231,6 +231,7 @@ logged at ERROR and the row is not written (a bug at the call site).
   | `remote.alert_email_set`, `remote.alert_email_cleared` | `PUT`/`DELETE /api/remote/alert-email`, no target and never the address; `failure` with `details.error` when the registry refused or did not answer |
   | `remote.enroll_issued`, `remote.device_enrolled`, `remote.device_revoked`, `remote.devices_revoked`, `remote.access_granted`, `remote.access_denied` | `POST /remote/enroll` (target `user:<id>`), a QR enrolment answered to the relay (actor `relay` with the token's user) or `POST /remote/devices/client` (`details.origin`), `DELETE /remote/devices/{id}` or `DELETE /users/{id}` (one `remote.device_revoked` per device of the account), `POST /remote/devices/revoke-all` (`details.gen`), `POST /remote/access-requests/approve`, `.../{id}/deny`; device targets `device:<id>`. Never a pass, a token, an enrolment URL or an access code |
   | `update.triggered` | `POST /updates/apply` (`trigger: manual`), the auto-update window (`trigger: auto`, `system`; `error` when the helper could not be started) |
+  | `update.channel_changed` | `POST /updates/channel`, no target, `details = {channel, previous}`; also when it only confirms the beta the machine already follows; `failure` for a 409 |
 
   **Every refusal of the users API is written**, under the route's action
   (`users.listed`, `user.created`, `user.changed` or `user.disabled` for a

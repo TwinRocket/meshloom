@@ -14,10 +14,10 @@ is about the other bits:
   written later is opened up again before its child starts
   (`SetuidBackend.prepare_plugin_dir`).
 - `/data/options.json` (the add-on's options) is `0600` when it exists.
-- `request-update` is left alone: the host update helpers watch it with systemd
-  `PathChanged=`, which fires on a mode change too, so a chmod at startup would
-  start an update nobody asked for. It holds no secret (`1`), and the app writes
-  it again under the `077` umask whenever it asks for an update.
+- `request-update` and `request-channel-*` are left alone: the host update helpers
+  watch them with systemd `PathChanged=`, which fires on a mode change too, so a
+  chmod at startup would start an update or a channel change nobody asked for. They
+  hold no secret, and the app writes them again under the `077` umask at each request.
 
 Symbolic links are never followed or changed. Applied only when the server is
 root and the `setuid` level is selected; elsewhere the server's own uid owns
@@ -38,8 +38,11 @@ CODE_DIR_MODE = 0o755
 CODE_FILE_MODE = 0o644
 SERVER_UMASK = 0o077
 PLUGINS_DIRNAME = "plugins"
-# Watched by `meshloom-update.path` / `meshloom-compose-update.path` (`PathChanged=`).
-HELPER_TRIGGER_FILES = frozenset({"request-update"})
+# Watched by the `meshloom-*.path` / `meshloom-compose-*.path` units (`PathChanged=`).
+# docker-entrypoint.sh leaves the same names out of its chown.
+HELPER_TRIGGER_FILES = frozenset(
+    {"request-update", "request-channel-stable", "request-channel-beta"}
+)
 EXTRA_PRIVATE_FILES = (Path("/data/options.json"),)
 
 

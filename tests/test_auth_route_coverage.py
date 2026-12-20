@@ -136,6 +136,7 @@ def test_classification_of_representative_routes():
         ("POST", "/api/settings/backup/export"): "admin",
         ("PATCH", "/api/push/preferences"): "admin",
         ("POST", "/api/updates/apply"): "admin",
+        ("POST", "/api/updates/channel"): "admin",
         ("PATCH", "/api/community"): "admin",
         ("POST", "/api/channels/{key}/mark-read"): "read_private",
         ("GET", "/api/channels/rejected"): "read",

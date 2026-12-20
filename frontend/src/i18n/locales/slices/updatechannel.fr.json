@@ -1,0 +1,42 @@
+{
+  "settings": {
+    "common": {
+      "storedOnHost": "Réglé sur cette machine"
+    },
+    "updates": {
+      "channel": {
+        "title": "Canal de mise à jour",
+        "stable": "Stable",
+        "stableHelp": "Versions finales seulement.",
+        "beta": "Bêta",
+        "betaHelp": "Versions candidates, puis la version finale.",
+        "pending": "Passage au canal {{channel}}…",
+        "staysOn": "Cette machine reste en v{{current}} jusqu’à la sortie de la v{{final}}.",
+        "unconfirmed": "Mises à jour automatiques en pause : cette machine suit la bêta, mais ce choix n’a pas été confirmé ici.",
+        "confirmBeta": "Confirmer la bêta",
+        "dialogTitle": "Suivre la bêta ?",
+        "dialogBody": "Les versions candidates peuvent avoir des bugs, et Meshloom ne peut pas revenir à une version plus ancienne. Faites d’abord une sauvegarde complète. Les mises à jour automatiques, si elles sont activées, les installent aussi.",
+        "openBackup": "Ouvrir la sauvegarde complète",
+        "cancel": "Annuler",
+        "dialogConfirm": "Suivre la bêta",
+        "requestFailed": "Le canal n’a pas changé",
+        "requestFailedHelp": "Une mise à jour est peut-être en cours. Réessayez dans un instant.",
+        "failed": {
+          "start_failed": "Le changement de canal n’a pas pu démarrer.",
+          "refused": "Le canal n’a pas changé.",
+          "timeout": "L’assistant de mise à jour n’a pas répondu. Le canal est peut-être verrouillé sur cette machine."
+        },
+        "unavailable": {
+          "install_kind": "Ce type d’installation n’a pas de choix de canal.",
+          "helper_disabled": "Les mises à jour depuis Meshloom sont désactivées sur cette machine : pas de choix de canal.",
+          "helper_outdated": "Relancez une fois l’installeur Meshloom sur l’hôte pour choisir un canal ici.",
+          "armhf": "La bêta n’a pas de paquet pour les machines 32 bits.",
+          "custom_source": "Cette machine n’utilise pas la source écrite par l’installeur : pas de choix de canal.",
+          "unsigned_source": "La source de mise à jour de cette machine n’est pas vérifiée par signature : pas de choix de canal.",
+          "no_source": "Aucune source de paquets Meshloom trouvée sur cette machine.",
+          "unknown": "Cette machine n’offre pas de choix de canal."
+        }
+      }
+    }
+  }
+}

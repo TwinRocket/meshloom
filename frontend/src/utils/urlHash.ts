@@ -195,6 +195,11 @@ export function rememberSettingsAnchor(): void {
   }
 }
 
+/** Same for a link inside the app, which opens the section without going through the hash. */
+export function requestSettingsAnchor(section: SettingsSection, anchor: string): void {
+  pendingSettingsAnchor = { section, anchor };
+}
+
 export function takeSettingsAnchor(section: SettingsSection): string | null {
   if (!pendingSettingsAnchor || pendingSettingsAnchor.section !== section) return null;
   const { anchor } = pendingSettingsAnchor;

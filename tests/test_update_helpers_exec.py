@@ -24,6 +24,8 @@ from pathlib import Path
 
 import pytest
 
+from app.plugins.isolation.permissions import HELPER_TRIGGER_FILES
+
 REPO = Path(__file__).resolve().parents[1]
 APPLY_UPDATE = REPO / "pkg" / "nfpm" / "apply-update"
 SET_CHANNEL = REPO / "pkg" / "nfpm" / "set-channel"
@@ -1679,6 +1681,25 @@ def test_entrypoint_drops_to_requested_uid(entry) -> None:
         "setpriv --reuid=10001 --regid=10001 --clear-groups"
         " --inh-caps=-all,+setgid,+setuid --ambient-caps=+setgid,+setuid -- "
     )
+
+
+def test_entrypoint_chown_leaves_the_update_triggers_alone(entry) -> None:
+    """PathChanged= fires on a chown: an old channel request would run again."""
+    root, log, env = entry
+    env["MESHLOOM_RUN_AS_USER"] = "10001"
+    data = root / "app/data"
+    (data / "backups").mkdir()
+    others = {"meshcore.db", "backups", "backups/request-update"}
+    for name in (*HELPER_TRIGGER_FILES, "meshcore.db", "backups/request-update"):
+        (data / name).touch()
+    # The namespace maps no other uid, so a stub records what would change owner.
+    chowned = root / "chown.log"
+    _write_exec(log.parent / "stubs/chown", f"""printf '%s\\n' "$@" >>"{chowned}"\n""")
+    result = _entry(env, root)
+    assert result.returncode == 0, result.stderr
+    lines = set(chowned.read_text().splitlines())
+    assert {str(data / name) for name in others} <= lines
+    assert lines.isdisjoint(str(data / name) for name in HELPER_TRIGGER_FILES)
 
 
 def test_entrypoint_adds_serial_device_group(entry) -> None:

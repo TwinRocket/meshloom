@@ -1743,7 +1743,7 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
 
 - **Trigger, app to root.** The app writes `/var/lib/meshloom/request-update`;
   `meshloom-update.path` (`PathChanged=`) starts `meshloom-update.service`, and
-  polkit lets `meshloom` start only that unit as a fallback. The helper never
+  polkit lets `meshloom` start only that unit (and the two channel units) as a fallback. The helper never
   reads, deletes or chowns the request file.
 - **Target.** `pkg/nfpm/apply-update` upgrades only the `meshloom` package from the
   signed repository (`signed-by=` / `gpgcheck=1`, apt pin), fails closed if that
@@ -1753,20 +1753,41 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
   4.18 -> 5.0.0 update: systemd runs the 4.18.3 helper bash already opened, which
   has no such step, so those rpm hosts need `sudo dnf install bubblewrap` or a
   re-run of the stable installer (`docs/dev/plugins-security.md`).
-- **Channel.** `GET /api/updates` reports `package_channel` (`stable` or `testing`,
-  package installs only) from the source `install.sh` wrote
-  (`services/install_kind.py`, `package_channel()`); Settings → Updates says when a
-  host follows `testing`, whose updates can be release candidates. Running the
-  stable installer once moves it back to `stable`, but the banner says so only when
-  `stable_reaches_current` is true (`oss_updates.stable_release_reaches()`: Community's
-  latest final release, never the `MESHLOOM_UPDATE_LATEST` pin, is at or above the
-  running version). Otherwise get.meshloom.app still serves an older stable script
-  (4.18.3 during the 5.0 pre-release), and the banner says to wait for the final.
+- **Channel** (`stable` or `beta`, `services/update_channel.py`). It belongs to the
+  machine, never to the database: the package source (`package_channel()`, suite
+  `testing` is `beta`) or, for Docker, the helper's `channel.json`.
+  - `POST /api/updates/channel` touches an empty `request-channel-{stable,beta}`:
+    `/var/lib/meshloom/` for a package (else it starts
+    `meshloom-channel-<channel>.service` through polkit), the data directory for
+    Docker. The unit that fires is the whole message. Root then runs
+    `/usr/lib/meshloom/set-channel <channel>` (rewrites the suite of the signed source)
+    or `compose-update --channel <channel>` (records the word in root's own directory).
+    A switch installs nothing, and no update ever goes to an older version.
+  - Root publishes `channel.json` next to `status.json`: `{schema, channel, supported,
+    reason, error, updated_at}`. No file means a helper without channels: no choice.
+  - A change is `pending` until the source or `channel.json` shows the new channel, then
+    Community is read again; `failed` on a refusal (an `error` newer than the request) or
+    after 45 s without an answer, and shown 10 minutes at most.
+  - 409 when the machine offers no choice, or while an update or another change runs.
+    A manual apply is refused during a change.
+  - `update-channel.json`, in the app's data directory, holds the last request and
+    `beta_confirmed`. **On the beta nothing auto-applies, not even a final release,
+    until an administrator chose the beta in the app**: a host can be there since the
+    pre-release installer, and its helper installs whatever that channel serves.
+    Unreadable means not confirmed, and a machine seen back on stable loses it.
+  - Where there is no choice but the package source is `testing`, Settings > Updates keeps
+    the older banner: run the stable installer, but only when `stable_reaches_current`
+    is true (`oss_updates.stable_release_reaches()`: Community's latest final release,
+    never the `MESHLOOM_UPDATE_LATEST` pin, is at or above the running version).
+  - The trigger files are excluded from the startup chmod
+    (`plugins/isolation/permissions.py`) and from the startup chown
+    (`docker-entrypoint.sh`): `PathChanged=` fires on a mode or owner change too.
 - **Status, root to app.** The helper writes `/var/lib/meshloom-update/status.json`
   (root-owned `StateDirectory`, 0644); the app only reads it. The app keeps its own
   memory in `update-attempt.json`, in its data directory.
 - **Compose installs** use `scripts/setup/helpers/compose-update` on the host, same
-  trigger model. The target is the latest GitHub release, pinned by digest from the
+  trigger model. The target is the latest GitHub release (on the beta, the higher of it
+  and the version in the signed apt `testing` suite), pinned by digest from the
   signed `OCI-DIGESTS` (`gpgv` against the embedded keyring); downgrades are
   refused; its status is mounted read-only. The pre-4.18 helper read
   `update-job.json` from app data: the app deletes that file before triggering such
@@ -1780,11 +1801,16 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
   (`fetch_meshloom_latest`, the one call that skips the egress guard: plain GET, no
   JWT, no breaker, `User-Agent: Meshloom` with no version, 15 s and 64 KB in all, no
   compressed answer). Only a strict `X.Y.Z` or `X.Y.Z-rc.N` counts as an answer. The browser calls nothing. `MESHLOOM_UPDATE_LATEST` pins it.
+  The top-level fields are stable only; `prerelease` (`{version, html_url,
+  auto_update_hold, ...}` or null) is the open candidate. On the beta `latest` is the
+  higher of the two; elsewhere, or when it is malformed, `prerelease` is ignored.
 - **Hold.** `auto_update_hold: {below, reason: {fr, en}}` applies when
   `current < below <= latest`, compared without pre-release parts (a `5.0.0-rc.3`
   instance is not below `5.0.0`); an unreadable `below` applies to a major crossing
   (fail closed). While it applies nothing auto-applies, no window timer is armed
-  and `next_auto_apply_at` is null; a manual apply stays allowed.
+  and `next_auto_apply_at` is null; a manual apply stays allowed. On the beta,
+  `prerelease.auto_update_hold` applies too, compared as full SemVer (rc numbers count);
+  an unreadable one holds every update.
 - **No answer from Community** keeps the last status, but nothing auto-applies on
   it (`check_stale`). The window timer re-reads Community before applying.
 - **`latest` is not what gets installed.** `start_apply(target=...)` only records the
@@ -1792,7 +1818,7 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
   so a Community answer behind the signed source installs something newer, across a
   hold if `below` is above the cached `latest`.
 - Tests: `tests/test_update_apply.py`, `tests/test_install_kind.py`,
-  `tests/test_oss_updates.py`, `tests/test_update_helpers_exec.py` (runs the real
+  `tests/test_oss_updates.py`, `tests/test_update_channel.py`, `tests/test_update_helpers_exec.py` (runs the real
   helpers against hostile inputs).
 
 ## Telemetry alerts and notifications

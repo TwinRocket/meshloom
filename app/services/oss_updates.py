@@ -4,6 +4,10 @@ Community (``GET /v1/meshloom/latest``) is the only source: public, no JWT, aske
 by every instance once every 6 h, joined or not. It can also say not to auto-apply
 across a version (``auto_update_hold``): the update stays available by hand.
 
+The answer's top-level fields are the latest stable release; ``prerelease`` is the open
+release candidate. What is offered depends on the channel of the machine
+(``update_channel.py``): on the beta, the higher of the two.
+
 No answer means no update information. The last known status is kept, but nothing
 is auto-applied on it: a hold published since would go unseen, and the root helpers
 resolve their target on their own (``pkg/nfpm/apply-update``,
@@ -28,6 +32,7 @@ from typing import Any
 from packaging.version import InvalidVersion, Version
 
 from app.background_tasks import spawn
+from app.services import update_channel
 from app.services.meshloom_community import fetch_meshloom_latest
 from app.services.update_window import in_window, next_window_start
 from app.version_info import get_app_build_info
@@ -52,6 +57,7 @@ _latest_payload: dict[str, Any] | None = None
 _checked_at: int | None = None
 _last_check_failed = False
 _warned_unparsable_hold = False
+CHANNEL_POLL_SECONDS = 1.0
 
 
 def _strip_leading_v(raw: str) -> str:
@@ -113,6 +119,28 @@ def _payload_html_url(payload: dict[str, Any] | None) -> str | None:
     return value if version and value == f"{RELEASES_REPO_URL}/releases/tag/{version}" else None
 
 
+def _prerelease(payload: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The open release candidate, or None when absent or malformed."""
+    value = payload.get("prerelease") if payload else None
+    if not isinstance(value, dict):
+        return None
+    version = _parse_release_version(value.get("version"))
+    return value if version is not None and version.is_prerelease else None
+
+
+def _candidate(
+    payload: dict[str, Any] | None, channel: update_channel.UpdateChannel | None
+) -> dict[str, Any] | None:
+    """What this channel offers: ``payload`` itself, or its ``prerelease`` when higher."""
+    prerelease = _prerelease(payload) if channel == "beta" else None
+    if prerelease is None:
+        return payload
+    stable = _payload_version(payload)
+    if stable is not None and Version(stable) >= Version(prerelease["version"]):
+        return payload
+    return prerelease
+
+
 def _payload_source(payload: dict[str, Any] | None) -> str | None:
     if not payload:
         return None
@@ -157,7 +185,6 @@ def _resolve_hold(
     applies to any update that crosses a major version. Absent or null means no hold
     (Community may not send the field yet).
     """
-    global _warned_unparsable_hold
     hold = payload.get("auto_update_hold") if payload else None
     if hold is None:
         return False, None
@@ -168,12 +195,40 @@ def _resolve_hold(
         return False, None
     below = _parse_hold_below(hold)
     if below is None:
-        if not _warned_unparsable_hold:
-            _warned_unparsable_hold = True
-            logger.warning("Unreadable auto_update_hold from Community: %.120r", hold)
+        _warn_unparsable_hold(hold)
         applies = latest_version.major > current_version.major
     else:
         applies = _release(current_version) < _release(below) <= _release(latest_version)
+    return (True, _hold_reason(hold)) if applies else (False, None)
+
+
+def _warn_unparsable_hold(hold: Any) -> None:
+    global _warned_unparsable_hold
+    if not _warned_unparsable_hold:
+        _warned_unparsable_hold = True
+        logger.warning("Unreadable auto_update_hold from Community: %.120r", hold)
+
+
+def _resolve_prerelease_hold(
+    payload: dict[str, Any] | None, current: str, latest: str
+) -> tuple[bool, dict[str, str] | None]:
+    """Same question for ``prerelease.auto_update_hold``, on the beta channel only.
+
+    Full SemVer, so a hold can stand between two candidates: rc.2 to rc.3 is held by a
+    ``below`` of rc.3. An unreadable ``below`` holds every update.
+    """
+    prerelease = _prerelease(payload)
+    hold = prerelease.get("auto_update_hold") if prerelease else None
+    if hold is None:
+        return False, None
+    below = _parse_hold_below(hold)
+    if below is None:
+        _warn_unparsable_hold(hold)
+        return True, _hold_reason(hold)
+    try:
+        applies = Version(_strip_leading_v(current)) < below <= Version(_strip_leading_v(latest))
+    except InvalidVersion:
+        return False, None
     return (True, _hold_reason(hold)) if applies else (False, None)
 
 
@@ -311,18 +366,21 @@ def stable_release_reaches(current: str) -> bool:
 def get_update_status() -> dict[str, Any]:
     current = get_app_build_info().version
     env_latest, env_html = _env_latest_override()
-    latest = env_latest or _payload_version(_latest_payload)
-    html_url = env_html or _payload_html_url(_latest_payload)
+    channel = update_channel.effective_channel()
+    candidate = _candidate(_latest_payload, channel)
+    latest = env_latest or _payload_version(candidate)
+    html_url = env_html or _payload_html_url(candidate)
     update_available = (
         latest is not None
         and not is_unknown_local_version(current)
         and is_newer_release(latest, current)
     )
-    held, hold_reason = (
-        _resolve_hold(_latest_payload, current, latest)
-        if update_available and latest is not None
-        else (False, None)
-    )
+    held, hold_reason = False, None
+    if update_available and latest is not None:
+        if channel == "beta":
+            held, hold_reason = _resolve_prerelease_hold(_latest_payload, current, latest)
+        if not held:
+            held, hold_reason = _resolve_hold(_latest_payload, current, latest)
     return {
         "current": current,
         "latest": latest,
@@ -389,6 +447,12 @@ async def _maybe_auto_apply() -> None:
             _cancel_window_timer()
         return
     _cancel_window_timer()
+    channel_change, beta_confirmed = update_channel.settle()
+    if channel_change.state == "pending":
+        return
+    # The helper installs what the channel serves, whatever ``latest`` says.
+    if update_channel.effective_channel() == "beta" and not beta_confirmed:
+        return
 
     job = expire_stale_applying_job()
     if job_is_applying(job):
@@ -432,6 +496,16 @@ async def recheck_auto_apply() -> None:
         await _maybe_auto_apply()
     except Exception:
         logger.exception("Auto-apply check after a settings change failed")
+
+
+async def follow_channel_change() -> None:
+    """After a channel request: once the machine answered, read Community again.
+
+    Nothing is installed here: an automatic update waits for the next check.
+    """
+    while update_channel.settle()[0].state == "pending":
+        await asyncio.sleep(CHANNEL_POLL_SECONDS)
+    await refresh_oss_update_cache()
 
 
 async def _oss_update_loop() -> None:

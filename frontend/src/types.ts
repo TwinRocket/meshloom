@@ -2792,7 +2792,35 @@ export interface OssUpdateStatus {
   /** Community asks not to auto-apply this update; a manual install stays available. */
   auto_update_held?: boolean;
   auto_update_hold_reason?: OssUpdateHoldReason | null;
+  /** The releases this machine follows, read from the machine. Null: unknown or no channel. */
+  update_channel?: OssUpdateChannel | null;
+  channel_choice_supported?: boolean;
+  channel_unavailable_reason?: OssUpdateChannelReason | null;
+  channel_change?: OssUpdateChannelChange;
+  /** An administrator chose the beta in the app: without it, nothing installs itself there. */
+  beta_confirmed?: boolean;
   job: OssUpdateJob;
+}
+
+export type OssUpdateChannel = 'stable' | 'beta';
+
+/** Why the machine offers no channel choice. */
+export type OssUpdateChannelReason =
+  | 'install_kind'
+  | 'helper_disabled'
+  | 'helper_outdated'
+  | 'armhf'
+  | 'custom_source'
+  | 'unsigned_source'
+  | 'no_source'
+  | 'unknown';
+
+export interface OssUpdateChannelChange {
+  state: 'idle' | 'pending' | 'failed';
+  channel: OssUpdateChannel | null;
+  failure: 'start_failed' | 'refused' | 'timeout' | null;
+  /** English, from the machine. */
+  message: string | null;
 }
 
 export interface OssUpdateSettingsPatch {

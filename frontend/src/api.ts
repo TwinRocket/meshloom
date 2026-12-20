@@ -188,6 +188,7 @@ import type {
   CommunityStatus,
   CommunityUpdate,
   OssUpdateSettingsPatch,
+  OssUpdateChannel,
   OssUpdateStatus,
   TraceResponse,
   UnreadCounts,
@@ -797,6 +798,11 @@ export const api = {
   getUpdates: () => fetchJson<OssUpdateStatus>('/updates'),
   applyUpdate: () => fetchJson<OssUpdateStatus>('/updates/apply', { method: 'POST' }),
   refreshUpdates: () => fetchJson<OssUpdateStatus>('/updates/refresh', { method: 'POST' }),
+  changeUpdateChannel: (channel: OssUpdateChannel) =>
+    fetchJson<OssUpdateStatus>('/updates/channel', {
+      method: 'POST',
+      body: JSON.stringify({ channel }),
+    }),
   patchUpdateSettings: (settings: OssUpdateSettingsPatch) =>
     fetchJson<OssUpdateStatus>('/updates/settings', {
       method: 'PATCH',

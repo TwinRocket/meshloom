@@ -43,7 +43,7 @@ def _compose_helper_present() -> bool:
     return helper == "compose" or COMPOSE_HELPER_SENTINEL.exists()
 
 
-def _helper_disabled() -> bool:
+def helper_disabled() -> bool:
     """``MESHLOOM_UPDATE_HELPER=none``: the installer found no signed repo for this arch."""
     return (os.environ.get("MESHLOOM_UPDATE_HELPER") or "").strip().lower() == "none"
 
@@ -55,7 +55,7 @@ def detect_install_kind() -> tuple[InstallKind, bool]:
     Supervisor tokens or other Home Assistant signals.
     """
     kind, supported = _detect()
-    if _helper_disabled():
+    if helper_disabled():
         return kind, False
     return kind, supported
 
