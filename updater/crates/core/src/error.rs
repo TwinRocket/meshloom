@@ -53,9 +53,10 @@ impl Kind {
 
 /// Every Windows error (`winerror.h`) that means "this program may not run here". No other
 /// system has errors with these numbers.
-pub const REFUSALS: [i32; 17] = [
+pub const REFUSALS: [i32; 18] = [
     225,  // ERROR_VIRUS_INFECTED
     226,  // ERROR_VIRUS_DELETED
+    577,  // ERROR_INVALID_IMAGE_HASH: only signed programs may run
     786,  // ERROR_ACCESS_DISABLED_NO_SAFER_UI_BY_POLICY
     1260, // ERROR_ACCESS_DISABLED_BY_POLICY
     // ERROR_SYSTEM_INTEGRITY_*: Smart App Control and App Control for Business.

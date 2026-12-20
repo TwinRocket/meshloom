@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use meshloom_update_core::error::{REFUSALS, is_refusal};
 use meshloom_update_core::{Context, Error, Kind, Result};
+use windows_sys::Win32::Foundation::RtlNtStatusToDosError;
 
 use super::command_line;
 use super::host::python_command;
@@ -47,9 +48,15 @@ pub fn try_out(dir: &Path) -> Result<()> {
     let (code, _) = run_within(&mut updater, PROGRAM_LIMIT)
         .map_err(|e| does_not_start("its updater does not start", e))?;
     if code != Some(0) {
+        let refused = code.and_then(refusal_at_start).is_some();
+        let kind = if refused {
+            Kind::Blocked
+        } else {
+            Kind::DoesNotStart
+        };
         return Err(Error::new(
-            Kind::DoesNotStart,
-            format!("its updater does not work ({code:?})"),
+            kind,
+            format!("its updater does not work ({code:x?})"),
         ));
     }
     let service = Service::ensure(&Definition {
@@ -158,16 +165,42 @@ pub fn python(dir: &Path) -> std::result::Result<(), Finding> {
     };
     match child.finish(PYTHON_LIMIT) {
         Ok((Some(0), _)) => Ok(()),
-        Ok((Some(code), said)) => match u8::try_from(code - FIRST_MODULE) {
-            Ok(module) => Err(Finding::Module(module, refusal_in(&said))),
-            Err(_) => Err(Finding::Crash),
-        },
+        Ok((Some(code), said)) => Err(finding(code, &said)),
         _ => Err(Finding::Slow),
     }
 }
 
+/// What the end of Python means, when it is not a success.
+fn finding(code: i32, said: &str) -> Finding {
+    if let Some(refusal) = refusal_at_start(code) {
+        return Finding::NoPython(refusal);
+    }
+    match code
+        .checked_sub(FIRST_MODULE)
+        .and_then(|position| u8::try_from(position).ok())
+    {
+        Some(module) => Finding::Module(module, refusal_in(said)),
+        None => Finding::Crash,
+    }
+}
+
+/// The refusal behind the exit code of a program that Windows let start, when it then refused
+/// one of its DLLs. `python.exe` is nothing without `python313.dll`, and Smart App Control
+/// judges each file: the program ends before its first line, with an `NTSTATUS`.
+fn refusal_at_start(code: i32) -> Option<u16> {
+    // An `NTSTATUS` that is an error is negative.
+    if code >= 0 {
+        return None;
+    }
+    // SAFETY: takes a number, returns a number.
+    let error = unsafe { RtlNtStatusToDosError(code) };
+    let error = i32::try_from(error).ok().filter(|e| is_refusal(*e))?;
+    u16::try_from(error).ok()
+}
+
 /// The refusal of Windows in what Python says. An `ImportError` has no error number, only
-/// the sentence of Windows, in the language of Windows: the same one this process gets.
+/// the sentence of Windows, in the language of Windows: the same one this process gets. The
+/// `cffi` package, which loads the files of `Crypto`, gives the number in hexadecimal.
 fn refusal_in(said: &str) -> u16 {
     REFUSALS
         .into_iter()
@@ -177,6 +210,10 @@ fn refusal_in(said: &str) -> u16 {
             let sentence = sentence.trim_end_matches(['.', ' ', '\r', '\n']);
             (!sentence.is_empty() && said.contains(sentence))
                 || said.contains(&format!("error code {code} "))
+                || said
+                    .split(&format!("error {code:#x}"))
+                    .skip(1)
+                    .any(|rest| !rest.starts_with(|c: char| c.is_ascii_hexdigit()))
         })
         .and_then(|code| u16::try_from(code).ok())
         .unwrap_or(0)
@@ -271,8 +308,45 @@ mod tests {
         assert_eq!(refusal_in(&said), 4551);
         let said = "ssl: DLL load failed with error code 4551 while importing _ssl";
         assert_eq!(refusal_in(said), 4551);
+        // `cffi`, through `load_pycryptodome_raw_lib`.
+        let said = "Crypto.Cipher.AES: Cannot load native module 'Crypto.Cipher._raw_ecb': \
+                    Not found '_raw_ecb.cp313-win_amd64.pyd', Cannot load '_raw_ecb.pyd': \
+                    cannot load library 'C:\\x\\_raw_ecb.pyd': error 0x11c7";
+        assert_eq!(refusal_in(said), 4551);
+        assert_eq!(refusal_in("cannot load library 'x': error 0x11c70"), 0);
+        assert_eq!(refusal_in("cannot load library 'x': error 0xc1"), 0);
         assert_eq!(refusal_in("ssl: No module named 'ssl'"), 0);
         assert_eq!(refusal_in(""), 0);
+    }
+
+    #[test]
+    fn a_refused_dll_is_told_from_a_crash() {
+        let status = |code: u32| code.cast_signed();
+        for (code, refusal) in [
+            (0xC0E9_0002, 4551), // STATUS_SYSTEM_INTEGRITY_POLICY_VIOLATION
+            (0xC000_0906, 225),  // STATUS_VIRUS_INFECTED
+            (0xC000_0361, 1260), // STATUS_ACCESS_DISABLED_BY_POLICY_DEFAULT
+            (0xC000_0428, 577),  // STATUS_INVALID_IMAGE_HASH
+        ] {
+            let found = finding(status(code), "");
+            assert_eq!(found, Finding::NoPython(refusal), "{code:#x}");
+            assert_eq!(Error::from(found).kind, Kind::Blocked);
+        }
+        for code in [
+            0xC000_0005, // an access violation
+            0xC000_0135, // STATUS_DLL_NOT_FOUND
+            0x8000_0000,
+        ] {
+            assert_eq!(finding(status(code), ""), Finding::Crash, "{code:#x}");
+        }
+        assert_eq!(finding(1, ""), Finding::Crash);
+        assert_eq!(finding(103, ""), Finding::Module(3, 0));
+
+        // The whole way, from the end of a real process.
+        let mut refused = cmd();
+        refused.args(["/d", "/c", "exit", &status(0xC0E9_0002).to_string()]);
+        let (code, said) = run_within(&mut refused, PROGRAM_LIMIT).unwrap();
+        assert_eq!(finding(code.unwrap(), &said), Finding::NoPython(4551));
     }
 
     #[test]
