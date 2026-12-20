@@ -1,0 +1,18 @@
+Package: meshloom
+Version: 5.1.0-1
+Architecture: amd64
+Maintainer: Pascal M <macri.pascal@gmail.com>
+Installed-Size: 278605
+Depends: libc6
+Recommends: bubblewrap
+Suggests: fail2ban
+Filename: pool/main/meshloom_5.1.0-1_amd64.deb
+Size: 97822054
+MD5sum: 2510f9c8a0da9cd684e5cf86d81375e6
+SHA1: 0e307cea69104eaa64a258c5d929e830dbc91703
+SHA256: e497962238cdcfcb0b39616405250a7c14ae1a2c70b48f4174cf9da8436f5518
+Section: net
+Priority: optional
+Homepage: https://github.com/TwinRocket/meshloom
+Description: Web interface for MeshCore mesh radio networks
+

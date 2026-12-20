@@ -1,0 +1,58 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64 armhf
+Codename: testing
+Components: main
+Date: Sat, 19 Dec 2026 23:08:05 +0000
+Label: Meshloom
+Origin: Meshloom
+Suite: testing
+MD5Sum:
+ 084feaafa3de20b190dc59d5b2a76d46              154 Release
+ 7db7b59df30f805e23f940eb4c5b2071              546 main/binary-amd64/Packages
+ dd3e3bc5ca4cda0d67ae79b164a17008              417 main/binary-amd64/Packages.gz
+ 5332bdb8652270d1386bad0948f06226              546 main/binary-arm64/Packages
+ 18ca7e02d6ca96250f050be5bdcc5498              415 main/binary-arm64/Packages.gz
+ bb73907bed9fbfff8cb140dfc5493d89              565 main/binary-armhf/Packages
+ ca2dea6859b3987dbec986a01baed532              433 main/binary-armhf/Packages.gz
+SHA1:
+ 60722c5c12c39c8156ac1bd29f4c20409313d3b9              154 Release
+ 9401b92341ec635ef7e585c7a72a48030a0c4f14              546 main/binary-amd64/Packages
+ 874cc88480d2b628cfa86b8c1207ad93ff60be8a              417 main/binary-amd64/Packages.gz
+ a16bd47a8e716fabaacfd97973158637ea793fa1              546 main/binary-arm64/Packages
+ 642f4a8ff5e974807dc826c1ef30ec846adfb002              415 main/binary-arm64/Packages.gz
+ eac8cd2bcae1ff86b244b68f73186962ae3b423d              565 main/binary-armhf/Packages
+ 82394ab9de3dcce56a7d3f72ed19c82307c67bc9              433 main/binary-armhf/Packages.gz
+SHA256:
+ 65e3469dbcaa47a8b6594e9170e9c58a0928b37fd9e0dcb1f3c0d367cacf4c2c              154 Release
+ 521f8d5dabe847385f9e44c11f526e24e81cc73d8ea1263a33c746a6de93b89f              546 main/binary-amd64/Packages
+ edf82091052feca2f1acad84c8a701e2725341e38ec7de740cba714b4b00b61e              417 main/binary-amd64/Packages.gz
+ a42c920a997dbf244c6b738710121dc736742f211fcc81c9c46d7a018bce56d1              546 main/binary-arm64/Packages
+ f1aff955fe11c8f5e502865c806181124b2d73512e5ab1990024d4113a31daee              415 main/binary-arm64/Packages.gz
+ bc91c7d052884f5b0721c20b42feeadba0e585cd34c127577de57c68ee093a81              565 main/binary-armhf/Packages
+ 6f51bc307fb88d77968982d96c516f5a33d9e4435b8aff520655b03ec7a14320              433 main/binary-armhf/Packages.gz
+SHA512:
+ eda20c30b5c519bc2febbdb46c95915f89aeebe2c98958b9531234a57f4f181849cc7cbb363f49193195167e5390c511c88e056f3a9aa98a44746c715ce7d360              154 Release
+ b4eab72170b2ec9ec76259fe5334f930997a5efe9ab40591251649b03f6e2bd6eebc2f3d83bfbc7d729c07f74fa982b7aeb05bd8a5c3da06a245e7ca84f59fa7              546 main/binary-amd64/Packages
+ a8f784460d5a9b5f47cdb2be8bc3e6d4938db5625912aeb76ca7722c5b400e762f9ca5f1e9e638a0a5c3c618337c445779e9e512e0babf7dc29644d42ec07864              417 main/binary-amd64/Packages.gz
+ 436e4bb77a69f02a703a86a2c89cfa03665ce4de1250858f2824799c92e5e8dd31ab4515a382ee536af668dfc4304a3abc65aef7bb1cef4ce17e9f05bbf98df4              546 main/binary-arm64/Packages
+ 45fc9476be6667fa28c06e36902270d17e3a7854710aa3459974eecd4df1da6e26a3b012008fd3b61ec8bcb400c38fb3ac7bad00497cabcbbc67b231ce88152d              415 main/binary-arm64/Packages.gz
+ a0d5ddf3e8f2d0bd34e1e374ef3405691c68278163da66ceae5855032c43416d1b8e017f1622b4976227463cc70a7bcf01085eac2397fb5e4b3f55ec9ae302e4              565 main/binary-armhf/Packages
+ a1d86b3d9e9145019eb14f373131e76eb7d638adb2579c3d5320e946d77ea9d297a839aae3ef2e48a563551e3bdaf49e45740b4a4f7ab2b8974543d707199b8d              433 main/binary-armhf/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEE9K3ppqUzgXvm62SCX5DakantlUIFAmsnDlYACgkQX5Dakant
+lUIpFQ/+O/poYaRv65M8avsIpko2t2vOonUeAu8cauXo6lchZqxWFfDSTB5e9OOI
+cGx7BWGmP/Gnor/nKSupyK7ZuYij1NwIBndOCJWyl4r/iIThSlpzdf9z9g/19abE
+m32IGt+AzVjkrY3yOHh4kjHEIivbkAPHidGHfH6C67KPoWQDqvcCdz/QtFiAxqBp
+cUc+JRIC3JPtYXrGbak/o5X1G1YAhNmM9ZpnmokBmSV7qrG4gm6Vz03K40FMw1Qq
+Bh1ZRYkGqv/3IMK3XoZCKrrcClWO4gQzNZNir6D6SZw7zeiuy8l3ttTYeFS73S09
+CTJSwXK6ujfi5Jl5Bu0Q0WDK2Dq3j/uqv4HZYIfA+11o/nwS5cdrjAparflMiEmw
+6Bn57Qjm76hTocWZCnHwfP++aVdQxr0sIsLry+4d52m8bZ7y2UmvI++Yd7xdre42
+D+iaLFUPrBe1qMA8S/FgS5bqErJIwRl7EhsclHzjPJJGh7vYSQirQyI5HJh9oWAv
+GWzqbJZRme3qwghtjJy9M2+gpnR2ePP57KhF3wbNP7lkoH+WL1QxNpQnYW90MV8P
+XFAKJtTcCspm1zm7h82Ct1d0EHeYXavC3MacC4hEu1NBMAl9Pr5dEFfm7fzr6gfN
+eo0PmZHHfNTFG7XM61caLZUNu0ErYIdU4fZu2WhT64ag/uJfn8M=
+=Mk+V
+-----END PGP SIGNATURE-----
