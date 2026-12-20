@@ -33,6 +33,8 @@ export const OSS_UPDATE_RELOAD_FLASH_MS = 500;
 export const UPDATE_TARGET_STORAGE_KEY = 'meshloom.updateTarget';
 /** The install kind of that update: a tab reloaded during the restart cannot ask for it. */
 export const UPDATE_KIND_STORAGE_KEY = 'meshloom.updateKind';
+/** The version that ran before it: once another one runs, that update is over. */
+export const UPDATE_FROM_STORAGE_KEY = 'meshloom.updateFrom';
 export const UPDATE_TOAST_SEEN_KEY = 'meshloom.updateToastSeen';
 
 const PHASE_PERCENT: Record<OssUpdateJobPhase, number> = {
@@ -97,10 +99,27 @@ function readUpdateKind(): string | null {
   }
 }
 
-function writeUpdateTarget(latest: string, kind: string): void {
+function readUpdateFrom(): string | null {
+  try {
+    return sessionStorage.getItem(UPDATE_FROM_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The update is over: its version runs, or a third one does (a newer release came out
+ * meanwhile, or the installer was run by hand).
+ */
+function updateIsOver(current: string, target: string | null, from: string | null): boolean {
+  return versionsMatch(current, target) || (Boolean(from) && !versionsMatch(current, from));
+}
+
+function writeUpdateTarget(latest: string, kind: string, from: string): void {
   try {
     sessionStorage.setItem(UPDATE_TARGET_STORAGE_KEY, latest);
     sessionStorage.setItem(UPDATE_KIND_STORAGE_KEY, kind);
+    sessionStorage.setItem(UPDATE_FROM_STORAGE_KEY, from);
   } catch {
     // Private mode — this tab still keeps the in-memory target.
   }
@@ -118,6 +137,7 @@ function clearUpdateTarget(): void {
   try {
     sessionStorage.removeItem(UPDATE_TARGET_STORAGE_KEY);
     sessionStorage.removeItem(UPDATE_KIND_STORAGE_KEY);
+    sessionStorage.removeItem(UPDATE_FROM_STORAGE_KEY);
   } catch {
     // ignore
   }
@@ -180,6 +200,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
   });
   const toastSeenRef = useRef<string | null>(readToastSeen());
   const targetRef = useRef<string | null>(null);
+  const fromRef = useRef<string | null>(null);
   const jobTimerRef = useRef<number | null>(null);
   const restartTimerRef = useRef<number | null>(null);
   const succeededTimerRef = useRef<number | null>(null);
@@ -292,6 +313,12 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     }
   };
 
+  const forgetUpdate = () => {
+    clearUpdateTarget();
+    targetRef.current = null;
+    fromRef.current = null;
+  };
+
   const currentTarget = () =>
     targetRef.current ?? readUpdateTarget() ?? statusRef.current?.latest ?? null;
 
@@ -306,7 +333,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
       if (cancelledRef.current || !data || typeof data.current !== 'string') return;
       persistStatus(data);
 
-      if (target && versionsMatch(data.current, target)) {
+      if (updateIsOver(data.current, target, fromRef.current)) {
         await flashAndReload();
         return;
       }
@@ -379,13 +406,13 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     if (cancelledRef.current || !data || typeof data.current !== 'string') return;
     persistStatus(data);
     const stored = readUpdateTarget();
-    if (stored && versionsMatch(data.current, stored)) {
-      clearUpdateTarget();
-      targetRef.current = null;
+    if (stored && updateIsOver(data.current, stored, readUpdateFrom())) {
+      forgetUpdate();
       return;
     }
-    if (data.job?.state === 'applying' || (stored && !versionsMatch(data.current, stored))) {
+    if (data.job?.state === 'applying' || stored) {
       targetRef.current = stored ?? data.latest;
+      fromRef.current = readUpdateFrom() ?? data.current;
       setShowProgress(true);
       setApplying(true);
       setApplyError(null);
@@ -401,6 +428,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     const stored = readUpdateTarget();
     if (!stored || cancelledRef.current) return;
     targetRef.current = stored;
+    fromRef.current = readUpdateFrom();
     setShowProgress(true);
     setApplying(true);
     setProgressPhase('restarting');
@@ -446,8 +474,9 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     const known = statusRef.current;
     const latest = known?.latest;
     if (latest) {
-      writeUpdateTarget(latest, known.install_kind);
+      writeUpdateTarget(latest, known.install_kind, known.current);
       targetRef.current = latest;
+      fromRef.current = known.current;
     }
     setShowProgress(true);
     setApplying(true);
@@ -484,6 +513,8 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         return;
       }
       if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        // Refused: nothing started, so there is nothing to follow after a reload.
+        forgetUpdate();
         setApplying(false);
         setApplyError(err.message);
         return;
@@ -529,6 +560,8 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
       return applying && !applyError ? true : false;
     });
     if (!(applying && !applyError)) {
+      // Read and closed: it must not come back when the page is reloaded.
+      if (applyError) forgetUpdate();
       setApplyError(null);
     }
   }, [applyError, applying]);

@@ -7,6 +7,7 @@ import {
   OSS_UPDATE_RESTART_TIMEOUT_MS,
   OSS_UPDATE_RESTART_TIMEOUT_WINDOWS_MS,
   OSS_UPDATE_SUCCEEDED_STALE_MS,
+  UPDATE_FROM_STORAGE_KEY,
   UPDATE_KIND_STORAGE_KEY,
   UPDATE_TARGET_STORAGE_KEY,
   UPDATE_TOAST_SEEN_KEY,
@@ -470,6 +471,61 @@ describe('useOssUpdates', () => {
     expect(result.current.showProgress).toBe(false);
   });
 
+  it.each(['package', 'compose', 'windows'] as const)(
+    'a failure that was closed does not come back after a reload (%s)',
+    async (install_kind) => {
+      const job = { ...idleJob, state: 'failed' as const, phase: 'installing' as const };
+      const getUpdates = vi
+        .spyOn(api, 'getUpdates')
+        .mockResolvedValue(status({ install_kind, job }));
+      vi.spyOn(api, 'applyUpdate').mockResolvedValue(status({ install_kind, job }));
+      const tab = renderHook(() => useOssUpdates());
+      await waitFor(() => expect(tab.result.current.status).not.toBeNull());
+      await act(() => tab.result.current.apply());
+      expect(tab.result.current.applyError).toBeTruthy();
+      act(() => tab.result.current.dismissProgress());
+      expect(tab.result.current.showProgress).toBe(false);
+      tab.unmount();
+
+      getUpdates.mockClear();
+      const { result } = renderHook(() => useOssUpdates());
+      await waitFor(() => expect(getUpdates).toHaveBeenCalled());
+      await waitFor(() => expect(result.current.status).not.toBeNull());
+      expect(result.current.showProgress).toBe(false);
+      expect(result.current.applyError).toBeNull();
+    }
+  );
+
+  it('forgets the update when another version was installed by hand', async () => {
+    sessionStorage.setItem(UPDATE_TARGET_STORAGE_KEY, '1.1.0');
+    sessionStorage.setItem(UPDATE_FROM_STORAGE_KEY, '1.0.0');
+    const job = { ...idleJob, state: 'succeeded' as const, phase: 'done' as const };
+    vi.spyOn(api, 'getUpdates').mockResolvedValue(
+      status({ current: '1.1.1', latest: '1.1.1', update_available: false, job })
+    );
+    const { result } = renderHook(() => useOssUpdates());
+    await waitFor(() => expect(result.current.status?.current).toBe('1.1.1'));
+    expect(result.current.showProgress).toBe(false);
+    expect(sessionStorage.getItem(UPDATE_TARGET_STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.getItem(UPDATE_FROM_STORAGE_KEY)).toBeNull();
+  });
+
+  it('reloads when the helper installed a newer version than the one announced', async () => {
+    const reload = vi.spyOn(ossUpdateActions, 'reloadWindow').mockImplementation(() => {});
+    const job = { ...idleJob, state: 'succeeded' as const, phase: 'done' as const };
+    vi.spyOn(api, 'getUpdates')
+      .mockResolvedValueOnce(status())
+      .mockResolvedValue(status({ current: '1.1.1', job }));
+    vi.spyOn(api, 'applyUpdate').mockResolvedValue(
+      status({ job: { ...idleJob, state: 'applying', phase: 'preparing' } })
+    );
+    const { result } = renderHook(() => useOssUpdates());
+    await waitFor(() => expect(result.current.status).not.toBeNull());
+    await act(() => result.current.apply());
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(result.current.applyError).toBeNull();
+  });
+
   it('PATCHes auto-update settings', async () => {
     vi.spyOn(api, 'getUpdates').mockResolvedValue(status());
     vi.spyOn(api, 'patchUpdateSettings').mockResolvedValue(status({ auto_update: true }));
@@ -632,5 +688,6 @@ describe('useOssUpdates', () => {
     });
     expect(result.current.applying).toBe(false);
     expect(result.current.applyError).toBe('apply_not_supported');
+    expect(sessionStorage.getItem(UPDATE_TARGET_STORAGE_KEY)).toBeNull();
   });
 });
