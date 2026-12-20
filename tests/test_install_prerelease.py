@@ -644,6 +644,30 @@ def test_the_installer_stops_before_going_below_an_rc(
 
 
 @pytest.mark.parametrize(
+    ("lang", "refresh", "final"),
+    [
+        ("en", "run the get.meshloom.app/next installer again", "wait for the final release"),
+        ("fr", "relancez l'installateur get.meshloom.app/next", "attendez la version finale"),
+    ],
+)
+def test_the_refusal_below_an_rc_says_what_to_do(lang: str, refresh: str, final: str) -> None:
+    result = _bash(
+        ("t", "version_gt", "prerelease_docs_url", "refuse_going_below_a_prerelease"),
+        f"""
+        ML_LANG={lang}
+        INSTALLED_VERSION=5.2.0-rc.1
+        TARGET_VERSION=5.1.0
+        refuse_going_below_a_prerelease
+        """,
+    )
+    assert result.returncode == 1
+    assert "5.2.0-rc.1" in result.stderr
+    assert refresh in result.stderr
+    assert final in result.stderr
+    assert f"https://get.meshloom.app/next/docs/{lang}" in result.stderr
+
+
+@pytest.mark.parametrize(
     ("mode", "pin", "installed"),
     [
         ("docker", f"ghcr.io/twinrocket/meshloom:5.2.0-rc.1@{DIGEST}", "5.2.0-rc.1"),

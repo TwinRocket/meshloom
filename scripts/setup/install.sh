@@ -123,8 +123,8 @@ t() {
         fr:prerelease_rerun) echo "Pour une pré-version plus récente, relancez cette commande." ;;
         en:prerelease_docs) echo "About pre-releases" ;;
         fr:prerelease_docs) echo "À propos des pré-versions" ;;
-        en:prerelease_above) echo "This machine runs the pre-release $1, newer than $2. Nothing was changed. See how to go back: $3" ;;
-        fr:prerelease_above) echo "Cette machine fait tourner la pré-version $1, plus récente que la $2. Rien n'a été modifié. Pour revenir en arrière : $3" ;;
+        en:prerelease_above) echo "This machine runs the pre-release $1, newer than $2. Nothing was changed. To refresh the update helper, run the get.meshloom.app/next installer again; otherwise wait for the final release. To go back: $3" ;;
+        fr:prerelease_above) echo "Cette machine fait tourner la pré-version $1, plus récente que la $2. Rien n'a été modifié. Pour rafraîchir l'assistant de mise à jour, relancez l'installateur get.meshloom.app/next ; sinon, attendez la version finale. Pour revenir en arrière : $3" ;;
         en:prerelease_older) echo "This machine runs $1, newer than the pre-release $2. Nothing was changed." ;;
         fr:prerelease_older) echo "Cette machine fait tourner la $1, plus récente que la pré-version $2. Rien n'a été modifié." ;;
         en:major_below) echo "This machine runs $1, and $2 cannot start on its database. Nothing was changed. See how to go back: https://meshloom.app/en/docs/deep/install-paths/#going-back-to-an-older-version" ;;

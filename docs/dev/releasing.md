@@ -198,7 +198,8 @@ nothing when that suite serves a stable version.
   `apply-update` only ever upgrades.
 - Every installer from this version on refuses, before writing anything, to go below an
   installed rc, or to a lower major than the one installed (a 4.18 target on a 5.0, the
-  message `major_below`). A stable target below the installed stable of the same major is
+  message `major_below`). Below an rc, the message says to run `/next` again (it refreshes
+  the Docker update helper) or to wait for the final. A stable target below the installed stable of the same major is
   left alone. The 4.18 installers do not refuse: under Docker they pin 4.18 over the migrated
   database. `docs/user/{en,fr}/prerelease.md` says not to run them there.
 - After the final, an apt or dnf machine stays on `testing`, which serves that final until
