@@ -1,0 +1,73 @@
+[package]
+name = "meshloom-windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The logic is in the library, where it is tested. The programs only call it, and the
+# installer's manifest asks for administrator rights, which a test run must not.
+[[bin]]
+name = "meshloom-service"
+path = "src/bin/service.rs"
+test = false
+
+[[bin]]
+name = "meshloom-updater"
+path = "src/bin/updater.rs"
+test = false
+
+[[bin]]
+name = "Meshloom-Setup"
+path = "src/bin/setup.rs"
+test = false
+
+[dependencies]
+meshloom-update-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+sha2.workspace = true
+
+[target.'cfg(windows)'.dependencies.windows-sys]
+workspace = true
+features = [
+    "Wdk_Foundation",
+    "Wdk_Storage_FileSystem",
+    "Wdk_System_SystemServices",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_Services",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[dev-dependencies]
+zip.workspace = true
+
+[features]
+test-build = ["meshloom-update-core/test-build"]
+
+[lints]
+workspace = true

@@ -997,6 +997,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "meshloom-windows"
+version = "0.1.0"
+dependencies = [
+ "meshloom-update-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "windows-sys 0.61.2",
+ "zip",
+]
+
+[[package]]
 name = "nix"
 version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
