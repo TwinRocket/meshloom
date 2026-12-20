@@ -35,6 +35,9 @@ STATUS_MAX_BYTES = 64 * 1024
 # The helper starts after the request; allow for coarse clocks only.
 STATUS_CLOCK_SKEW_SECONDS = 2
 UPDATE_PATH_UNIT = PACKAGE_UNIT_DIR / "meshloom-update.path"
+# Constant names, looked up: a requested channel never builds a path or a unit name.
+CHANNEL_REQUEST_NAMES = {"stable": "request-channel-stable", "beta": "request-channel-beta"}
+CHANNEL_UNITS = {"stable": "meshloom-channel-stable", "beta": "meshloom-channel-beta"}
 AUTO_UPDATE_BACKOFF_SECONDS = 6 * 3600
 APPLYING_TTL_SECONDS = 20 * 60
 APPLY_TIMEOUT_ERROR = "apply timed out"
@@ -389,9 +392,9 @@ async def start_package_helper() -> None:
 
 async def start_package_channel_helper(channel: str) -> None:
     """Same for ``set-channel``: one unit per channel, the one that starts is the request."""
-    name = f"meshloom-channel-{channel}"
+    name = CHANNEL_UNITS[channel]
     if await package_path_watcher_active(PACKAGE_UNIT_DIR / f"{name}.path"):
-        write_request_file(PACKAGE_REQUEST_PATH.with_name(f"request-channel-{channel}"), "")
+        write_request_file(PACKAGE_REQUEST_PATH.with_name(CHANNEL_REQUEST_NAMES[channel]), "")
         return
     await _start_package_service(f"{name}.service")
 

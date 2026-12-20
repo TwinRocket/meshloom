@@ -272,7 +272,10 @@ async def request_channel(channel: UpdateChannel) -> bool:
                 await update_apply.start_package_channel_helper(channel)
             else:
                 update_apply.write_request_file(
-                    update_apply.request_path().with_name(f"request-channel-{channel}"), ""
+                    update_apply.request_path().with_name(
+                        update_apply.CHANNEL_REQUEST_NAMES[channel]
+                    ),
+                    "",
                 )
         except Exception as exc:
             logger.exception("Failed to request the %s update channel", channel)
