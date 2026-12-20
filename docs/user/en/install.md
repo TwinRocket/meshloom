@@ -94,7 +94,7 @@ Your data stays where it was: `/var/lib/meshloom` for the package, the `data` fo
 
 Meshloom runs on an ordinary PC with 64-bit Windows 11, or Windows 10 version 22H2. It starts with Windows and works in the background. You use it in your browser.
 
-**This is new.** The first Windows version, `5.2.0-rc.1`, is a [pre-release](/en/docs/prerelease/) for testers. Windows 10 and radios over Bluetooth have not been tested yet. [Extensions](/en/docs/deep/plugins/) do not work on Windows.
+**This is new.** The first Windows version, `5.2.0-rc.1`, is a [pre-release](/en/docs/prerelease/) for testers. It has been tested on Windows 11 and Windows 10 22H2. Radios over Bluetooth have not been tested yet. [Extensions](/en/docs/deep/plugins/) do not work on Windows.
 
 ### Download and install on Windows
 
