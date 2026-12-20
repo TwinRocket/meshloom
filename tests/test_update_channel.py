@@ -326,7 +326,9 @@ async def test_package_switch_falls_back_to_the_service(host: Host) -> None:
     )
 
 
-async def test_a_masked_unit_fails_with_what_systemd_said(host: Host) -> None:
+async def test_a_masked_unit_fails_with_what_systemd_said(
+    host: Host, caplog: pytest.LogCaptureFixture
+) -> None:
     host.kind, host.suite = "package", "stable"
     host.publish("stable")
     with patch.object(
@@ -339,6 +341,8 @@ async def test_a_masked_unit_fails_with_what_systemd_said(host: Host) -> None:
     assert (change.state, change.failure) == ("failed", "start_failed")
     assert "masked" in (change.message or "")
     assert confirmed is False
+    (record,) = [r for r in caplog.records if "update channel" in r.getMessage()]
+    assert (record.levelname, bool(record.exc_info)) == ("WARNING", False)
 
 
 async def test_a_refusal_is_shown_but_not_for_ever(host: Host) -> None:

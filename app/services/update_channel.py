@@ -278,6 +278,14 @@ async def request_channel(channel: UpdateChannel) -> bool:
                     "",
                 )
         except Exception as exc:
-            logger.exception("Failed to request the %s update channel", channel)
+            # A refused unit (an administrator masked it) is an answer, not a bug: no traceback.
+            refused = isinstance(exc, RuntimeError)
+            logger.log(
+                logging.WARNING if refused else logging.ERROR,
+                "Failed to request the %s update channel: %s",
+                channel,
+                exc,
+                exc_info=not refused,
+            )
             _write_record(replace(record, error=str(exc)[:MAX_ERROR_CHARS] or "unknown error"))
         return True

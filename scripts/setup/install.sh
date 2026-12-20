@@ -117,8 +117,8 @@ t() {
     local key="$1"
     shift || true
     case "${ML_LANG}:${key}" in
-        en:prerelease_copy_first) echo "Copy your data first. Going back means restoring your copy on a 4.18 install: $1" ;;
-        fr:prerelease_copy_first) echo "Copiez d'abord vos données. Revenir en arrière, c'est restaurer votre copie sur une installation 4.18 : $1" ;;
+        en:prerelease_copy_first) echo "Copy your data first. Going back means restoring your copy on a new install of the version you have now: $1" ;;
+        fr:prerelease_copy_first) echo "Copiez d'abord vos données. Revenir en arrière, c'est restaurer votre copie sur une nouvelle installation de votre version actuelle : $1" ;;
         en:prerelease_rerun) echo "For a newer pre-release, run this command again." ;;
         fr:prerelease_rerun) echo "Pour une pré-version plus récente, relancez cette commande." ;;
         en:prerelease_docs) echo "About pre-releases" ;;

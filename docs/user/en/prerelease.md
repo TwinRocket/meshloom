@@ -75,7 +75,7 @@ sudo /usr/lib/meshloom/set-channel stable   # stable releases
 sudo /usr/lib/meshloom/set-channel beta     # pre-releases, then the final release
 ```
 
-Back on stable, the machine keeps its pre-release until a newer stable release is out: nothing is downgraded. The command only changes the source written by the installer, and leaves a mirror or a source you edited alone. The beta is not available on 32-bit machines.
+Back on stable, the machine keeps its pre-release until a newer stable release is out: nothing is downgraded by an update from Meshloom, `apt upgrade` or `dnf upgrade`. `dnf distro-sync` is the exception: it goes back to the version of the source, so do not run it then. The command only changes the source written by the installer, and leaves a mirror or a source you edited alone. The beta is not available on 32-bit machines.
 
 To forbid the beta on a machine:
 
