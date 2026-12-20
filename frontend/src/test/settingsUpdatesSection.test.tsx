@@ -70,6 +70,16 @@ describe('SettingsUpdatesSection on Windows', () => {
     expect(installer()).toBeInTheDocument();
   });
 
+  it.each([
+    ['installing', 'new_version_failed_trial'],
+    ['restarting', 'new_version_does_not_start'],
+  ] as const)('a version that does not start while %s: %s', (phase, key) => {
+    const code = 'new_version_does_not_start';
+    const job = { ...idleJob, state: 'failed' as const, phase, error: 'raw', code };
+    render(<SettingsUpdatesSection updates={status({ install_kind: 'windows', job })} />);
+    expect(screen.getByText(i18n.t(`updates.error.${key}`))).toBeInTheDocument();
+  });
+
   it('keeps the text of the machine elsewhere', () => {
     const job = { ...idleJob, state: 'failed' as const, error: 'apt failed', code: 'too_soon' };
     render(<SettingsUpdatesSection updates={status({ job })} />);
