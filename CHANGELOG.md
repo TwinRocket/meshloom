@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+### Added
+
+- **Choose stable or beta in Settings > Updates.** On a Linux package or an installer-managed Docker install, an administrator can follow the release candidates, then the final release, or go back to stable. A change installs nothing and Meshloom never installs an older version. See [Try the pre-release](https://meshloom.app/en/docs/prerelease/#choose-the-beta-in-meshloom).
+
+### Changed
+
+- **Automatic updates wait for a confirmation on machines already on the beta.** If the pre-release installer put your machine there, Settings > Updates asks you to confirm the beta before anything installs on its own again. Updating by hand still works.
+
+### Français
+
+#### Ajouts
+
+- **Choisissez stable ou bêta dans Réglages > Mises à jour.** Avec un paquet Linux ou une installation Docker faite par l’installateur, un administrateur peut suivre les versions candidates puis la version finale, ou revenir sur stable. Le changement n’installe rien et Meshloom n’installe jamais une version plus ancienne. Voir [Essayer la pré-version](https://meshloom.app/docs/prerelease/#choisir-la-bêta-dans-meshloom).
+
+#### Modifications
+
+- **Les mises à jour automatiques attendent une confirmation sur les machines déjà sur la bêta.** Si l’installateur de pré-version y a mis votre machine, Réglages > Mises à jour vous demande de confirmer la bêta avant que quoi que ce soit ne s’installe de nouveau tout seul. La mise à jour à la main fonctionne toujours.
+
 ---
 
 ## [5.1.0] - 2026-12-19

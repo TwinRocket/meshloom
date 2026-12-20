@@ -278,6 +278,18 @@ rc, re-run the publication for the final:
 `gh workflow run publish-linux-repo.yml -f version=X.Y.Z`. The
 `ghcr.io/twinrocket/meshloom:X.Y.Z-rc.N` images stay until removed separately.
 
+### The channel in the app
+
+Settings > Updates lets an administrator follow the beta (the `testing` suite, or the
+beta channel of the Docker helper) or go back to stable; how it works is in
+`app/AGENTS.md`, "Updates". For a release candidate:
+
+- Beta machines are told about it through Community (`prerelease` of
+  `GET /v1/meshloom/latest`). Its own `auto_update_hold` stops them from installing it on
+  their own, rc numbers included (`below: 5.2.0-rc.3` holds rc.1 and rc.2).
+- A machine that was on the beta before it was chosen in the app, through `/next` for
+  example, is told but installs nothing on its own until an administrator confirms.
+
 ## A bad 5.0.x
 
 Always fix forward: cut 5.0.1 (or the next patch) from `main`, as any release.

@@ -25,16 +25,26 @@ It is the normal installer, with the same questions. When no pre-release is open
 
 It works with the `apt` and `dnf` packages on 64-bit machines, and with Docker. 32-bit machines have no package: Docker covers ARMv7 there. ARMv6 and 32-bit x86 have no image.
 
+## Choose the beta in Meshloom
+
+With a Linux package or an installer-managed Docker install, open **Settings > Updates** and choose **Beta**: the page then offers pre-releases, and the final release once it is out. Make a [full backup](/en/docs/backup/) first. The change installs nothing by itself.
+
+Choose **Stable** to go back. Meshloom never installs an older version: the machine keeps its pre-release until the final release is out.
+
+With **Automatic updates** on, pre-releases are installed too. If the machine was already on the beta, through the command above for example, automatic updates wait until you confirm the beta on that page. Installing by hand stays possible.
+
+If there is no choice, the page says why: the Home Assistant add-on, a container you run yourself, a copy of the code and 32-bit packages have no beta. An older Docker install only needs the installer once.
+
 ## Get a newer pre-release
 
-Run the same command again. **Settings > Updates** only looks at stable releases: it does not announce a newer pre-release, and never offers to go back to 4.18.
+On the beta, **Settings > Updates** offers it. You can also run the same command again. On stable, the page does not announce pre-releases. It never offers to go back to 4.18.
 
 ## After the final release
 
 **Settings > Updates** offers the final release, and the machine stays on the pre-release until you accept.
 
 - **Docker:** the update pins that final release, and from then on the machine follows stable releases.
-- **`apt` or `dnf` package:** the machine stays on the pre-release package source. That source serves the final release until the next pre-release comes out. From then on, an update, from **Settings > Updates** or with `apt upgrade` or `dnf upgrade`, installs that pre-release, even though the page offered the final release.
+- **`apt` or `dnf` package:** the machine stays on the pre-release package source. That source serves the final release until the next pre-release comes out. From then on, an update, from **Settings > Updates** or with `apt upgrade` or `dnf upgrade`, installs that pre-release.
 
 To follow stable releases again, run the usual install command. It moves the package source back to the stable one, and installs the final release if the machine is still on a pre-release, with `apt` and with `dnf` (it upgrades an installed `rpm` package and installs `bubblewrap` if it is missing, so extensions keep their isolation). With Docker, it pins the final release:
 

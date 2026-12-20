@@ -25,16 +25,26 @@ C’est l’installateur habituel, avec les mêmes questions. Quand aucune pré-
 
 Il fonctionne avec les paquets `apt` et `dnf` sur les machines 64 bits, et avec Docker. Les machines 32 bits n’ont pas de paquet : Docker y couvre l’ARMv7. L’ARMv6 et le x86 32 bits n’ont pas d’image.
 
+## Choisir la bêta dans Meshloom
+
+Avec un paquet Linux ou une installation Docker faite par l’installateur, ouvrez **Réglages > Mises à jour** et choisissez **Bêta** : la page propose alors les pré-versions, puis la version finale dès sa sortie. Faites d’abord une [sauvegarde complète](/docs/backup/). Ce changement n’installe rien par lui-même.
+
+Choisissez **Stable** pour revenir. Meshloom n’installe jamais une version plus ancienne : la machine garde sa pré-version jusqu’à la sortie de la version finale.
+
+Avec les **mises à jour automatiques**, les pré-versions s’installent aussi. Si la machine était déjà sur la bêta, par la commande ci-dessus par exemple, les mises à jour automatiques attendent que vous confirmiez la bêta sur cette page. Installer à la main reste possible.
+
+S’il n’y a pas de choix, la page dit pourquoi : l’add-on Home Assistant, un conteneur que vous gérez vous-même, une copie du code et les paquets 32 bits n’ont pas de bêta. Une installation Docker plus ancienne demande seulement de relancer l’installateur une fois.
+
 ## Passer à une pré-version plus récente
 
-Relancez la même commande. **Réglages > Mises à jour** ne regarde que les versions stables : la page n’annonce pas une pré-version plus récente, et ne propose jamais de revenir à la 4.18.
+Sur la bêta, **Réglages > Mises à jour** la propose. Vous pouvez aussi relancer la même commande. Sur stable, la page n’annonce pas les pré-versions. Elle ne propose jamais de revenir à la 4.18.
 
 ## Après la version finale
 
 **Réglages > Mises à jour** propose la version finale, et la machine reste sur la pré-version tant que vous n’acceptez pas.
 
 - **Docker :** la mise à jour épingle cette version finale, et la machine suit ensuite les versions stables.
-- **Paquet `apt` ou `dnf` :** la machine reste sur la source de paquets des pré-versions. Cette source sert la version finale jusqu’à la sortie de la pré-version suivante. Dès lors, une mise à jour, depuis **Réglages > Mises à jour** ou avec `apt upgrade` ou `dnf upgrade`, installe cette pré-version, même si la page proposait la version finale.
+- **Paquet `apt` ou `dnf` :** la machine reste sur la source de paquets des pré-versions. Cette source sert la version finale jusqu’à la sortie de la pré-version suivante. Dès lors, une mise à jour, depuis **Réglages > Mises à jour** ou avec `apt upgrade` ou `dnf upgrade`, installe cette pré-version.
 
 Pour suivre de nouveau les versions stables, lancez la commande d’installation habituelle. Elle remet la source de paquets sur la source stable, et installe la version finale si la machine est encore sur une pré-version, avec `apt` comme avec `dnf` (elle met à jour un paquet `rpm` installé et installe `bubblewrap` s’il manque, pour que les extensions gardent leur isolation). Avec Docker, elle épingle la version finale :
 
