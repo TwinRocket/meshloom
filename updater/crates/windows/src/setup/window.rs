@@ -176,12 +176,17 @@ fn uninstall(setup: &Setup, options: &Options, language: Language) -> i32 {
         }
     }
     match setup.uninstall(options.delete_data) {
-        Ok(()) => {
+        Ok(left) => {
+            let (text, icon, code) = if left.is_empty() {
+                (language.uninstalled().to_owned(), MB_ICONINFORMATION, DONE)
+            } else {
+                (language.left_behind(&left), MB_ICONWARNING, FAILED)
+            };
+            say(&text);
             if !options.silent {
-                let style = MB_OK | MB_ICONINFORMATION;
-                message(null_mut(), language, language.uninstalled(), style);
+                message(null_mut(), language, &text, MB_OK | icon);
             }
-            DONE
+            code
         }
         Err(error) => fail(options, language, &error),
     }

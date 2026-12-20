@@ -1,5 +1,7 @@
 //! Words of the installer, in French and English.
 
+use std::path::PathBuf;
+
 use meshloom_update_core::{Error, Kind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +104,19 @@ impl Language {
             "Meshloom est désinstallé.",
             "Meshloom has been uninstalled.",
         )
+    }
+
+    /// Uninstalled, but another program holds files in these folders.
+    pub fn left_behind(self, folders: &[PathBuf]) -> String {
+        let advice = self.pick(
+            "Un autre programme utilise encore des fichiers. Fermez-le, puis supprimez :",
+            "Another program still uses some files. Close it, then delete:",
+        );
+        let mut text = format!("{}\n\n{advice}", self.uninstalled());
+        for folder in folders {
+            text.push_str(&format!("\n{}", folder.display()));
+        }
+        text
     }
 
     pub fn busy_closing(self) -> &'static str {

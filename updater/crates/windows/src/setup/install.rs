@@ -2,8 +2,9 @@
 
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::path::Path;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use meshloom_update_core::fetch::Fetcher;
 use meshloom_update_core::run::{Env, check_higher, publish_channel, unix_now};
@@ -168,8 +169,12 @@ impl Setup {
         Ok(version)
     }
 
-    /// Removes everything but the data, and the data too when asked.
-    pub fn uninstall(&self, delete_data: bool) -> Result<()> {
+    /// Removes everything but the data, and the data too when asked. Returns the folders
+    /// that still have files in them, held by another program.
+    ///
+    /// An error leaves the uninstaller in place, to try again. Once it has moved away
+    /// nothing stops the rest: it could not be started a second time.
+    pub fn uninstall(&self, delete_data: bool) -> Result<Vec<PathBuf>> {
         let layout = &self.layout;
         // Nothing to lock when the folder is already gone.
         let lock = if layout.state().is_dir() {
@@ -186,14 +191,38 @@ impl Setup {
         remove_if_there(&start_menu_shortcut()?, |path| fs::remove_file(path))?;
         drop(lock);
         self.step_aside()?;
-        for folder in [&layout.program, &layout.update(), &layout.logs()] {
-            remove_tree(folder)?;
-        }
+        let left = self.remove_folders(delete_data, PATIENCE, &remove_at_restart);
+        registry::unregister()?;
+        Ok(left)
+    }
+
+    /// `later` gets the folders that are empty but still held open.
+    fn remove_folders(
+        &self,
+        delete_data: bool,
+        patience: Duration,
+        later: &dyn Fn(&Path),
+    ) -> Vec<PathBuf> {
+        let layout = &self.layout;
+        // First: if files stay behind, the installer must not take them for a version.
+        let _ = fs::remove_file(layout.program.join("current"));
+        let mut folders = vec![layout.program.clone(), layout.update(), layout.logs()];
         if delete_data {
-            remove_tree(&layout.data())?;
-            remove_tree(&layout.shared)?;
+            folders.extend([layout.data(), layout.shared.clone()]);
         }
-        registry::unregister()
+        folders.retain(|folder| match remove_tree(folder, patience) {
+            Left::Nothing => false,
+            Left::EmptyFolders => {
+                later(folder);
+                false
+            }
+            Left::Files => true,
+        });
+        // The shared folder only repeats what is inside.
+        if folders.len() > 1 {
+            folders.retain(|folder| *folder != layout.shared);
+        }
+        folders
     }
 
     /// A program cannot delete itself, but Windows lets it move: out of the folder to
@@ -206,14 +235,7 @@ impl Setup {
         let name = format!("Meshloom-uninstall-{}.tmp", unix_now());
         let aside = self.layout.program.with_file_name(name);
         fs::rename(&me, &aside).context("could not move the uninstaller aside")?;
-        // SAFETY: a string with its final zero. A failure leaves one small file behind.
-        unsafe {
-            MoveFileExW(
-                wide(&aside).as_ptr(),
-                std::ptr::null(),
-                MOVEFILE_DELAY_UNTIL_REBOOT,
-            )
-        };
+        remove_at_restart(&aside);
         Ok(())
     }
 }
@@ -241,7 +263,7 @@ fn check_windows() -> Result<()> {
 /// Copies a zip given by hand into the work folder, checking the copy against the signed
 /// `SHA256SUMS` beside the original. The original may be where any program can change it;
 /// the copy is not.
-fn copy_checked(engine: &Engine, zip: &Path) -> Result<std::path::PathBuf> {
+fn copy_checked(engine: &Engine, zip: &Path) -> Result<PathBuf> {
     let name = zip
         .file_name()
         .and_then(|name| name.to_str())
@@ -337,21 +359,154 @@ fn remove_if_there(path: &Path, remove: impl Fn(&Path) -> io::Result<()>) -> Res
     }
 }
 
-/// Links inside are removed, not followed. A service that has just ended can hold its files
-/// for a moment.
-fn remove_tree(path: &Path) -> Result<()> {
-    for _ in 0..20 {
-        if remove_if_there(path, |path| fs::remove_dir_all(path)).is_ok() {
-            return Ok(());
+/// A service that has just ended, or an antivirus, can hold files for a moment.
+const PATIENCE: Duration = Duration::from_secs(10);
+
+/// What is left of a folder after trying to remove it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Left {
+    Nothing,
+    EmptyFolders,
+    Files,
+}
+
+fn remove_tree(path: &Path, patience: Duration) -> Left {
+    let start = Instant::now();
+    while remove_if_there(path, |path| fs::remove_dir_all(path)).is_err() {
+        if start.elapsed() >= patience {
+            return remove_most(path);
         }
-        std::thread::sleep(Duration::from_millis(500));
+        thread::sleep(Duration::from_millis(500));
     }
-    remove_if_there(path, |path| fs::remove_dir_all(path))
+    Left::Nothing
+}
+
+/// Removes all that can be: `remove_dir_all` stops at the first file it cannot remove. Links
+/// are removed, not followed, and the one account that could plant some has no process left.
+fn remove_most(folder: &Path) -> Left {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Left::Files;
+    };
+    let mut files = false;
+    for entry in entries {
+        files |= match entry.and_then(|entry| Ok((entry.file_type()?, entry.path()))) {
+            Ok((kind, path)) if kind.is_dir() => remove_most(&path) == Left::Files,
+            // A link to a folder is removed as a folder.
+            Ok((_, path)) => fs::remove_file(&path)
+                .or_else(|_| fs::remove_dir(&path))
+                .is_err(),
+            Err(_) => true,
+        };
+    }
+    match fs::remove_dir(folder) {
+        Ok(()) => Left::Nothing,
+        Err(_) if files => Left::Files,
+        Err(_) => Left::EmptyFolders,
+    }
+}
+
+/// Windows removes a folder then only if it is empty: harmless if Meshloom has been
+/// installed again meanwhile. A failure leaves one small file or an empty folder behind.
+fn remove_at_restart(path: &Path) {
+    // SAFETY: a string with its final zero.
+    unsafe {
+        MoveFileExW(
+            wide(path).as_ptr(),
+            std::ptr::null(),
+            MOVEFILE_DELAY_UNTIL_REBOOT,
+        )
+    };
 }
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::process::{Command, Stdio};
+
+    use meshloom_update_core::testing::TempDir;
+
     use super::*;
+    use crate::layout::tests::layout as test_layout;
+
+    /// An installation in a temporary folder. No service, no registry.
+    fn installed(dir: &TempDir) -> Setup {
+        let layout = test_layout(dir);
+        for folder in [
+            layout.program.join(r"versions\5.2.0\bin"),
+            layout.update(),
+            layout.logs(),
+            layout.data(),
+        ] {
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("a file"), "x").unwrap();
+        }
+        fs::write(layout.program.join("current"), "5.2.0\n").unwrap();
+        Setup { layout }
+    }
+
+    /// What stays, and what is left to the next start of the computer.
+    fn remove(setup: &Setup, delete_data: bool) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        let later = RefCell::new(Vec::new());
+        let left = setup.remove_folders(delete_data, Duration::ZERO, &|path| {
+            later.borrow_mut().push(path.to_owned());
+        });
+        (left, later.into_inner())
+    }
+
+    #[test]
+    fn the_data_goes_only_when_asked() {
+        let dir = TempDir::new();
+        let setup = installed(&dir);
+        assert_eq!(remove(&setup, false), (vec![], vec![]));
+        assert!(!setup.layout.program.exists());
+        assert!(setup.layout.data().join("a file").is_file());
+        assert_eq!(remove(&setup, true), (vec![], vec![]));
+        assert!(!setup.layout.shared.exists());
+    }
+
+    #[test]
+    fn a_terminal_open_in_the_folder_does_not_stop_the_rest() {
+        let dir = TempDir::new();
+        let setup = installed(&dir);
+        let layout = &setup.layout;
+        let mut terminal = Command::new(system_dir().unwrap().join("cmd.exe"))
+            .current_dir(&layout.program)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let result = remove(&setup, true);
+        drop(terminal.stdin.take());
+        terminal.wait().unwrap();
+        assert_eq!(result, (vec![], vec![layout.program.clone()]));
+        assert_eq!(fs::read_dir(&layout.program).unwrap().count(), 0);
+        assert!(!layout.shared.exists());
+    }
+
+    #[test]
+    fn a_file_held_open_is_reported_and_the_rest_goes() {
+        let dir = TempDir::new();
+        let setup = installed(&dir);
+        let layout = &setup.layout;
+        let held = |path: &Path| {
+            File::options()
+                .read(true)
+                .share_mode(0)
+                .open(path.join("a file"))
+                .unwrap()
+        };
+        let program = held(&layout.program.join(r"versions\5.2.0\bin"));
+        let data = held(&layout.data());
+        let (left, later) = remove(&setup, true);
+        assert_eq!(left, [layout.program.clone(), layout.data()]);
+        assert!(later.is_empty());
+        assert!(!layout.update().exists() && !layout.logs().exists());
+        // A new installation starts from nothing.
+        assert_eq!(layout.current().unwrap(), None);
+        drop((program, data));
+        assert_eq!(remove(&setup, true), (vec![], vec![]));
+    }
 
     #[test]
     fn this_windows_is_recent_enough_to_build_meshloom() {

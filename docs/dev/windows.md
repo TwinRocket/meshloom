@@ -161,6 +161,8 @@ Meshloom-Setup --uninstall --delete-data
   service no rule can be added: `install.log` says so and the installation goes on.
 - Uninstalling keeps `data` unless `--delete-data` is given. A program cannot delete itself:
   a copy stays in `Program Files` as `Meshloom-uninstall-<time>.tmp` until the next restart.
+- A folder held by another program does not stop the uninstallation. An empty one goes at the
+  next restart; one that still has files is named at the end, with exit code 1.
 
 ## Checks
 
