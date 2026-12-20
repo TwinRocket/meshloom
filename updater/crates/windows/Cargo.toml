@@ -25,7 +25,7 @@ path = "src/bin/setup.rs"
 test = false
 
 [dependencies]
-meshloom-update-core.workspace = true
+meshloom-update-core = { workspace = true, features = ["download"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

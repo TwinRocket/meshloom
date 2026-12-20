@@ -22,8 +22,8 @@ pub type Progress<'a> = &'a mut dyn FnMut(u8);
 ///
 /// - Windows: `fetch` downloads, `install` unpacks beside the running version, `restart`
 ///   switches versions and waits for the new one to answer.
-/// - Packages (later): `offered` refreshes the package lists and reads the candidate, `fetch`
-///   and `install` are the package manager's download and upgrade.
+/// - Packages do not use this: apt and dnf choose, check and install the version themselves
+///   (`crates/linux`, which shares the rest of this crate).
 /// - Compose (later): `fetch` pulls the image pinned by its signed digest, `install`
 ///   writes the pin, `restart` recreates the container.
 pub trait Backend {
