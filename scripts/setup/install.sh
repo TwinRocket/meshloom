@@ -1787,16 +1787,26 @@ on_exit() {
     fi
 }
 
-# version_gt A B: true when A > B. B is a release (VERSION_RE); A is a release or the
-# X.Y.Z-rc.N a pre-release's installer pinned. An rc sorts before its final release.
-version_gt() {
-    a=${1%%-rc.*}
-    a1=${a%%.*}; rest=${a#*.}; a2=${rest%%.*}; a3=${rest#*.}
-    b1=${2%%.*}; rest=${2#*.}; b2=${rest%%.*}; b3=${rest#*.}
-    [ "$a1" -ne "$b1" ] && { [ "$a1" -gt "$b1" ]; return; }
-    [ "$a2" -ne "$b2" ] && { [ "$a2" -gt "$b2" ]; return; }
-    [ "$a3" -ne "$b3" ] && { [ "$a3" -gt "$b3" ]; return; }
-    return 1
+# Four numbers for X.Y.Z or X.Y.Z-rc.N, nothing for any other text. A final
+# release takes an rc number above every candidate (rc.N has six digits at most).
+version_fields() {
+    printf '%s\n' "$1" | sed -n \
+        -e 's/^\([0-9]\{1,6\}\)\.\([0-9]\{1,6\}\)\.\([0-9]\{1,6\}\)$/\1 \2 \3 9999999/p' \
+        -e 's/^\([0-9]\{1,6\}\)\.\([0-9]\{1,6\}\)\.\([0-9]\{1,6\}\)-rc\.\([1-9][0-9]\{0,5\}\)$/\1 \2 \3 \4/p'
+}
+
+# version_cmp A B: prints lt, eq or gt. Prints nothing and fails when either is not
+# a version, so the caller refuses instead of taking "cannot tell" for "not newer".
+version_cmp() {
+    # shellcheck disable=SC2046 # four fields each, digits only
+    set -- $(version_fields "$1") $(version_fields "$2")
+    [ $# -eq 8 ] || return 1
+    for _ in 1 2 3 4; do
+        if [ "$1" -gt "$5" ]; then echo gt; return 0; fi
+        if [ "$1" -lt "$5" ]; then echo lt; return 0; fi
+        shift
+    done
+    echo eq
 }
 
 # Latest release tag from the releases/latest redirect. The Location header
@@ -1935,9 +1945,11 @@ case "$rc" in
 esac
 
 if [ -n "$CURRENT" ]; then
-    if version_gt "$CURRENT" "$TARGET"; then
-        fail "refusing downgrade from $CURRENT to $TARGET"
-    fi
+    case "$(version_cmp "$CURRENT" "$TARGET" || true)" in
+        lt | eq) ;;
+        gt) fail "refusing downgrade from $CURRENT to $TARGET" ;;
+        *) fail "cannot compare $CURRENT with $TARGET" ;;
+    esac
     if [ "$CURRENT" = "$TARGET" ] && grep -qx "MESHLOOM_IMAGE=${IMAGE_REPO}:${TARGET}@${DIGEST}" "$ENV_FILE"; then
         if [ "$MODE" = apply ]; then
             # Already pinned: still make sure that image is the one running.

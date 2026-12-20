@@ -790,6 +790,57 @@ def test_compose_update_goes_from_an_rc_to_its_final_release(compose_host, signe
     assert _status(compose_dir / "update-status/status.json")["version"] == "5.0.0"
 
 
+def _version_cmp(a: str, b: str) -> subprocess.CompletedProcess[str]:
+    text = COMPOSE_UPDATE.read_text(encoding="utf-8")
+    functions = text[text.index("version_fields() {") : text.index("# Latest release tag from")]
+    script = f'set -eu\n{functions}\nversion_cmp "$1" "$2"'
+    return subprocess.run(
+        ["sh", "-c", script, "sh", a, b], capture_output=True, text=True, check=False
+    )
+
+
+def test_compose_versions_are_totally_ordered() -> None:
+    ordered = [
+        "4.18.3",
+        "5.0.0-rc.1",
+        "5.0.0-rc.2",
+        "5.0.0-rc.10",
+        "5.0.0",
+        "5.0.1-rc.1",
+        "5.0.1",
+        "5.1.0-rc.1",
+        "5.10.0",
+        "10.0.0",
+    ]
+    for i, a in enumerate(ordered):
+        for j, b in enumerate(ordered):
+            expected = "lt" if i < j else "gt" if i > j else "eq"
+            assert _version_cmp(a, b).stdout.strip() == expected, (a, b)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["", "5.0", "5.0.0-rc.0", "5.0.0-rc.", "5.0.0-beta.1", "5.0.0-rc.1x", "v5.0.0", "5.0.0\n5.0.1"],
+)
+def test_compose_version_order_fails_on_anything_else(bad: str) -> None:
+    for a, b in ((bad, "5.0.0"), ("5.0.0", bad), (bad, bad)):
+        result = _version_cmp(a, b)
+        assert result.returncode != 0
+        assert result.stdout == ""
+
+
+def test_compose_update_refuses_a_pin_it_cannot_compare(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    pin = f"MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:99999999999999999999.0.0@{OLD_DIGEST}\n"
+    (compose_dir / ".env").write_text(pin)
+    _publish(files, signers["release"], "5.0.0")
+    result = _run(COMPOSE_UPDATE, env)
+    assert result.returncode == 1
+    assert "cannot compare" in result.stderr
+    assert (compose_dir / ".env").read_text() == pin
+    assert _docker_calls(log) == []
+
+
 def test_compose_update_cooldown(compose_host, signers) -> None:
     root, log, env, files, compose_dir = compose_host
     _publish(files, signers["release"], "4.18.0")
