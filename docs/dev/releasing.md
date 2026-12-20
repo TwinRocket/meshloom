@@ -212,7 +212,7 @@ nothing when that suite serves a stable version.
   - It can also refuse after the documented return from a 5.1 rc to 5.0.0: treat before the 5.1 cycle.
   - A failed `up` keeps the rc's pin, and its message does not say to run `/next` again, which repairs it.
   - After a failed `up` the helper stays disabled until `/next` is run again.
-  - On Docker, the stable installer refuses a host that its `installer.conf` says is on an rc
+  - On Docker, the stable installer refuses a host whose `.env` pins an rc
     above stable, even after a return to the stable channel: `/next` refreshes its helper.
 - There is no return command: testers restore their own copy on a fresh 4.18 install or
   use a new instance (`docs/user/{en,fr}/upgrade-4-18.md`).
@@ -243,8 +243,11 @@ nothing when that suite serves a stable version.
   without channels.
 - The channel units live in `/usr/lib/systemd/system`, so that `systemctl mask` can lock the
   beta ones and the installer, run again, leaves the lock in place.
-- The installer keeps the channel. `/next` sets `beta` when none was chosen. `--bootstrap`
-  keeps a pin that is above the channel's version.
+- The installer keeps the channel. `/next` sets `beta` when none was chosen and the beta units
+  are not masked. `--bootstrap` pins the stable release whatever the channel, as the installer
+  announced, and keeps a pin that is above it: an rc only comes from `/next` or an update.
+- `error` in `channel.json` is about the last switch. An update that ends keeps the error of a
+  switch it made wait too long; the next run clears it.
 - The helper pulls before it writes `.env`, and the installer puts `.env` back after a
   failed pull: the pin is never on an image the host does not have.
 - `install.sh` carries the helper and its units without their comment lines.

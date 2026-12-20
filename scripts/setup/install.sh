@@ -1785,7 +1785,13 @@ publish_channel() {
         fields="\"channel\":\"$(read_channel)\",\"supported\":true,\"reason\":null"
     fi
     error_json=null
-    if [ "$MODE" = channel ] && [ -n "$ERROR" ]; then error_json="\"$(json_escape "$ERROR")\""; fi
+    if [ "$MODE" != channel ]; then
+        old=$(sed -n 's/^{"schema":1,.*,"error":\(".*"\),"updated_at":\([0-9]*\)}$/\2 \1/p' \
+            "$STATUS_DIR/channel.json" 2>/dev/null || true)
+        if [ -n "$old" ] && [ "${old%% *}" -ge "$STARTED_AT" ]; then error_json=${old#* }; fi
+    elif [ -n "$ERROR" ]; then
+        error_json="\"$(json_escape "$ERROR")\""
+    fi
     tmp=$(mktemp "$STATUS_DIR/.channel.XXXXXX") || return 1
     printf '{"schema":1,%s,"error":%s,"updated_at":%s}\n' "$fields" "$error_json" "$(date +%s)" >"$tmp"
     chmod 0644 "$tmp"
@@ -2020,7 +2026,8 @@ write_status
 [ -s "$KEYRING" ] || fail "release key missing ($KEYRING); re-run the installer"
 command -v gpgv >/dev/null 2>&1 || fail "gpgv is not installed"
 
-CHANNEL=$(read_channel)
+CHANNEL=stable
+[ "$MODE" = bootstrap ] || CHANNEL=$(read_channel)
 rc=0
 TARGET=$(resolve_target) || rc=$?
 case "$rc" in

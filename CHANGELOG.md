@@ -2,7 +2,7 @@
 
 ### Added
 
-- **Docker: a stable or beta update channel.** The update helper of a Docker install can follow the release candidates, checked with the Meshloom release key, then the final release. A switch installs nothing and never goes back to an older version. Run the installer again to get the new helper. See [Other install paths](https://meshloom.app/en/docs/deep/install-paths/#update-channel).
+- **Docker: a stable or beta update channel.** The update helper of a Docker install can follow the release candidates, checked with the Meshloom release key, then the final release. A switch installs nothing and never goes back to an older version, and the usual installer never moves a machine to a release candidate. Run the installer again to get the new helper. See [Other install paths](https://meshloom.app/en/docs/deep/install-paths/#update-channel).
 
 ### Fixed
 
@@ -13,7 +13,7 @@
 
 #### Ajouts
 
-- **Docker : un canal de mise à jour stable ou bêta.** L’assistant de mise à jour d’une installation Docker peut suivre les versions candidates, vérifiées avec la clé de publication de Meshloom, puis la version finale. Changer de canal n’installe rien et ne revient jamais à une version plus ancienne. Relancez l’installateur pour obtenir le nouvel assistant. Voir [Autres chemins d’installation](https://meshloom.app/docs/deep/install-paths/#canal-de-mise-à-jour).
+- **Docker : un canal de mise à jour stable ou bêta.** L’assistant de mise à jour d’une installation Docker peut suivre les versions candidates, vérifiées avec la clé de publication de Meshloom, puis la version finale. Changer de canal n’installe rien et ne revient jamais à une version plus ancienne, et l’installateur habituel ne fait jamais passer à une version candidate. Relancez l’installateur pour obtenir le nouvel assistant. Voir [Autres chemins d’installation](https://meshloom.app/docs/deep/install-paths/#canal-de-mise-à-jour).
 
 #### Corrections
 

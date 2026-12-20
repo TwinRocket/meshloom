@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -1065,7 +1066,26 @@ def test_channel_switch_waits_for_a_running_update(compose_host, signers) -> Non
     assert _channel(compose_dir)["error"] is None
 
 
-@pytest.mark.parametrize("mode", [[], ["--bootstrap"]])
+def test_an_update_keeps_the_error_of_the_switch_it_refused(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    _publish(files, signers["release"], "4.18.0")
+    docker = root.parent / "busy"
+    docker.mkdir()
+    _write_exec(
+        docker / "docker", f'[ "$2" != pull ] || sh "{COMPOSE_UPDATE}" --channel beta || true\n'
+    )
+    busy = {**env, "PATH": f"{docker}:{env['PATH']}"}
+    assert _run(COMPOSE_UPDATE, busy).returncode == 0
+    data = _channel(compose_dir)
+    assert data["channel"] == "stable"
+    assert "an update is running" in str(data["error"])
+    # An error from before a run is over.
+    path = compose_dir / "update-status/channel.json"
+    path.write_text(re.sub(r'"updated_at":\d+', '"updated_at":1', path.read_text()))
+    assert _run(COMPOSE_UPDATE, env, "--bootstrap").returncode == 0
+    assert _channel(compose_dir)["error"] is None
+
+
 @pytest.mark.parametrize(
     ("testing", "stable", "expected"),
     [
@@ -1075,19 +1095,35 @@ def test_channel_switch_waits_for_a_running_update(compose_host, signers) -> Non
     ],
 )
 def test_beta_takes_the_higher_of_testing_and_stable(
-    compose_host, signers, mode: list[str], testing: str, stable: str, expected: str
+    compose_host, signers, testing: str, stable: str, expected: str
 ) -> None:
     root, log, env, files, compose_dir = compose_host
     release = signers["release"]
     _publish(files, release, expected, location=f"{REPO_URL}/releases/tag/{stable}")
     _publish_testing(files, release, testing)
     assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 0
-    result = _run(COMPOSE_UPDATE, env, *mode)
+    result = _run(COMPOSE_UPDATE, env)
     assert result.returncode == 0, result.stderr
     assert _pin(compose_dir) == f"ghcr.io/twinrocket/meshloom:{expected}@{DIGEST}"
     assert _status(compose_dir / "update-status/status.json")["version"] == expected
     assert _channel(compose_dir)["channel"] == "beta"
     assert "api.github.com" not in log.read_text()
+
+
+def test_the_stable_installer_pins_no_candidate_on_a_beta_host(compose_host, signers) -> None:
+    root, log, env, files, compose_dir = compose_host
+    _publish(files, signers["release"], "5.1.0")
+    _publish_testing(files, signers["release"], "5.2.0~rc.1-1")
+    assert _run(COMPOSE_UPDATE, env, "--channel", "beta").returncode == 0
+    result = _run(COMPOSE_UPDATE, env, "--bootstrap")
+    assert result.returncode == 0, result.stderr
+    assert _pin(compose_dir) == f"ghcr.io/twinrocket/meshloom:5.1.0@{DIGEST}"
+    assert "github.io" not in log.read_text()
+    assert _channel(compose_dir)["channel"] == "beta"
+    # The candidate comes with the next update the user asks for.
+    _publish(files, signers["release"], "5.2.0-rc.1", location=f"{REPO_URL}/releases/tag/5.1.0")
+    assert _run(COMPOSE_UPDATE, env).returncode == 0
+    assert _pin(compose_dir) == f"ghcr.io/twinrocket/meshloom:5.2.0-rc.1@{DIGEST}"
 
 
 def test_stable_never_reads_the_testing_suite(compose_host, signers) -> None:

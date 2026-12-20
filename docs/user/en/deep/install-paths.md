@@ -61,7 +61,7 @@ An existing `docker-compose.yml` is backed up first. If you edited it, the insta
 
 #### Update channel
 
-The update helper follows one of two channels: **stable** (final releases only, the default) or **beta** (release candidates, then the final release). Switching installs nothing and never goes back to an older version: after a return to stable, the machine keeps its version until a newer stable release is out. Running the installer again keeps the channel.
+The update helper follows one of two channels: **stable** (final releases only, the default) or **beta** (release candidates, then the final release). Switching installs nothing and never goes back to an older version: after a return to stable, the machine keeps its version until a newer stable release is out. Running the installer again keeps the channel and never moves to a release candidate: on beta, they come with the updates.
 
 On the host, switch with one of these commands. The second shows the result:
 
@@ -83,7 +83,7 @@ A helper installed by Meshloom 5.1.0 or earlier has no channel: run the installe
 Before you delete the stack, or to update it by hand from now on:
 
 ```bash
-sudo systemctl disable --now meshloom-compose-update.path meshloom-compose-channel-stable.path meshloom-compose-channel-beta.path
+for unit in update channel-stable channel-beta; do sudo systemctl disable --now meshloom-compose-$unit.path; done
 sudo rm -rf /etc/systemd/system/meshloom-compose-* /usr/lib/systemd/system/meshloom-compose-* /usr/lib/meshloom/compose-update /etc/meshloom/compose-update.env /var/lib/meshloom-compose-update
 sudo systemctl daemon-reload
 ```
