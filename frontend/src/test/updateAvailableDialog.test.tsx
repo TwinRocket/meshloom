@@ -25,6 +25,21 @@ const updates: OssUpdateStatus = {
 };
 
 describe('UpdateAvailableDialog', () => {
+  it('links the installer on Windows, never Linux commands', () => {
+    render(
+      <UpdateAvailableDialog
+        open
+        updates={{ ...updates, install_kind: 'windows' }}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText(i18n.t('updates.windows.help'))).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: i18n.t('updates.windows.download') })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/apt-get|docker compose/)).toBeNull();
+  });
+
   it('says why a held update will not install on its own, with Install still there', () => {
     render(
       <UpdateAvailableDialog

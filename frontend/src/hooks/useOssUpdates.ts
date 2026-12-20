@@ -10,6 +10,7 @@ import type {
   OssUpdateSettingsPatch,
   OssUpdateStatus,
 } from '../types';
+import { updateErrorText } from '../utils/updateError';
 import { updateHoldNeedsAttention } from '../utils/updateHold';
 import { getSettingsHash } from '../utils/urlHash';
 
@@ -292,7 +293,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         stopJobPolling();
         setApplying(false);
         setShowProgress(true);
-        setApplyError(data.job.error || i18n.t('updates.failed'));
+        setApplyError(updateErrorText(data, i18n.t));
         setProgressPhase(data.job.phase);
         setProgressPercent(jobProgressPercent(data.job));
         return;
@@ -445,7 +446,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
       if (next.job?.state === 'failed') {
         stopJobPolling();
         setApplying(false);
-        setApplyError(next.job.error || i18n.t('updates.failed'));
+        setApplyError(updateErrorText(next, i18n.t));
         setProgressPhase(next.job.phase);
         setProgressPercent(jobProgressPercent(next.job));
         return;

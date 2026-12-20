@@ -125,6 +125,13 @@ def _running_in_container() -> bool:
     return Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
 
 
+def serial_ports_unavailable_code() -> Literal["container", "windows", "host"]:
+    """The same three cases as the text below, for the interface to translate."""
+    if _running_in_container():
+        return "container"
+    return "windows" if sys.platform == "win32" else "host"
+
+
 def serial_ports_unavailable_reason() -> str:
     """Advisory copy when the host currently lists no serial devices."""
     if _running_in_container():
@@ -197,17 +204,57 @@ async def probe_ble_available() -> tuple[bool, str | None]:
     return False, "No Bluetooth adapter"
 
 
+BleScanErrorCode = Literal[
+    "ble_scan_no_adapter",
+    "ble_scan_adapter_off",
+    "ble_scan_denied",
+    "ble_scan_timeout",
+    "ble_scan_unavailable",
+    "ble_scan_failed",
+]
+
+
+class BleScanError(RuntimeError):
+    """A scan that could not run. ``code`` is translated by the interface."""
+
+    def __init__(self, code: BleScanErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code: BleScanErrorCode = code
+
+
+def _ble_scan_error(exc: Exception) -> BleScanError:
+    from bleak.exc import BleakBluetoothNotAvailableError, BleakBluetoothNotAvailableReason
+
+    # Bleak puts (message, reason) in args, which str() shows as a Python tuple.
+    message = str(exc.args[0]) if exc.args else ""
+    if not isinstance(exc, BleakBluetoothNotAvailableError):
+        return BleScanError("ble_scan_failed", str(exc) or type(exc).__name__)
+    reasons: dict[BleakBluetoothNotAvailableReason, BleScanErrorCode] = {
+        BleakBluetoothNotAvailableReason.NO_BLUETOOTH: "ble_scan_no_adapter",
+        BleakBluetoothNotAvailableReason.NO_BLE_CENTRAL_ROLE: "ble_scan_no_adapter",
+        BleakBluetoothNotAvailableReason.POWERED_OFF: "ble_scan_adapter_off",
+        BleakBluetoothNotAvailableReason.DENIED_BY_USER: "ble_scan_denied",
+        BleakBluetoothNotAvailableReason.DENIED_BY_SYSTEM: "ble_scan_denied",
+        BleakBluetoothNotAvailableReason.DENIED_BY_UNKNOWN: "ble_scan_denied",
+    }
+    return BleScanError(
+        reasons.get(exc.reason, "ble_scan_failed"), message or "Bluetooth is not available"
+    )
+
+
 async def scan_ble_devices() -> list[tuple[str, str | None]]:
     try:
         from bleak import BleakScanner
     except Exception as exc:
-        raise RuntimeError("BLE stack (bleak) is not available in this process") from exc
+        raise BleScanError(
+            "ble_scan_unavailable", "BLE stack (bleak) is not available in this process"
+        ) from exc
     try:
         devices = await asyncio.wait_for(BleakScanner.discover(timeout=5.0), timeout=8.0)
     except TimeoutError as exc:
-        raise RuntimeError("BLE scan timed out") from exc
+        raise BleScanError("ble_scan_timeout", "BLE scan timed out") from exc
     except Exception as exc:
-        raise RuntimeError(str(exc) or "No Bluetooth adapter") from exc
+        raise _ble_scan_error(exc) from exc
     found: list[tuple[str, str | None]] = []
     for device in devices:
         address = getattr(device, "address", None)
@@ -258,6 +305,7 @@ async def build_transport_response():
             serial=True,
             ble=True,
             serial_unavailable_reason=(None if serial_ports else serial_ports_unavailable_reason()),
+            serial_unavailable_code=None if serial_ports else serial_ports_unavailable_code(),
             ble_unavailable_reason=None if ble_ok else ble_reason,
         ),
         serial_ports=[

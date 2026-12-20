@@ -115,6 +115,8 @@ export function SettingsExtensionsSection({
   // The host lock, the platform or a failed isolation forbid every write; the global
   // pause does not (changes are saved and apply on resume).
   const locked = disabledSource !== null && disabledSource !== 'paused';
+  // Nothing can ever run on this platform: there is nothing to pause or resume.
+  const unsupported = disabledSource === 'platform';
   const pausedSince = health?.plugins_paused_since ?? null;
 
   // Who paused and since when (`GET /plugins/pause`), read again whenever health moves.
@@ -249,7 +251,7 @@ export function SettingsExtensionsSection({
         </p>
       )}
 
-      {paused && (
+      {paused && !unsupported && (
         <div
           role="status"
           data-testid="plugins-paused-banner"
@@ -272,7 +274,7 @@ export function SettingsExtensionsSection({
           )}
         </div>
       )}
-      {!paused && isAdmin && (
+      {!paused && !unsupported && isAdmin && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-border p-3 text-sm">
           <p className="min-w-0 flex-1 text-muted-foreground">
             {t('settings.extensions.pause.hint')}

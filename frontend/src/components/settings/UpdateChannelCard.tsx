@@ -45,6 +45,11 @@ export function UpdateChannelCard({
   const change = updates.channel_change;
   const pending = change?.state === 'pending';
   const failed = change?.state === 'failed' ? change : null;
+  // The machine's own text is English: on Windows only a known code is shown.
+  const failedDetail =
+    updates.install_kind === 'windows'
+      ? failed?.code && t(`updates.error.${failed.code}`, { defaultValue: '' })
+      : failed?.failure !== 'timeout' && failed?.message;
   const unconfirmed =
     channel === 'beta' && updates.beta_confirmed !== true && updates.auto_update === true;
   const finalVersion =
@@ -123,7 +128,7 @@ export function UpdateChannelCard({
           className="wrap-break-word text-[0.8125rem] text-destructive"
         >
           {t(`settings.updates.channel.failed.${failed.failure ?? 'refused'}`)}
-          {failed.message && failed.failure !== 'timeout' ? ` ${failed.message}` : null}
+          {failedDetail ? ` ${failedDetail}` : null}
         </p>
       ) : null}
       {finalVersion && !pending ? (

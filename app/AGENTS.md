@@ -1792,6 +1792,19 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
   refused; its status is mounted read-only. The pre-4.18 helper read
   `update-job.json` from app data: the app deletes that file before triggering such
   a helper (`start_compose_helper`).
+- **Windows installer** (kind `windows`, declared by the service that runs the app; a
+  checkout on Windows stays `source`). The trigger is the start of a service, through
+  `services/windows_services.py` (advapi32 with ctypes; no shell, no argument, no request
+  file): `MeshloomUpdate`, `MeshloomChannelStable` or `MeshloomChannelBeta`.
+  `apply_supported` needs all three to exist. `status.json` and `channel.json` are the
+  Linux ones, in the directory of `MESHLOOM_UPDATE_STATUS_PATH`, which the app only reads.
+  - A start that fails gives a `code` (missing, disabled, refused, blocked by Windows). An
+    update already running is followed when its status says `applying`. An updater that
+    stops without a new status (another run held its lock) is a failure at once.
+  - `code` in `status.json` says why an update failed (`UpdateErrorCode`); an unknown one
+    is ignored. The app adds its own (`too_soon`, `timed_out`...). On Windows the interface
+    shows only the translated code; elsewhere it still shows `error`.
+  - The relay of Meshloom Remote is told `source`: its HELLO contract has no `windows`.
 - **No apply support** for the Home Assistant add-on, plain containers and source
   installs: they only report the available version. `addon` is declared by
   `MESHLOOM_INSTALL_KIND`, never inferred; `MESHLOOM_UPDATE_HELPER=none` forces
@@ -1818,7 +1831,7 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
   so a Community answer behind the signed source installs something newer, across a
   hold if `below` is above the cached `latest`.
 - Tests: `tests/test_update_apply.py`, `tests/test_install_kind.py`,
-  `tests/test_oss_updates.py`, `tests/test_update_channel.py`, `tests/test_update_helpers_exec.py` (runs the real
+  `tests/test_oss_updates.py`, `tests/test_update_channel.py`, `tests/test_windows_updates.py`, `tests/test_update_helpers_exec.py` (runs the real
   helpers against hostile inputs).
 
 ## Telemetry alerts and notifications

@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "updates": {
+      "installKind": {
+        "windows": "Windows"
+      }
+    }
+  },
+  "updates": {
+    "windows": {
+      "help": "A newer version of Meshloom is published. Install it with the Windows installer.",
+      "installer": "You can also download the latest installer and run it. Your data is kept.",
+      "download": "Download Meshloom-Setup.exe"
+    },
+    "error": {
+      "blocked_by_windows": "Windows blocked a Meshloom program. Your current version keeps working.",
+      "new_version_does_not_start": "The new version did not start. Run the installer to repair it. Your data is kept.",
+      "disk_full": "The disk is full. Free some space, then try again.",
+      "network": "The download did not finish. Check the Internet connection, then try again.",
+      "signature": "Meshloom could not check where the update comes from. Nothing was installed. Try again later.",
+      "updater_missing": "The update program is missing on this computer. Run the installer to put it back.",
+      "updater_disabled": "The update program is turned off on this computer. Run the installer to turn it back on.",
+      "updater_refused": "Windows does not let Meshloom start its update program. Run the installer to fix this.",
+      "updater_failed": "The update program did not start. Try again in a few minutes.",
+      "already_running": "Something else is in progress. Try again in a few minutes.",
+      "too_soon": "An update was requested a moment ago. Try again in two minutes.",
+      "timed_out": "The update took too long. Try again, or run the installer.",
+      "other": "The update did not finish. Try again in a few minutes."
+    }
+  }
+}

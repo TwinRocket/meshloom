@@ -1,0 +1,21 @@
+{
+  "settings": {
+    "radio": {
+      "serialPortHelp": "Une seule radio branchée ? Gardez Détection automatique.",
+      "serialBaudrateHelp": "Gardez 115200, sauf si la notice de votre radio dit autre chose.",
+      "serialMissing": {
+        "container": "Aucune radio trouvée en USB. Le conteneur doit avoir accès à l’appareil.",
+        "windows": "Aucune radio trouvée en USB. Branchez-la, puis actualisez. Si elle n’apparaît pas, il manque peut-être le pilote USB de sa carte.",
+        "host": "Aucune radio trouvée en USB. Branchez-la, puis actualisez. Si elle n’apparaît pas, vérifiez que Meshloom a le droit d’utiliser le port (groupe dialout sous Linux)."
+      }
+    }
+  },
+  "errors": {
+    "ble_scan_no_adapter": "Cette machine n’a pas de Bluetooth utilisable. Branchez la radio en USB, ou ajoutez un adaptateur Bluetooth.",
+    "ble_scan_adapter_off": "Le Bluetooth est éteint sur cette machine. Allumez-le, puis recommencez.",
+    "ble_scan_denied": "Meshloom n’a pas le droit d’utiliser le Bluetooth de cette machine.",
+    "ble_scan_timeout": "La recherche Bluetooth a pris trop de temps. Recommencez.",
+    "ble_scan_unavailable": "Le Bluetooth n’est pas disponible dans cette installation de Meshloom.",
+    "ble_scan_failed": "La recherche Bluetooth a échoué ({{error}})"
+  }
+}

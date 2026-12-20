@@ -32,8 +32,8 @@ The interface opens in French by default. To switch to English, open **Settings 
 Meshloom does not know yet how to reach your radio. The link (USB, network or Bluetooth) is chosen in the interface, not during installation. Until it is set, a **No radio connected** banner is shown and the status bar says **Radio Paused**.
 
 1. Press **Connect a radio** in the banner, or **Connect** in the status bar. This opens **Settings > Radio**.
-2. In **Transport**, choose **Serial** (USB cable), **TCP** (radio on the network) or **Bluetooth**.
-3. Fill in the field that appears: the serial port (leave **Auto-detect** if only one radio is plugged in), the host and port, or the Bluetooth address and PIN. On Linux, Meshloom pairs with the radio using this PIN.
+2. In **Radio connection**, choose **USB (serial)**, **Network (TCP)** or **Bluetooth**.
+3. Fill in the field that appears: the radio port (leave **Auto-detect** if only one radio is plugged in), the radio's address and network port, or the Bluetooth address and PIN. On Linux, Meshloom pairs with the radio using this PIN.
 4. Press **Save and connect**.
 
 [Radio transports](/en/docs/deep/transports/) explains each field.

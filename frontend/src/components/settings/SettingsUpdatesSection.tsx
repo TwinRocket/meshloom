@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { versionsMatch } from '../../hooks/useOssUpdates';
 import type { OssUpdateChannel, OssUpdateSettingsPatch, OssUpdateStatus } from '../../types';
 import { cn } from '../../lib/utils';
+import { updateErrorText } from '../../utils/updateError';
 import { resolveHoldReason } from '../../utils/updateHold';
+import { WindowsInstallerHelp } from '../WindowsInstallerHelp';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Input } from '../ui/input';
@@ -85,7 +87,8 @@ export function SettingsUpdatesSection({
   const kind = updates?.install_kind;
   const showAddonHelp = kind === 'addon' && !applySupported;
   const showManualHelp = (kind === 'container' || kind === 'source') && !applySupported;
-  const showRecipes = !applySupported && kind !== 'addon';
+  const onWindows = kind === 'windows';
+  const showRecipes = !applySupported && kind !== 'addon' && !onWindows;
   const showInstall = applySupported && updateAvailable && Boolean(onApply);
   const showLegacyHelper = updates?.legacy_update_helper === true;
   // The channel choice says it all where there is one.
@@ -101,7 +104,7 @@ export function SettingsUpdatesSection({
       ? 'settings.updates.testingChannel'
       : 'settings.updates.testingChannelUntilFinal';
   const showJobError =
-    Boolean(updates?.job?.error) &&
+    (onWindows ? updates?.job?.state === 'failed' : Boolean(updates?.job?.error)) &&
     updateAvailable &&
     !versionsMatch(updates?.current, updates?.latest);
   const checkedAt = formatUnixSeconds(updates?.checked_at);
@@ -183,7 +186,9 @@ export function SettingsUpdatesSection({
           <StatusRow label={t('settings.updates.installKind.label')} value={installKindLabel} />
           <StatusRow label={t('settings.updates.job')} value={jobLabel} />
         </dl>
-        {showJobError ? <p className="text-[0.8125rem] text-destructive">{job?.error}</p> : null}
+        {showJobError && updates ? (
+          <p className="text-[0.8125rem] text-destructive">{updateErrorText(updates, t)}</p>
+        ) : null}
         {showLegacyHelper ? (
           <p
             role="status"
@@ -285,6 +290,7 @@ export function SettingsUpdatesSection({
         {showManualHelp ? (
           <p className="text-[0.8125rem] text-muted-foreground">{t('updates.manual')}</p>
         ) : null}
+        {onWindows && (!applySupported || showJobError) ? <WindowsInstallerHelp /> : null}
         {showRecipes ? (
           <>
             {/* English comments match README upgrade recipes; UI chrome is i18n. */}

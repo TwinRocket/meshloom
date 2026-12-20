@@ -356,6 +356,9 @@ def instance_info() -> dict[str, Any]:
         kind, _ = detect_install_kind()
     except Exception:
         kind = "source"
+    # The relay refuses a HELLO whose kind is not in its contract, which has no Windows.
+    if kind == "windows":
+        kind = "source"
     return {"version": get_app_build_info().version, "install_kind": kind}
 
 

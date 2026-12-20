@@ -1852,14 +1852,21 @@ class TestRadioTransportApi:
 
     @pytest.mark.asyncio
     async def test_ble_scan_without_adapter_returns_422(self):
+        from app.services.radio_transport import BleScanError
+
         with patch(
             "app.routers.radio.scan_ble_devices",
-            new=AsyncMock(side_effect=RuntimeError("BLE adapter not found")),
+            new=AsyncMock(side_effect=BleScanError("ble_scan_no_adapter", "No adapter")),
         ):
             with pytest.raises(HTTPException) as exc:
                 await post_radio_ble_scan()
 
         assert exc.value.status_code == 422
+        assert exc.value.detail == {
+            "code": "ble_scan_no_adapter",
+            "message": "No adapter",
+            "params": {"error": "No adapter"},
+        }
 
 
 class TestRadioIdentityRoutes:

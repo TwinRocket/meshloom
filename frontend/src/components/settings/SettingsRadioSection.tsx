@@ -430,11 +430,18 @@ function RadioTransportPanel({
               </option>
             )}
           </select>
+          {snapshot.serial_ports.length > 0 && (
+            <p className="max-w-prose text-[0.8125rem] text-muted-foreground">
+              {t('settings.radio.serialPortHelp')}
+            </p>
+          )}
           {capabilities.serial_unavailable_reason && (
             <p className="max-w-prose text-[0.8125rem] text-muted-foreground">
-              {t('settings.radio.serialUnavailable', {
-                reason: capabilities.serial_unavailable_reason,
-              })}
+              {capabilities.serial_unavailable_code
+                ? t(`settings.radio.serialMissing.${capabilities.serial_unavailable_code}`)
+                : t('settings.radio.serialUnavailable', {
+                    reason: capabilities.serial_unavailable_reason,
+                  })}
             </p>
           )}
           <Label htmlFor="radio-serial-baud">{t('settings.radio.serialBaudrate')}</Label>
@@ -443,7 +450,14 @@ function RadioTransportPanel({
             type="number"
             value={serialBaudrate}
             onChange={(e) => setSerialBaudrate(e.target.value)}
+            aria-describedby="radio-serial-baud-help"
           />
+          <p
+            id="radio-serial-baud-help"
+            className="max-w-prose text-[0.8125rem] text-muted-foreground"
+          >
+            {t('settings.radio.serialBaudrateHelp')}
+          </p>
         </div>
       )}
 

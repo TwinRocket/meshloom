@@ -508,6 +508,7 @@ def test_api_switch_round_trip(host: Host, client) -> None:
         "channel": None,
         "failure": None,
         "message": None,
+        "code": None,
     }
     assert body["update_available"] is False
 

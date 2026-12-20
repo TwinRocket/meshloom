@@ -5,7 +5,8 @@ helper by writing ``request-update``. The helper picks its target from a signed
 source and publishes progress in a root-owned ``status.json`` that the app only
 reads. What the app itself remembers (requested target, last attempt, app-side
 failures) lives in ``update-attempt.json`` in its own data directory.
-``read_job()`` merges the two. ``update-job.json`` is the pre-4.18 helper file:
+``read_job()`` merges the two. On Windows the trigger is the start of a service
+(``windows_services.py``), nothing is written. ``update-job.json`` is the pre-4.18 helper file:
 read-only, for display, while an old compose helper is still installed.
 """
 
@@ -17,12 +18,21 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, Literal, cast, get_args
+
+from app.services import windows_services
 
 logger = logging.getLogger(__name__)
 
 JobState = Literal["idle", "applying", "succeeded", "failed"]
 JobPhase = Literal["preparing", "downloading", "installing", "restarting", "done"]
+# Why an update failed, for the interface to translate. The first line comes from the
+# helper's status.json, the rest from the app itself. ``error`` stays an English detail.
+UpdateErrorCode = Literal[
+    "blocked_by_windows", "new_version_does_not_start", "disk_full", "network", "signature",
+    "updater_missing", "updater_disabled", "updater_refused", "updater_failed",
+    "already_running", "too_soon", "timed_out",
+]  # fmt: skip
 
 DEFAULT_DATA_DIR = Path("/var/lib/meshloom")
 DEFAULT_JOB_PATH = DEFAULT_DATA_DIR / "update-job.json"
@@ -44,7 +54,11 @@ APPLY_TIMEOUT_ERROR = "apply timed out"
 COOLDOWN_ERROR = "update requested too soon; try again in a few minutes"
 # How long the polkit fallback watches the oneshot leave its initial state.
 HELPER_START_CHECK_SECONDS = 5.0
-_PUBLIC_JOB_KEYS = ("state", "phase", "percent", "error", "started_at")
+# The Windows updater waits up to 5 s for another run before it gives up without a status.
+WINDOWS_START_CHECK_SECONDS = 8.0
+WINDOWS_START_POLL_SECONDS = 0.25
+_PUBLIC_JOB_KEYS = ("state", "phase", "percent", "error", "code", "started_at")
+_ERROR_CODES = frozenset(get_args(UpdateErrorCode))
 _PHASES = {"preparing", "downloading", "installing", "restarting", "done"}
 
 # Held while a helper is being asked for something: an update or a channel change
@@ -129,6 +143,7 @@ def idle_job() -> dict[str, Any]:
         "phase": None,
         "percent": None,
         "error": None,
+        "code": None,
         "started_at": None,
     }
 
@@ -167,7 +182,7 @@ def public_job_for_client(
         return public
     target = raw.get("target") if isinstance(raw.get("target"), str) else None
     if versions_match(current, target) or versions_match(current, latest):
-        return {**public, "state": "succeeded", "phase": "done", "error": None}
+        return {**public, "state": "succeeded", "phase": "done", "error": None, "code": None}
     return public
 
 
@@ -184,6 +199,13 @@ def read_json_object(path: Path) -> dict[str, Any] | None:
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None
     return data if isinstance(data, dict) else None
+
+
+def as_error_code(value: Any) -> UpdateErrorCode | None:
+    """A code this version knows, else None: a newer helper may send others."""
+    if isinstance(value, str) and value in _ERROR_CODES:
+        return cast(UpdateErrorCode, value)
+    return None
 
 
 def _int_or_none(value: Any) -> int | None:
@@ -219,6 +241,9 @@ def _normalize_record(
         "error": error[:500] if isinstance(error, str) else None,
         "started_at": _int_or_none(data.get("started_at")),
     }
+    code = as_error_code(data.get("code"))
+    if state == "failed" and code is not None:
+        record["code"] = code
     last = _int_or_none(data.get("last_attempt"))
     if last is not None:
         record["last_attempt"] = last
@@ -271,6 +296,7 @@ def read_job() -> dict[str, Any]:
         if helper.get("state") == "cooldown":
             merged["state"] = "failed"
             merged["error"] = helper.get("error") or COOLDOWN_ERROR
+            merged["code"] = "too_soon"
     return merged
 
 
@@ -283,6 +309,7 @@ def write_job(
     started_at: int | None = None,
     last_attempt: int | None = None,
     target: str | None = None,
+    code: UpdateErrorCode | None = None,
 ) -> dict[str, Any]:
     now = int(time.time())
     payload: dict[str, Any] = {
@@ -295,6 +322,8 @@ def write_job(
     }
     if target is not None:
         payload["target"] = target
+    if code is not None:
+        payload["code"] = code
     write_app_file(attempt_path(), json.dumps(payload))
     return payload
 
@@ -347,6 +376,7 @@ def expire_stale_applying_job(*, now: int | None = None) -> dict[str, Any]:
         "phase": _as_phase(current.get("phase")),
         "percent": percent if isinstance(percent, int) else None,
         "error": APPLY_TIMEOUT_ERROR,
+        "code": "timed_out",
         "started_at": stamp,
         "last_attempt": last if isinstance(last, int) else stamp,
     }
@@ -361,6 +391,7 @@ def expire_stale_applying_job(*, now: int | None = None) -> dict[str, Any]:
             started_at=stamp,
             last_attempt=last if isinstance(last, int) else stamp,
             target=target if isinstance(target, str) else None,
+            code="timed_out",
         )
     except OSError:
         logger.warning("Could not persist expired apply job at %s", attempt_path())
@@ -464,6 +495,53 @@ def start_compose_helper() -> None:
     write_request_file(request_path())
 
 
+async def start_windows_helper(requested_at: int) -> None:
+    """Start the updater service, and wait until it says something or stops.
+
+    A run that finds another one at work (the installer, a channel change) ends without a
+    status: without this check the job would stay "applying" until it expires.
+    """
+    name = windows_services.UPDATE_SERVICE
+    await asyncio.to_thread(windows_services.start, name)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + WINDOWS_START_CHECK_SECONDS
+    while loop.time() < deadline:
+        # The state first: a status written just before the service stopped still counts.
+        stopped = await asyncio.to_thread(windows_services.stopped, name)
+        started = (
+            _normalize_record(read_json_object(status_path()), allow_cooldown=True) or {}
+        ).get("started_at")
+        if isinstance(started, int) and started >= requested_at - STATUS_CLOCK_SKEW_SECONDS:
+            return
+        if stopped:
+            raise windows_services.ServiceError(name, "updater_failed")
+        await asyncio.sleep(WINDOWS_START_POLL_SECONDS)
+
+
+async def start_windows_channel_helper(channel: str) -> None:
+    """The service of that channel. Already running, it is doing what is asked."""
+    try:
+        await asyncio.to_thread(windows_services.start, windows_services.CHANNEL_SERVICES[channel])
+    except windows_services.ServiceError as exc:
+        if exc.code != "already_running":
+            raise
+
+
+def _follow_running_update(target: str | None) -> dict[str, Any] | None:
+    """Adopt the update the helper already runs, or None when it shows none."""
+    helper = read_helper_status()
+    started = helper.get("started_at") if helper else None
+    if (
+        helper is None
+        or helper.get("state") != "applying"
+        or not isinstance(started, int)
+        or not 0 <= int(time.time()) - started < APPLYING_TTL_SECONDS
+    ):
+        return None
+    write_job(state="applying", phase="preparing", started_at=started, target=target)
+    return read_job()
+
+
 async def start_apply(kind: str, *, target: str | None = None) -> dict[str, Any]:
     async with apply_lock:
         expire_stale_applying_job()
@@ -475,10 +553,21 @@ async def start_apply(kind: str, *, target: str | None = None) -> dict[str, Any]
                 await start_package_helper()
             elif kind == "compose":
                 start_compose_helper()
+            elif kind == "windows":
+                await start_windows_helper(job["started_at"])
             else:
                 raise RuntimeError(f"apply is not supported for {kind}")
         except Exception as exc:
-            logger.exception("Failed to start Meshloom apply helper")
+            code = None
+            if isinstance(exc, windows_services.ServiceError):
+                code = exc.code
+                if code == "already_running":
+                    running = _follow_running_update(target)
+                    if running is not None:
+                        return running
+                logger.warning("Could not start the Meshloom updater: %s", exc)
+            else:
+                logger.exception("Failed to start Meshloom apply helper")
             return write_job(
                 state="failed",
                 phase="preparing",
@@ -486,5 +575,6 @@ async def start_apply(kind: str, *, target: str | None = None) -> dict[str, Any]
                 started_at=job.get("started_at"),
                 last_attempt=job.get("last_attempt"),
                 target=target,
+                code=code,
             )
         return read_job()

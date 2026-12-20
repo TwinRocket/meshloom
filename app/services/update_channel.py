@@ -2,7 +2,7 @@
 
 The channel belongs to the machine, never to the database: the package source
 (``install_kind.package_channel()``) for a package, the root helper's ``channel.json``
-for Docker. Same trust boundary as ``update_apply.py``: the app touches an empty trigger
+for Docker and Windows. Same trust boundary as ``update_apply.py``: the app touches an empty trigger
 file, root reads nothing from it and publishes ``channel.json``, which the app only reads.
 A switch installs nothing and never goes back to an older version.
 
@@ -21,7 +21,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
-from app.services import install_kind, update_apply
+from app.services import install_kind, update_apply, windows_services
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +93,7 @@ class ChannelRecord:
     requested: UpdateChannel | None = None
     requested_at: int | None = None
     error: str | None = None
+    code: update_apply.UpdateErrorCode | None = None
     seen_error: str | None = None
     seen_updated_at: int | None = None
 
@@ -103,6 +104,7 @@ class ChannelChange:
     channel: UpdateChannel | None = None
     failure: ChannelFailure | None = None
     message: str | None = None
+    code: update_apply.UpdateErrorCode | None = None
 
 
 def _as_channel(value: Any) -> UpdateChannel | None:
@@ -148,7 +150,7 @@ def read_host_channel() -> HostChannel | None:
 
 def channel_view() -> ChannelView:
     kind, helper = install_kind.detect_install_kind()
-    if kind not in ("package", "compose"):
+    if kind not in ("package", "compose", "windows"):
         return ChannelView(None, False, "install_kind")
     host = read_host_channel()
     if kind == "package":
@@ -157,8 +159,12 @@ def channel_view() -> ChannelView:
     else:
         channel = host.channel if host is not None else None
     if not helper:
-        disabled = install_kind.helper_disabled()
-        return ChannelView(channel, False, "helper_disabled" if disabled else "install_kind")
+        if install_kind.helper_disabled():
+            return ChannelView(channel, False, "helper_disabled")
+        # On Windows the services are part of the installation: the installer puts them back.
+        return ChannelView(
+            channel, False, "helper_outdated" if kind == "windows" else "install_kind"
+        )
     if host is None:
         return ChannelView(channel, False, "helper_outdated")
     if not host.supported:
@@ -185,6 +191,7 @@ def read_record() -> ChannelRecord:
         requested=requested,
         requested_at=requested_at,
         error=_as_error(data.get("error")),
+        code=update_apply.as_error_code(data.get("code")),
         seen_error=_as_error(data.get("seen_error")),
         seen_updated_at=_as_int(data.get("seen_updated_at")),
     )
@@ -202,7 +209,7 @@ def _change(record: ChannelRecord, channel: UpdateChannel | None) -> ChannelChan
     if not 0 <= age < CHANGE_TIMEOUT_SECONDS + FAILURE_SHOWN_SECONDS:
         return ChannelChange()
     if record.error is not None:
-        return ChannelChange("failed", record.requested, "start_failed", record.error)
+        return ChannelChange("failed", record.requested, "start_failed", record.error, record.code)
     host = read_host_channel()
     # Only an error about this request: an older one stays in the file for a while.
     if (
@@ -268,8 +275,11 @@ async def request_channel(channel: UpdateChannel) -> bool:
         )
         _write_record(record)
         try:
-            if install_kind.detect_install_kind()[0] == "package":
+            kind = install_kind.detect_install_kind()[0]
+            if kind == "package":
                 await update_apply.start_package_channel_helper(channel)
+            elif kind == "windows":
+                await update_apply.start_windows_channel_helper(channel)
             else:
                 update_apply.write_request_file(
                     update_apply.request_path().with_name(
@@ -287,5 +297,11 @@ async def request_channel(channel: UpdateChannel) -> bool:
                 exc,
                 exc_info=not refused,
             )
-            _write_record(replace(record, error=str(exc)[:MAX_ERROR_CHARS] or "unknown error"))
+            _write_record(
+                replace(
+                    record,
+                    error=str(exc)[:MAX_ERROR_CHARS] or "unknown error",
+                    code=exc.code if isinstance(exc, windows_services.ServiceError) else None,
+                )
+            )
         return True

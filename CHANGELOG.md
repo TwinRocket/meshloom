@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+### Changed
+
+- **Clearer words to connect a radio.** **Settings → Radio** says USB, network or Bluetooth, what to leave as it is, and what to do when no radio is found.
+- **Getting ready for the Windows installer, not released yet.** An installation made by it will update and choose stable or beta from **Settings → Updates**.
+
+### Fixed
+
+- **A Bluetooth search without Bluetooth says so in plain words**, and no longer shows a raw error.
+- **On Windows, the Extensions page no longer offers to pause** extensions that cannot run there.
+
+### Français
+
+#### Changements
+
+- **Des mots plus clairs pour relier une radio.** **Réglages → Radio** parle d’USB, de réseau ou de Bluetooth, dit ce qu’il faut laisser tel quel et quoi faire si aucune radio n’est trouvée.
+- **Préparation de l’installeur Windows, pas encore publié.** Une installation faite avec lui se mettra à jour et choisira stable ou bêta depuis **Réglages → Mises à jour**.
+
+#### Corrections
+
+- **Une recherche Bluetooth sans Bluetooth le dit simplement**, et n’affiche plus une erreur brute.
+- **Sous Windows, la page Extensions ne propose plus de mettre en pause** des extensions qui ne peuvent pas y tourner.
+
 ---
 
 ## [5.1.1] - 2026-12-20

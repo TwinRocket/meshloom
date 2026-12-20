@@ -463,6 +463,7 @@ class TestUpdatesEndpoint:
             "phase": None,
             "percent": None,
             "error": None,
+            "code": None,
             "started_at": None,
         }
         assert "update_available" not in health

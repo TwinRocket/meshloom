@@ -1180,6 +1180,10 @@ key}`); they are not `Message.conversation_key`.
 The browser never calls Community or GitHub for this: it reads `GET /api/updates`.
 Install / auto-update show only when `apply_supported` is true.
 
+On Windows (`install_kind` `windows`) the way to update by hand is the link of
+`WindowsInstallerHelp`, never the Linux and Docker commands, and a failure is the translated
+`job.code` (`utils/updateError.ts`, slice `windowsinstall`), never the English `job.error`.
+
 `auto_update_held` means Community asked not to auto-apply this update.
 `UpdateHoldBanner` (auto-update on, dismissal remembered per target version in
 `localStorage`) replaces the toast for that update, and the update settings and

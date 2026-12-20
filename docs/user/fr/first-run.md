@@ -32,8 +32,8 @@ L’interface s’ouvre en français par défaut. Pour passer à l’anglais, ou
 Meshloom ne sait pas encore comment joindre votre radio. Le lien (USB, réseau ou Bluetooth) se choisit dans l’interface, pas pendant l’installation. Tant qu’il n’est pas défini, la bannière **Aucune radio connectée** s’affiche et la barre d’état indique **Radio en pause**.
 
 1. Appuyez sur **Connecter une radio** dans la bannière, ou sur **Connecter** dans la barre d’état. Cela ouvre **Réglages > Radio**.
-2. Dans **Transport**, choisissez **Série** (câble USB), **TCP** (radio sur le réseau) ou **Bluetooth**.
-3. Remplissez le champ qui apparaît : le port série (laissez **Détection automatique** si une seule radio est branchée), l’hôte et le port, ou l’adresse et le PIN Bluetooth. Sous Linux, Meshloom s’appaire avec la radio grâce à ce PIN.
+2. Dans **Liaison avec la radio**, choisissez **USB (série)**, **Réseau (TCP)** ou **Bluetooth**.
+3. Remplissez le champ qui apparaît : le port de la radio (laissez **Détection automatique** si une seule radio est branchée), l’adresse de la radio et son port réseau, ou l’adresse et le PIN Bluetooth. Sous Linux, Meshloom s’appaire avec la radio grâce à ce PIN.
 4. Appuyez sur **Enregistrer et connecter**.
 
 [Transports radio](/docs/deep/transports/) détaille chaque champ.

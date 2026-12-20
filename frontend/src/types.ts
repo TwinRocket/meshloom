@@ -68,6 +68,8 @@ export interface RadioTransportCapabilities {
   serial: boolean;
   ble: boolean;
   serial_unavailable_reason: string | null;
+  /** The same, to translate: `settings.radio.serialMissing.<code>`. */
+  serial_unavailable_code?: 'container' | 'windows' | 'host' | null;
   ble_unavailable_reason: string | null;
 }
 
@@ -2744,7 +2746,8 @@ export interface CommunityIataSuggestion {
   source: 'community' | 'local' | null;
 }
 
-export type OssUpdateInstallKind = 'package' | 'compose' | 'addon' | 'container' | 'source';
+export type OssUpdateInstallKind =
+  'package' | 'compose' | 'addon' | 'container' | 'source' | 'windows';
 
 export type OssUpdateJobState = 'idle' | 'applying' | 'succeeded' | 'failed';
 
@@ -2754,7 +2757,10 @@ export interface OssUpdateJob {
   state: OssUpdateJobState;
   phase: OssUpdateJobPhase | null;
   percent: number | null;
+  /** English, from the machine. */
   error: string | null;
+  /** Why it failed: `updates.error.<code>`. */
+  code?: string | null;
   started_at: number | null;
 }
 
@@ -2821,6 +2827,8 @@ export interface OssUpdateChannelChange {
   failure: 'start_failed' | 'refused' | 'timeout' | null;
   /** English, from the machine. */
   message: string | null;
+  /** What stopped it, on Windows: `updates.error.<code>`. */
+  code?: string | null;
 }
 
 export interface OssUpdateSettingsPatch {

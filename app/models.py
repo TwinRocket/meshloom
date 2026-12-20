@@ -3131,6 +3131,7 @@ class RadioTransportCapabilities(BaseModel):
     serial: bool = True
     ble: bool = True
     serial_unavailable_reason: str | None = None
+    serial_unavailable_code: Literal["container", "windows", "host"] | None = None
     ble_unavailable_reason: str | None = None
 
 

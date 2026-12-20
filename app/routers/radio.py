@@ -80,6 +80,7 @@ from app.services.radio_commands import (
 from app.services.radio_lifecycle import expected_reboot_reason
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.services.radio_transport import (
+    BleScanError,
     build_transport_response,
     get_transport,
     scan_ble_devices,
@@ -1339,8 +1340,11 @@ async def post_radio_ble_scan() -> RadioBleScanResponse:
         raise _ble_pairing_http_error(BlePairingError("ble_pair_in_progress"))
     try:
         devices = await scan_ble_devices()
-    except RuntimeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BleScanError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": exc.code, "message": str(exc), "params": {"error": str(exc)}},
+        ) from exc
     return RadioBleScanResponse(
         devices=[RadioBleDeviceInfo(address=address, name=name) for address, name in devices]
     )

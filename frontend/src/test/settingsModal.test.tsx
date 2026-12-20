@@ -528,6 +528,25 @@ describe('SettingsModal', () => {
     ).toBeInTheDocument();
   });
 
+  it('translates why no serial port is listed', async () => {
+    vi.mocked(api.getRadioTransport).mockResolvedValue({
+      ...baseTransport,
+      serial_ports: [],
+      capabilities: {
+        ...baseTransport.capabilities,
+        serial_unavailable_reason: 'english text',
+        serial_unavailable_code: 'windows',
+      },
+    });
+    renderModal();
+    openRadioSection();
+    openRadioTab('tabConnection');
+    expect(
+      await screen.findByText(i18n.t('settings.radio.serialMissing.windows'))
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/english text/)).toBeNull();
+  });
+
   it('disables the BLE scan while the radio is pairing', async () => {
     vi.mocked(api.getRadioTransport).mockResolvedValue({
       ...baseTransport,
