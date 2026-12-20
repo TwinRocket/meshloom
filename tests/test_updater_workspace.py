@@ -69,20 +69,50 @@ def test_windows_ships_the_python_of_the_linux_packages() -> None:
         assert f"${windows_name} = '{pinned[1]}'" in windows
 
 
-def _compiled_modules(code: str, tmp_path: Path) -> set[str]:
-    """Compiled files a fresh Python has loaded after ``code``."""
-    listing = (
-        "import json, sys\n"
-        "files = {getattr(m, '__file__', None) or '' for m in list(sys.modules.values())}\n"
-        "print(json.dumps([f for f in files if f.endswith(('.so', '.pyd'))]))\n"
+# What the system has loaded, not only what Python calls modules: `Crypto` opens its files
+# itself, and a wheel can bring a library of its own.
+_LISTING = """
+import json, os, sys
+
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.K32EnumProcessModules.argtypes = [
+        wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)
+    ]
+    kernel.GetModuleFileNameW.argtypes = [wintypes.HMODULE, wintypes.LPWSTR, wintypes.DWORD]
+    handles, size = (wintypes.HMODULE * 8192)(), wintypes.DWORD()
+    assert kernel.K32EnumProcessModules(
+        kernel.GetCurrentProcess(), handles, ctypes.sizeof(handles), ctypes.byref(size)
     )
+    files, name = [], ctypes.create_unicode_buffer(32768)
+    for handle in handles[: size.value // ctypes.sizeof(wintypes.HMODULE)]:
+        kernel.GetModuleFileNameW(handle, name, len(name))
+        files.append(name.value)
+elif sys.platform == "linux":
+    with open("/proc/self/maps") as maps:
+        files = [line.split(maxsplit=5)[5].strip() for line in maps if "/" in line]
+else:
+    files = [getattr(m, "__file__", None) or "" for m in list(sys.modules.values())]
+ours = tuple(os.path.normcase(os.path.realpath(p)) for p in (sys.prefix, sys.base_prefix))
+files = {os.path.normcase(os.path.realpath(f)) for f in files}
+compiled = {f for f in files if f.startswith(ours) and (".so" in f or f.endswith((".pyd", ".dll")))}
+print(json.dumps(sorted(compiled)))
+"""
+
+
+def _compiled_files(code: str, tmp_path: Path) -> set[str]:
+    """Compiled files of Python and its packages a fresh Python has loaded after ``code``."""
     env = {
         **os.environ,
         "PYTHONPATH": str(ROOT),
         "MESHCORE_DATABASE_PATH": str(tmp_path / "x.db"),
     }
     done = subprocess.run(
-        [sys.executable, "-c", f"{code}\n{listing}"],
+        [sys.executable, "-c", f"{code}\n{_LISTING}"],
         cwd=tmp_path,
         env=env,
         check=True,
@@ -93,14 +123,28 @@ def _compiled_modules(code: str, tmp_path: Path) -> set[str]:
 
 
 def test_the_windows_check_loads_what_the_app_loads(tmp_path: Path) -> None:
-    """Windows can refuse any compiled module. The check that runs before an update is only
-    worth something if it meets them all."""
+    """Windows can refuse any compiled file. The check that runs before an update is only
+    worth something if it meets all those the app loads: when it starts, and on Windows when
+    it looks for a Bluetooth radio."""
     script = UPDATER / "crates" / "windows" / "src" / "check.py"
-    checked = _compiled_modules(
+    checked = _compiled_files(
         f"import runpy; runpy.run_path({str(script)!r}, run_name='__main__')", tmp_path
     )
     assert not list(tmp_path.iterdir()), "the check writes nothing"
-    missed = _compiled_modules("import app.main", tmp_path) - checked
+    app = "import app.main\n"
+    if sys.platform == "win32":
+        # `bleak` chooses its backend only when it is used.
+        app += (
+            "from bleak.backends.client import get_platform_client_backend_type\n"
+            "from bleak.backends.scanner import get_platform_scanner_backend_type\n"
+            "get_platform_client_backend_type()\n"
+            "get_platform_scanner_backend_type()\n"
+        )
+    loaded = _compiled_files(app, tmp_path)
+    assert any("_raw_" in file for file in loaded), "the listing sees the files of Crypto"
+    if sys.platform == "win32":
+        assert any("_winrt_windows_devices_bluetooth" in file for file in loaded)
+    missed = loaded - checked
     assert not missed, f"add the packages of these files to MODULES in {script}"
 
 

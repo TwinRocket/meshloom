@@ -137,9 +137,17 @@ while the old version runs (`crates/windows/src/sys/check.rs`):
 2. `bin\meshloom-service.exe check` runs as the `MeshloomCheck` service, under `LocalService`,
    an account with no more rights than the one of Meshloom;
 3. it runs `check.py` with `python\python.exe` and the environment of the server. The script
-   imports what the app needs, down to its compiled modules. It opens no database and no port,
-   and does not import the app. `tests/test_updater_workspace.py` checks that it meets every
-   compiled module the app loads.
+   imports what the app needs, down to its compiled files, the Bluetooth ones included. It opens
+   no database and no port, and does not import the app.
+
+`tests/test_updater_workspace.py` compares the compiled files that the script loads with those
+that the app loads when it starts and, on Windows, when it looks for a Bluetooth radio. Three
+packages (`httptools`, `websockets`, `PyYAML`) have an optional compiled part and work without it:
+those are not tried, so that a refusal there does not stop an update.
+
+When Windows accepts `python.exe` but refuses `python313.dll`, Python ends before its first line
+with an `NTSTATUS`. It is translated to the Windows error, so the code is `blocked_by_windows`
+there too.
 
 Each has a deadline: 1 minute for the updater, 3 for Python, 3 and a half for the service.
 Any refusal or failure ends the update: state `failed` with its code, the new folder removed,
