@@ -21,10 +21,18 @@ export const OSS_UPDATE_JOB_POLL_MS = 1500;
 export const OSS_UPDATE_CHANNEL_POLL_MS = 1500;
 export const OSS_UPDATE_CHANNEL_SETTLE_MS = 3000;
 export const OSS_UPDATE_RESTART_TIMEOUT_MS = 5 * 60 * 1000;
+/**
+ * The Windows updater gives the running version 90 s to stop, then the new one 10 minutes
+ * to answer (a long database migration). Its own answer must come first; the backend gives
+ * up on the whole update after 20 minutes.
+ */
+export const OSS_UPDATE_RESTART_TIMEOUT_WINDOWS_MS = 15 * 60 * 1000;
 /** Helper finished and the API is back, but current !== target. */
 export const OSS_UPDATE_SUCCEEDED_STALE_MS = 15 * 1000;
 export const OSS_UPDATE_RELOAD_FLASH_MS = 500;
 export const UPDATE_TARGET_STORAGE_KEY = 'meshloom.updateTarget';
+/** The install kind of that update: a tab reloaded during the restart cannot ask for it. */
+export const UPDATE_KIND_STORAGE_KEY = 'meshloom.updateKind';
 export const UPDATE_TOAST_SEEN_KEY = 'meshloom.updateToastSeen';
 
 const PHASE_PERCENT: Record<OssUpdateJobPhase, number> = {
@@ -81,9 +89,18 @@ function readUpdateTarget(): string | null {
   }
 }
 
-function writeUpdateTarget(latest: string): void {
+function readUpdateKind(): string | null {
+  try {
+    return sessionStorage.getItem(UPDATE_KIND_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeUpdateTarget(latest: string, kind: string): void {
   try {
     sessionStorage.setItem(UPDATE_TARGET_STORAGE_KEY, latest);
+    sessionStorage.setItem(UPDATE_KIND_STORAGE_KEY, kind);
   } catch {
     // Private mode — this tab still keeps the in-memory target.
   }
@@ -100,6 +117,7 @@ function isApplyInProgressError(err: unknown): boolean {
 function clearUpdateTarget(): void {
   try {
     sessionStorage.removeItem(UPDATE_TARGET_STORAGE_KEY);
+    sessionStorage.removeItem(UPDATE_KIND_STORAGE_KEY);
   } catch {
     // ignore
   }
@@ -232,10 +250,14 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
 
   const armRestartTimeout = () => {
     if (restartTimerRef.current != null) return;
-    restartTimerRef.current = window.setTimeout(() => {
-      restartTimerRef.current = null;
-      failRestartTimeout();
-    }, OSS_UPDATE_RESTART_TIMEOUT_MS);
+    const kind = statusRef.current?.install_kind ?? readUpdateKind();
+    restartTimerRef.current = window.setTimeout(
+      () => {
+        restartTimerRef.current = null;
+        failRestartTimeout();
+      },
+      kind === 'windows' ? OSS_UPDATE_RESTART_TIMEOUT_WINDOWS_MS : OSS_UPDATE_RESTART_TIMEOUT_MS
+    );
   };
 
   const failSucceededStale = () => {
@@ -421,9 +443,10 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
   }, []);
 
   const apply = useCallback(async () => {
-    const latest = statusRef.current?.latest;
+    const known = statusRef.current;
+    const latest = known?.latest;
     if (latest) {
-      writeUpdateTarget(latest);
+      writeUpdateTarget(latest, known.install_kind);
       targetRef.current = latest;
     }
     setShowProgress(true);
