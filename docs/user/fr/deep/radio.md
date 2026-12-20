@@ -15,6 +15,14 @@ Une radio peut accuser réception toute seule des messages directs entrants, mai
 
 Contacts max sur la radio se règle dans **Réglages → Radio → Messagerie**. Le baisser fait charger moins de contacts à Meshloom.
 
+### Ce qui quitte la radio
+
+**À la connexion, Meshloom retire de la radio tous les contacts qu’il n’y charge pas, dont tous les répéteurs qui ne sont pas en favori.** Ils restent dans Meshloom, avec les autres contacts, mais la radio utilisée seule ne les a plus.
+
+Pour garder un répéteur sur la radio, mettez-le en favori. Meshloom reprend les favoris déjà réglés sur la radio : réglez-les avec une autre application MeshCore avant de la connecter. Un favori ajouté plus tard dans Meshloom est rechargé sur la radio.
+
+Avec l’[éviction automatique](#éviction-automatique), Meshloom ne retire rien à la connexion, mais la radio supprime ses plus anciens contacts non favoris quand sa table est pleine.
+
 ## Quand la table de contacts est pleine
 
 La table peut se remplir à cause des annonces, ou parce qu’une autre application utilise la même radio. En Bluetooth, la lecture d’une grande table peut aussi expirer. Dans les deux cas, Meshloom vous avertit que l’accusé de réception automatique peut ne pas fonctionner pour tous les contacts. Vous pouvez :

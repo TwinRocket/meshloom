@@ -101,7 +101,7 @@ Meshloom runs on an ordinary PC with 64-bit Windows 11, or Windows 10 version 22
 1. Open the [releases page](https://github.com/TwinRocket/meshloom/releases). Take the newest version that has **Meshloom-Setup.exe** in its **Assets** list, and click that file. A version marked **Pre-release** is for testers.
 2. Open the downloaded file. Windows warns you: [what to do](#windows-shows-a-warning).
 3. Choose whether the PC stays awake while it is plugged in. A PC that sleeps hears nothing from the mesh. Click **Install** and wait a few minutes.
-4. Click **Open Meshloom**, create your account, then choose your radio: [First launch](/en/docs/first-run/).
+4. Click **Open Meshloom**, create your account, then choose your radio: [First launch](/en/docs/first-run/). Before you do, know that Meshloom removes from the radio the repeaters that are not favorites: [what leaves the radio](/en/docs/deep/radio/#what-leaves-the-radio).
 
 Later, open **Meshloom** from the Start menu.
 

@@ -15,6 +15,14 @@ A radio can acknowledge incoming direct messages by itself, but only when the se
 
 Max Contacts on Radio is in **Settings → Radio → Messaging**. Lowering it makes Meshloom load fewer contacts.
 
+### What leaves the radio
+
+**When it connects, Meshloom removes from the radio every contact it does not load, and that includes all the repeaters that are not favorites.** They stay in Meshloom, with the other contacts, but the radio used alone no longer has them.
+
+To keep a repeater on the radio, make it a favorite. Meshloom takes over the favorites already set on the radio: set them with another MeshCore app before you connect it. A favorite added later in Meshloom is loaded back onto the radio.
+
+With [auto-evict](#auto-evict) on, Meshloom removes nothing when it connects, but the radio drops its oldest non-favorite contacts when its table is full.
+
 ## When the contact table is full
 
 The table can fill up because of adverts, or because another app uses the same radio. With Bluetooth, reading a large table can also time out. In both cases Meshloom warns you that automatic acknowledgments may not work for every contact. You can:
