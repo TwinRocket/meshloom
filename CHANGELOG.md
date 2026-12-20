@@ -2,6 +2,36 @@
 
 ---
 
+## [5.1.1-rc.2] - 2026-12-20
+
+Small corrections after testing [5.1.1-rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.1.1-rc.1), whose notes say what 5.1.1 brings. The database does not change.
+
+### Known limits of this pre-release
+
+- **On Fedora, do not run `dnf distro-sync` after going back to stable.** It would put 5.1.0 back. The update from Meshloom and `dnf upgrade` never install an older version.
+- The other limits are those of 5.1.1-rc.1.
+
+### Fixed
+
+- **The pre-release installer says the right way back.** It spoke of a 4.18 install, even on a machine running 5.1.
+- **A beta forbidden by the administrator is one line in the log**, no longer a long error.
+
+### Français
+
+Petites corrections après les essais de la [5.1.1-rc.1](https://github.com/TwinRocket/meshloom/releases/tag/5.1.1-rc.1), dont les notes disent ce qu’apporte la 5.1.1. La base de données ne change pas.
+
+#### Limites connues de cette pré-version
+
+- **Sous Fedora, ne lancez pas `dnf distro-sync` après être revenu sur stable.** Cela remettrait la 5.1.0. La mise à jour depuis Meshloom et `dnf upgrade` n’installent jamais une version plus ancienne.
+- Les autres limites sont celles de la 5.1.1-rc.1.
+
+#### Corrections
+
+- **L’installateur de pré-version indique le bon retour en arrière.** Il parlait d’une installation 4.18, même sur une machine en 5.1.
+- **Une bêta interdite par l’administrateur tient en une ligne dans le journal**, et non plus une longue erreur.
+
+---
+
 ## [5.1.1-rc.1] - 2026-12-20
 
 A small release: it lets you choose between stable releases and the beta from Meshloom itself. The database does not change. To leave it before the final release, see [Go back](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/en/prerelease.md#go-back).
