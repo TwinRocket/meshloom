@@ -107,8 +107,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # docker.yml runs on the same tag in parallel. Wait for the index tag, but
-      # give up early when that run already failed.
+      # docker.yml runs on the same tag in parallel. Wait for the index tag, but give up
+      # early when no run of it can still bring one. A run that failed only in its
+      # `Wait for the release` job can: Release had stopped before publishing, and is being
+      # re-run now. The images are built, its failed jobs only have to be re-run.
       - name: Resolve the OCI index digest
         id: oci
         run: |
@@ -120,13 +122,26 @@ jobs:
               DIGEST="$(jq -r '.digest // empty' <<<"$raw")"
               [ -n "$DIGEST" ] && break
             fi
-            failed="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow docker.yml --branch "$VERSION" \
-              --json conclusion --jq '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled")] | length' 2>/dev/null || echo 0)"
-            ok="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow docker.yml --branch "$VERSION" \
-              --json conclusion --jq '[.[] | select(.conclusion == "success")] | length' 2>/dev/null || echo 0)"
-            if [ "${failed:-0}" -gt 0 ] && [ "${ok:-0}" -eq 0 ]; then
-              echo "::error::docker.yml failed for $VERSION; no image to pin"
-              exit 1
+            runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow docker.yml --branch "$VERSION" \
+              --json databaseId,status,conclusion 2>/dev/null || echo '[]')"
+            ok="$(jq '[.[] | select(.conclusion == "success")] | length' <<<"$runs")"
+            if jq -e 'length > 0 and all(.[]; .status == "completed" and .conclusion != "success")' <<<"$runs" >/dev/null; then
+              repairable="" unknown=""
+              for id in $(jq -r '.[].databaseId' <<<"$runs"); do
+                # No answer is not a failure: ask again on the next turn.
+                stopped="$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs \
+                  --jq '[.jobs[] | select(.conclusion | IN("failure", "cancelled", "timed_out")) | .name] | unique | join(",")' 2>/dev/null)" ||
+                  { unknown=1; continue; }
+                if [ "$stopped" = "Wait for the release" ]; then repairable="$id"; fi
+              done
+              if [ -z "$repairable$unknown" ]; then
+                echo "::error::docker.yml failed for $VERSION; no image to pin. Re-run its failed jobs, then this one."
+                exit 1
+              fi
+              if [ -n "$repairable" ] && [ -z "${told:-}" ]; then
+                echo "::warning::The image of $VERSION only waited for this release. Re-run the failed jobs of docker.yml now: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$repairable"
+                told=1
+              fi
             fi
             # The docker run is done and succeeded yet the tag cannot be read:
             # waiting longer will not help.
@@ -140,7 +155,7 @@ jobs:
             echo "Waiting for $IMAGE ..."
             sleep 60
           done
-          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no valid index digest for $IMAGE"; exit 1; }
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no valid index digest for $IMAGE. Re-run the failed jobs of docker.yml, then this one."; exit 1; }
           # The index must carry every platform we ship; pinning a partial index
           # would hand a 32-bit Raspberry Pi an image it cannot run.
           platforms="$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Manifest.Manifests}}' |

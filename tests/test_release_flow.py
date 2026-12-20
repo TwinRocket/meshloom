@@ -1904,6 +1904,125 @@ def test_no_tag_names_an_image_before_its_release_is_public() -> None:
     assert "docker" not in _job_text(_job("release", "publish"))
 
 
+_WAIT_JOB = "Wait for the release"
+
+
+def _resolve_image(
+    tmp_path: Path, runs: list[dict[str, object]], jobs: dict[int, list[str] | None]
+) -> tuple[subprocess.CompletedProcess[str], bool]:
+    """Run the real step. `jobs`: the failed jobs of a Docker run (None: `gh` fails).
+
+    The image exists from the second `sleep` on. Returns the result and whether it waited.
+    """
+    if shutil.which("jq") is None:
+        pytest.skip("jq not installed")
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (tmp_path / "runs.json").write_text(json.dumps(runs))
+    for run, names in jobs.items():
+        if names is not None:
+            listed = [{"name": "amd64", "conclusion": "success"}]
+            listed += [{"name": name, "conclusion": "failure"} for name in names]
+            (tmp_path / f"jobs-{run}.json").write_text(json.dumps({"jobs": listed}))
+    platforms = [("amd64", None), ("arm64", None), ("arm", "v7")]
+    (tmp_path / "manifests.json").write_text(
+        json.dumps(
+            [{"platform": {"os": "linux", "architecture": a, "variant": v}} for a, v in platforms]
+        )
+    )
+    scripts = {
+        "gh": "for last; do :; done\n"
+        'if [ "$2" = view ]; then f="$STATE/jobs-$3.json"; else f="$STATE/runs.json"; fi\n'
+        '[ -f "$f" ] || exit 1\n'
+        'case " $* " in *" --jq "*) jq -r "$last" "$f";; *) cat "$f";; esac\n',
+        "docker": '[ "$(cat "$STATE/sleeps" 2>/dev/null | wc -l)" -ge 2 ] || exit 1\n'
+        'case "$*" in *Manifests*) cat "$STATE/manifests.json";;\n'
+        f'*) echo \'{{"digest": "sha256:{"a" * 64}"}}\';; esac\n',
+        "sleep": 'echo >> "$STATE/sleeps"\n',
+    }
+    for name, body in scripts.items():
+        (stubs / name).write_text("#!/bin/bash\n" + body)
+        (stubs / name).chmod(0o755)
+    script = _step(_job("sign-manifest", "sign-manifest"), "Resolve the OCI index digest")["run"]
+    result = subprocess.run(
+        ["bash", "-e", "-c", script],
+        env={
+            **os.environ,
+            "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}",
+            "STATE": str(tmp_path),
+            "VERSION": "5.2.0",
+            "GITHUB_REPOSITORY": "T/m",
+            "GITHUB_SERVER_URL": "https://github.com",
+            "GITHUB_OUTPUT": str(tmp_path / "output"),
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    return result, (tmp_path / "sleeps").exists()
+
+
+def _docker_run(run: int, conclusion: str) -> dict[str, object]:
+    status = "completed" if conclusion else "in_progress"
+    return {"databaseId": run, "status": status, "conclusion": conclusion}
+
+
+@pytest.mark.parametrize(
+    ("runs", "jobs", "warned"),
+    [
+        ([_docker_run(1, "failure")], {1: [_WAIT_JOB]}, True),
+        (
+            [_docker_run(2, "failure"), _docker_run(1, "failure")],
+            {1: [_WAIT_JOB], 2: ["amd64"]},
+            True,
+        ),
+        ([_docker_run(2, ""), _docker_run(1, "failure")], {1: ["amd64"]}, False),
+        ([_docker_run(1, "")], {}, False),
+        ([], {}, False),
+        ([_docker_run(1, "failure")], {1: None}, False),
+    ],
+)
+def test_the_signed_list_waits_for_an_image_that_can_still_come(
+    tmp_path: Path, runs: list[dict[str, object]], jobs: dict[int, list[str] | None], warned: bool
+) -> None:
+    """Release was repaired first: Docker had stopped only because it found no release."""
+    result, _ = _resolve_image(tmp_path, runs, jobs)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"digest=sha256:{'a' * 64}" in (tmp_path / "output").read_text()
+    assert result.stdout.count("::warning::") == int(warned)
+    assert ("actions/runs/1" in result.stdout) is warned
+
+
+@pytest.mark.parametrize("failed", [["armv7"], ["armv7", _WAIT_JOB], ["Manifest"], []])
+def test_the_signed_list_stops_at_once_without_an_image(tmp_path: Path, failed: list[str]) -> None:
+    result, waited = _resolve_image(tmp_path, [_docker_run(1, "failure")], {1: failed})
+    assert result.returncode == 1
+    assert "no image to pin" in result.stdout
+    assert not waited
+
+
+def test_the_signer_knows_the_waiting_job_of_docker_by_its_name() -> None:
+    assert _job("docker", "release")["name"] == _WAIT_JOB
+    step = _step(_job("sign-manifest", "sign-manifest"), "Resolve the OCI index digest")
+    assert f'"$stopped" = "{_WAIT_JOB}"' in step["run"]
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job"),
+    [("docker", "build"), ("release", "nfpm-stage"), ("windows-package", "build")],
+)
+def test_a_release_can_be_repaired_days_later(workflow: str, job: str) -> None:
+    """Re-running only the failed jobs takes the files that the first attempt left."""
+    uploads = [
+        step["with"]
+        for step in _job(workflow, job)["steps"]
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    ]
+    assert uploads
+    assert all(upload["retention-days"] >= 14 for upload in uploads)
+
+
 # Origin signatures on a .deb.
 
 needs_gpgv = pytest.mark.skipif(

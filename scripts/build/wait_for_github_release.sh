@@ -29,7 +29,7 @@ has_ended() {
 while ! is_public; do
     # Asked again: it may have been published between the two questions.
     if has_ended && ! is_public; then
-        release_die "The Release workflow of $VERSION ended without publishing. Re-run its failed jobs, then those of this run."
+        release_die "The Release workflow of $VERSION ended without publishing. Re-run its failed jobs and, as soon as they have started, those of this run."
     fi
     [ "$SECONDS" -lt "$DEADLINE" ] || release_die "Release $VERSION is still not public; giving up."
     echo "Waiting for the GitHub release $VERSION..."

@@ -21,9 +21,11 @@ name: Release
 # SHA256SUMS + OCI-DIGESTS (the OCI index digest) and their .asc on the release;
 # nfpm-armhf.yml re-runs both once the armhf package is attached.
 #
-# Nothing is public before `publish`, which needs every package, Windows included: a
-# build that fails stops the release. docker.yml waits for that job before it names an
-# image (scripts/build/wait_for_github_release.sh).
+# This workflow makes nothing public before `publish`, which needs every package, Windows
+# included: a build that fails stops the release. docker.yml waits for that job before it
+# names an image (scripts/build/wait_for_github_release.sh). One thing is public already:
+# publish.sh pushed main, where Home Assistant reads a final version of the add-on. What
+# to do when a release stops: docs/dev/releasing.md, "When a job fails".
 #
 # Key exposure: every job that runs third-party code (npm, uv, cargo, build backends) has
 # no key and no write token. `nfpm-stage` assembles the tree, `nfpm` signs it and
@@ -228,7 +230,8 @@ jobs:
         with:
           name: nfpm-stage-${{ matrix.arch }}
           path: stage.tar.gz
-          retention-days: 1
+          # `nfpm` may be re-run days later (docs/dev/releasing.md, "When a job fails").
+          retention-days: 14
           compression-level: 0
           if-no-files-found: error
 
