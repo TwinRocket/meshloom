@@ -64,6 +64,13 @@ source installs keep the umask they run with: `data/` belongs to whoever runs th
 - Never rename or delete a migration file. Two files with one number make the
   runner refuse to start (`_refuse_duplicate_numbers`): deployments that keep
   deleted files would otherwise run both.
+- A published migration is frozen: hosts ran it, so an edit would leave two databases with
+  one schema number. `tests/fixtures/published_migrations.json` lists the sha256 (line
+  endings normalised) of every migration shipped by a release or a release candidate, and
+  `tests/test_published_migrations.py` fails when one is edited, removed or renumbered, or
+  when a new file takes a number already passed. Files it does not list are free to change.
+  Fix a published migration with a new one. `publish.sh` adds the new files to the list in
+  the release commit, for an rc as for a final (`docs/dev/releasing.md`): never edit it by hand.
 - Migrations must tolerate a database where the target table does not exist yet
   (check `sqlite_master`) and a column that is already there (check
   `PRAGMA table_info`), as migration 093 does.
