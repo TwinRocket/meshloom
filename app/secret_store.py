@@ -48,7 +48,7 @@ from typing import Any
 
 from Crypto.Cipher import AES
 
-from app.private_file import write_private
+from app.private_file import tighten_on_windows, write_private
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +121,7 @@ def _load(path: Path) -> bytes | None:
         pass
     try:
         mode = path.stat().st_mode & 0o777
-        # Windows always reports 0666 here; its access list is set at creation.
+        # Windows always reports 0666 here; its access list is checked below.
         if os.name == "posix" and mode & 0o077:
             try:
                 os.chmod(path, 0o600)
@@ -133,6 +133,8 @@ def _load(path: Path) -> bytes | None:
         logger.error("The secrets key file cannot be read (%s)", type(exc).__name__)
         return None
     if len(key) == KEY_BYTES:
+        if os.name == "nt":
+            tighten_on_windows(path)
         return key
     repaired = _undo_text_mode(key)
     if repaired is not None:

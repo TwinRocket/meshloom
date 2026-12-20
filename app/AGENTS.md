@@ -1001,8 +1001,9 @@ run as root).
 - Key: `<dir of database_path>/secrets.key`, 32 bytes, `O_EXCL` + mode 0600, created by
   `ensure_key()` in `Database.connect()` before the migrations, through
   `private_file.write_private()` (also used for the key copies of `database_copy.py`; on
-  Windows: `O_BINARY` and an access list for the account, SYSTEM and Administrators). Never
-  overwritten; a broader mode is tightened, a key that 5.0 or 5.1 altered on
+  Windows: `O_BINARY` and an access list for the account, SYSTEM and Administrators, set on a
+  temporary file that is then renamed, so no reader sees an empty key). Never
+  overwritten; a broader mode, or on Windows a broader access list, is tightened at startup, a key that 5.0 or 5.1 altered on
   Windows (0x0A written as 0x0D 0x0A) is repaired, any other wrong size is moved aside
   (`secrets.key.invalid-<time>`).
   No rotation. Never log the key or a plain value (errors carry the field name at most).

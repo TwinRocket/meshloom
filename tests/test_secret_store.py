@@ -4,6 +4,7 @@ import base64
 import logging
 import os
 import stat
+import subprocess
 import sys
 
 import pytest
@@ -118,6 +119,24 @@ def test_a_key_readable_by_others_is_tightened(key_file):
     secret_store.reset()
     assert secret_store.ensure_key(key_file)
     assert stat.S_IMODE(key_file.stat().st_mode) == 0o600
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows access lists")
+def test_a_key_other_windows_accounts_may_open_is_restricted_at_startup(key_file, caplog):
+    key = os.urandom(secret_store.KEY_BYTES)
+    key_file.unlink(missing_ok=True)
+    key_file.write_bytes(key)
+    subprocess.run(
+        ["icacls", str(key_file), "/grant", "*S-1-1-0:R"], check=True, capture_output=True
+    )
+    secret_store.reset()
+    assert secret_store.ensure_key(key_file)
+    assert "Other accounts had access to secrets.key" in caplog.text
+    assert key_file.read_bytes() == key
+    caplog.clear()
+    secret_store.reset()
+    assert secret_store.ensure_key(key_file)
+    assert not caplog.records
 
 
 def test_a_key_of_the_wrong_size_is_moved_aside(key_file):
