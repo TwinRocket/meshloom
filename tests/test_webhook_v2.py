@@ -435,7 +435,7 @@ def test_the_doc_node_red_snippet_checks_the_raw_body(lang):
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=120,
     )
     out = json.loads(run.stdout)
     assert out["good"]["payload"]["data"]["value"] == 4

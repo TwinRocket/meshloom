@@ -15,6 +15,7 @@ import base64
 import contextlib
 import json
 import logging
+import re
 import socket
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -69,7 +70,11 @@ async def _failing_http_server(status: int = 500):
 
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         with contextlib.suppress(Exception):
-            await reader.readuntil(b"\r\n\r\n")
+            head = await reader.readuntil(b"\r\n\r\n")
+            # Closing with unread data resets the connection, and on Windows the client can
+            # lose the answer.
+            length = re.search(rb"(?i)\r\ncontent-length: *(\d+)", head)
+            await reader.readexactly(int(length[1]) if length else 0)
         body = b"internal marker body"
         writer.write(
             f"HTTP/1.1 {status} Oops\r\nContent-Length: {len(body)}\r\n"
