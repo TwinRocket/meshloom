@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Windows: a USB radio connects with Auto-detect.** It used to work only with its port chosen by hand (`COM4`, for example), and Auto-detect ended with "Windows refused access".
+
 ---
 
 ## [5.2.0-rc.1] - 2026-12-20

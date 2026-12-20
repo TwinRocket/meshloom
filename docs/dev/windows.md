@@ -280,6 +280,22 @@ Meshloom-Setup --uninstall --delete-data
 - The icon comes from `frontend/public`. `build.rs` writes the resource file itself, so the build
   needs no resource compiler.
 
+## Radio over USB
+
+A COM port has one owner at a time: a second open fails with `PermissionError(13)` ("Windows
+refused access") while another handle lives. Auto-detect (`radio_serial_port` empty) probes each
+port with a full `MeshCore.create_serial`, then the real connection opens the chosen port again.
+The serial transport (`serial_asyncio_fast`) closes the port in a background task, after
+`MeshCore.disconnect()` has returned, so `test_serial_device` (`app/radio.py`) waits until the
+probe's pyserial handle reports `is_open == False` (2 s at most) before it returns. If Windows
+still refuses the port, the real open of an auto-detected port tries again, 4 times in all,
+0.5 s apart. An explicit port, and Linux and macOS, open once as before.
+`tests/test_serial_autodetect_windows.py` models the exclusive port.
+
+When meshcore gets no answer it reopens the same port with DTR inverted right after closing it
+(`MeshCore.create_serial`); on Windows that second open can be refused the same way. That is in the
+library, not fixed here.
+
 ## Checks
 
 ```bash
