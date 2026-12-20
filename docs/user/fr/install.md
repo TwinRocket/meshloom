@@ -100,12 +100,18 @@ Meshloom tourne sur un PC ordinaire avec Windows 11, ou Windows 10 version 22H2,
 
 1. Ouvrez la [page des versions](https://github.com/TwinRocket/meshloom/releases). Prenez la version la plus récente qui a **Meshloom-Setup.exe** dans sa liste **Assets** (cliquez sur **Assets** si la liste est repliée), et cliquez sur ce fichier. Si Edge retient le téléchargement : [que faire](#windows-affiche-un-avertissement). Une version marquée **Pre-release** est destinée aux testeurs.
 2. Ouvrez le fichier téléchargé. Windows vous avertit : [que faire](#windows-affiche-un-avertissement).
-3. Choisissez si le PC reste allumé quand il est branché. Un PC en veille n’entend rien du mesh. Cliquez sur **Installer** et attendez quelques minutes.
+3. Laissez cochée la case **Garder ce PC allumé quand il est branché** : un PC en veille n’entend rien du mesh. L’écran s’éteint quand même après 10 minutes. Cliquez sur **Installer** et attendez quelques minutes. [Ce que changent ces options](#alimentation-et-veille-sous-windows).
 4. Cliquez sur **Ouvrir Meshloom**, créez votre compte, puis choisissez votre radio : [Premier lancement](/docs/first-run/). Avant cela, sachez que Meshloom retire de la radio les répéteurs qui ne sont pas en favori : [ce qui quitte la radio](/docs/deep/radio/#ce-qui-quitte-la-radio).
 
 Ensuite, ouvrez **Meshloom** depuis le menu Démarrer.
 
 Si l’installeur dit que cette version n’est pas encore disponible pour Windows, sa publication n’est pas terminée : réessayez une heure plus tard.
+
+### Alimentation et veille sous Windows
+
+- **Garder ce PC allumé quand il est branché** ne change aucun réglage de Windows : tant que Meshloom tourne sur secteur, il demande à Windows de ne pas se mettre en veille. Sur batterie, un portable se met en veille comme d’habitude.
+- **Éteindre quand même l’écran après 10 minutes** règle l’écran du mode d’alimentation actuel pour qu’il s’éteigne après 10 minutes sur secteur, s’il était réglé sur jamais ou sur plus long. Les réglages sur batterie ne changent pas.
+- Relancer l’installeur garde vos choix. Si vous changez ensuite le réglage de l’écran dans Windows, Meshloom le laisse. Décochez l’option, ou désinstallez Meshloom, pour retrouver le réglage d’avant.
 
 ### Windows affiche un avertissement
 

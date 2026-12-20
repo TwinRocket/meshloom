@@ -16,7 +16,7 @@ been tried. The user page is `docs/user/{en,fr}/install.md`, "On Windows".
 ```text
 C:\Program Files\Meshloom\          administrators and the system write, users read
   current                           the version that runs: "5.2.0"
-  settings.json                     {"port":8000,"keep_awake":false}
+  settings.json                     {"port":8000,"keep_awake":true,"screen_off":true}
   versions\5.2.0\                   one folder per version, never changed once named
     files.sha256                    its files as unpacked, for a repair
     python\                         private CPython, dependencies in Lib\site-packages
@@ -25,7 +25,8 @@ C:\Program Files\Meshloom\          administrators and the system write, users r
     keys\                           release keyring of that version
   versions\.new-5.3.0\              being unpacked, then tried
   versions\.old-5.2.0\              a damaged version that has just been replaced
-  state\                            administrators only: lock, last start, channel
+  state\                            administrators only: lock, last start, channel,
+                                    screen.json (what the installer changed in the power plan)
   work\                             administrators only: downloads
 C:\ProgramData\Meshloom\            the service passes through
   data\                             the service writes: meshcore.db, secrets.key
@@ -79,7 +80,9 @@ python\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port <port> --no-prox
 - Crash: the host stops with an error and the service manager starts it again after 5
   seconds, 30 seconds, then every 2 minutes.
 - Keep awake, when chosen in the installer: the computer does not go to sleep while it is
-  plugged in. The screen still turns off.
+  plugged in (`SetThreadExecutionState`, checked every 30 seconds). No setting changes, and the
+  request ends with the host. On battery, Windows' own settings apply. The screen still turns
+  off after the display timeout of the power plan: see "Power settings" below.
 
 **The updater services.** The Meshloom account can start and query them, nothing else: it
 cannot stop them or change what they run. Arguments given to `StartService` are not read
@@ -234,7 +237,7 @@ lets go of it.
 administrator rights. Options and exit codes: `crates/windows/src/setup/args.rs`.
 
 ```text
-Meshloom-Setup --silent --zip C:\x\meshloom-5.2.0-windows-x64.zip --port 8080 --keep-awake
+Meshloom-Setup --silent --zip C:\x\meshloom-5.2.0-windows-x64.zip --port 8080 --no-screen-off
 Meshloom-Setup --uninstall --silent
 Meshloom-Setup --uninstall --delete-data
 ```
@@ -287,6 +290,24 @@ Meshloom-Setup --uninstall --delete-data
   refuses any other `.pyc`.
 - The icon comes from `frontend/public`. `build.rs` writes the resource file itself, so the build
   needs no resource compiler.
+
+### Power settings
+
+Two options, ticked at a first installation (`Settings::default`, `crates/windows/src/layout.rs`).
+A later run, a repair included, starts from what `settings.json` says, so an option the user
+unticked stays unticked; `--keep-awake`, `--no-keep-awake`, `--screen-off` and
+`--no-screen-off` override it.
+
+| Option | What changes | Uninstalling |
+| --- | --- | --- |
+| Keep this PC awake while plugged in | Nothing in Windows: the host asks not to sleep while on mains power | Nothing to put back |
+| Still turn the screen off after 10 minutes (only with the first) | The display timeout on mains power of the active power plan, set to 10 minutes when it is "never" or longer. Battery settings are not touched | Put back as it was found, unless the user has changed it since |
+
+`crates/windows/src/screen.rs` writes down what it found in `state\screen.json` before it
+changes anything, and applies the option once: a timeout the user chooses later in Windows
+stays, through repairs and updates. Unticking either option at a later run puts the timeout
+back, under the same condition. A laptop on battery sleeps and turns its screen off as Windows
+says, so it does not run flat in a bag. The updater does not touch power settings.
 
 ## Checks
 
