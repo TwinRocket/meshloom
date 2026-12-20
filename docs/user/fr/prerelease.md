@@ -75,7 +75,7 @@ sudo /usr/lib/meshloom/set-channel stable   # versions stables
 sudo /usr/lib/meshloom/set-channel beta     # pré-versions, puis la version finale
 ```
 
-De retour sur les versions stables, la machine garde sa pré-version jusqu’à la sortie d’une version stable plus récente : rien n’est rétrogradé. La commande ne modifie que la source écrite par l’installeur, et ne touche ni à un miroir ni à une source que vous avez modifiée. La bêta n’est pas disponible sur les machines 32 bits.
+De retour sur les versions stables, la machine garde sa pré-version jusqu’à la sortie d’une version stable plus récente : rien n’est rétrogradé par une mise à jour depuis Meshloom, `apt upgrade` ou `dnf upgrade`. `dnf distro-sync` fait exception : il revient à la version de la source, ne le lancez donc pas à ce moment-là. La commande ne modifie que la source écrite par l’installeur, et ne touche ni à un miroir ni à une source que vous avez modifiée. La bêta n’est pas disponible sur les machines 32 bits.
 
 Pour interdire la bêta sur une machine :
 

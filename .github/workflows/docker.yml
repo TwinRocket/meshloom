@@ -99,7 +99,8 @@ jobs:
     # digest steps and `merge` are skipped.
     if: ${{ !cancelled() && needs.matrix.result == 'success' }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # A release builds without cache: armv7 took 44 minutes for 5.1.1-rc.1.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
