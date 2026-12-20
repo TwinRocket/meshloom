@@ -54,6 +54,14 @@ impl Language {
         )
     }
 
+    /// Under `keep_awake`, which it goes with.
+    pub fn screen_off(self) -> &'static str {
+        self.pick(
+            "Éteindre quand même l’écran après 10 minutes",
+            "Still turn the screen off after 10 minutes",
+        )
+    }
+
     pub fn install(self) -> &'static str {
         self.pick("Installer", "Install")
     }
@@ -290,7 +298,13 @@ mod tests {
     #[test]
     fn no_button_has_an_ampersand() {
         for language in [Language::French, Language::English] {
-            for text in [language.keep_awake(), language.install(), language.open()] {
+            let texts = [
+                language.keep_awake(),
+                language.screen_off(),
+                language.install(),
+                language.open(),
+            ];
+            for text in texts {
                 assert!(!text.contains('&'), "{text}");
             }
         }

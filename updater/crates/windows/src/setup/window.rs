@@ -26,14 +26,15 @@ use windows_sys::Win32::UI::Controls::{
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_DEFPUSHBUTTON, CW_USEDEFAULT, CreateWindowExW,
-    DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, IDC_ARROW, IDYES,
-    IsDialogMessageW, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION,
-    MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, MSG, MessageBoxW,
-    NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassW, SPI_GETNONCLIENTMETRICS,
-    SW_SHOW, SendMessageW, SetWindowTextW, ShowWindow, SystemParametersInfoW, TranslateMessage,
-    WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_SETFONT, WNDCLASSW, WS_CAPTION, WS_CHILD,
-    WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP, WS_VISIBLE,
+    BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX, BS_DEFPUSHBUTTON, CW_USEDEFAULT,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, IDC_ARROW,
+    IDYES, IsDialogMessageW, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONERROR,
+    MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, MSG,
+    MessageBoxW, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassW,
+    SPI_GETNONCLIENTMETRICS, SW_SHOW, SendMessageW, SetWindowTextW, ShowWindow,
+    SystemParametersInfoW, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_SETFONT,
+    WNDCLASSW, WS_CAPTION, WS_CHILD, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP,
+    WS_VISIBLE,
 };
 
 use super::args::{Options, USAGE};
@@ -152,10 +153,7 @@ fn silent(setup: &Setup, options: &Options) -> i32 {
             return PORT_IN_USE;
         }
     };
-    let settings = Settings {
-        port,
-        keep_awake: options.keep_awake || setup.settings().keep_awake,
-    };
+    let settings = setup.chosen(options, port);
     match setup.install(options.zip.as_deref(), settings, &Quiet) {
         Ok(version) => {
             say(&format!("Meshloom {version} is at {}", address(port)));
@@ -200,6 +198,8 @@ fn uninstall(setup: &Setup, options: &Options, language: Language) -> i32 {
 // ── the window ───────────────────────────────────────────────────────────────
 
 const ID_INSTALL: usize = 1; // IDOK: what Enter presses
+const ID_KEEP_AWAKE: usize = 10;
+const ID_SCREEN_OFF: usize = 11;
 const ON_STEP: u32 = WM_APP + 1;
 const ON_PERCENT: u32 = WM_APP + 2;
 const ON_END: u32 = WM_APP + 3;
@@ -219,6 +219,7 @@ struct Window {
     port: AtomicU16,
     status: AtomicPtr<c_void>,
     keep_awake: AtomicPtr<c_void>,
+    screen_off: AtomicPtr<c_void>,
     button: AtomicPtr<c_void>,
     bar: AtomicPtr<c_void>,
     /// Left by the working thread for `ON_END`.
@@ -247,8 +248,7 @@ impl Progress for Poster {
 }
 
 fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
-    let settings = setup.settings();
-    let keep_awake = options.keep_awake || settings.keep_awake;
+    let settings = setup.chosen(&options, setup.settings().port);
     let state = WINDOW.get_or_init(|| Window {
         setup,
         options,
@@ -257,6 +257,7 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
         port: AtomicU16::new(settings.port),
         status: AtomicPtr::default(),
         keep_awake: AtomicPtr::default(),
+        screen_off: AtomicPtr::default(),
         button: AtomicPtr::default(),
         bar: AtomicPtr::default(),
         result: Mutex::new(None),
@@ -291,7 +292,7 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             px(460),
-            px(314),
+            px(342),
             null_mut(),
             null_mut(),
             instance,
@@ -346,30 +347,32 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
             button.as_ptr(),
             language.keep_awake(),
             check,
-            10,
+            ID_KEEP_AWAKE,
             [20, 80, 405, 24],
         );
-        SendMessageW(
-            keep,
-            BM_SETCHECK,
-            if keep_awake {
-                BST_CHECKED
-            } else {
-                BST_UNCHECKED
-            } as usize,
-            0,
+        // Under the first: it means something only when the computer stays awake.
+        let screen = add(
+            button.as_ptr(),
+            language.screen_off(),
+            check,
+            ID_SCREEN_OFF,
+            [40, 106, 385, 24],
         );
+        set_checked(keep, settings.keep_awake);
+        set_checked(screen, settings.screen_off);
+        EnableWindow(screen, i32::from(settings.keep_awake));
         // Room for five lines: what to do on a public network.
-        let status = add(label.as_ptr(), "", words, 0, [20, 116, 405, 78]);
-        let bar = add(PROGRESS_CLASSW, "", 0, 0, [20, 200, 405, 14]);
+        let status = add(label.as_ptr(), "", words, 0, [20, 144, 405, 78]);
+        let bar = add(PROGRESS_CLASSW, "", 0, 0, [20, 228, 405, 14]);
         let install = add(
             button.as_ptr(),
             language.install(),
             push,
             ID_INSTALL,
-            [275, 230, 150, 30],
+            [275, 258, 150, 30],
         );
         state.keep_awake.store(keep, Ordering::SeqCst);
+        state.screen_off.store(screen, Ordering::SeqCst);
         state.status.store(status, Ordering::SeqCst);
         state.bar.store(bar, Ordering::SeqCst);
         state.button.store(install, Ordering::SeqCst);
@@ -399,6 +402,13 @@ unsafe extern "system" fn on_message(
         match what {
             WM_COMMAND if wide_value & 0xffff == ID_INSTALL => {
                 state.pressed(window);
+                return 0;
+            }
+            WM_COMMAND
+                if wide_value & 0xffff == ID_KEEP_AWAKE
+                    && (wide_value >> 16) as u32 == BN_CLICKED =>
+            {
+                state.enable_screen_off();
                 return 0;
             }
             ON_STEP => {
@@ -459,6 +469,10 @@ impl Window {
         unsafe {
             EnableWindow(button, i32::from(phase != Phase::Working));
             EnableWindow(keep, i32::from(phase == Phase::Ready));
+            EnableWindow(
+                self.screen_off.load(Ordering::SeqCst),
+                i32::from(phase == Phase::Ready && is_checked(keep)),
+            );
             if phase == Phase::Installed {
                 SetWindowTextW(button, wide(self.language.open()).as_ptr());
             }
@@ -468,6 +482,12 @@ impl Window {
                 button
             });
         }
+    }
+
+    fn enable_screen_off(&self) {
+        let keep = is_checked(self.keep_awake.load(Ordering::SeqCst));
+        // SAFETY: a control of this thread's window.
+        unsafe { EnableWindow(self.screen_off.load(Ordering::SeqCst), i32::from(keep)) };
     }
 
     fn show(&self, text: &str) {
@@ -512,12 +532,11 @@ impl Window {
             }
         };
         self.port.store(port, Ordering::SeqCst);
-        // SAFETY: a control of this thread's window.
-        let checked =
-            unsafe { SendMessageW(self.keep_awake.load(Ordering::SeqCst), BM_GETCHECK, 0, 0) };
         let settings = Settings {
             port,
-            keep_awake: checked as u32 == BST_CHECKED,
+            keep_awake: is_checked(self.keep_awake.load(Ordering::SeqCst)),
+            // Kept as it is shown, for the next run, even when it does nothing.
+            screen_off: is_checked(self.screen_off.load(Ordering::SeqCst)),
         };
         self.set_phase(window, Phase::Working);
         let poster = Poster(AtomicPtr::new(window));
@@ -562,6 +581,17 @@ impl Window {
             None => {}
         }
     }
+}
+
+fn is_checked(control: HWND) -> bool {
+    // SAFETY: a check box of this thread's window.
+    unsafe { SendMessageW(control, BM_GETCHECK, 0, 0) as u32 == BST_CHECKED }
+}
+
+fn set_checked(control: HWND, checked: bool) {
+    let state = if checked { BST_CHECKED } else { BST_UNCHECKED };
+    // SAFETY: a check box of this thread's window.
+    unsafe { SendMessageW(control, BM_SETCHECK, state as usize, 0) };
 }
 
 /// Through the desktop, which runs without administrator rights: the browser must not

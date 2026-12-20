@@ -21,6 +21,7 @@ pub mod check;
 pub mod host;
 pub mod machine;
 pub mod net;
+pub mod power;
 pub mod registry;
 pub mod scm;
 pub mod security;

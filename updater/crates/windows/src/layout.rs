@@ -3,11 +3,11 @@
 //! ```text
 //! Program Files\Meshloom\            administrators write, everyone reads
 //!   current                          the version that runs, one line
-//!   settings.json                    port, keep awake
+//!   settings.json                    port, keep awake, screen off
 //!   versions\5.2.0\                  one folder per version, never changed once named
 //!   versions\.new-5.3.0\             being unpacked, then tried
 //!   versions\.old-5.2.0\             a damaged version that has just been replaced
-//!   state\                           administrators only: lock, cooldown, channel
+//!   state\                           administrators only: lock, cooldown, channel, screen
 //!   work\                            administrators only: downloads
 //! ProgramData\Meshloom\
 //!   data\                            the service writes: database, secrets.key
@@ -55,20 +55,25 @@ pub struct Layout {
     pub shared: PathBuf,
 }
 
-/// Chosen in the installer.
+/// Chosen in the installer. The defaults are those of a first installation; a later run
+/// starts from what was chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub port: u16,
-    /// Keep the computer awake while it is plugged in.
+    /// Keep the computer awake while it is plugged in (`sys/host.rs`).
     pub keep_awake: bool,
+    /// With `keep_awake`, still turn the screen off after 10 minutes (`screen.rs`). Only the
+    /// installer reads it.
+    pub screen_off: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             port: DEFAULT_PORT,
-            keep_awake: false,
+            keep_awake: true,
+            screen_off: true,
         }
     }
 }
@@ -104,6 +109,11 @@ impl Layout {
 
     pub fn update(&self) -> PathBuf {
         self.shared.join("update")
+    }
+
+    /// What the installer changed in the power plan (`screen.rs`).
+    pub fn screen_note(&self) -> PathBuf {
+        self.state().join("screen.json")
     }
 
     pub fn store(&self) -> Store {
@@ -261,12 +271,18 @@ pub(crate) mod tests {
         assert_eq!(layout.settings().unwrap(), Settings::default());
         let chosen = Settings {
             port: 8001,
-            keep_awake: true,
+            keep_awake: false,
+            screen_off: false,
         };
         layout.set_settings(&chosen).unwrap();
         assert_eq!(layout.settings().unwrap(), chosen);
         fs::write(layout.program.join("settings.json"), "{\"port\":8002}").unwrap();
         assert_eq!(layout.settings().unwrap().port, 8002);
+        // Written by 5.2.0-rc.1: the choice stays, the new option takes its default.
+        let old = "{\"port\":8000,\"keep_awake\":false}";
+        fs::write(layout.program.join("settings.json"), old).unwrap();
+        let read = layout.settings().unwrap();
+        assert!(!read.keep_awake && read.screen_off);
         fs::write(layout.program.join("settings.json"), "{\"port\":99999}").unwrap();
         assert!(layout.settings().is_err());
     }

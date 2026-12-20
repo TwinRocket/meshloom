@@ -332,6 +332,7 @@ fn a_whole_life_on_this_computer() {
     let settings = Settings {
         port: PORT,
         keep_awake: false,
+        screen_off: false,
     };
     first_installations(&bench, &settings);
     layout.set_settings(&settings).unwrap();

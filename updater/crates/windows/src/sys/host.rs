@@ -366,6 +366,7 @@ mod tests {
         let settings = Settings {
             port: 8001,
             keep_awake: false,
+            screen_off: false,
         };
         assert!(server_command(&layout, &settings).is_err());
         layout.set_current(&"5.2.0".parse().unwrap()).unwrap();
