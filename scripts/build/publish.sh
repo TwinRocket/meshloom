@@ -7,16 +7,19 @@
 # this. It runs the quality gate, regenerates LICENSES.md, bumps the four version
 # sources (pyproject.toml, frontend/package.json, meshloom/config.yaml, the FROM
 # tag of meshloom/Dockerfile), the root version of frontend/package-lock.json and
-# uv.lock, checks them, commits exactly those files
-# (plus CHANGELOG.md), pushes main, then creates and pushes the annotated X.Y.Z tag.
+# uv.lock, checks them, freezes the migrations this version ships
+# (freeze_migrations.py), commits exactly those files (plus CHANGELOG.md), pushes
+# main, then creates and pushes the annotated X.Y.Z tag.
 # The tag starts release.yml and docker.yml; nothing is built here.
 #
 # The tag is pushed only once main is. If main went out but the tag did not,
 # finish with scripts/build/tag_release.sh X.Y.Z.
 #
 # A release candidate is scripts/build/publish.sh X.Y.Z-rc.N, on main too. It bumps
-# pyproject.toml, frontend/package.json, frontend/package-lock.json and uv.lock only:
-# the Home Assistant add-on reads config.yaml from the default branch, so an rc leaves it and the FROM tag of meshloom/Dockerfile alone.
+# pyproject.toml, frontend/package.json, frontend/package-lock.json and uv.lock only
+# (and freezes its migrations):
+# the Home Assistant add-on reads config.yaml from the default branch, so an rc
+# leaves it and the FROM tag of meshloom/Dockerfile alone.
 #
 # The tag is deliberately not GPG-signed: the artifacts it produces are signed by
 # the release key (pkg/keys), which is what clients verify.
@@ -208,6 +211,9 @@ echo -e "${YELLOW}Updating uv.lock...${NC}"
 uv sync
 
 scripts/build/check_version_consistency.sh "$VERSION"
+
+# An rc's migrations too: testers' databases ran them.
+python3 -I scripts/build/freeze_migrations.py "$VERSION"
 echo -e "${GREEN}Version updated to $VERSION${NC}"
 echo
 
@@ -283,7 +289,7 @@ release_extract_changelog_section "$REPO_ROOT" "$VERSION" "$TAG_NOTES_FILE"
 echo -e "${YELLOW}Committing changes...${NC}"
 # Only the files this script writes: never `git add .`, which would also commit
 # whatever else the quality gate's autofixers touched.
-git add pyproject.toml uv.lock frontend/package.json CHANGELOG.md
+git add pyproject.toml uv.lock frontend/package.json CHANGELOG.md tests/fixtures/published_migrations.json
 if [ -f frontend/package-lock.json ]; then
     git add frontend/package-lock.json
 fi
