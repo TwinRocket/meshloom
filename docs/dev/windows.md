@@ -277,6 +277,14 @@ Meshloom-Setup --uninstall --delete-data
   `Get-CimInstance Win32_UserProfile` and `Remove-CimInstance`. The uninstaller does not try:
   the documented call, `DeleteProfileW`, still failed with "in use" two and a half minutes after
   the service was deleted (tried in CI on Windows Server).
+- The compiled Python files of the zip are all unchecked-hash `.pyc` (PEP 552): never
+  compared with their source, whose date unpacking changes, and never written again. A
+  date-based one would be written again by any Python that can write in the folder, such as
+  one an administrator starts, and the next repair would take the version for a damaged one.
+  This is how 5.2.0-rc.1 shipped 72 of them: compileall kept the files that its own Python had
+  just written for the modules it imports. The build now passes `-f`, sets
+  `PYTHONDONTWRITEBYTECODE`, and ends with `scripts/build/check_windows_bytecode.py`, which
+  refuses any other `.pyc`.
 - The icon comes from `frontend/public`. `build.rs` writes the resource file itself, so the build
   needs no resource compiler.
 

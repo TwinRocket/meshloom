@@ -92,7 +92,12 @@ try {
     $names = @('meshloom-service.exe', 'meshloom-updater.exe', 'Meshloom-Setup.exe')
     $build = @('build', '--release', '--locked', '-p', 'meshloom-windows')
     # A folder of its own: a test build must not be taken for a real one later.
-    $environment = @{ CARGO_TARGET_DIR = Join-Path $work 't'; MESHLOOM_RELEASE_VERSION = $Version }
+    # PYTHONDONTWRITEBYTECODE: the Python of the package writes no compiled file of its own
+    # while it builds; compileall below writes them all.
+    $environment = @{
+        CARGO_TARGET_DIR = Join-Path $work 't'; MESHLOOM_RELEASE_VERSION = $Version
+        PYTHONDONTWRITEBYTECODE = '1'
+    }
     if ($isTest) {
         $build += @('--features', 'test-build')
         $environment.MESHLOOM_TEST_KEYRING = (Resolve-Path $TestKeyring).ProviderPath
@@ -154,9 +159,10 @@ try {
     Write-Text (Join-Path $stage 'build_info.json') (($info | ConvertTo-Json) + "`n")
 
     # The service cannot write to its folder, and unpacking changes the dates the usual
-    # compiled files are checked against.
+    # compiled files are checked against. -f: compileall would keep a file it takes for up to
+    # date, such as one of the modules it runs on (scripts/build/check_windows_bytecode.py).
     Get-ChildItem $stage -Recurse -Force -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
-    Invoke-Tool $python @('-m', 'compileall', '-q', '-j', '0', '--invalidation-mode', 'unchecked-hash',
+    Invoke-Tool $python @('-m', 'compileall', '-q', '-f', '-j', '0', '--invalidation-mode', 'unchecked-hash',
         (Join-Path $stage 'python\Lib'), (Join-Path $stage 'app'), (Join-Path $stage 'meshloom_plugin'))
 
     $tooLong = Get-ChildItem $stage -Recurse -Force |
@@ -164,6 +170,8 @@ try {
     if ($tooLong) { throw "paths over $MaxPath characters: $($tooLong.FullName -join ', ')" }
     # The check that each computer runs before it installs this version.
     Invoke-Tool $python @((Join-Path $Repo 'updater\crates\windows\src\check.py'))
+    # Last, once nothing runs this Python any more.
+    Invoke-Tool $python @((Join-Path $Repo 'scripts\build\check_windows_bytecode.py'), $stage)
 
     Write-Host '[windows] Zip'
     $name = "meshloom-$Version-windows-x64.zip"

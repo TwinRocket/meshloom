@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Windows: a repair no longer finds a damaged file in a working installation.** Some compiled Python files were checked against a date that installing changes, so any Python started by an administrator rewrote them. They are now built so that they never change.
+
 ---
 
 ## [5.2.0-rc.1] - 2026-12-20
