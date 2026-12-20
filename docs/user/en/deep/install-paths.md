@@ -217,7 +217,7 @@ When an upgrade has to change the structure of your database, Meshloom first mak
 
 - **Size.** The copy is as large as the database, and takes up to a few minutes on a Raspberry Pi with a large database (the log shows its progress). Meshloom asks for the size of the database plus a quarter of it, 64 MB at least, free in that folder.
 - **If the copy fails.** Meshloom does not upgrade and does not start, and the log says why and how much space it needs. Your database is left as it was. Free some space and start again. An upgrade cannot be undone, so Meshloom prefers a start that waits to an upgrade with no way back.
-- **How many.** Two at most: the oldest, your way back to the version you started from, and the latest. Delete them yourself when you no longer need to go back.
+- **How many.** Three at most: the oldest, your way back to the version you started from, the latest, and, if you follow release candidates, the one made from your last final version, kept until the next final version has started. A fourth can stay until then when Meshloom cannot tell which one that is. Delete them yourself when you no longer need to go back.
 - **Private.** Each file can be read by Meshloom's user only (mode 0600). A copy holds everything the database holds, with its secrets. The full backup does not include it, and Home Assistant backups leave it out. If you back up the data folder yourself, leave out `meshcore.db.schema*` to save space, or protect it like the database.
 
 ### Going back to an older version

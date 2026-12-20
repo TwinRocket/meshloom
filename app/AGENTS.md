@@ -841,6 +841,8 @@ run as root).
   stops the start if it cannot (`docs/dev/database.md`).
 - One file per version: `app/migrations/_NNN_description.py`, discovered by numeric
   prefix, run in order, tracked by `PRAGMA user_version`.
+- Never edit one that a release or an rc shipped: `tests/test_published_migrations.py`
+  pins their hashes (`docs/dev/database.md`).
 - Never rename or delete one (root `AGENTS.md`, "Deployments that never delete
   files"); the runner refuses two files with one number (`_refuse_duplicate_numbers`).
 - Each migration runs in one transaction with the `user_version` bump;

@@ -8,6 +8,7 @@ throwaway repository and a bare `origin`; `gh` and `uv` are stubs on PATH.
 
 from __future__ import annotations
 
+import hashlib
 import http.server
 import json
 import os
@@ -94,6 +95,9 @@ def _write_versions(repo: Path, version: str) -> None:
     (repo / "meshloom" / "Dockerfile").write_text(f"FROM ghcr.io/twinrocket/meshloom:{version}\n")
 
 
+MANIFEST = "tests/fixtures/published_migrations.json"
+
+
 @pytest.fixture
 def release_repo(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
     """A clone on main at origin/main whose HEAD is the merged release VERSION."""
@@ -110,8 +114,17 @@ def release_repo(tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
         "release_common.sh",
         "check_version_consistency.sh",
         "create_github_release.sh",
+        "freeze_migrations.py",
     ):
         shutil.copy2(BUILD / name, repo / "scripts" / "build" / name)
+    migration = repo / "app" / "migrations" / "_001_first.py"
+    migration.parent.mkdir(parents=True)
+    migration.write_text("# published\n")
+    (repo / MANIFEST).parent.mkdir(parents=True)
+    digest = hashlib.sha256(migration.read_bytes()).hexdigest()
+    (repo / MANIFEST).write_text(
+        json.dumps({"release": VERSION, "migrations": {migration.name: digest}})
+    )
     _write_versions(repo, VERSION)
     (repo / "uv.lock").write_text("version = 1\n")
     (repo / "CHANGELOG.md").write_text(f"# Changelog\n\n## [{VERSION}] - 2026-10-11\n\n* A fix\n")
@@ -335,6 +348,7 @@ RELEASE_FILES = {
     "meshloom/Dockerfile",
     "meshloom/config.yaml",
     "pyproject.toml",
+    MANIFEST,
     "uv.lock",
 }
 
@@ -407,6 +421,34 @@ def test_publish_commits_the_uncommitted_changelog_pushes_main_then_the_tag(
     assert "BEGIN PGP SIGNATURE" not in body and "* Hand-written notes" in body
     remote = _git(repo, env, "ls-remote", "origin", f"refs/tags/{NEXT}^{{}}")
     assert remote.split()[0] == head
+
+
+@pytest.mark.parametrize("version", [NEXT, f"{NEXT}-rc.1"])
+def test_publish_freezes_the_migrations_it_ships(release_repo, version: str) -> None:
+    repo, _, env = release_repo
+    (repo / "app" / "migrations" / "_002_second.py").write_text("# new\n")
+    _git(repo, env, "add", "-A")
+    _git(repo, env, "commit", "-q", "-m", "A migration")
+    _git(repo, env, "push", "-q", "origin", "main")
+    notes = repo.parent / "notes.md"
+    notes.write_text("- A fix\n")
+    result = _publish(repo, env, version, "--notes-file", str(notes))
+    assert result.returncode == 0, result.stderr
+    manifest = json.loads(_git(repo, env, "show", f"{version}:{MANIFEST}"))
+    assert manifest["release"] == version
+    assert list(manifest["migrations"]) == ["_001_first.py", "_002_second.py"]
+
+
+def test_publish_refuses_an_edited_published_migration(release_repo) -> None:
+    repo, _, env = release_repo
+    (repo / "app" / "migrations" / "_001_first.py").write_text("# edited\n")
+    _git(repo, env, "commit", "-q", "-am", "Edit a published migration")
+    _git(repo, env, "push", "-q", "origin", "main")
+    _write_notes(repo)
+    result = _publish(repo, env, NEXT)
+    assert result.returncode != 0
+    assert "_001_first.py was published and has been edited" in result.stderr
+    assert NEXT not in _git(repo, env, "tag")
 
 
 def test_publish_writes_the_changelog_section_from_a_notes_file(release_repo) -> None:
@@ -537,6 +579,7 @@ RC_RELEASE_FILES = {
     "frontend/package-lock.json",
     "frontend/package.json",
     "pyproject.toml",
+    MANIFEST,
     "uv.lock",
 }
 KEY_SECRET = "secrets.MESHLOOM_REPO_GPG_PRIVATE_KEY"
