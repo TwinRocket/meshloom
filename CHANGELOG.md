@@ -8,7 +8,7 @@ The first version of Meshloom for Windows, for testers. On the other systems it 
 
 ### Known limits of this pre-release
 
-- **Windows warns you when you open the installer.** It is not signed with a Windows certificate yet: choose **More info**, then **Run anyway**. Where Smart App Control is on, Windows blocks Meshloom, sometimes even its uninstaller. Do not turn that protection off for Meshloom: wait for a signed version.
+- **Windows warns you when you open the installer.** It is not signed with a Windows certificate yet: choose **More info**, then **Run anyway**. Edge may hold the download first: click **…**, then **Keep**, then the small arrow next to **Delete** and **Keep anyway**. Where Smart App Control is on, Windows blocks Meshloom, sometimes even its uninstaller. Do not turn that protection off for Meshloom: wait for a signed version.
 - **Tested on Windows 11 with a network (TCP) radio.** Windows 10, USB and Bluetooth radios have not been tested with the installed version, nor has sleep.
 - **No automatic way back.** If a version stops when it starts, run a good `Meshloom-Setup.exe` again: it repairs Meshloom and keeps your data.
 - **Meshloom manages the contacts stored on your radio,** on every system: repeaters that are not favorites leave the radio when it connects, and stay in Meshloom. See [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/en/deep/radio.md).
@@ -39,7 +39,7 @@ La première version de Meshloom pour Windows, pour les testeurs. Sur les autres
 
 #### Limites connues de cette pré-version
 
-- **Windows vous avertit à l’ouverture de l’installeur.** Il n’est pas encore signé avec un certificat Windows : choisissez **Informations complémentaires**, puis **Exécuter quand même**. Si le Contrôle intelligent des applications est activé, Windows bloque Meshloom, parfois même sa désinstallation. Ne désactivez pas cette protection pour Meshloom : attendez une version signée.
+- **Windows vous avertit à l’ouverture de l’installeur.** Il n’est pas encore signé avec un certificat Windows : choisissez **Informations complémentaires**, puis **Exécuter quand même**. Edge peut d’abord retenir le téléchargement : cliquez sur **…**, puis sur **Conserver**, puis sur la petite flèche à côté de **Supprimer** et sur **Conserver quand même**. Si le Contrôle intelligent des applications est activé, Windows bloque Meshloom, parfois même sa désinstallation. Ne désactivez pas cette protection pour Meshloom : attendez une version signée.
 - **Testée sur Windows 11 avec une radio en réseau (TCP).** Windows 10, les radios USB et Bluetooth n’ont pas été testés avec la version installée, ni la mise en veille.
 - **Pas de retour arrière automatique.** Si une version s’arrête au démarrage, relancez un bon `Meshloom-Setup.exe` : il répare Meshloom et garde vos données.
 - **Meshloom gère les contacts enregistrés dans votre radio,** sur tous les systèmes : les répéteurs qui ne sont pas des favoris quittent la radio à la connexion, et restent dans Meshloom. Voir [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/fr/deep/radio.md).

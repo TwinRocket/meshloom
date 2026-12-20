@@ -98,7 +98,7 @@ Meshloom tourne sur un PC ordinaire avec Windows 11, ou Windows 10 version 22H2,
 
 ### Télécharger et installer sous Windows
 
-1. Ouvrez la [page des versions](https://github.com/TwinRocket/meshloom/releases). Prenez la version la plus récente qui a **Meshloom-Setup.exe** dans sa liste **Assets**, et cliquez sur ce fichier. Une version marquée **Pre-release** est destinée aux testeurs.
+1. Ouvrez la [page des versions](https://github.com/TwinRocket/meshloom/releases). Prenez la version la plus récente qui a **Meshloom-Setup.exe** dans sa liste **Assets** (cliquez sur **Assets** si la liste est repliée), et cliquez sur ce fichier. Si Edge retient le téléchargement : [que faire](#windows-affiche-un-avertissement). Une version marquée **Pre-release** est destinée aux testeurs.
 2. Ouvrez le fichier téléchargé. Windows vous avertit : [que faire](#windows-affiche-un-avertissement).
 3. Choisissez si le PC reste allumé quand il est branché. Un PC en veille n’entend rien du mesh. Cliquez sur **Installer** et attendez quelques minutes.
 4. Cliquez sur **Ouvrir Meshloom**, créez votre compte, puis choisissez votre radio : [Premier lancement](/docs/first-run/). Avant cela, sachez que Meshloom retire de la radio les répéteurs qui ne sont pas en favori : [ce qui quitte la radio](/docs/deep/radio/#ce-qui-quitte-la-radio).
@@ -111,8 +111,9 @@ Si l’installeur dit que cette version n’est pas encore disponible pour Windo
 
 L’installeur n’est pas signé avec un certificat Windows : Windows ne sait donc pas qui l’a fait. Ne continuez qu’avec un fichier qui vient de la page des versions ci-dessus.
 
+- **Edge dit que le fichier n’est pas fréquemment téléchargé** : dans la liste des téléchargements, passez sur le fichier, cliquez sur **…**, puis sur **Conserver**. Dans la fenêtre suivante, cliquez sur la petite flèche à droite de **Supprimer**, puis sur **Conserver quand même**.
 - **Windows a protégé votre ordinateur** : cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**.
-- **Éditeur inconnu**, avec une question sur les modifications de votre appareil : cliquez sur **Oui**.
+- **Éditeur inconnu**, avec une question sur les modifications de votre appareil : cliquez sur **Oui**. Si rien ne se passe, cherchez une icône qui clignote dans la barre des tâches.
 - **Aucun bouton pour continuer** : le Contrôle intelligent des applications (Smart App Control), une protection de certains PC sous Windows 11, bloque les programmes qu’il ne connaît pas. Nous déconseillons de le désactiver, car il protège tout le PC. Installez Meshloom sur un autre appareil, par exemple un [Raspberry Pi](/docs/rpi/).
 
 ### Vérifier le téléchargement
