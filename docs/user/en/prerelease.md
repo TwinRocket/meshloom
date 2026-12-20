@@ -40,7 +40,7 @@ With Docker, the command also puts the update helper on the [beta channel](/en/d
 
 To follow stable releases again:
 
-1. **Docker only:** go back to the stable channel first. An update helper without channels does not know this command: skip it.
+1. **Docker only:** go back to the stable channel first. If the command answers `Unit meshloom-compose-channel-stable.service not found`, your update helper has no channels: skip this step.
 
    ```bash
    sudo systemctl start meshloom-compose-channel-stable.service

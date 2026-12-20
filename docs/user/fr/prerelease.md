@@ -40,7 +40,7 @@ Avec Docker, la commande met aussi l’assistant de mise à jour sur le [canal b
 
 Pour suivre de nouveau les versions stables :
 
-1. **Docker seulement :** revenez d’abord sur le canal stable. Un assistant de mise à jour sans canal ne connaît pas cette commande : passez à la suite.
+1. **Docker seulement :** revenez d’abord sur le canal stable. Si la commande répond `Unit meshloom-compose-channel-stable.service not found`, votre assistant de mise à jour n’a pas de canaux : sautez cette étape.
 
    ```bash
    sudo systemctl start meshloom-compose-channel-stable.service
