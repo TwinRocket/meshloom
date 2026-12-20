@@ -374,6 +374,14 @@ jobs:
       - name: Tests
         run: cargo test --locked --workspace
 
+      # Installs a fake Meshloom, with real services, on this throwaway machine: updates it,
+      # breaks it, repairs it and removes it.
+      - name: A whole life of the Windows services
+        if: runner.os == 'Windows'
+        env:
+          MESHLOOM_CI_SERVICES: "1"
+        run: cargo test --locked -p meshloom-windows --test services -- --nocapture
+
       # The tests link the library only; this links the three programs.
       - name: Build
         run: cargo build --locked --workspace
