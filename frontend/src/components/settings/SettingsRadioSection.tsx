@@ -257,6 +257,19 @@ function RadioTransportPanel({
   // A pairing (automatic during Save and connect, or Pair now) uses the adapter:
   // no scan meanwhile (the backend refuses it too).
   const [blePairingBusy, setBlePairingBusy] = useState(false);
+  // The transport shown now, read by a scan that ends after the user moved on.
+  const kindRef = useRef<RadioTransportKind>(kind);
+  useEffect(() => {
+    kindRef.current = kind;
+  }, [kind]);
+
+  // An error belongs to the transport it came from (a failed Bluetooth scan says
+  // nothing about USB): picking another transport clears it.
+  const selectKind = (next: RadioTransportKind) => {
+    if (next === kind) return;
+    setKind(next);
+    setSaveError(null);
+  };
 
   const applySnapshot = (next: RadioTransportConfig) => {
     setSnapshot(next);
@@ -318,7 +331,9 @@ function RadioTransportPanel({
         toast.info(t('settings.radio.bleNoDevices'));
       }
     } catch (err) {
-      setSaveError(formatApiError(err, t) || t('settings.radio.transportSaveFailed'));
+      if (kindRef.current === 'ble') {
+        setSaveError(formatApiError(err, t) || t('settings.radio.transportSaveFailed'));
+      }
     } finally {
       setScanning(false);
     }
@@ -371,7 +386,7 @@ function RadioTransportPanel({
             variant="outline"
             aria-pressed={kind === 'serial'}
             className={kind === 'serial' ? 'border-primary/50 bg-primary/10' : ''}
-            onClick={() => setKind('serial')}
+            onClick={() => selectKind('serial')}
           >
             {t('settings.radio.transportSerial')}
           </Button>
@@ -380,7 +395,7 @@ function RadioTransportPanel({
             variant="outline"
             aria-pressed={kind === 'tcp'}
             className={kind === 'tcp' ? 'border-primary/50 bg-primary/10' : ''}
-            onClick={() => setKind('tcp')}
+            onClick={() => selectKind('tcp')}
           >
             {t('settings.radio.transportTcp')}
           </Button>
@@ -389,7 +404,7 @@ function RadioTransportPanel({
             variant="outline"
             aria-pressed={kind === 'ble'}
             className={kind === 'ble' ? 'border-primary/50 bg-primary/10' : ''}
-            onClick={() => setKind('ble')}
+            onClick={() => selectKind('ble')}
           >
             {t('settings.radio.transportBle')}
           </Button>
