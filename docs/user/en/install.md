@@ -98,7 +98,7 @@ Meshloom runs on an ordinary PC with 64-bit Windows 11, or Windows 10 version 22
 
 ### Download and install on Windows
 
-1. Open the [releases page](https://github.com/TwinRocket/meshloom/releases). Take the newest version that has **Meshloom-Setup.exe** in its **Assets** list, and click that file. A version marked **Pre-release** is for testers.
+1. Open the [releases page](https://github.com/TwinRocket/meshloom/releases). Take the newest version that has **Meshloom-Setup.exe** in its **Assets** list (click **Assets** if the list is folded), and click that file. If Edge holds the download: [what to do](#windows-shows-a-warning). A version marked **Pre-release** is for testers.
 2. Open the downloaded file. Windows warns you: [what to do](#windows-shows-a-warning).
 3. Choose whether the PC stays awake while it is plugged in. A PC that sleeps hears nothing from the mesh. Click **Install** and wait a few minutes.
 4. Click **Open Meshloom**, create your account, then choose your radio: [First launch](/en/docs/first-run/). Before you do, know that Meshloom removes from the radio the repeaters that are not favorites: [what leaves the radio](/en/docs/deep/radio/#what-leaves-the-radio).
@@ -111,8 +111,9 @@ If the installer says that this version is not available for Windows yet, it is 
 
 The installer is not signed with a Windows certificate, so Windows does not know who made it. Go on only with a file that comes from the releases page above.
 
+- **Edge says that the file isn’t commonly downloaded**: in the list of downloads, point at the file, click **…**, then **Keep**. In the next window, click the small arrow to the right of **Delete**, then **Keep anyway**.
 - **Windows protected your PC**: click **More info**, then **Run anyway**.
-- **Unknown publisher**, with a question about changes to your device: click **Yes**.
+- **Unknown publisher**, with a question about changes to your device: click **Yes**. If nothing happens, look for a flashing icon in the taskbar.
 - **No button to go on**: Smart App Control, a protection of some Windows 11 PCs, blocks the programs it does not know. We do not advise turning it off, because it protects the whole PC. Install Meshloom on another device, for example a [Raspberry Pi](/en/docs/rpi/).
 
 ### Check the download
