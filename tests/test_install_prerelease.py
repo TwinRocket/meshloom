@@ -31,8 +31,10 @@ def _fn(name: str) -> str:
     text = INSTALL_SH.read_text(encoding="utf-8")
     start = re.search(rf"^{name}\(\) \{{", text, re.MULTILINE)
     assert start, name
-    end = text.index("\n}\n", start.start())
-    return text[start.start() : end + 3]
+    # An embedded file has functions of its own: its end is the heredoc's.
+    last = "\nMESHLOOM_EMBED_EOF\n}\n" if name.startswith("_embed_") else "\n}\n"
+    end = text.index(last, start.start())
+    return text[start.start() : end + len(last)]
 
 
 # What the functions need from the top of the script, and a harmless as_root.
@@ -126,6 +128,7 @@ def test_only_the_refusal_runs_on_a_stable_install() -> None:
         "resolve_prerelease_digest",
         "pin_prerelease_image",
         "install_prerelease_package",
+        "follow_prereleases",
     ):
         calls = list(re.finditer(rf"^[ \t]+{name}\b", text, re.MULTILINE))
         assert calls, name
@@ -259,15 +262,15 @@ def test_docker_with_the_helper_pins_the_rc(tmp_path: Path) -> None:
     )
 
 
-def _pull(tmp_path: Path, pull_exit: int, managed: int = 1):
+def _pull(tmp_path: Path, pull_exit: int, managed: int = 1, *, after_pin: str = ""):
     (tmp_path / ".env").write_text("MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:4.18.2@old\nB=1\n")
     (tmp_path / "update-status").mkdir()
     (tmp_path / "update-status" / "status.json").write_text("{}")
     return _bash(
         (
-            "save_env_before_prerelease",
+            "save_env_before_pull",
             "pin_prerelease_image",
-            "pull_prerelease_or_put_back",
+            "pull_or_put_back",
         ),
         f"""
         on_rc
@@ -277,9 +280,10 @@ def _pull(tmp_path: Path, pull_exit: int, managed: int = 1):
         enable_compose_update_helper() {{ echo ENABLED; }}
         fake_dc() {{ return {pull_exit}; }}
         cd "{tmp_path}"
-        save_env_before_prerelease .
+        save_env_before_pull .
         pin_prerelease_image .
-        pull_prerelease_or_put_back fake_dc {managed}
+        {after_pin}
+        pull_or_put_back fake_dc {managed}
         """,
     )
 
@@ -287,13 +291,13 @@ def _pull(tmp_path: Path, pull_exit: int, managed: int = 1):
 def test_a_failed_pull_puts_the_old_pin_and_the_status_back(tmp_path: Path) -> None:
     result = _pull(tmp_path, 1)
     assert result.returncode == 1
-    assert "prerelease_pull_failed" in result.stderr
+    assert "image_pull_failed" in result.stderr
     assert (
         (tmp_path / ".env")
         .read_text()
         .startswith("MESHLOOM_IMAGE=ghcr.io/twinrocket/meshloom:4.18.2@old\n")
     )
-    assert not (tmp_path / ".env.before-prerelease").exists()
+    assert not (tmp_path / ".env.before-pull").exists()
     assert (tmp_path / "update-status" / "status.json").exists()
     assert "ENABLED" in result.stdout
 
@@ -302,8 +306,22 @@ def test_a_pull_that_works_keeps_the_pin_and_forgets_the_old_status(tmp_path: Pa
     result = _pull(tmp_path, 0)
     assert result.returncode == 0, result.stderr
     assert f"5.0.0-rc.1@{DIGEST}" in (tmp_path / ".env").read_text()
-    assert not (tmp_path / ".env.before-prerelease").exists()
+    assert not (tmp_path / ".env.before-pull").exists()
     assert not (tmp_path / "update-status" / "status.json").exists()
+
+
+def test_a_stable_pull_puts_the_old_pin_back_too_and_keeps_the_status(tmp_path: Path) -> None:
+    (tmp_path / "ok").mkdir()
+    (tmp_path / "ko").mkdir()
+    stable = 'INSTALLER_PRERELEASE=""'
+    result = _pull(tmp_path / "ko", 1, after_pin=stable)
+    assert result.returncode == 1
+    assert "4.18.2@old" in (tmp_path / "ko" / ".env").read_text()
+    result = _pull(tmp_path / "ok", 0, after_pin=stable)
+    assert result.returncode == 0, result.stderr
+    assert "4.18.2@old" not in (tmp_path / "ok" / ".env").read_text()
+    assert not (tmp_path / "ok" / ".env.before-pull").exists()
+    assert (tmp_path / "ok" / "update-status" / "status.json").exists()
 
 
 def test_docker_with_the_helper_never_bootstraps_on_an_rc() -> None:
@@ -313,6 +331,111 @@ def test_docker_with_the_helper_never_bootstraps_on_an_rc() -> None:
         body,
     )
     assert re.search(r"elif ! run_soft [^\n]*--bootstrap", body)
+
+
+@pytest.mark.parametrize(
+    ("recorded", "beta_unit", "followed"),
+    [
+        ("", "static", "beta"),
+        ("stable", "static", "stable"),
+        ("", "masked", "stable"),
+        ("", "masked-runtime", "stable"),
+        ("beta", "masked", "beta"),
+    ],
+)
+def test_docker_follows_the_next_prereleases_unless_a_channel_was_chosen(
+    recorded: str, beta_unit: str, followed: str
+) -> None:
+    out = _ok(
+        ("follow_prereleases",),
+        f"""
+        run_soft() {{ "$@"; }}
+        systemctl() {{ printf '%s\\n' enabled {beta_unit}; return 1; }}
+        as_root() {{
+            case "$1" in cat) [ -n "{recorded}" ] && echo "{recorded}" ;; *) echo "$*" ;; esac
+        }}
+        follow_prereleases /srv/meshloom
+        """,
+    )
+    assert out.strip() == (
+        "env MESHLOOM_COMPOSE_DIR=/srv/meshloom "
+        f"/usr/lib/meshloom/compose-update --channel {followed}"
+    )
+
+
+def test_a_failed_bootstrap_leaves_no_copy_of_env(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("B=1\n")
+    result = _bash(
+        ("save_env_before_pull", "install_compose_update_helper"),
+        f"""
+        INSTALL_LOG=/dev/null
+        for f in prepare_release_key ensure_gpgv install_release_key secure_etc_meshloom \\
+            install_etc_file _stop_compose_update_helper enable_compose_update_helper \\
+            _embed_compose_update _embed_compose_service _embed_compose_path \\
+            _embed_channel_service _embed_channel_path; do
+            eval "$f() {{ :; }}"
+        done
+        run_soft() {{ "$@"; }}
+        as_root() {{ case "$1" in env) return 1 ;; cp | rm) "$@" ;; esac; }}
+        save_env_before_pull "{tmp_path}"
+        [ -f "{tmp_path}/.env.before-pull" ] && echo SAVED
+        install_compose_update_helper "{tmp_path}"
+        """,
+    )
+    assert result.returncode == 1
+    assert "SAVED" in result.stdout and "compose_pin_failed" in result.stderr
+    assert (tmp_path / ".env").read_text() == "B=1\n"
+    assert not (tmp_path / ".env.before-pull").exists()
+
+
+def test_the_installer_handles_every_compose_unit(tmp_path: Path) -> None:
+    embeds = (
+        "_embed_compose_update",
+        "_embed_compose_service",
+        "_embed_compose_path",
+        "_embed_channel_service",
+        "_embed_channel_path",
+    )
+    out = _ok(
+        (
+            *embeds,
+            "_stop_compose_update_helper",
+            "install_compose_update_helper",
+            "enable_compose_update_helper",
+        ),
+        f"""
+        INSTALL_LOG=/dev/null
+        for f in prepare_release_key ensure_gpgv install_release_key secure_etc_meshloom; do
+            eval "$f() {{ :; }}"
+        done
+        install_etc_file() {{ :; }}
+        run_soft() {{ "$@"; }}
+        as_root() {{
+            case "$1" in
+                systemctl) echo "$*" >&3; case "$*" in *channel-beta*) return 1 ;; esac ;;
+                install) [ "$2" = -d ] || command install -D "$5" "{tmp_path}$6" ;;
+            esac
+        }}
+        exec 3>&1
+        install_compose_update_helper "{tmp_path}/srv"
+        enable_compose_update_helper
+        """,
+    )
+    units = [f"meshloom-compose-{u}.path" for u in ("update", "channel-stable", "channel-beta")]
+    for unit in units:
+        assert f"systemctl disable --now {unit}" in out
+        assert f"systemctl enable --now {unit}" in out
+    shipped = tmp_path / "usr/lib/systemd/system"
+    for channel in ("stable", "beta"):
+        path = (shipped / f"meshloom-compose-channel-{channel}.path").read_text()
+        assert f"PathChanged={tmp_path}/srv/data/request-channel-{channel}\n" in path
+        assert f"Unit=meshloom-compose-channel-{channel}.service\n" in path
+        service = (shipped / f"meshloom-compose-channel-{channel}.service").read_text()
+        assert f"ExecStart=/usr/lib/meshloom/compose-update --channel {channel}\n" in service
+        assert "@" not in path + service
+    helper = tmp_path / "usr/lib/meshloom/compose-update"
+    subprocess.run(["sh", "-n", str(helper)], check=True)
+    assert helper.read_text().startswith("#!/bin/sh\nset -eu\n")
 
 
 def test_an_image_that_cannot_be_verified_stops_before_any_write() -> None:
@@ -522,6 +645,70 @@ def test_the_installer_stops_before_going_below_an_rc(
     assert (result.returncode != 0) is bool(message), result.stderr
     assert message in result.stderr
     assert "integer expression" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("lang", "refresh", "final"),
+    [
+        ("en", "run the get.meshloom.app/next installer again", "wait for the final release"),
+        ("fr", "relancez l'installateur get.meshloom.app/next", "attendez la version finale"),
+    ],
+)
+def test_the_refusal_below_an_rc_says_what_to_do(lang: str, refresh: str, final: str) -> None:
+    result = _bash(
+        ("t", "version_gt", "prerelease_docs_url", "refuse_going_below_a_prerelease"),
+        f"""
+        ML_LANG={lang}
+        INSTALLED_VERSION=5.2.0-rc.1
+        TARGET_VERSION=5.1.0
+        refuse_going_below_a_prerelease
+        """,
+    )
+    assert result.returncode == 1
+    assert "5.2.0-rc.1" in result.stderr
+    assert refresh in result.stderr
+    assert final in result.stderr
+    assert f"https://get.meshloom.app/next/docs/{lang}" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("mode", "pin", "installed"),
+    [
+        ("docker", f"ghcr.io/twinrocket/meshloom:5.2.0-rc.1@{DIGEST}", "5.2.0-rc.1"),
+        ("docker", f"ghcr.io/twinrocket/meshloom:5.2.0@{DIGEST}", "5.2.0"),
+        ("docker", "", "5.1.0"),
+        ("service", f"ghcr.io/twinrocket/meshloom:5.2.0@{DIGEST}", "5.1.0"),
+    ],
+)
+def test_the_pin_of_the_stack_wins_over_a_stale_installer_conf(
+    tmp_path: Path, mode: str, pin: str, installed: str
+) -> None:
+    (tmp_path / ".env").write_text(f"MESHLOOM_IMAGE={pin}\n")
+    out = _ok(
+        (
+            "normalize_version",
+            "conf_get",
+            "compose_image_version",
+            "write_docker_compose",
+            "detect_installed_version",
+        ),
+        f"""
+        package_installed_version() {{ return 1; }}
+        read_project_version() {{ return 1; }}
+        unit_workdir() {{ :; }}
+        system_conf_get() {{ echo 5.1.0; }}
+        INSTALL_MODE={mode}
+        INSTALL_DIR="{tmp_path}"
+        IN_CHECKOUT=""
+        SERIAL_COMPOSE_HOST_PATH=""
+        DBUS_SOCKET=""
+        RUN_AS_USER=0
+        write_docker_compose "{tmp_path}" 1 >/dev/null
+        detect_installed_version
+        echo "$INSTALLED_VERSION"
+        """,
+    )
+    assert out.strip() == installed
 
 
 def test_the_refusal_comes_before_any_write() -> None:

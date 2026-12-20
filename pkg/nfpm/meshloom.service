@@ -17,6 +17,10 @@ User=meshloom
 Group=meshloom
 WorkingDirectory=/opt/meshloom
 EnvironmentFile=/etc/meshloom/meshloom.env
+# Reports the update channel again (root, "+"): the installer or an operator may have
+# changed the package source since the package was installed. Never blocks the start.
+# env -i: this runs as root and must not take its variables from EnvironmentFile=.
+ExecStartPre=-+/usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin /usr/lib/meshloom/set-channel --publish
 ExecStart=/opt/meshloom/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers
 Restart=on-failure
 RestartSec=5s

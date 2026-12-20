@@ -5,7 +5,7 @@ level: start
 order: 2.9
 ---
 
-A pre-release (a release candidate, `5.0.0-rc.1` for example) is the next version before it is final. It can have bugs that a stable release would not. A machine that does not run the command below never receives one.
+A pre-release (a release candidate, `5.0.0-rc.1` for example) is the next version before it is final. It can have bugs that a stable release would not. A machine only receives one if you run the command below, [switch its package source](#switch-the-package-source) or, with Docker, choose the [beta channel](/en/docs/deep/install-paths/#update-channel).
 
 The 5.0 pre-release period is over: 5.0.0 is out. If your machine still runs a 5.0.0 release candidate, see [After the final release](#after-the-final-release).
 
@@ -29,20 +29,51 @@ It works with the `apt` and `dnf` packages on 64-bit machines, and with Docker. 
 
 Run the same command again. **Settings > Updates** only looks at stable releases: it does not announce a newer pre-release, and never offers to go back to 4.18.
 
+With Docker, the command also puts the update helper on the [beta channel](/en/docs/deep/install-paths/#update-channel), unless you chose a channel before or locked the beta one: the next update installs the newest pre-release, or the final release once it is out.
+
 ## After the final release
 
 **Settings > Updates** offers the final release, and the machine stays on the pre-release until you accept.
 
-- **Docker:** the update pins that final release, and from then on the machine follows stable releases.
+- **Docker:** the update pins that final release. The machine stays on the beta channel if it was there, so a later update can install the next pre-release.
 - **`apt` or `dnf` package:** the machine stays on the pre-release package source. That source serves the final release until the next pre-release comes out. From then on, an update, from **Settings > Updates** or with `apt upgrade` or `dnf upgrade`, installs that pre-release, even though the page offered the final release.
 
-To follow stable releases again, run the usual install command. It moves the package source back to the stable one, and installs the final release if the machine is still on a pre-release, with `apt` and with `dnf` (it upgrades an installed `rpm` package and installs `bubblewrap` if it is missing, so extensions keep their isolation). With Docker, it pins the final release:
+To follow stable releases again:
+
+1. **Docker only:** go back to the stable channel first. If the command answers `Unit meshloom-compose-channel-stable.service not found`, your update helper has no channels: skip this step.
+
+   ```bash
+   sudo systemctl start meshloom-compose-channel-stable.service
+   ```
+
+2. Run the usual install command, once the final release is out:
+
+   ```bash
+   /bin/bash -c "$(curl -fsSL https://get.meshloom.app)"
+   ```
+
+The install command moves the package source back to the stable one, and installs the final release if the machine is still on a pre-release, with `apt` and with `dnf` (it upgrades an installed `rpm` package and installs `bubblewrap` if it is missing, so extensions keep their isolation). With Docker, it pins the final release and keeps the channel you chose.
+
+To move only the package source back, see [Switch the package source](#switch-the-package-source).
+
+## Switch the package source
+
+For an `apt` or `dnf` package, from Meshloom 5.1.1. This changes which releases the machine follows and installs nothing; update as usual afterwards:
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://get.meshloom.app)"
+sudo /usr/lib/meshloom/set-channel stable   # stable releases
+sudo /usr/lib/meshloom/set-channel beta     # pre-releases, then the final release
 ```
 
-To move only the package source back, without the installer, then update as usual:
+Back on stable, the machine keeps its pre-release until a newer stable release is out: nothing is downgraded. The command only changes the source written by the installer, and leaves a mirror or a source you edited alone. The beta is not available on 32-bit machines.
+
+To forbid the beta on a machine:
+
+```bash
+sudo systemctl mask --now meshloom-channel-beta.path meshloom-channel-beta.service
+```
+
+On an older version, edit the source yourself:
 
 ```bash
 sudo sed -i 's# testing main# stable main#' /etc/apt/sources.list.d/meshloom.list   # apt
