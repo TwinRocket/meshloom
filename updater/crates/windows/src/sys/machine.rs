@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf, absolute};
 use std::ptr::{null, null_mut};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use meshloom_update_core::{Context, Error, Result, Version};
 use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_WRITE, INVALID_HANDLE_VALUE};
@@ -152,12 +152,14 @@ impl Machine for WindowsMachine<'_> {
     /// The process behind the port must come from the Meshloom service, which was started
     /// after the switch and so runs `version`. An anonymous caller is told the version only
     /// before the first account exists, and another program could answer there.
+    /// Nothing is asked while only other programs listen.
     fn app_answers(&self, port: u16, version: &Version) -> bool {
-        let Some(health) = health::ask(port) else {
-            return false;
-        };
-        let expected = version.to_string();
-        health.version.is_none_or(|told| told == expected) && self.app_listens(port)
+        self.app_listens(port)
+            && health::ask(port).is_some_and(|health| {
+                health
+                    .version
+                    .is_none_or(|told| told == version.to_string())
+            })
     }
 
     fn point_app(&self, version: &Version) -> Result<()> {
@@ -210,6 +212,10 @@ impl Machine for WindowsMachine<'_> {
 
     fn pause(&self, time: Duration) {
         std::thread::sleep(time);
+    }
+
+    fn now(&self) -> Instant {
+        Instant::now()
     }
 }
 

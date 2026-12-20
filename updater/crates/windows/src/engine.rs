@@ -18,7 +18,7 @@
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use meshloom_update_core::archive::{Archive, Limits, check_space};
 use meshloom_update_core::fetch::Fetcher;
@@ -62,6 +62,7 @@ pub trait Machine {
     fn programs_in_use(&self) -> Result<Vec<PathBuf>>;
 
     fn pause(&self, time: Duration);
+    fn now(&self) -> Instant;
 }
 
 pub struct Engine<'a> {
@@ -151,11 +152,11 @@ impl Engine<'_> {
     }
 
     fn wait_for(&self, version: &Version, port: u16) -> Result<()> {
-        let step = Duration::from_secs(1);
-        let mut waited = Duration::ZERO;
+        // By the clock: asking takes time too, and the program that answers is not trusted.
+        let start = self.machine.now();
         let mut stops = 0;
         let mut was_stopped = false;
-        while waited < START_LIMIT {
+        while self.machine.now().duration_since(start) < START_LIMIT {
             if self.machine.app_answers(port, version) {
                 return Ok(());
             }
@@ -170,8 +171,7 @@ impl Engine<'_> {
                 }
             }
             was_stopped = stopped;
-            self.machine.pause(step);
-            waited += step;
+            self.machine.pause(Duration::from_secs(1));
         }
         Err(Error::other(format!(
             "Meshloom {version} does not answer on port {port}; see {}",
@@ -365,6 +365,9 @@ mod tests {
         running: Cell<Option<Version>>,
         app_points_at: Cell<Option<Version>>,
         tools_point_at: Cell<Option<Version>>,
+        now: Cell<Instant>,
+        /// How long the server keeps the one who asks.
+        slowness: Duration,
         /// This version stops as soon as it starts.
         broken: Option<Version>,
         /// Meshloom cannot be stopped.
@@ -382,6 +385,8 @@ mod tests {
                 running: Cell::new(None),
                 app_points_at: Cell::new(None),
                 tools_point_at: Cell::new(None),
+                now: Cell::new(Instant::now()),
+                slowness: Duration::ZERO,
                 broken: None,
                 stuck: false,
                 frozen: false,
@@ -430,6 +435,7 @@ mod tests {
                 && self.calls.borrow().len().is_multiple_of(2)
         }
         fn app_answers(&self, _: u16, version: &Version) -> bool {
+            self.now.set(self.now.get() + self.slowness);
             self.running.get() == Some(*version) && self.broken != Some(*version)
         }
         fn point_app(&self, version: &Version) -> Result<()> {
@@ -454,8 +460,12 @@ mod tests {
                 .filter_map(exe)
                 .collect())
         }
-        fn pause(&self, _: Duration) {
+        fn pause(&self, time: Duration) {
+            self.now.set(self.now.get() + time);
             self.calls.borrow_mut().push("pause".into());
+        }
+        fn now(&self) -> Instant {
+            self.now.get()
         }
     }
 
@@ -546,6 +556,21 @@ mod tests {
         assert_eq!(folders(&fake.layout), ["5.1.0", "5.2.0"]);
         update(&fake, "5.2.1").unwrap();
         assert_eq!(folders(&fake.layout), ["5.2.0", "5.2.1"]);
+    }
+
+    #[test]
+    fn a_server_that_answers_slowly_does_not_make_the_wait_longer() {
+        let dir = TempDir::new();
+        let mut fake = Fake::new(&layout(&dir));
+        fake.slowness = Duration::from_secs(5);
+        let engine = Engine {
+            layout: &fake.layout,
+            machine: &fake,
+            log: &|_| {},
+        };
+        let start = fake.now();
+        engine.wait_for(&v("5.1.0"), 8000).unwrap_err();
+        assert!(fake.now() - start < START_LIMIT + Duration::from_secs(10));
     }
 
     #[test]

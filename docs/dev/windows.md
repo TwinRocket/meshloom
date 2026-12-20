@@ -84,7 +84,7 @@ or change what they run. Arguments given to `StartService` are not read
 - **An installation that stays off past the expiry of its subkey** cannot check a newer
   release: run the latest `Meshloom-Setup.exe`.
 - Nothing the app writes is read by a privileged program. `/api/health` is the one exception
-  that cannot be avoided: the answer is cut at 64 KB, compared, and thrown away.
+  that cannot be avoided: the answer is cut at 64 KB and 5 seconds, compared, and thrown away.
 - The programs are not signed with a Windows certificate (owner decision). SmartScreen warns
   when the installer is opened from the Internet.
 - DLLs are searched in `System32` only, the C runtime is linked in.
@@ -114,7 +114,8 @@ minutes. The next update starts normally.
 is one, is the right one, and the process that listens on the port was started by the
 `Meshloom` service. The version alone is not enough: an anonymous caller is told it only
 before the first account exists, and another program could listen on the port. The wait is 10
-minutes, because a large database can take minutes to migrate, and ends at the third stop.
+minutes by the clock, because a large database can take minutes to migrate, and ends at the
+third stop.
 
 **How the updater updates itself.** Services point straight at the program in the version
 folder, and are pointed at the new one at step 8. The other choice was a small fixed program
