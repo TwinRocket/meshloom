@@ -124,7 +124,8 @@ machine and hands over two files, `meshloom-X.Y.Z-windows-x64.zip` and `Meshloom
 
 ## When a job fails
 
-- **Before `publish`** (tests, `preflight`, packages, Windows): nothing is public. A
+- **Before `publish`** (tests, `preflight`, packages, Windows): no GitHub release, no
+  package, no image. For a final, one thing is public all the same: the add-on, below. A
   release without its Windows package does not go out, as without a `.deb`: a Windows computer
   follows the same version numbers as the others, and would find a version that it cannot
   install. To go out without it all the same, cut the release from a commit that takes
@@ -133,12 +134,39 @@ machine and hands over two files, `meshloom-X.Y.Z-windows-x64.zip` and `Meshloom
 - `docker.yml` starts on the same tag and used to publish `:latest` when `release.yml` had
   stopped on a test (5.1.1). Its `release` job now waits for the public GitHub release
   (`scripts/build/wait_for_github_release.sh`) and fails when the Release run has ended
-  without one. **Re-run the failed jobs of Release first, then those of Docker**: Docker
-  waits for a Release run in progress, and `sign-manifest` waits for the image.
+  without one.
 - **After `publish`** the release is public and the rest follows: the image, then `SHA256SUMS`,
   the apt/dnf repository, the Pi image. A failure there is repaired by re-running the job.
   Until `SHA256SUMS.asc` is up, a Windows computer and the Docker helper that look for this
   version install nothing and say so.
+
+### Repair a release that stopped before `publish`
+
+1. Re-run the failed jobs of Release.
+2. As soon as they have started, without waiting for the end, re-run the failed jobs of
+   Docker. Its `release` job waits again, up to 100 minutes. Re-run before Release has
+   started, it fails again at once.
+3. If Docker was forgotten, `sign-manifest` waits 90 minutes for the image and shows a warning
+   with the link of the Docker run to re-run. Past that, or when Docker failed on
+   anything else than that wait, it fails: re-run the failed jobs of Docker, then
+   `sign-manifest`.
+
+The files that one job leaves for the next are kept 14 days. After that, re-run all the jobs
+of both workflows instead of the failed ones.
+
+### Home Assistant while a final is stopped
+
+`publish.sh` pushes `main` before the tag, with the new version in `meshloom/config.yaml` and
+in the `FROM` of `meshloom/Dockerfile`, and Home Assistant reads `main`. From that push until
+the image exists, it offers the new version and the update fails to build, because the base
+image is not there; the installed version stays. That is the length of a build when all
+goes well, and lasts as long as the release is stopped otherwise. A candidate does not touch the
+add-on.
+
+So repair quickly. If it takes more than a few hours, put both files back to the previous
+version on `main`, in one pull request (`tests/test_addon_manifest.py` wants them equal). The
+release is not affected: every job reads the tag. Once the image is out, put the new
+version back the same way. If the version is abandoned, the next `publish.sh` writes both files.
 
 ## Release candidates
 
