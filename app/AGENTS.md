@@ -1762,11 +1762,14 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
     Docker. The unit that fires is the whole message. Root then runs
     `/usr/lib/meshloom/set-channel <channel>` (rewrites the suite of the signed source)
     or `compose-update --channel <channel>` (records the word in root's own directory).
-    A switch installs nothing, and no update ever goes to an older version.
+    The helper installs nothing on a switch, and no update ever goes to an older version.
   - Root publishes `channel.json` next to `status.json`: `{schema, channel, supported,
     reason, error, updated_at}`. No file means a helper without channels: no choice.
   - A change is `pending` until the source or `channel.json` shows the new channel, then
-    Community is read again; `failed` on a refusal (an `error` newer than the request) or
+    Community is read again and, with automatic updates on, the update starts or its timer
+    is armed, like after `PATCH /api/updates/settings`. Confirming the beta on a machine
+    already there does the same, so `next_auto_apply_at` never announces an install that
+    waits for the 6 h poll. `failed` on a refusal (an `error` newer than the request) or
     after 45 s without an answer, and shown 10 minutes at most.
   - 409 when the machine offers no choice, or while an update or another change runs.
     A manual apply is refused during a change.
@@ -1803,7 +1806,9 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
     stops without a new status (another run held its lock) is a failure at once.
   - `code` in `status.json` says why an update failed (`UpdateErrorCode`); an unknown one
     is ignored. The app adds its own (`too_soon`, `timed_out`...). On Windows the interface
-    shows only the translated code; elsewhere it still shows `error`.
+    shows only translated text; elsewhere it still shows `error`.
+  - The `error` of `channel.json` is one of the helpers' English sentences: a new one, or a
+    reworded one, goes in `frontend/src/utils/channelRefusal.ts` too.
   - The relay of Meshloom Remote is told `source`: its HELLO contract has no `windows`.
 - **No apply support** for the Home Assistant add-on, plain containers and source
   installs: they only report the available version. `addon` is declared by

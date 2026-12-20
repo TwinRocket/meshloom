@@ -27,11 +27,11 @@ It works with the `apt` and `dnf` packages on 64-bit machines, and with Docker. 
 
 ## Choose the beta in Meshloom
 
-With a Linux package or an installer-managed Docker install, open **Settings > Updates** and choose **Beta**: the page then offers pre-releases, and the final release once it is out. Make a [full backup](/en/docs/backup/) first. The change installs nothing by itself.
+With a Linux package or an installer-managed Docker install, open **Settings > Updates** and choose **Beta**: the page then offers pre-releases, and the final release once it is out. Make a [full backup](/en/docs/backup/) first. The change installs nothing by itself, unless automatic updates are on.
 
 Choose **Stable** to go back. Meshloom never installs an older version: the machine keeps its pre-release until the final release is out.
 
-With **Automatic updates** on, pre-releases are installed too. If the machine was already on the beta, through the command above for example, automatic updates wait until you confirm the beta on that page. Installing by hand stays possible.
+With **Automatic updates** on, pre-releases are installed too, at once if you choose the beta during the chosen hours. If the machine was already on the beta, through the command above for example, automatic updates wait until you confirm the beta on that page. Installing by hand stays possible.
 
 If there is no choice, the page says why: the Home Assistant add-on, a container you run yourself, a copy of the code and 32-bit packages have no beta. An older Docker install only needs the installer once.
 
