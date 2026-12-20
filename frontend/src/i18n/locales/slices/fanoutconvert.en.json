@@ -2,7 +2,7 @@
   "settings": {
     "fanout": {
       "convert": {
-        "deprecated": "Apprise integrations are deprecated: notification channels replace them (removal planned in 5.2.0).",
+        "deprecated": "Apprise integrations are deprecated: notification channels replace them (removal planned after 5.2.0).",
         "button": "Convert to a notification channel",
         "confirm": "Convert “{{name}}” to a notification channel? This integration will be turned off.",
         "done": "“{{name}}” is now a notification channel.",

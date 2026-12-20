@@ -2,7 +2,7 @@
   "settings": {
     "fanout": {
       "convert": {
-        "deprecated": "Les intégrations Apprise sont dépréciées : les canaux de notification les remplacent (suppression prévue en 5.2.0).",
+        "deprecated": "Les intégrations Apprise sont dépréciées : les canaux de notification les remplacent (suppression prévue après la 5.2.0).",
         "button": "Convertir en canal de notification",
         "confirm": "Convertir « {{name}} » en canal de notification ? Cette intégration sera désactivée.",
         "done": "« {{name}} » est maintenant un canal de notification.",

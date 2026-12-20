@@ -68,7 +68,7 @@ A device receives notifications only while its account is enabled and may send m
 
 A subscription is unique by its address, so registering again updates the existing one and gives it to the account that registers it. Another account's subscription answers `404`, as if it did not exist. The old `/api/push/conversations` routes no longer exist.
 
-The three `preferences` routes are **deprecated**: they answer a `Deprecation` header and will be removed in 5.2.0. Use `/api/notifications` instead; the details, and what the `409 legacy_managed` answer means, are in [Upgrading and downgrading](/en/docs/deep/notifications/#upgrading-and-downgrading) and [Endpoints](/en/docs/deep/notifications/#endpoints).
+The three `preferences` routes are **deprecated**: they answer a `Deprecation` header and will be removed in a release after 5.2.0. Use `/api/notifications` instead; the details, and what the `409 legacy_managed` answer means, are in [Upgrading and downgrading](/en/docs/deep/notifications/#upgrading-and-downgrading) and [Endpoints](/en/docs/deep/notifications/#endpoints).
 
 ## Push services on a private network
 

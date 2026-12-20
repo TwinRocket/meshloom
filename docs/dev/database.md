@@ -596,7 +596,7 @@ instance. `PluginSendQuotaRepository` (`plugins.py`), rules in `app/plugins/quot
 The 4.18.x bots, copied by migration 122 from `fanout_configs` before they were
 converted into local `plugins` rows and deleted from `fanout_configs`: the same columns
 (`id`, `type`, `name`, `enabled`, `config`, `scope`, `sort_order`, `created_at`). Nothing
-reads it; it exists to recover a conversion and is purged in 5.2.0. Excluded from every
+reads it; it exists to recover a conversion and is purged after 5.2.0. Excluded from every
 backup and from `/api/debug`.
 
 ### `plugin_uids`
