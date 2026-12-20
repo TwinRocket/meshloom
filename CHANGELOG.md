@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Meshloom starts on Windows again, from a checkout.** 5.0 and 5.1 stopped at once there. Extensions stay unavailable on Windows, and there is no Windows installer yet. The install guide has the command, with the option MQTT needs.
+- **On Windows, messages about the serial port name COM ports.** Meshloom also says when Windows refuses the port, for example while the radio restarts.
+
+### Français
+
+#### Corrections
+
+- **Meshloom démarre de nouveau sous Windows, depuis une copie du code.** Les versions 5.0 et 5.1 s’y arrêtaient aussitôt. Les extensions restent indisponibles sous Windows, et il n’y a pas encore d’installeur Windows. Le guide d’installation donne la commande, avec l’option dont MQTT a besoin.
+- **Sous Windows, les messages sur le port série parlent de ports COM.** Meshloom dit aussi quand Windows refuse le port, par exemple pendant que la radio redémarre.
+
 ---
 
 ## [5.1.0] - 2026-12-19

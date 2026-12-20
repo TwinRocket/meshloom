@@ -156,6 +156,16 @@ Le serveur sert `frontend/dist` s’il existe, sinon `frontend/prebuilt` (une in
 ./scripts/quality/all_quality.sh
 ```
 
+### Sous Windows
+
+Meshloom tourne aussi depuis une copie du code sous Windows, dans PowerShell. Installez d’abord [uv](https://docs.astral.sh/uv/) et Node.js, construisez l’interface comme ci-dessus, puis démarrez le serveur avec une option de plus :
+
+```powershell
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --loop asyncio:SelectorEventLoop
+```
+
+Sans `--loop asyncio:SelectorEventLoop`, les intégrations MQTT ne fonctionnent pas ; le reste fonctionne. Il n’y a pas encore d’installeur Windows ni de mise à jour depuis l’interface, et les [extensions](/docs/deep/plugins/) n’y sont pas disponibles.
+
 ## Base de données et mises à jour
 
 | Installation | Base de données |
@@ -168,7 +178,7 @@ Le serveur sert `frontend/dist` s’il existe, sinon `frontend/prebuilt` (une in
 
 Avec le paquet Linux, les autres comptes de la machine ne peuvent pas lire `/var/lib/meshloom` : utilisez `sudo` pour le consulter ou le copier.
 
-À côté de la base, le fichier `secrets.key` contient la clé qui chiffre dans la base les secrets de vos canaux de notification et de vos intégrations (mots de passe, jetons, adresses webhook et Apprise). Meshloom le crée à son premier démarrage, lisible par son seul utilisateur (mode 0600), et ne l’affiche jamais. La base seule ne permet pas de déchiffrer ces secrets.
+À côté de la base, le fichier `secrets.key` contient la clé qui chiffre dans la base les secrets de vos canaux de notification et de vos intégrations (mots de passe, jetons, adresses webhook et Apprise). Meshloom le crée à son premier démarrage, lisible par son seul utilisateur (mode 0600 ; sous Windows, aussi par SYSTEM et les administrateurs), et ne l’affiche jamais. La base seule ne permet pas de déchiffrer ces secrets.
 
 **Déplacer une installation.** Arrêtez Meshloom, puis copiez `meshcore.db` **et** `secrets.key` (le plus simple : tout le dossier de données) au nouvel endroit. Sans `secrets.key`, Meshloom démarre quand même et tout le reste fonctionne, mais chaque canal de notification et chaque intégration qui a un secret enregistré est désactivé et marqué *ne peut pas être déchiffré* : remettez le fichier à côté de la base et redémarrez, ou saisissez ces secrets à nouveau. Meshloom crée alors un nouveau `secrets.key`. La clé ne peut pas être changée, et la perdre ne fait perdre que ces secrets.
 

@@ -39,6 +39,8 @@ You give the address and port of your broker (default port 1883), optional crede
 
 Messages leave **decrypted**, in plain text, including those you send. Only point it at a broker you trust.
 
+On Windows, MQTT needs one more start option: see [On Windows](/en/docs/deep/install-paths/#on-windows).
+
 ### Community MQTT
 
 This sends raw packets to a collector run by a community, such as LetsMesh or MeshRank, so your radio also acts as an observer. Only raw packets leave, never decrypted messages. The default is the LetsMesh US server, over WebSockets. A region code (IATA) is required, and an e-mail address is optional (it lets the collector link the node to you). With LetsMesh, your radio signs the connection pass with its key; MeshRank needs no pass. Besides the packets, the collector receives a status message every five minutes: radio name, model, firmware version and radio settings.

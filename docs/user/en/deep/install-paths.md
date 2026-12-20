@@ -156,6 +156,16 @@ The server serves `frontend/dist` if it exists, otherwise `frontend/prebuilt` (a
 ./scripts/quality/all_quality.sh
 ```
 
+### On Windows
+
+Meshloom also runs from a checkout on Windows, in PowerShell. Install [uv](https://docs.astral.sh/uv/) and Node.js first, build the interface as above, then start the server with one more option:
+
+```powershell
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --loop asyncio:SelectorEventLoop
+```
+
+Without `--loop asyncio:SelectorEventLoop`, MQTT integrations do not work; everything else does. There is no Windows installer yet, no update from the interface, and [extensions](/en/docs/deep/plugins/) are not available there.
+
 ## Database and updates
 
 | Installation | Database |
@@ -168,7 +178,7 @@ The server serves `frontend/dist` if it exists, otherwise `frontend/prebuilt` (a
 
 With the Linux package, other accounts on the machine cannot read `/var/lib/meshloom`: use `sudo` to look at it or copy it.
 
-Next to the database, the `secrets.key` file holds the key that encrypts the secrets of your notification channels and integrations in the database (passwords, tokens, webhook and Apprise addresses). Meshloom creates it at its first start, readable by its own user only (mode 0600), and never shows it. The database alone cannot decrypt those secrets.
+Next to the database, the `secrets.key` file holds the key that encrypts the secrets of your notification channels and integrations in the database (passwords, tokens, webhook and Apprise addresses). Meshloom creates it at its first start, readable by its own user only (mode 0600; on Windows, also by SYSTEM and administrators), and never shows it. The database alone cannot decrypt those secrets.
 
 **Move an installation.** Stop Meshloom, then copy `meshcore.db` **and** `secrets.key` (the whole data folder is simplest) to the new place. Without `secrets.key`, Meshloom still starts and everything else works, but each notification channel and integration with a stored secret is switched off and marked *cannot be decrypted*: put the file back next to the database and restart, or type those secrets again. Meshloom then creates a new `secrets.key`. There is no way to change the key, and losing it loses only those secrets.
 
