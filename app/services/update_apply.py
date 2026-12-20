@@ -30,6 +30,7 @@ JobPhase = Literal["preparing", "downloading", "installing", "restarting", "done
 # helper's status.json, the rest from the app itself. ``error`` stays an English detail.
 UpdateErrorCode = Literal[
     "blocked_by_windows", "new_version_does_not_start", "disk_full", "network", "signature",
+    "not_available",
     "updater_missing", "updater_disabled", "updater_refused", "updater_failed",
     "already_running", "too_soon", "timed_out",
 ]  # fmt: skip

@@ -2,9 +2,24 @@ import type { TFunction } from 'i18next';
 
 import type { OssUpdateStatus } from '../types';
 
-/** The installer of the latest release. Its name never changes. */
-export const WINDOWS_INSTALLER_URL =
-  'https://github.com/TwinRocket/meshloom/releases/latest/download/Meshloom-Setup.exe';
+const RELEASES = 'https://github.com/TwinRocket/meshloom/releases';
+
+/** The installer of the latest final release. Its name never changes. */
+export const WINDOWS_INSTALLER_URL = `${RELEASES}/latest/download/Meshloom-Setup.exe`;
+
+const isCandidate = (version: string | null) => /-rc\.\d+$/.test(version ?? '');
+
+/**
+ * The installer to run by hand. While this computer is on a candidate that no final release
+ * has caught up with, the candidate's own: the final one is older, or has none for Windows.
+ */
+export function windowsInstallerUrl(status: OssUpdateStatus): string {
+  if (status.stable_reaches_current !== false || !isCandidate(status.current)) {
+    return WINDOWS_INSTALLER_URL;
+  }
+  const version = isCandidate(status.latest) ? status.latest : status.current;
+  return `${RELEASES}/download/${version}/Meshloom-Setup.exe`;
+}
 
 /**
  * Why the last update failed. On Windows always a translated sentence: the machine sends a

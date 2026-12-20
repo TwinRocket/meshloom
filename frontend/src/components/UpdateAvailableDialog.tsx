@@ -96,7 +96,7 @@ export function UpdateAvailableDialog({
   const kind = updates?.install_kind;
   const showAddonHelp = kind === 'addon' && !applySupported;
   const showManualHelp = (kind === 'container' || kind === 'source') && !applySupported;
-  const onWindows = kind === 'windows';
+  const onWindows = updates?.install_kind === 'windows';
   const showRecipes = !applySupported && kind !== 'addon' && !onWindows;
   const showInstall = applySupported && updates?.update_available === true && Boolean(onApply);
   const blocking = applying && !applyError;
@@ -141,7 +141,7 @@ export function UpdateAvailableDialog({
             {applyError ? (
               <>
                 <p className="text-[0.8125rem] text-destructive">{applyError}</p>
-                {onWindows ? <WindowsInstallerHelp /> : null}
+                {onWindows ? <WindowsInstallerHelp updates={updates} /> : null}
               </>
             ) : (
               <p className="text-[0.8125rem] text-muted-foreground" aria-live="polite">
@@ -157,7 +157,7 @@ export function UpdateAvailableDialog({
             {showManualHelp ? (
               <p className="text-[0.8125rem] text-muted-foreground">{t('updates.manual')}</p>
             ) : null}
-            {onWindows && !applySupported ? <WindowsInstallerHelp /> : null}
+            {onWindows && !applySupported ? <WindowsInstallerHelp updates={updates} /> : null}
             {showRecipes ? (
               <>
                 {/* English comments match README upgrade recipes; UI chrome is i18n. */}

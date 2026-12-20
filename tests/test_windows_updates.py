@@ -181,6 +181,7 @@ async def test_a_second_request_too_soon_has_its_code(computer: Computer) -> Non
         ({"state": "failed", "code": "disk_full"}, "disk_full"),
         ({"state": "failed", "code": "network"}, "network"),
         ({"state": "failed", "code": "signature"}, "signature"),
+        ({"state": "failed", "code": "not_available"}, "not_available"),
         ({"state": "failed", "code": "from_the_future"}, None),
         ({"state": "failed", "code": ["network"]}, None),
         ({"state": "failed"}, None),

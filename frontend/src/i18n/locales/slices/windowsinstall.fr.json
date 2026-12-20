@@ -18,6 +18,7 @@
       "disk_full": "Il n’y a plus assez de place sur le disque. Libérez de l’espace, puis réessayez.",
       "network": "Le téléchargement n’a pas abouti. Vérifiez la connexion à Internet, puis réessayez.",
       "signature": "Meshloom n’a pas pu vérifier l’origine de la mise à jour. Rien n’a été installé. Réessayez plus tard.",
+      "not_available": "Cette version n’est pas encore disponible pour Windows. Rien n’a été installé. Réessayez plus tard.",
       "updater_missing": "Il manque le programme de mise à jour sur cet ordinateur. Lancez l’installeur pour le remettre.",
       "updater_disabled": "Le programme de mise à jour est désactivé sur cet ordinateur. Lancez l’installeur pour le réactiver.",
       "updater_refused": "Windows n’autorise pas Meshloom à lancer son programme de mise à jour. Lancez l’installeur pour corriger cela.",
