@@ -6,7 +6,8 @@ sibling files), so it carries copies of:
 
 * the release public key (``pkg/keys/meshloom.asc``), its pinned fingerprint
   (``pkg/keys/FINGERPRINT``) and the SHA-256 of the dearmored keyring;
-* the compose update helper and its systemd units (``scripts/setup/helpers``);
+* the compose update helper and its systemd units (``scripts/setup/helpers``),
+  without their comment lines: the installer has a size limit;
 * the apt pin shipped by the package (``pkg/nfpm/meshloom.pref``).
 
 Run without arguments after changing any of them; ``--check`` exits 1 when the
@@ -30,6 +31,8 @@ HEREDOC_EMBEDS = {
     "scripts/setup/helpers/compose-update": "_embed_compose_update",
     "scripts/setup/helpers/meshloom-compose-update.service.in": "_embed_compose_service",
     "scripts/setup/helpers/meshloom-compose-update.path.in": "_embed_compose_path",
+    "scripts/setup/helpers/meshloom-compose-channel.service.in": "_embed_channel_service",
+    "scripts/setup/helpers/meshloom-compose-channel.path.in": "_embed_channel_path",
     "pkg/nfpm/meshloom.pref": "_embed_apt_pin",
 }
 EOF_MARK = "MESHLOOM_EMBED_EOF"
@@ -81,6 +84,9 @@ def heredoc_block(rel: str, func: str) -> str:
     text = (ROOT / rel).read_text(encoding="utf-8")
     if not text.endswith("\n"):
         text += "\n"
+    if rel.startswith("scripts/setup/helpers/"):
+        # Whole-line comments only, never the shebang. Nothing there is in a heredoc.
+        text = re.sub(r"(?m)^[ \t]*#(?!!).*\n", "", text)
     if f"\n{EOF_MARK}\n" in f"\n{text}":
         raise SystemExit(f"{rel} contains the heredoc terminator")
     return f"{func}() {{\n    cat <<'{EOF_MARK}'\n{text}{EOF_MARK}\n}}\n"

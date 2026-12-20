@@ -123,8 +123,8 @@ t() {
         fr:prerelease_rerun) echo "Pour une pré-version plus récente, relancez cette commande." ;;
         en:prerelease_docs) echo "About pre-releases" ;;
         fr:prerelease_docs) echo "À propos des pré-versions" ;;
-        en:prerelease_above) echo "This machine runs the pre-release $1, newer than $2. Nothing was changed. See how to go back: $3" ;;
-        fr:prerelease_above) echo "Cette machine fait tourner la pré-version $1, plus récente que la $2. Rien n'a été modifié. Pour revenir en arrière : $3" ;;
+        en:prerelease_above) echo "This machine runs the pre-release $1, newer than $2. Nothing was changed. To refresh the update helper, run the get.meshloom.app/next installer again; otherwise wait for the final release. To go back: $3" ;;
+        fr:prerelease_above) echo "Cette machine fait tourner la pré-version $1, plus récente que la $2. Rien n'a été modifié. Pour rafraîchir l'assistant de mise à jour, relancez l'installateur get.meshloom.app/next ; sinon, attendez la version finale. Pour revenir en arrière : $3" ;;
         en:prerelease_older) echo "This machine runs $1, newer than the pre-release $2. Nothing was changed." ;;
         fr:prerelease_older) echo "Cette machine fait tourner la $1, plus récente que la pré-version $2. Rien n'a été modifié." ;;
         en:major_below) echo "This machine runs $1, and $2 cannot start on its database. Nothing was changed. See how to go back: https://meshloom.app/en/docs/deep/install-paths/#going-back-to-an-older-version" ;;
@@ -133,8 +133,8 @@ t() {
         fr:prerelease_armhf) echo "Les pré-versions n'ont pas de paquet 32 bits : rien n'a été modifié ici. Docker peut les faire tourner : $1" ;;
         en:prerelease_no_package) echo "Pre-releases come as apt or dnf packages, or with Docker, so nothing was changed here: $1" ;;
         fr:prerelease_no_package) echo "Les pré-versions existent en paquets apt ou dnf, ou avec Docker : rien n'a été modifié ici. $1" ;;
-        en:prerelease_pull_failed) echo "Could not download the pre-release image, so it was not started. Try again shortly." ;;
-        fr:prerelease_pull_failed) echo "Impossible de télécharger l'image de la pré-version : elle n'a pas été démarrée. Réessayez un peu plus tard." ;;
+        en:image_pull_failed) echo "Could not download the new image, so it was not started. Try again shortly." ;;
+        fr:image_pull_failed) echo "Impossible de télécharger la nouvelle image : elle n'a pas été démarrée. Réessayez un peu plus tard." ;;
         en:prerelease_image_failed) echo "Could not verify the signed image of the pre-release. Nothing was changed." ;;
         fr:prerelease_image_failed) echo "Impossible de vérifier l'image signée de la pré-version. Rien n'a été modifié." ;;
         en:title) echo "Meshloom installation" ;;
@@ -832,6 +832,12 @@ compose_image_version() {
 detect_installed_version() {
     local v="" wd=""
     INSTALLED_VERSION=""
+    # The update helper moves the pin in .env without touching installer.conf.
+    if [ "$INSTALL_MODE" = "docker" ] && [ -n "$INSTALL_DIR" ] &&
+        v="$(compose_image_version "${INSTALL_DIR}/docker-compose.yml")"; then
+        INSTALLED_VERSION="$v"
+        return 0
+    fi
     if v="$(package_installed_version)"; then
         INSTALLED_VERSION="$v"
         return 0
@@ -1693,21 +1699,6 @@ ensure_update_helper() {
 _embed_compose_update() {
     cat <<'MESHLOOM_EMBED_EOF'
 #!/bin/sh
-# Host-side helper for installer-managed Docker Compose (meshloom-compose-update).
-#
-# Security model (see app/AGENTS.md, "Updates"):
-#   - The container only *triggers* this unit (PathChanged= on
-#     <dir>/data/request-update). Nothing under data/ is ever read here.
-#   - The target is the latest GitHub release, resolved from the
-#     releases/latest redirect. Its image digest comes from OCI-DIGESTS, signed
-#     with the Meshloom release key (gpgv). Downgrades are refused.
-#   - The image is pinned by digest in <dir>/.env (MESHLOOM_IMAGE), rewritten
-#     with mktemp + mv. docker-compose.yml is never edited.
-#   - Progress goes to <dir>/update-status/status.json (root 0755 directory,
-#     mounted read-only in the container).
-#
-# Usage: compose-update             apply the latest release (systemd unit)
-#        compose-update --bootstrap  write .env for a fresh install, no pull/up
 set -eu
 
 R=
@@ -1717,19 +1708,31 @@ fi
 
 REPO_URL="https://github.com/TwinRocket/meshloom"
 IMAGE_REPO="ghcr.io/twinrocket/meshloom"
+TESTING_URL="https://twinrocket.github.io/meshloom/apt/dists/testing"
+RELEASE_FPR="D852F2F0892ABF379F52D110FB3EB7BBC43935C8"
+[ -z "$R" ] || RELEASE_FPR="${MESHLOOM_HELPER_FPR:-$RELEASE_FPR}"
 KEYRING="$R/usr/share/keyrings/meshloom-archive-keyring.gpg"
 STATE_DIR="$R/var/lib/meshloom-compose-update"
 STAMP_PATH="$STATE_DIR/last-start"
 RUN_DIR="${RUNTIME_DIRECTORY:-$R/run/meshloom-compose-update}"
 COOLDOWN_SECONDS=120
+LOCK_WAIT=20
+[ -z "$R" ] || LOCK_WAIT="${MESHLOOM_HELPER_LOCK_WAIT:-$LOCK_WAIT}"
 VERSION_RE='^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$'
 DIGEST_RE='^sha256:[0-9a-f]{64}$'
 DIR_RE='^/[A-Za-z0-9._/-]+$'
 
 MODE=apply
-if [ "${1:-}" = "--bootstrap" ]; then
-    MODE=bootstrap
-fi
+NEW_CHANNEL=
+case "$#:${1:-}:${2:-}" in
+    0::) ;;
+    1:--bootstrap:) MODE=bootstrap ;;
+    2:--channel:stable | 2:--channel:beta) MODE=channel NEW_CHANNEL=$2 ;;
+    *)
+        echo "usage: compose-update [--bootstrap | --channel stable|beta]" >&2
+        exit 2
+        ;;
+esac
 
 STATE=applying
 PHASE=preparing
@@ -1739,6 +1742,7 @@ STARTED_AT=$(date +%s)
 VERSION=
 FINISHED=0
 STATUS_READY=0
+CHANNEL_READY=0
 WORK=
 
 log() {
@@ -1755,7 +1759,7 @@ is_root_owned_dir() {
 }
 
 write_status() {
-    [ "$STATUS_READY" -eq 1 ] || return 0
+    [ "$STATUS_READY" -eq 1 ] && [ "$MODE" != channel ] || return 0
     if [ -n "$PERCENT" ]; then percent_json=$PERCENT; else percent_json=null; fi
     if [ -n "$ERROR" ]; then error_json="\"$(json_escape "$ERROR")\""; else error_json=null; fi
     if [ -n "$VERSION" ]; then version_json="\"$VERSION\""; else version_json=null; fi
@@ -1765,6 +1769,39 @@ write_status() {
         "$STATE" "$PHASE" "$percent_json" "$error_json" "$STARTED_AT" "$now" "$version_json" >"$tmp"
     chmod 0644 "$tmp"
     mv -f "$tmp" "$STATUS_DIR/status.json"
+}
+
+read_channel() {
+    if [ "$(cat "$STATE_DIR/channel" 2>/dev/null || true)" = beta ]; then echo beta; else echo stable; fi
+}
+
+unsupported_reason() {
+    if [ ! -s "$KEYRING" ] || ! command -v gpgv >/dev/null 2>&1; then
+        echo unsigned_source
+    elif [ -z "$(current_version)" ]; then
+        echo custom_source
+    fi
+}
+
+publish_channel() {
+    reason=$(unsupported_reason)
+    if [ -n "$reason" ]; then
+        fields="\"channel\":null,\"supported\":false,\"reason\":\"$reason\""
+    else
+        fields="\"channel\":\"$(read_channel)\",\"supported\":true,\"reason\":null"
+    fi
+    error_json=null
+    if [ "$MODE" != channel ]; then
+        old=$(sed -n 's/^{"schema":1,.*,"error":\(".*"\),"updated_at":\([0-9]*\)}$/\2 \1/p' \
+            "$STATUS_DIR/channel.json" 2>/dev/null || true)
+        if [ -n "$old" ] && [ "${old%% *}" -ge "$STARTED_AT" ]; then error_json=${old#* }; fi
+    elif [ -n "$ERROR" ]; then
+        error_json="\"$(json_escape "$ERROR")\""
+    fi
+    tmp=$(mktemp "$STATUS_DIR/.channel.XXXXXX") || return 1
+    printf '{"schema":1,%s,"error":%s,"updated_at":%s}\n' "$fields" "$error_json" "$(date +%s)" >"$tmp"
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$STATUS_DIR/channel.json"
 }
 
 fail() {
@@ -1785,22 +1822,26 @@ on_exit() {
         [ -n "$ERROR" ] || ERROR="update failed (exit $rc)"
         write_status || true
     fi
+    if [ "$CHANNEL_READY" -eq 1 ]; then publish_channel || true; fi
 }
 
-# version_gt A B: true when A > B. B is a release (VERSION_RE); A is a release or the
-# X.Y.Z-rc.N a pre-release's installer pinned. An rc sorts before its final release.
-version_gt() {
-    a=${1%%-rc.*}
-    a1=${a%%.*}; rest=${a#*.}; a2=${rest%%.*}; a3=${rest#*.}
-    b1=${2%%.*}; rest=${2#*.}; b2=${rest%%.*}; b3=${rest#*.}
-    [ "$a1" -ne "$b1" ] && { [ "$a1" -gt "$b1" ]; return; }
-    [ "$a2" -ne "$b2" ] && { [ "$a2" -gt "$b2" ]; return; }
-    [ "$a3" -ne "$b3" ] && { [ "$a3" -gt "$b3" ]; return; }
-    return 1
+version_fields() {
+    printf '%s\n' "$1" | sed -n \
+        -e 's/^\([0-9]\{1,6\}\)\.\([0-9]\{1,6\}\)\.\([0-9]\{1,6\}\)$/\1 \2 \3 9999999/p' \
+        -e 's/^\([0-9]\{1,6\}\)\.\([0-9]\{1,6\}\)\.\([0-9]\{1,6\}\)-rc\.\([1-9][0-9]\{0,5\}\)$/\1 \2 \3 \4/p'
 }
 
-# Latest release tag from the releases/latest redirect. The Location header
-# must be exactly <repo>/releases/tag/X.Y.Z; anything else is refused.
+version_cmp() {
+    set -- $(version_fields "$1") $(version_fields "$2")
+    [ $# -eq 8 ] || return 1
+    for _ in 1 2 3 4; do
+        if [ "$1" -gt "$5" ]; then echo gt; return 0; fi
+        if [ "$1" -lt "$5" ]; then echo lt; return 0; fi
+        shift
+    done
+    echo eq
+}
+
 resolve_latest() {
     location=$(curl -fsS --proto '=https' --max-time 20 -o /dev/null -w '%{redirect_url}' \
         "${REPO_URL}/releases/latest") || return 1
@@ -1813,9 +1854,40 @@ resolve_latest() {
     printf '%s' "$tag"
 }
 
-# Digest of the OCI index for $1, from the release's OCI-DIGESTS file signed
-# with the Meshloom release key. The file holds exactly one line:
-#   ghcr.io/twinrocket/meshloom:X.Y.Z sha256:<64 lowercase hex>
+resolve_testing() {
+    packages=main/binary-amd64/Packages
+    curl -fsSL --proto '=https' --max-time 60 --max-filesize 1048576 \
+        -o "$WORK/InRelease" "$TESTING_URL/InRelease" || return 1
+    curl -fsSL --proto '=https' --max-time 60 --max-filesize 4194304 \
+        -o "$WORK/Packages" "$TESTING_URL/$packages" || return 1
+    gpgv --status-fd 1 --keyring "$KEYRING" --output "$WORK/Release" "$WORK/InRelease" \
+        >"$WORK/gpgv" 2>/dev/null || return 1
+    awk -v fpr="$RELEASE_FPR" '$1 == "[GNUPG:]" && $2 == "VALIDSIG" { n++; if ($NF == fpr) ok++ }
+        END { exit !(n == 1 && ok == 1) }' "$WORK/gpgv" || return 1
+    grep -qx 'Suite: testing' "$WORK/Release" || return 1
+    sum=$(awk -v name="$packages" '/^[^ ]/ { on = ($0 == "SHA256:"); next }
+        on && $3 == name { print $1 }' "$WORK/Release")
+    [ "$(sha256sum <"$WORK/Packages")" = "$sum  -" ] || return 1
+    found=$(awk '$1 == "Package:" { on = ($2 == "meshloom") } on && $1 == "Version:" { print $2 }' \
+        "$WORK/Packages")
+    tag=$(printf '%s\n' "$found" | sed -n 's/-[0-9]\{1,6\}$//p' | sed 's/~rc\./-rc./')
+    [ "$(printf '%s\n' "$found" | wc -l)" -eq 1 ] && [ -n "$(version_fields "$tag")" ] || return 1
+    printf '%s' "$tag"
+}
+
+resolve_target() {
+    latest=$(resolve_latest) || return 1
+    if [ "$CHANNEL" = beta ]; then
+        testing=$(resolve_testing) || return 2
+        case "$(version_cmp "$testing" "$latest" || true)" in
+            gt) latest=$testing ;;
+            lt | eq) ;;
+            *) return 2 ;;
+        esac
+    fi
+    printf '%s' "$latest"
+}
+
 signed_digest() {
     tag=$1
     curl -fsSL --proto '=https' --max-time 60 -o "$WORK/OCI-DIGESTS" \
@@ -1832,7 +1904,6 @@ signed_digest() {
     printf '%s' "$digest"
 }
 
-# Version currently pinned in .env, or empty when there is no valid pin.
 current_version() {
     [ -f "$ENV_FILE" ] || return 0
     sed -n 's/^MESHLOOM_IMAGE=//p' "$ENV_FILE" | head -n 1 |
@@ -1853,6 +1924,15 @@ write_env() {
     mv -f "$tmp" "$ENV_FILE"
 }
 
+finish_bootstrap() {
+    FINISHED=1
+    STATE=succeeded
+    PHASE=done
+    PERCENT=100
+    write_status
+    exit 0
+}
+
 trap on_exit EXIT
 trap 'on_exit; exit 130' INT
 trap 'on_exit; exit 143' TERM
@@ -1863,8 +1943,6 @@ if [ -z "$R" ] && [ "$(id -u)" -ne 0 ]; then
 fi
 umask 022
 
-# Only the directory comes from /etc/meshloom/compose-update.env (root-owned,
-# passed by systemd EnvironmentFile=). It is validated, never sourced.
 COMPOSE_DIR="${MESHLOOM_COMPOSE_DIR:-}"
 if ! printf '%s\n' "$COMPOSE_DIR" | grep -Eq "$DIR_RE" || [ "$(printf '%s\n' "$COMPOSE_DIR" | wc -l)" -ne 1 ]; then
     log "invalid MESHLOOM_COMPOSE_DIR"
@@ -1895,11 +1973,41 @@ if ! is_root_owned_dir "$STATUS_DIR"; then
 fi
 STATUS_READY=1
 
-for d in "$STATE_DIR" "$RUN_DIR"; do
-    if [ -L "$d" ]; then fail "unsafe helper directory"; fi
-    mkdir -p "$d"
-    chmod 0700 "$d"
-done
+private_dir() {
+    if [ -L "$1" ]; then fail "unsafe helper directory"; fi
+    mkdir -p "$1"
+    chmod 0700 "$1"
+}
+private_dir "$STATE_DIR"
+
+command -v flock >/dev/null 2>&1 || fail "flock is not installed"
+exec 9>"$STATE_DIR/lock"
+if ! flock -w "$LOCK_WAIT" 9; then
+    if [ "$MODE" = channel ]; then
+        CHANNEL_READY=1
+        fail "an update is running; try again when it is done"
+    fi
+    FINISHED=1
+    log "another update or channel switch is running"
+    exit 1
+fi
+CHANNEL_READY=1
+
+if [ "$MODE" = channel ]; then
+    case "$(unsupported_reason)" in
+        '') ;;
+        custom_source) fail "no valid MESHLOOM_IMAGE pin in .env; re-run the installer" ;;
+        *) fail "release key or gpgv missing; re-run the installer" ;;
+    esac
+    tmp=$(mktemp "$STATE_DIR/.channel.XXXXXX")
+    printf '%s\n' "$NEW_CHANNEL" >"$tmp"
+    mv -f "$tmp" "$STATE_DIR/channel"
+    FINISHED=1
+    log "following the $NEW_CHANNEL channel"
+    exit 0
+fi
+
+private_dir "$RUN_DIR"
 WORK=$(mktemp -d "$RUN_DIR/work.XXXXXX")
 
 if [ "$MODE" = apply ]; then
@@ -1924,58 +2032,56 @@ write_status
 [ -s "$KEYRING" ] || fail "release key missing ($KEYRING); re-run the installer"
 command -v gpgv >/dev/null 2>&1 || fail "gpgv is not installed"
 
-TARGET=$(resolve_latest) || fail "could not resolve the latest release"
+CHANNEL=stable
+[ "$MODE" = bootstrap ] || CHANNEL=$(read_channel)
+rc=0
+TARGET=$(resolve_target) || rc=$?
+case "$rc" in
+    0) ;;
+    2) fail "could not read the beta channel; try again later" ;;
+    *) fail "could not resolve the latest release" ;;
+esac
 rc=0
 DIGEST=$(signed_digest "$TARGET") || rc=$?
 case "$rc" in
     0) ;;
-    2) fail "could not download OCI-DIGESTS for $TARGET" ;;
+    2) fail "could not download OCI-DIGESTS for $TARGET; try again later" ;;
     3) fail "OCI-DIGESTS signature check failed for $TARGET" ;;
     *) fail "no signed image digest for $TARGET" ;;
 esac
 
 if [ -n "$CURRENT" ]; then
-    if version_gt "$CURRENT" "$TARGET"; then
-        fail "refusing downgrade from $CURRENT to $TARGET"
-    fi
+    case "$(version_cmp "$CURRENT" "$TARGET" || true)" in
+        lt | eq) ;;
+        gt)
+            if [ "$MODE" = bootstrap ]; then finish_bootstrap; fi
+            fail "refusing downgrade from $CURRENT to $TARGET"
+            ;;
+        *) fail "cannot compare $CURRENT with $TARGET" ;;
+    esac
     if [ "$CURRENT" = "$TARGET" ] && grep -qx "MESHLOOM_IMAGE=${IMAGE_REPO}:${TARGET}@${DIGEST}" "$ENV_FILE"; then
-        if [ "$MODE" = apply ]; then
-            # Already pinned: still make sure that image is the one running.
-            :
-        else
-            FINISHED=1
-            STATE=succeeded
-            PHASE=done
-            PERCENT=100
-            write_status
-            exit 0
-        fi
+        if [ "$MODE" = bootstrap ]; then finish_bootstrap; fi
     fi
 elif [ "$MODE" = apply ]; then
     fail "no valid MESHLOOM_IMAGE pin in $ENV_FILE; re-run the installer"
 fi
 
-write_env "$TARGET" "$DIGEST"
-log "pinned ${IMAGE_REPO}:${TARGET}@${DIGEST}"
-
 if [ "$MODE" = bootstrap ]; then
-    FINISHED=1
-    STATE=succeeded
-    PHASE=done
-    PERCENT=100
+    write_env "$TARGET" "$DIGEST"
     VERSION=$TARGET
-    write_status
-    exit 0
+    finish_bootstrap
 fi
 
 cd "$COMPOSE_DIR"
 PHASE=downloading
 write_status
-docker compose pull || fail "docker compose pull failed"
+MESHLOOM_IMAGE="${IMAGE_REPO}:${TARGET}@${DIGEST}" docker compose pull 9>&- || fail "docker compose pull failed"
+write_env "$TARGET" "$DIGEST"
+log "pinned ${IMAGE_REPO}:${TARGET}@${DIGEST}"
 PHASE=restarting
 PERCENT=90
 write_status
-docker compose up -d || fail "docker compose up -d failed"
+docker compose up -d 9>&- || fail "docker compose up -d failed"
 FINISHED=1
 STATE=succeeded
 PHASE=done
@@ -1996,14 +2102,10 @@ Documentation=https://github.com/TwinRocket/meshloom
 After=docker.service network-online.target
 Requires=docker.service
 Wants=network-online.target
-# No systemd start limit: hitting it fails the .path unit for good, and
-# in-app updates would stop until reboot. The helper's 120 s cooldown is
-# the rate limit.
 StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
-# Holds MESHLOOM_COMPOSE_DIR only. Root-owned; the helper validates it.
 EnvironmentFile=/etc/meshloom/compose-update.env
 Environment=DOCKER_CONFIG=/run/meshloom-compose-update/docker
 ExecStart=/usr/lib/meshloom/compose-update
@@ -2030,7 +2132,6 @@ Description=Watch Meshloom compose update request
 Documentation=https://github.com/TwinRocket/meshloom
 
 [Path]
-# Edge-triggered only. The helper never reads anything under data/.
 PathChanged=@COMPOSE_DIR@/data/request-update
 Unit=meshloom-compose-update.service
 
@@ -2039,6 +2140,49 @@ WantedBy=multi-user.target
 MESHLOOM_EMBED_EOF
 }
 # <<< embed: scripts/setup/helpers/meshloom-compose-update.path.in
+
+# >>> embed: scripts/setup/helpers/meshloom-compose-channel.service.in (generated by scripts/setup/sync_installer_embeds.py; do not edit)
+_embed_channel_service() {
+    cat <<'MESHLOOM_EMBED_EOF'
+[Unit]
+Description=Meshloom Docker Compose: follow the @CHANNEL@ channel
+Documentation=https://github.com/TwinRocket/meshloom
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/meshloom/compose-update.env
+ExecStart=/usr/lib/meshloom/compose-update --channel @CHANNEL@
+TimeoutStartSec=1min
+StateDirectory=meshloom-compose-update
+StateDirectoryMode=0700
+UMask=0022
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@COMPOSE_DIR@/update-status
+MESHLOOM_EMBED_EOF
+}
+# <<< embed: scripts/setup/helpers/meshloom-compose-channel.service.in
+
+# >>> embed: scripts/setup/helpers/meshloom-compose-channel.path.in (generated by scripts/setup/sync_installer_embeds.py; do not edit)
+_embed_channel_path() {
+    cat <<'MESHLOOM_EMBED_EOF'
+[Unit]
+Description=Watch Meshloom switch to the @CHANNEL@ channel
+Documentation=https://github.com/TwinRocket/meshloom
+
+[Path]
+PathChanged=@COMPOSE_DIR@/data/request-channel-@CHANNEL@
+Unit=meshloom-compose-channel-@CHANNEL@.service
+
+[Install]
+WantedBy=multi-user.target
+MESHLOOM_EMBED_EOF
+}
+# <<< embed: scripts/setup/helpers/meshloom-compose-channel.path.in
 
 # The helper runs as root on the host, so it only exists where it can do its
 # job safely: Linux, rootful Docker (the root daemon is the one it drives),
@@ -2057,9 +2201,13 @@ compose_dir_is_safe() {
     return 0
 }
 
+# One unit per call: a unit the operator masked fails alone.
 _stop_compose_update_helper() {
-    as_root systemctl disable --now meshloom-compose-update.path >/dev/null 2>&1 || true
-    as_root systemctl stop meshloom-compose-update.service >/dev/null 2>&1 || true
+    local unit
+    for unit in update channel-stable channel-beta; do
+        as_root systemctl disable --now "meshloom-compose-${unit}.path" >/dev/null 2>&1 || true
+        as_root systemctl stop "meshloom-compose-${unit}.service" >/dev/null 2>&1 || true
+    done
 }
 
 # Writes the helper, its root-only config and units, the root-owned status
@@ -2067,7 +2215,7 @@ _stop_compose_update_helper() {
 # checks. The path unit is enabled by enable_compose_update_helper once the
 # stack runs.
 install_compose_update_helper() {
-    local dir="$1" tmp
+    local dir="$1" tmp channel kind
     prepare_release_key
     ensure_gpgv
     install_release_key
@@ -2084,6 +2232,15 @@ install_compose_update_helper() {
         /etc/systemd/system/meshloom-compose-update.service
     as_root install -D -m 0644 "$tmp/meshloom-compose-update.path" \
         /etc/systemd/system/meshloom-compose-update.path
+    # Not in /etc/systemd/system: `systemctl mask`, how an operator locks the channel,
+    # refuses a unit that is a file there, and this would write over its mask.
+    for channel in stable beta; do
+        for kind in service path; do
+            "_embed_channel_${kind}" | sed -e "s|@COMPOSE_DIR@|${dir}|g" -e "s|@CHANNEL@|${channel}|g" >"$tmp/unit"
+            as_root install -D -m 0644 "$tmp/unit" \
+                "/usr/lib/systemd/system/meshloom-compose-channel-${channel}.${kind}"
+        done
+    done
     rm -rf "$tmp"
     as_root install -d -m 0755 -o root -g root "${dir}/update-status"
     mkdir -p "${dir}/data"
@@ -2094,6 +2251,9 @@ install_compose_update_helper() {
         # The helper's bootstrap pins the latest stable release, which is not the target here.
         pin_prerelease_image "$dir"
     elif ! run_soft as_root env MESHLOOM_COMPOSE_DIR="$dir" /usr/lib/meshloom/compose-update --bootstrap; then
+        # An existing stack keeps its version, and the helper that can update it.
+        as_root rm -f "${dir}/.env.before-pull"
+        [ ! -f "${dir}/.env" ] || run_soft enable_compose_update_helper || true
         ui_err "$(t compose_pin_failed)"
         tail -n 20 "$INSTALL_LOG" >&2 || true
         printf '  %s: %s\n' "$(t log_at)" "$INSTALL_LOG" >&2
@@ -2102,7 +2262,10 @@ install_compose_update_helper() {
 }
 
 enable_compose_update_helper() {
-    as_root systemctl enable --now meshloom-compose-update.path || true
+    local unit
+    for unit in update channel-stable channel-beta; do
+        as_root systemctl enable --now "meshloom-compose-${unit}.path" || true
+    done
 }
 
 write_meshloom_env() {
@@ -2463,6 +2626,38 @@ write_unmanaged_env() {
     rm -f "${dir}/.env.new"
 }
 
+save_env_before_pull() {
+    if [ -f "$1/.env" ]; then
+        as_root cp -p "$1/.env" "$1/.env.before-pull"
+    else
+        as_root rm -f "$1/.env.before-pull"
+    fi
+}
+
+# Run from the stack's folder. A failed pull leaves the old version running: its pin goes back,
+# or the helper would refuse to go from a pin on the new version to the one that really runs. A
+# failed `up` keeps the new pin: it may have started, and running the command again repairs.
+pull_or_put_back() {
+    local dc="$1" managed="$2"
+    if run_soft as_root $dc pull; then
+        as_root rm -f .env.before-pull
+        if [ -n "$INSTALLER_PRERELEASE" ]; then
+            as_root rm -f update-status/status.json
+        fi
+        return 0
+    fi
+    if [ -f .env.before-pull ]; then
+        as_root mv -f .env.before-pull .env
+    fi
+    if [ "$managed" = 1 ]; then
+        run_soft enable_compose_update_helper || true
+    fi
+    ui_err "$(t image_pull_failed)"
+    tail -n 20 "$INSTALL_LOG" >&2 || true
+    printf '  %s: %s\n' "$(t log_at)" "$INSTALL_LOG" >&2
+    exit 1
+}
+
 # Where an existing installer-managed stack lives. 4.17 never saved it, so
 # also ask the old helper's config and a running Meshloom container.
 saved_compose_dir() {
@@ -2721,9 +2916,7 @@ install_docker_stack() {
             "${INSTALL_DIR}/docker-compose.yml.bak-$(date +%Y%m%d-%H%M%S)"
         ui_dim "  $(t compose_backup)"
     fi
-    if [ -n "$INSTALLER_PRERELEASE" ]; then
-        save_env_before_prerelease "$INSTALL_DIR"
-    fi
+    save_env_before_pull "$INSTALL_DIR"
     if [ "$managed" = 1 ]; then
         phase "$(t compose_secure)"
         install_compose_update_helper "$INSTALL_DIR"
@@ -2751,17 +2944,16 @@ install_docker_stack() {
         phase "$(t working)"
         (
             cd "$INSTALL_DIR"
-            if [ -n "$INSTALLER_PRERELEASE" ]; then
-                pull_prerelease_or_put_back "$dc" "$managed"
-            else
-                run_quiet as_root $dc pull
-            fi
+            pull_or_put_back "$dc" "$managed"
             run_quiet as_root $dc up -d
         )
         phase_ok
     fi
     persist_installer_state
     if [ "$managed" = 1 ]; then
+        if [ -n "$INSTALLER_PRERELEASE" ]; then
+            follow_prereleases "$INSTALL_DIR"
+        fi
         enable_compose_update_helper
     fi
     printf '\n'
@@ -2875,30 +3067,20 @@ pin_prerelease_image() {
     rm -f "$tmp"
 }
 
-save_env_before_prerelease() {
-    if [ -f "$1/.env" ]; then
-        as_root cp -p "$1/.env" "$1/.env.before-prerelease"
+# Asking for a pre-release is asking for the next ones, unless a channel was chosen before
+# or the operator masked the beta units.
+follow_prereleases() {
+    local channel
+    channel="$(as_root cat /var/lib/meshloom-compose-update/channel 2>/dev/null || true)"
+    if [ -z "$channel" ]; then
+        # is-enabled prints "masked" and fails: the text is the answer.
+        case "$(systemctl is-enabled meshloom-compose-channel-beta.path \
+            meshloom-compose-channel-beta.service 2>/dev/null || true)" in
+            *masked*) channel=stable ;;
+        esac
     fi
-}
-
-# Run from the stack's folder. A failed pull leaves the old version running: its pin goes back,
-# or the helper would refuse to go from a pin on the rc to the version that really runs. A
-# failed `up` keeps the rc's pin: the rc may have started, and running the command again repairs.
-pull_prerelease_or_put_back() {
-    local dc="$1" managed="$2"
-    if run_soft as_root $dc pull; then
-        as_root rm -f .env.before-prerelease update-status/status.json
-        return 0
-    fi
-    if [ -f .env.before-prerelease ]; then
-        as_root mv -f .env.before-prerelease .env
-    fi
-    if [ "$managed" = 1 ]; then
-        run_soft enable_compose_update_helper || true
-    fi
-    ui_err "$(t prerelease_pull_failed)"
-    printf '  %s: %s\n' "$(t log_at)" "$INSTALL_LOG" >&2
-    exit 1
+    run_soft as_root env MESHLOOM_COMPOSE_DIR="$1" /usr/lib/meshloom/compose-update \
+        --channel "${channel:-beta}" || true
 }
 
 print_prerelease_notes() {
