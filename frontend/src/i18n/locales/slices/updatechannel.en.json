@@ -1,0 +1,42 @@
+{
+  "settings": {
+    "common": {
+      "storedOnHost": "Set on this machine"
+    },
+    "updates": {
+      "channel": {
+        "title": "Update channel",
+        "stable": "Stable",
+        "stableHelp": "Final releases only.",
+        "beta": "Beta",
+        "betaHelp": "Release candidates, then the final release.",
+        "pending": "Switching to {{channel}}…",
+        "staysOn": "This machine stays on v{{current}} until v{{final}} is released.",
+        "unconfirmed": "Automatic updates are paused: this machine follows the beta, but that was not confirmed here.",
+        "confirmBeta": "Confirm the beta",
+        "dialogTitle": "Follow the beta?",
+        "dialogBody": "Release candidates can have bugs, and Meshloom cannot go back to an older version. Make a full backup first. Automatic updates, if on, install them too.",
+        "openBackup": "Open the full backup",
+        "cancel": "Cancel",
+        "dialogConfirm": "Follow the beta",
+        "requestFailed": "The channel was not changed",
+        "requestFailedHelp": "An update may be running. Try again in a moment.",
+        "failed": {
+          "start_failed": "The channel change could not start.",
+          "refused": "The channel was not changed.",
+          "timeout": "The update helper did not answer. The channel may be locked on this machine."
+        },
+        "unavailable": {
+          "install_kind": "This type of install has no channel choice.",
+          "helper_disabled": "Updates from Meshloom are off on this machine, so there is no channel choice.",
+          "helper_outdated": "Run the Meshloom installer once on the host to choose a channel here.",
+          "armhf": "The beta has no package for 32-bit machines.",
+          "custom_source": "This machine does not use the source written by the installer, so there is no channel choice.",
+          "unsigned_source": "The update source of this machine is not signature-checked, so there is no channel choice.",
+          "no_source": "No Meshloom package source was found on this machine.",
+          "unknown": "This machine offers no channel choice."
+        }
+      }
+    }
+  }
+}

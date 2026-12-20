@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { versionsMatch } from '../../hooks/useOssUpdates';
-import type { OssUpdateSettingsPatch, OssUpdateStatus } from '../../types';
+import type { OssUpdateChannel, OssUpdateSettingsPatch, OssUpdateStatus } from '../../types';
 import { cn } from '../../lib/utils';
 import { resolveHoldReason } from '../../utils/updateHold';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { UpdateChannelCard } from './UpdateChannelCard';
 import { SettingsGroup, SettingsGroupHeader } from './settingsPrimitives';
 import { usePluginUpdateCount } from '../../stores/pluginUpdatesStore';
 
@@ -56,6 +57,8 @@ export function SettingsUpdatesSection({
   onCheckNow,
   onApply,
   onPatchSettings,
+  onChangeChannel,
+  onOpenBackup,
   onOpenManualHelp,
   onOpenExtensionUpdates,
   checking = false,
@@ -66,6 +69,8 @@ export function SettingsUpdatesSection({
   onCheckNow?: () => void;
   onApply?: () => void;
   onPatchSettings?: (settings: OssUpdateSettingsPatch) => void;
+  onChangeChannel?: (channel: OssUpdateChannel) => void;
+  onOpenBackup?: () => void;
   onOpenManualHelp?: () => void;
   /** Admins: opens Settings > Extensions > Updates (the plugin updates). */
   onOpenExtensionUpdates?: () => void;
@@ -83,7 +88,12 @@ export function SettingsUpdatesSection({
   const showRecipes = !applySupported && kind !== 'addon';
   const showInstall = applySupported && updateAvailable && Boolean(onApply);
   const showLegacyHelper = updates?.legacy_update_helper === true;
-  const onTestingChannel = kind === 'package' && updates?.package_channel === 'testing';
+  // The channel choice says it all where there is one.
+  const onTestingChannel =
+    kind === 'package' &&
+    updates?.package_channel === 'testing' &&
+    updates?.channel_choice_supported !== true;
+  const channelPending = updates?.channel_change?.state === 'pending';
   // Until the final release is out, get.meshloom.app serves an older stable version:
   // never send a pre-release host to it.
   const testingChannelKey =
@@ -194,6 +204,15 @@ export function SettingsUpdatesSection({
         ) : null}
       </SettingsGroup>
 
+      {updates?.channel_change && !showLegacyHelper ? (
+        <UpdateChannelCard
+          updates={updates}
+          onChange={onChangeChannel}
+          onOpenBackup={onOpenBackup}
+          disabled={applying}
+        />
+      ) : null}
+
       {onOpenExtensionUpdates && (
         <SettingsGroup id="settings-updates-extensions">
           <div
@@ -229,7 +248,11 @@ export function SettingsUpdatesSection({
             {t('settings.updates.checkNow')}
           </Button>
           {showInstall ? (
-            <Button type="button" onClick={() => onApply?.()} disabled={applying || checking}>
+            <Button
+              type="button"
+              onClick={() => onApply?.()}
+              disabled={applying || checking || channelPending}
+            >
               {t('settings.updates.installNow')}
             </Button>
           ) : null}

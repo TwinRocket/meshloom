@@ -618,6 +618,7 @@ export function AppShell({
                     onPatchUpdateSettings={(settings) =>
                       void ossUpdates.setUpdateSettings(settings)
                     }
+                    onChangeUpdateChannel={(channel) => void ossUpdates.setUpdateChannel(channel)}
                     updatesChecking={ossUpdates.checking}
                     updatesApplying={ossUpdates.applying}
                     onOpenManualHelp={() => setUpdateDialogOpen(true)}

@@ -4,6 +4,7 @@ import { ApiError, api } from '../api';
 import { toast } from '../components/ui/sonner';
 import i18n from '../i18n';
 import type {
+  OssUpdateChannel,
   OssUpdateJob,
   OssUpdateJobPhase,
   OssUpdateSettingsPatch,
@@ -15,6 +16,9 @@ import { getSettingsHash } from '../utils/urlHash';
 /** Reads the backend's cached status (it asks Community every 6 h), so a long-lived tab notices. */
 export const OSS_UPDATE_POLL_MS = 5 * 60 * 1000;
 export const OSS_UPDATE_JOB_POLL_MS = 1500;
+/** While the machine changes channel, then once more when the backend has read Community. */
+export const OSS_UPDATE_CHANNEL_POLL_MS = 1500;
+export const OSS_UPDATE_CHANNEL_SETTLE_MS = 3000;
 export const OSS_UPDATE_RESTART_TIMEOUT_MS = 5 * 60 * 1000;
 /** Helper finished and the API is back, but current !== target. */
 export const OSS_UPDATE_SUCCEEDED_STALE_MS = 15 * 1000;
@@ -113,6 +117,7 @@ export interface UseOssUpdatesResult {
   apply: () => Promise<void>;
   setAutoUpdate: (enabled: boolean) => Promise<void>;
   setUpdateSettings: (settings: OssUpdateSettingsPatch) => Promise<void>;
+  setUpdateChannel: (channel: OssUpdateChannel) => Promise<void>;
   showProgress: boolean;
   applying: boolean;
   checking: boolean;
@@ -473,6 +478,20 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only touch refs and state setters, so the first-render closures stay valid
   }, []);
 
+  const setUpdateChannel = useCallback(async (channel: OssUpdateChannel) => {
+    try {
+      const next = await api.changeUpdateChannel(channel);
+      if (!cancelledRef.current) persistStatus(next);
+    } catch {
+      if (cancelledRef.current) return;
+      toast.error(i18n.t('settings.updates.channel.requestFailed'), {
+        description: i18n.t('settings.updates.channel.requestFailedHelp'),
+      });
+      void loadStatus();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only touch refs and state setters, so the first-render closures stay valid
+  }, []);
+
   const setAutoUpdate = useCallback(
     async (enabled: boolean) => {
       await setUpdateSettings({ auto_update: enabled });
@@ -508,6 +527,19 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
+  const channelPending = status?.channel_change?.state === 'pending';
+  useEffect(() => {
+    if (!channelPending) return;
+    const timer = window.setInterval(() => void loadStatus(), OSS_UPDATE_CHANNEL_POLL_MS);
+    return () => {
+      window.clearInterval(timer);
+      window.setTimeout(() => {
+        if (!cancelledRef.current) void loadStatus();
+      }, OSS_UPDATE_CHANNEL_SETTLE_MS);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only touch refs and state setters
+  }, [channelPending]);
+
   return {
     status,
     refresh,
@@ -515,6 +547,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     apply,
     setAutoUpdate,
     setUpdateSettings,
+    setUpdateChannel,
     showProgress,
     applying,
     checking,
