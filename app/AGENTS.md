@@ -1051,6 +1051,11 @@ run as root).
   radio stays paused. Legacy `MESHCORE_SERIAL_PORT` / `_TCP_HOST` / `_BLE_ADDRESS`
   are imported once into an existing database with no transport, then never read;
   a new database ignores them (`services/radio_transport.py`).
+- Serial auto-detect probes each port, then opens the chosen one again. The probe
+  returns only once its port is really closed (the serial transport closes it in
+  a background task), because a Windows COM port refuses a second owner; an
+  auto-detected port refused on Windows is tried again a few times
+  (`docs/dev/windows.md`, "Radio over USB").
 - BLE pairing (`services/ble_pairing.py`, `services/ble_agent.py`; detail in
   `docs/dev/ble-pairing.md`): on Linux with a MAC address, `_connect_ble` first
   pairs through BlueZ over D-Bus. A one-shot `Agent1` is registered on the same

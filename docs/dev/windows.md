@@ -309,6 +309,22 @@ stays, through repairs and updates. Unticking either option at a later run puts 
 back, under the same condition. A laptop on battery sleeps and turns its screen off as Windows
 says, so it does not run flat in a bag. The updater does not touch power settings.
 
+## Radio over USB
+
+A COM port has one owner at a time: a second open fails with `PermissionError(13)` ("Windows
+refused access") while another handle lives. Auto-detect (`radio_serial_port` empty) probes each
+port with a full `MeshCore.create_serial`, then the real connection opens the chosen port again.
+The serial transport (`serial_asyncio_fast`) closes the port in a background task, after
+`MeshCore.disconnect()` has returned, so `test_serial_device` (`app/radio.py`) waits until the
+probe's pyserial handle reports `is_open == False` (2 s at most) before it returns. If Windows
+still refuses the port, the real open of an auto-detected port tries again, 4 times in all,
+0.5 s apart. An explicit port, and Linux and macOS, open once as before.
+`tests/test_serial_autodetect_windows.py` models the exclusive port.
+
+When meshcore gets no answer it reopens the same port with DTR inverted right after closing it
+(`MeshCore.create_serial`); on Windows that second open can be refused the same way. That is in the
+library, not fixed here.
+
 ## Checks
 
 ```bash

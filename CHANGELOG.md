@@ -7,6 +7,8 @@
 ### Fixed
 
 - **Windows: a repair no longer finds a damaged file in a working installation.** Some compiled Python files were checked against a date that installing changes, so any Python started by an administrator rewrote them. They are now built so that they never change.
+- **Windows: a USB radio connects with Auto-detect.** It used to work only with its port chosen by hand (`COM4`, for example), and Auto-detect ended with "Windows refused access".
+- **Settings → Radio: a Bluetooth error goes away when you pick USB or network.** It stayed on screen after switching back.
 
 ---
 

@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager, nullcontext
 from pathlib import Path
 
 from meshcore import MeshCore
-from serial.serialutil import SerialException
+from serial.serialutil import SerialBase, SerialException
 from serial.tools import list_ports
 
 from app import radio_workarounds
@@ -34,6 +34,16 @@ logger = logging.getLogger(__name__)
 MAX_FRONTEND_RECONNECT_ERROR_BROADCASTS = 3
 LIFECYCLE_LOCK_TIMEOUT_SECONDS = 20
 _SERIAL_PORT_ERROR_RE = re.compile(r"could not open port (?P<port>.+?):")
+# How long the auto-detect probe waits for its port to really close. The serial
+# transport closes in a background task (serial_asyncio_fast), after
+# MeshCore.disconnect() has returned; on Windows a COM port has one owner, so
+# opening it again before that refuses access.
+_SERIAL_RELEASE_TIMEOUT_SECONDS = 2.0
+_SERIAL_RELEASE_POLL_SECONDS = 0.02
+# Windows can keep refusing a COM port a moment after its handle closed: after a
+# probe, the real open tries again this many times, this far apart.
+_PROBED_PORT_OPEN_ATTEMPTS = 4
+_PROBED_PORT_RETRY_SECONDS = 0.5
 
 
 class RadioOperationError(RuntimeError):
@@ -130,6 +140,18 @@ def _extract_serial_port_from_error(exc: Exception) -> str | None:
     return None
 
 
+def _is_windows_access_denied(exc: BaseException) -> bool:
+    """Whether pyserial failed to open a COM port because Windows refused access.
+
+    pyserial words it ``could not open port 'COM4': PermissionError(13, ...)``.
+    """
+    return (
+        platform.system() == "Windows"
+        and isinstance(exc, SerialException)
+        and "PermissionError(13" in str(exc)
+    )
+
+
 def _format_reconnect_failure(
     exc: Exception,
     *,
@@ -163,7 +185,7 @@ def _format_reconnect_failure(
 
         if isinstance(exc, SerialException):
             port = serial_port or _extract_serial_port_from_error(exc) or "the serial port"
-            if platform.system() == "Windows" and "PermissionError(13" in str(exc):
+            if _is_windows_access_denied(exc):
                 # Also for some seconds after the radio restarts, until Windows frees the port.
                 message = (
                     f"Could not open serial port {port}: Windows refused access. "
@@ -185,8 +207,34 @@ def _format_reconnect_failure(
     return (f"Reconnection failed: {exc}", str(exc), True)
 
 
+def _open_serial_handle(mc: object) -> SerialBase | None:
+    """The pyserial port under a serial MeshCore connection, while it is open."""
+    connection = getattr(getattr(mc, "connection_manager", None), "connection", None)
+    handle = getattr(getattr(connection, "transport", None), "serial", None)
+    if isinstance(handle, SerialBase) and handle.is_open:
+        return handle
+    return None
+
+
+async def _wait_serial_released(handle: SerialBase, port: str) -> None:
+    """Wait until the background close of a probed port has run.
+
+    Harmless where a port may be opened twice (Linux, macOS); needed on Windows,
+    where the real connection would otherwise find the port still held.
+    """
+    deadline = time.monotonic() + _SERIAL_RELEASE_TIMEOUT_SECONDS
+    while handle.is_open:
+        if time.monotonic() >= deadline:
+            logger.warning("Serial port %s still open after the probe closed it", port)
+            return
+        await asyncio.sleep(_SERIAL_RELEASE_POLL_SECONDS)
+
+
 async def test_serial_device(port: str, baudrate: int, timeout: float = 3.0) -> bool:
-    """Test if a MeshCore radio responds on the given serial port."""
+    """Test if a MeshCore radio responds on the given serial port.
+
+    Returns only once the probe's port is closed, so the caller can open it again.
+    """
     mc = None
     try:
         logger.debug("Testing serial device %s", port)
@@ -209,10 +257,13 @@ async def test_serial_device(port: str, baudrate: int, timeout: float = 3.0) -> 
         return False
     finally:
         if mc is not None:
+            handle = _open_serial_handle(mc)
             try:
                 await mc.disconnect()
             except Exception:
                 pass
+            if handle is not None:
+                await _wait_serial_released(handle, port)
 
 
 async def find_radio_port(baudrate: int) -> str | None:
@@ -783,19 +834,36 @@ class RadioManager:
         port = snapshot.serial_port
         baudrate = snapshot.serial_baudrate
 
-        if not port:
+        probed = not port
+        if probed:
             logger.info("No serial port specified, auto-detecting...")
             port = await find_radio_port(baudrate)
             if not port:
                 raise RuntimeError("No MeshCore radio found. Please specify a serial port.")
 
         logger.debug("Connecting to radio at %s (baud %d)", port, baudrate)
-        mc = await MeshCore.create_serial(
-            port=port,
-            baudrate=baudrate,
-            auto_reconnect=True,
-            max_reconnect_attempts=10,
-        )
+        attempts = _PROBED_PORT_OPEN_ATTEMPTS if probed else 1
+        mc: MeshCore | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                mc = await MeshCore.create_serial(
+                    port=port,
+                    baudrate=baudrate,
+                    auto_reconnect=True,
+                    max_reconnect_attempts=10,
+                )
+                break
+            except SerialException as exc:
+                # Windows may refuse the port for a moment after the probe let go of it.
+                if attempt == attempts or not _is_windows_access_denied(exc):
+                    raise
+                logger.info(
+                    "Serial port %s still busy after auto-detect, retrying (%d/%d)",
+                    port,
+                    attempt,
+                    attempts - 1,
+                )
+                await asyncio.sleep(_PROBED_PORT_RETRY_SECONDS)
         if mc is None:
             raise RuntimeError(f"Failed to open serial connection to {port}")
         self._meshcore = mc
