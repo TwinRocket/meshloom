@@ -2,7 +2,7 @@
   "name": "meshloom-frontend",
   "private": true,
   "license": "LicenseRef-FSL-1.1-ALv2",
-  "version": "5.1.0",
+  "version": "5.1.1-rc.1",
   "type": "module",
   "scripts": {
     "dev": "vite",

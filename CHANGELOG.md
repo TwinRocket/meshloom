@@ -1,9 +1,21 @@
 ## [Unreleased]
 
+---
+
+## [5.1.1-rc.1] - 2026-12-20
+
+A small release: it lets you choose between stable releases and the beta from Meshloom itself. The database does not change. To leave it before the final release, see [Go back](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/en/prerelease.md#go-back).
+
+### Known limits of this pre-release
+
+- **Nothing changes by itself.** A machine on stable releases is not offered this version. To try it, run the [pre-release installer](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/en/prerelease.md#install-or-move-to-the-pre-release).
+- **Docker needs the new update helper.** Run the pre-release installer once; until then, Settings > Updates says why there is no choice.
+- **Not available everywhere.** The choice does not exist on Home Assistant, on 32-bit packages, or on a Docker install you manage yourself.
+
 ### Added
 
-- **Choose stable or beta in Settings > Updates.** On a Linux package or an installer-managed Docker install, an administrator can follow the release candidates, then the final release, or go back to stable. A change installs nothing and Meshloom never installs an older version. See [Try the pre-release](https://meshloom.app/en/docs/prerelease/#choose-the-beta-in-meshloom).
-- **Docker: a stable or beta update channel.** The update helper of a Docker install can follow the release candidates, checked with the Meshloom release key, then the final release. A switch installs nothing and never goes back to an older version, and the usual installer never moves a machine to a release candidate. Run the installer again to get the new helper. See [Other install paths](https://meshloom.app/en/docs/deep/install-paths/#update-channel).
+- **Choose stable or beta in Settings > Updates.** On a Linux package or an installer-managed Docker install, an administrator can follow the release candidates, then the final release, or go back to stable. A change installs nothing and Meshloom never installs an older version. See [Try the pre-release](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/en/prerelease.md#choose-the-beta-in-meshloom).
+- **Docker: a stable or beta update channel.** The update helper of a Docker install can follow the release candidates, checked with the Meshloom release key, then the final release. A switch installs nothing and never goes back to an older version, and the usual installer never moves a machine to a release candidate. Run the installer again to get the new helper. See [Other install paths](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/en/deep/install-paths.md#update-channel).
 - **Linux packages can switch between stable releases and the beta.** `sudo /usr/lib/meshloom/set-channel beta` (or `stable`) changes which releases an `apt` or `dnf` install follows, without running the installer again. It installs nothing and never downgrades.
 
 ### Changed
@@ -21,10 +33,18 @@
 
 ### Français
 
+Une petite version : elle permet de choisir entre les versions stables et la bêta depuis Meshloom. La base de données ne change pas. Pour la quitter avant la version finale, voir [Revenir en arrière](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/fr/prerelease.md#revenir-en-arrière).
+
+#### Limites connues de cette pré-version
+
+- **Rien ne change tout seul.** Une machine qui suit les versions stables ne se voit pas proposer cette version. Pour l’essayer, lancez [l’installateur de pré-version](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/fr/prerelease.md#installer-la-pré-version-ou-y-passer).
+- **Docker a besoin du nouvel assistant de mise à jour.** Lancez une fois l’installateur de pré-version ; d’ici là, Réglages > Mises à jour dit pourquoi il n’y a pas de choix.
+- **Pas disponible partout.** Le choix n’existe pas sur Home Assistant, sur les paquets 32 bits, ni sur une installation Docker que vous gérez vous-même.
+
 #### Ajouts
 
-- **Choisissez stable ou bêta dans Réglages > Mises à jour.** Avec un paquet Linux ou une installation Docker faite par l’installateur, un administrateur peut suivre les versions candidates puis la version finale, ou revenir sur stable. Le changement n’installe rien et Meshloom n’installe jamais une version plus ancienne. Voir [Essayer la pré-version](https://meshloom.app/docs/prerelease/#choisir-la-bêta-dans-meshloom).
-- **Docker : un canal de mise à jour stable ou bêta.** L’assistant de mise à jour d’une installation Docker peut suivre les versions candidates, vérifiées avec la clé de publication de Meshloom, puis la version finale. Changer de canal n’installe rien et ne revient jamais à une version plus ancienne, et l’installateur habituel ne fait jamais passer à une version candidate. Relancez l’installateur pour obtenir le nouvel assistant. Voir [Autres chemins d’installation](https://meshloom.app/docs/deep/install-paths/#canal-de-mise-à-jour).
+- **Choisissez stable ou bêta dans Réglages > Mises à jour.** Avec un paquet Linux ou une installation Docker faite par l’installateur, un administrateur peut suivre les versions candidates puis la version finale, ou revenir sur stable. Le changement n’installe rien et Meshloom n’installe jamais une version plus ancienne. Voir [Essayer la pré-version](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/fr/prerelease.md#choisir-la-bêta-dans-meshloom).
+- **Docker : un canal de mise à jour stable ou bêta.** L’assistant de mise à jour d’une installation Docker peut suivre les versions candidates, vérifiées avec la clé de publication de Meshloom, puis la version finale. Changer de canal n’installe rien et ne revient jamais à une version plus ancienne, et l’installateur habituel ne fait jamais passer à une version candidate. Relancez l’installateur pour obtenir le nouvel assistant. Voir [Autres chemins d’installation](https://github.com/TwinRocket/meshloom/blob/5.1.1-rc.1/docs/user/fr/deep/install-paths.md#canal-de-mise-à-jour).
 - **Les paquets Linux peuvent passer des versions stables à la bêta, et revenir.** `sudo /usr/lib/meshloom/set-channel beta` (ou `stable`) change les versions que suit une installation `apt` ou `dnf`, sans relancer l’installeur. La commande n’installe rien et ne rétrograde jamais.
 
 #### Modifications
