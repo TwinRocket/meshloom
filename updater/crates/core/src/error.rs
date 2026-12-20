@@ -19,7 +19,9 @@ pub enum Kind {
     Busy,
     /// Windows refused to run a program: Smart App Control, a policy, the antivirus.
     Blocked,
-    /// The version is in place, or about to be, and does not run.
+    /// The new version failed its trial. The one in place, if any, was not touched.
+    FailedTrial,
+    /// The version is in place and does not run.
     DoesNotStart,
     /// Another program holds files that must be replaced.
     InUse,
@@ -37,7 +39,7 @@ impl Kind {
             Self::Signature => Some("signature"),
             Self::Space => Some("disk_full"),
             Self::Blocked => Some("blocked_by_windows"),
-            Self::DoesNotStart => Some("new_version_does_not_start"),
+            Self::FailedTrial | Self::DoesNotStart => Some("new_version_does_not_start"),
             Self::NotNewer | Self::Busy | Self::InUse | Self::Unsupported | Self::Other => None,
         }
     }

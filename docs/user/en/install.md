@@ -144,7 +144,7 @@ The installer opens the Windows firewall on private networks only. If another se
 
 Open **Settings > Updates** in Meshloom, as on the other systems. A PC installed with a pre-release follows the beta: it is offered the next pre-releases, then the final version.
 
-Meshloom first tries the new version beside the current one. If Windows blocks it, the current version keeps running.
+Meshloom first tries the new version beside the current one. If Windows blocks it, or if it does not start, the current version keeps running.
 
 If the page asks you to run the installer, download **Meshloom-Setup.exe** again and open it. Your data is kept.
 

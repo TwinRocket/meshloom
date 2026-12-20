@@ -353,8 +353,8 @@ fn a_whole_life_on_this_computer() {
     let running = process();
     assert!(running.is_some());
     for (spoil, kind) in [
-        (Spoil::Host, Kind::DoesNotStart),
-        (Spoil::Python, Kind::DoesNotStart),
+        (Spoil::Host, Kind::FailedTrial),
+        (Spoil::Python, Kind::FailedTrial),
         (Spoil::Module, Kind::Blocked),
     ] {
         let error = bench.update("1.1.0", spoil).unwrap_err();

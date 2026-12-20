@@ -52,7 +52,7 @@ pub fn try_out(dir: &Path) -> Result<()> {
         let kind = if refused {
             Kind::Blocked
         } else {
-            Kind::DoesNotStart
+            Kind::FailedTrial
         };
         return Err(Error::new(
             kind,
@@ -84,7 +84,7 @@ pub fn try_out(dir: &Path) -> Result<()> {
 
 fn does_not_start(what: &str, error: Error) -> Error {
     let kind = match error.kind {
-        Kind::Other => Kind::DoesNotStart,
+        Kind::Other => Kind::FailedTrial,
         known => known,
     };
     Error::new(kind, format!("{what}: {error}"))
@@ -140,7 +140,7 @@ impl From<Finding> for Error {
         let kind = if is_refusal(code.into()) {
             Kind::Blocked
         } else {
-            Kind::DoesNotStart
+            Kind::FailedTrial
         };
         match code {
             0 => Self::new(kind, what),
@@ -294,8 +294,8 @@ mod tests {
         }
         assert_eq!(Error::from(Finding::NoPython(4551)).kind, Kind::Blocked);
         assert_eq!(Error::from(Finding::Module(3, 4551)).kind, Kind::Blocked);
-        assert_eq!(Error::from(Finding::Module(3, 0)).kind, Kind::DoesNotStart);
-        assert_eq!(Error::from(Finding::NoPython(2)).kind, Kind::DoesNotStart);
+        assert_eq!(Error::from(Finding::Module(3, 0)).kind, Kind::FailedTrial);
+        assert_eq!(Error::from(Finding::NoPython(2)).kind, Kind::FailedTrial);
     }
 
     #[test]

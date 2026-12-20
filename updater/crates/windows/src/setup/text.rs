@@ -204,6 +204,11 @@ impl Language {
                 "Meshloom a besoin de Windows 11 ou de Windows 10 (22H2), en 64 bits.",
                 "Meshloom needs 64-bit Windows 11 or Windows 10 (22H2).",
             ),
+            Kind::FailedTrial => self.pick(
+                "Cette version de Meshloom ne démarre pas sur cet ordinateur. Rien n’a été \
+                 modifié.",
+                "This version of Meshloom does not start on this computer. Nothing was changed.",
+            ),
             Kind::DoesNotStart => self.pick(
                 "Meshloom ne démarre pas sur cet ordinateur. Redémarrez l’ordinateur, puis \
                  réessayez.",
@@ -214,7 +219,11 @@ impl Language {
                 "The installation could not finish. Restart the computer, then try again.",
             ),
         };
-        let vague = task == Task::Install && matches!(error.kind, Kind::DoesNotStart | Kind::Other);
+        let vague = task == Task::Install
+            && matches!(
+                error.kind,
+                Kind::FailedTrial | Kind::DoesNotStart | Kind::Other
+            );
         match log.filter(|_| vague) {
             Some(log) => {
                 let details = self.pick("Détails :", "Details:");
@@ -229,7 +238,7 @@ impl Language {
 mod tests {
     use super::*;
 
-    const KINDS: [Kind; 11] = [
+    const KINDS: [Kind; 12] = [
         Kind::Network,
         Kind::Unavailable,
         Kind::Signature,
@@ -237,6 +246,7 @@ mod tests {
         Kind::NotNewer,
         Kind::Busy,
         Kind::Blocked,
+        Kind::FailedTrial,
         Kind::DoesNotStart,
         Kind::InUse,
         Kind::Unsupported,
@@ -265,6 +275,25 @@ mod tests {
         assert!(text(Kind::Other, log).ends_with("Details: install.log"));
         assert!(!text(Kind::Other, None).contains("Details"));
         assert!(!text(Kind::Network, log).contains("Details"));
+    }
+
+    #[test]
+    fn a_failed_trial_is_not_told_as_a_meshloom_that_is_down() {
+        let error = Error::new(Kind::FailedTrial, "x");
+        let text = Language::English.failure(Task::Install, &error, None);
+        assert!(text.contains("Nothing was changed") && !text.contains("Restart"));
+        let text = Language::French.failure(Task::Install, &error, None);
+        assert!(text.contains("Rien n’a été modifié") && !text.contains("Redémarrez"));
+    }
+
+    /// A button takes `&` for the mark of its keyboard shortcut and does not show it.
+    #[test]
+    fn no_button_has_an_ampersand() {
+        for language in [Language::French, Language::English] {
+            for text in [language.keep_awake(), language.install(), language.open()] {
+                assert!(!text.contains('&'), "{text}");
+            }
+        }
     }
 
     #[test]

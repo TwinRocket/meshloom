@@ -144,7 +144,7 @@ L’installeur n’ouvre le pare-feu de Windows que sur les réseaux privés. Si
 
 Ouvrez **Réglages > Mises à jour** dans Meshloom, comme sur les autres systèmes. Un PC installé avec une pré-version suit la bêta : il reçoit les pré-versions suivantes, puis la version finale.
 
-Meshloom essaie d’abord la nouvelle version à côté de l’actuelle. Si Windows la bloque, la version actuelle continue de fonctionner.
+Meshloom essaie d’abord la nouvelle version à côté de l’actuelle. Si Windows la bloque, ou si elle ne démarre pas, la version actuelle continue de fonctionner.
 
 Si la page vous demande de lancer l’installeur, téléchargez de nouveau **Meshloom-Setup.exe** et ouvrez-le. Vos données sont conservées.
 
