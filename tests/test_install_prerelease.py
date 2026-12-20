@@ -329,14 +329,24 @@ def test_docker_with_the_helper_never_bootstraps_on_an_rc() -> None:
     assert re.search(r"elif ! run_soft [^\n]*--bootstrap", body)
 
 
-@pytest.mark.parametrize(("recorded", "followed"), [("", "beta"), ("stable", "stable")])
+@pytest.mark.parametrize(
+    ("recorded", "beta_unit", "followed"),
+    [
+        ("", "static", "beta"),
+        ("stable", "static", "stable"),
+        ("", "masked", "stable"),
+        ("", "masked-runtime", "stable"),
+        ("beta", "masked", "beta"),
+    ],
+)
 def test_docker_follows_the_next_prereleases_unless_a_channel_was_chosen(
-    recorded: str, followed: str
+    recorded: str, beta_unit: str, followed: str
 ) -> None:
     out = _ok(
         ("follow_prereleases",),
         f"""
         run_soft() {{ "$@"; }}
+        systemctl() {{ printf '%s\\n' enabled {beta_unit}; return 1; }}
         as_root() {{
             case "$1" in cat) [ -n "{recorded}" ] && echo "{recorded}" ;; *) echo "$*" ;; esac
         }}
@@ -347,6 +357,31 @@ def test_docker_follows_the_next_prereleases_unless_a_channel_was_chosen(
         "env MESHLOOM_COMPOSE_DIR=/srv/meshloom "
         f"/usr/lib/meshloom/compose-update --channel {followed}"
     )
+
+
+def test_a_failed_bootstrap_leaves_no_copy_of_env(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("B=1\n")
+    result = _bash(
+        ("save_env_before_pull", "install_compose_update_helper"),
+        f"""
+        INSTALL_LOG=/dev/null
+        for f in prepare_release_key ensure_gpgv install_release_key secure_etc_meshloom \\
+            install_etc_file _stop_compose_update_helper enable_compose_update_helper \\
+            _embed_compose_update _embed_compose_service _embed_compose_path \\
+            _embed_channel_service _embed_channel_path; do
+            eval "$f() {{ :; }}"
+        done
+        run_soft() {{ "$@"; }}
+        as_root() {{ case "$1" in env) return 1 ;; cp | rm) "$@" ;; esac; }}
+        save_env_before_pull "{tmp_path}"
+        [ -f "{tmp_path}/.env.before-pull" ] && echo SAVED
+        install_compose_update_helper "{tmp_path}"
+        """,
+    )
+    assert result.returncode == 1
+    assert "SAVED" in result.stdout and "compose_pin_failed" in result.stderr
+    assert (tmp_path / ".env").read_text() == "B=1\n"
+    assert not (tmp_path / ".env.before-pull").exists()
 
 
 def test_the_installer_handles_every_compose_unit(tmp_path: Path) -> None:
@@ -606,6 +641,46 @@ def test_the_installer_stops_before_going_below_an_rc(
     assert (result.returncode != 0) is bool(message), result.stderr
     assert message in result.stderr
     assert "integer expression" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("mode", "pin", "installed"),
+    [
+        ("docker", f"ghcr.io/twinrocket/meshloom:5.2.0-rc.1@{DIGEST}", "5.2.0-rc.1"),
+        ("docker", f"ghcr.io/twinrocket/meshloom:5.2.0@{DIGEST}", "5.2.0"),
+        ("docker", "", "5.1.0"),
+        ("service", f"ghcr.io/twinrocket/meshloom:5.2.0@{DIGEST}", "5.1.0"),
+    ],
+)
+def test_the_pin_of_the_stack_wins_over_a_stale_installer_conf(
+    tmp_path: Path, mode: str, pin: str, installed: str
+) -> None:
+    (tmp_path / ".env").write_text(f"MESHLOOM_IMAGE={pin}\n")
+    out = _ok(
+        (
+            "normalize_version",
+            "conf_get",
+            "compose_image_version",
+            "write_docker_compose",
+            "detect_installed_version",
+        ),
+        f"""
+        package_installed_version() {{ return 1; }}
+        read_project_version() {{ return 1; }}
+        unit_workdir() {{ :; }}
+        system_conf_get() {{ echo 5.1.0; }}
+        INSTALL_MODE={mode}
+        INSTALL_DIR="{tmp_path}"
+        IN_CHECKOUT=""
+        SERIAL_COMPOSE_HOST_PATH=""
+        DBUS_SOCKET=""
+        RUN_AS_USER=0
+        write_docker_compose "{tmp_path}" 1 >/dev/null
+        detect_installed_version
+        echo "$INSTALLED_VERSION"
+        """,
+    )
+    assert out.strip() == installed
 
 
 def test_the_refusal_comes_before_any_write() -> None:

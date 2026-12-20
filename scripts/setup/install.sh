@@ -832,6 +832,12 @@ compose_image_version() {
 detect_installed_version() {
     local v="" wd=""
     INSTALLED_VERSION=""
+    # The update helper moves the pin in .env without touching installer.conf.
+    if [ "$INSTALL_MODE" = "docker" ] && [ -n "$INSTALL_DIR" ] &&
+        v="$(compose_image_version "${INSTALL_DIR}/docker-compose.yml")"; then
+        INSTALLED_VERSION="$v"
+        return 0
+    fi
     if v="$(package_installed_version)"; then
         INSTALLED_VERSION="$v"
         return 0
@@ -2246,6 +2252,7 @@ install_compose_update_helper() {
         pin_prerelease_image "$dir"
     elif ! run_soft as_root env MESHLOOM_COMPOSE_DIR="$dir" /usr/lib/meshloom/compose-update --bootstrap; then
         # An existing stack keeps its version, and the helper that can update it.
+        as_root rm -f "${dir}/.env.before-pull"
         [ ! -f "${dir}/.env" ] || run_soft enable_compose_update_helper || true
         ui_err "$(t compose_pin_failed)"
         tail -n 20 "$INSTALL_LOG" >&2 || true
@@ -3060,10 +3067,18 @@ pin_prerelease_image() {
     rm -f "$tmp"
 }
 
-# Asking for a pre-release is asking for the next ones, unless a channel was chosen before.
+# Asking for a pre-release is asking for the next ones, unless a channel was chosen before
+# or the operator masked the beta units.
 follow_prereleases() {
     local channel
     channel="$(as_root cat /var/lib/meshloom-compose-update/channel 2>/dev/null || true)"
+    if [ -z "$channel" ]; then
+        # is-enabled prints "masked" and fails: the text is the answer.
+        case "$(systemctl is-enabled meshloom-compose-channel-beta.path \
+            meshloom-compose-channel-beta.service 2>/dev/null || true)" in
+            *masked*) channel=stable ;;
+        esac
+    fi
     run_soft as_root env MESHLOOM_COMPOSE_DIR="$1" /usr/lib/meshloom/compose-update \
         --channel "${channel:-beta}" || true
 }
