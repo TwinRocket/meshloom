@@ -529,7 +529,7 @@ def _bot_retired() -> HTTPException:
 async def create_fanout_config(body: FanoutConfigCreate, response: Response) -> dict:
     """Create a new fanout config. ``type: "bot"`` answers 410 ``bot_type_retired``.
 
-    ``type: "apprise"`` is deprecated (removed in 5.2.0): still accepted, with a
+    ``type: "apprise"`` is deprecated (removal after 5.2.0): still accepted, with a
     ``Deprecation: true`` header; notification channels replace it."""
     if body.type == "bot":
         raise _bot_retired()

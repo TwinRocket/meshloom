@@ -159,7 +159,7 @@ This file is a hypothesis: check it against the code.
   `DELETE` of a `legacy:*` channel, because the `legacy:*` transports still read
   `notification_destinations` at send time. Media with no channel yet (no SMTP, no URL) keep their stored flags and overrides: `sync_columns` only overwrites the media whose channel exists, so the flags come back as rules when the destination is configured. The telemetry rules' old `channels` field is neither
   read nor written (migration 114 copied it into `push_defaults.telemetry_alert` where that key was missing) (`TelemetryAlertRules.channels` is `exclude=True`, accepted and ignored). The shims
-  are removed in 5.2.0.
+  are removed in a release after 5.2.0.
 
 ## Per-account rules (`user_rules.py`)
 

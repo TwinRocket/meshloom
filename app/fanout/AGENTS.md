@@ -163,7 +163,7 @@ reach every module.
   the one block-list rule the notification rules use too); `mqtt_private`, `sqs` and
   `webhook` still forward them (machine integrations,
   `tests/test_message_filters.py`).
-  Deprecated since 5.0.0 (removal in 5.2.0): `POST /api/fanout` still
+  Deprecated since 5.0.0 (removal after 5.2.0): `POST /api/fanout` still
   accepts it but answers with a `Deprecation: true` header and logs a warning; the
   UI no longer offers it. `POST /api/fanout/{id}/convert-to-notification-channel`
   (`app/notifications/fanout_convert.py`) moves a row into a notification channel:

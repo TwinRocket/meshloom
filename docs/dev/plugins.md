@@ -903,7 +903,7 @@ administrator accepts the permissions, like any `review_permissions` attention. 
 the retired bot-lock environment variable is true when the migration runs (its one and
 only read), every converted instance is stored with `enabled = 0`. The originals are copied
 to `fanout_configs_bots_archive` (excluded from backups and `/api/debug`; purge planned in
-5.2.0) and deleted from `fanout_configs`. At each start the attention scan
+a release after 5.2.0) and deleted from `fanout_configs`. At each start the attention scan
 (`app/plugins/attention.py`) runs on the converted sources not scanned yet and adds its
 reasons to the attention JSON. The plugin host writes a converted instance as `bot.py` (the
 user's code, editable as the local source) next to a fixed `compat.py` wrapper around

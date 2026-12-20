@@ -8,6 +8,7 @@
 ### Changed
 
 - **Release candidates keep your way back to the last final version.** Meshloom used to keep two copies of the database made before an upgrade, the oldest and the latest, so a few release candidates in a row could remove the one made from your last final version. That copy now stays until the next final version has started: three copies at most, four when Meshloom cannot tell which one it is.
+- **The removals planned for 5.2.0 are postponed.** The Apprise output of fanout, the old push and notification routes and the archive of converted bots stay in 5.2.0. They are still deprecated and go away in a later release.
 
 ### Fixed
 
@@ -26,6 +27,7 @@
 #### Modifications
 
 - **Les versions candidates gardent votre chemin de retour vers la dernière version finale.** Meshloom gardait deux copies de la base faites avant une mise à niveau, la plus ancienne et la plus récente : quelques versions candidates de suite pouvaient donc supprimer celle de votre dernière version finale. Cette copie reste maintenant jusqu’au démarrage de la version finale suivante : trois copies au plus, quatre quand Meshloom ne peut pas dire laquelle c’est.
+- **Les suppressions prévues pour la 5.2.0 sont reportées.** La sortie Apprise du fanout, les anciennes routes de notification et l’archive des bots convertis restent dans la 5.2.0. Elles restent dépréciées et disparaîtront dans une version ultérieure.
 
 #### Corrections
 

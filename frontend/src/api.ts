@@ -1720,7 +1720,7 @@ export const api = {
   /** Empty the local object cache (admin); no request to the service. */
   clearShareCache: () => fetchJson<ShareCacheClear>('/share/cache/clear', { method: 'POST' }),
   // Notifications (admin). The push preference routes below are deprecated shims, removed
-  // in 5.2.0: use the rules.
+  // after 5.2.0: use the rules.
   getNotificationTypes: () => fetchJson<NotificationTypeInfo[]>('/notifications/types'),
   getNotificationEvents: () =>
     fetchJson<{ contract_version: number; events: NotificationEventInfo[] }>(

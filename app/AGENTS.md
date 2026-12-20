@@ -1806,7 +1806,7 @@ comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
 - Four **legacy** media: `push`, `email`, `webhook`, `apprise` (`NOTIFICATION_MEDIA_KEYS`,
   `app/repository/settings.py`; the deprecated push router models and
   the frontend legacy forms list them). They are the 4.18.x fixed media, kept for the shims
-  until 5.2.0; the engine itself has N typed channels (`app/notifications/AGENTS.md`). A missing key reads as off
+  until after 5.2.0; the engine itself has N typed channels (`app/notifications/AGENTS.md`). A missing key reads as off
   (`coerce_notification_media`), so adding one needs no migration. A channel
   reaches a medium other than push only through its conversation exception.
 - Secrets (SMTP password, webhook `url` and secret, Apprise `urls` in
