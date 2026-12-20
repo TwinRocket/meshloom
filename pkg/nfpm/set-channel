@@ -20,6 +20,9 @@
 #       {"schema":1,"channel":"stable"|"beta"|null,"supported":true|false,
 #        "reason":null|"armhf"|"custom_source"|"unsigned_source"|"no_source",
 #        "error":null|"why the last request changed nothing","updated_at":<unix time>}
+#     --publish keeps an error less than 10 minutes old, with its "updated_at", while
+#     the channel is the same: the restart that ends an update must not hide that a
+#     request was refused because of that update.
 #   - An operator blocks a channel by masking its .path and .service.
 set -eu
 
@@ -43,10 +46,12 @@ DNF_REPO="$YUM_REPOS/meshloom.repo"
 OFFICIAL_HOST="twinrocket.github.io/meshloom"
 OFFICIAL_URL="https://$OFFICIAL_HOST"
 COOLDOWN_SECONDS=10
+ERROR_KEPT_SECONDS=600
 
 CHANNEL=
 REASON=
 ERROR=
+ERROR_AT=
 TMP=
 FINISHED=0
 
@@ -157,10 +162,26 @@ write_channel() {
     if [ -n "$REASON" ]; then supported=false; else supported=true; fi
     TMP=$(mktemp "$STATE_DIR/.channel.XXXXXX")
     printf '{"schema":1,"channel":%s,"supported":%s,"reason":%s,"error":%s,"updated_at":%s}\n' \
-        "$channel_json" "$supported" "$reason_json" "$error_json" "$(date +%s)" >"$TMP"
+        "$channel_json" "$supported" "$reason_json" "$error_json" "${ERROR_AT:-$(date +%s)}" >"$TMP"
     chmod 0644 "$TMP"
     mv -f "$TMP" "$CHANNEL_PATH"
     TMP=
+}
+
+# Sets ERROR and ERROR_AT from the last channel.json when its error is recent and the
+# channel has not changed since. Only root writes that file, always in this one form.
+keep_recent_error() {
+    ERROR=
+    ERROR_AT=
+    if [ -n "$CHANNEL" ]; then kept="\"$CHANNEL\""; else kept=null; fi
+    kept=$(sed -n "s/^{\"schema\":1,\"channel\":$kept,.*\"error\":\"\([^\"]*\)\",\"updated_at\":\([0-9][0-9]*\)}\$/\2 \1/p" \
+        "$CHANNEL_PATH" 2>/dev/null || true)
+    if [ -z "$kept" ]; then return 0; fi
+    age=$(($(date +%s) - ${kept%% *}))
+    if [ "$age" -ge 0 ] && [ "$age" -lt "$ERROR_KEPT_SECONDS" ]; then
+        ERROR=${kept#* }
+        ERROR_AT=${kept%% *}
+    fi
 }
 
 # The package's postinstall publishes while apply-update holds the lock, so
@@ -169,6 +190,7 @@ write_channel() {
 publish() {
     while :; do
         inspect
+        if [ -z "$REQUEST" ]; then keep_recent_error; fi
         write_channel
         published=$CHANNEL
         inspect

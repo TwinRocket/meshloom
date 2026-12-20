@@ -16,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import textwrap
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -824,6 +825,44 @@ def test_the_two_package_helpers_share_a_lock(apt_host) -> None:
     status = _status(root / "var/lib/meshloom-update/status.json")
     assert status["error"] == "another Meshloom update task is running"
     assert len([line for line in log.read_text().splitlines() if line.startswith("flock ")]) == 2
+
+
+def test_set_channel_publish_keeps_a_recent_error(apt_host) -> None:
+    """The restart that ends an update publishes: the refusal it caused must stay."""
+    root, _log, env = apt_host
+    stub = Path(env["PATH"].split(":")[0]) / "flock"
+    _write_exec(stub, "exit 1\n")
+    assert _run(SET_CHANNEL, env, "beta").returncode == 1
+    stub.unlink()
+    path = root / "var/lib/meshloom-update/channel.json"
+
+    def aged(seconds: int) -> dict[str, object]:
+        state = {**refused, "updated_at": int(time.time()) - seconds}
+        path.write_text(json.dumps(state, separators=(",", ":")) + "\n")
+        return state
+
+    refused = _channel(root)
+    assert "an update is running" in str(refused["error"])
+    # Its date stays too: publishing again and again does not keep it for ever.
+    recent = aged(500)
+    for _ in range(2):
+        assert _run(SET_CHANNEL, env, "--publish").returncode == 0
+        assert _channel(root) == recent
+
+    for seconds in (601, -60):
+        aged(seconds)
+        assert _run(SET_CHANNEL, env, "--publish").returncode == 0
+        assert _channel(root)["error"] is None
+
+    # Neither a source changed by hand nor a request that succeeds keeps it.
+    aged(0)
+    (root / _APT_LIST).write_text(_APT_TESTING)
+    assert _run(SET_CHANNEL, env, "--publish").returncode == 0
+    assert (_channel(root)["channel"], _channel(root)["error"]) == ("beta", None)
+    (root / _APT_LIST).write_text(_APT_STABLE)
+    aged(0)
+    assert _run(SET_CHANNEL, env, "stable").returncode == 0
+    assert _channel(root)["error"] is None
 
 
 def test_set_channel_reports_a_failed_rewrite(apt_host) -> None:

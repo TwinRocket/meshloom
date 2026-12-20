@@ -192,9 +192,10 @@ nothing when that suite serves a stable version.
   fallback. armhf is refused: `testing` has no `binary-armhf`. Docker: it pins the rc by
   the digest in its signed `OCI-DIGESTS`, without the helper's `--bootstrap`, which pins
   the latest stable release.
-- Updates: the updater only reads `releases/latest`, so an rc machine is offered nothing until a newer stable exists, then that release. A tester gets a newer
-  rc by running `/next` again. `compose-update` accepts an rc pin, refuses to go from it
-  to an older release, and `apply-update` only ever upgrades.
+- Updates: the updater only reads `releases/latest`, so an rc machine is offered nothing
+  until a newer stable exists, then that release. A tester gets a newer rc by running
+  `/next` again. `compose-update` accepts an rc pin, refuses to go from it to an older
+  release, and `apply-update` only ever upgrades.
 - Every installer from this version on refuses, before writing anything, to go below an
   installed rc, or to a lower major than the one installed (a 4.18 target on a 5.0, the
   message `major_below`). A stable target below the installed stable of the same major is
@@ -234,7 +235,9 @@ upgrade` and `dnf upgrade` alike.
 - The package source is the only truth. `/var/lib/meshloom-update/channel.json` reports it
   (its shape is in the header of `set-channel`); postinstall and every start of
   `meshloom.service` publish it again (`--publish`), so an edit by hand or by the installer
-  shows after a restart. No file means a package older than the helper.
+  shows after a restart. `--publish` keeps an error less than 10 minutes old, so the
+  restart that ends an update does not hide a request refused because of it. No file
+  means a package older than the helper.
 - Only the exact source `install.sh` and `postinstall.sh` write is changed, after the
   signature checks of `apply-update` (`--check-sources`). Anything else is refused
   (`custom_source`, `unsigned_source`, `no_source`), and so is beta on armhf (`armhf`).
