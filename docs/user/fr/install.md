@@ -94,7 +94,7 @@ Vos données restent où elles étaient : `/var/lib/meshloom` pour le paquet, le
 
 Meshloom tourne sur un PC ordinaire avec Windows 11, ou Windows 10 version 22H2, en 64 bits. Il démarre avec Windows et travaille en arrière-plan. Vous l’utilisez dans votre navigateur.
 
-**C’est nouveau.** La première version pour Windows, la `5.2.0-rc.1`, est une [pré-version](/docs/prerelease/) destinée aux testeurs. Elle a été testée sous Windows 11 et Windows 10 22H2. Les radios en Bluetooth n’ont pas encore été testées. Les [extensions](/docs/deep/plugins/) ne fonctionnent pas sous Windows.
+**C’est nouveau.** Meshloom tourne sous Windows depuis la version 5.2.0. Il a été testé sous Windows 11 et Windows 10 22H2, avec une radio en réseau et en USB. Les radios en Bluetooth n’ont pas encore été testées. Les [extensions](/docs/deep/plugins/) ne fonctionnent pas sous Windows.
 
 ### Télécharger et installer sous Windows
 

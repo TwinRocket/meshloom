@@ -30,8 +30,7 @@ From a checkout (development): [CONTRIBUTING.md](CONTRIBUTING.md). Docker image:
 
 ### On Windows
 
-64-bit Windows 11, or Windows 10 22H2. New, for testers: the first version is the release
-candidate 5.2.0-rc.1. Download `Meshloom-Setup.exe` from the newest
+64-bit Windows 11, or Windows 10 22H2, from version 5.2.0 on. Download `Meshloom-Setup.exe` from the newest
 [release](https://github.com/TwinRocket/meshloom/releases) that has it and open it. The
 installer is not signed with a Windows certificate, so Windows warns about an unknown
 publisher, and Smart App Control blocks it where it is on. No extensions on Windows. The whole
