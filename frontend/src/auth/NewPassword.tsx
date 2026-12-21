@@ -45,10 +45,16 @@ export function PasswordHint({ id, password }: { id?: string; password: string }
       <div aria-live="polite" data-strength={strength}>
         {strength === 'tooShort' && (
           <FieldError>
-            {t('auth.setup.strength.tooShort', {
-              length: [...password.normalize('NFC')].length,
-              min_length: PASSWORD_MIN_LENGTH,
-            })}
+            {/* The count changes at every key: a screen reader hears a steady sentence. */}
+            <span aria-hidden="true">
+              {t('auth.setup.strength.tooShort', {
+                length: [...password.normalize('NFC')].length,
+                min_length: PASSWORD_MIN_LENGTH,
+              })}
+            </span>
+            <span className="sr-only">
+              {t('auth.setup.strength.tooShortSpoken', { min_length: PASSWORD_MIN_LENGTH })}
+            </span>
           </FieldError>
         )}
         {strength !== 'empty' && strength !== 'tooShort' && (

@@ -53,6 +53,7 @@
         "legacyBasic": "Fill in both fields."
       },
       "strength": {
+        "tooShortSpoken": "Too short: at least {{min_length}} characters are needed",
         "tooShort": "Too short: {{length}} of {{min_length}} characters",
         "ok": "Acceptable",
         "good": "Good",

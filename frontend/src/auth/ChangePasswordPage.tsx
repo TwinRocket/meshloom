@@ -42,6 +42,8 @@ export function ChangePasswordPage({
     if (busy) return;
     if (!ready) {
       setTried(true);
+      setError(null);
+      setPolicy(false);
       focusFirstInvalid(event.currentTarget);
       return;
     }
@@ -93,9 +95,14 @@ export function ChangePasswordPage({
             value={current}
             onChange={(event) => setCurrent(event.target.value)}
             aria-invalid={tried && current.length === 0}
+            aria-describedby={
+              tried && current.length === 0 ? 'auth-current-password-error' : undefined
+            }
           />
           {tried && current.length === 0 && (
-            <FieldError>{t('auth.changePassword.missingCurrent')}</FieldError>
+            <FieldError id="auth-current-password-error">
+              {t('auth.changePassword.missingCurrent')}
+            </FieldError>
           )}
         </div>
         <NewPasswordFields

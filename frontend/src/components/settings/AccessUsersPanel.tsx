@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../api';
 import { formatAccessError } from '../../auth/accessErrors';
 import { newPasswordReady, PasswordHint } from '../../auth/NewPassword';
+import { passwordStrength } from '../../auth/passwordStrength';
 import { useSession } from '../../auth/SessionProvider';
 import { type AuthRole, type AuthUserRow } from '../../auth/types';
 import { Button } from '../ui/button';
@@ -95,8 +96,10 @@ function PasswordFields({
           autoComplete="new-password"
           value={password}
           onChange={(event) => onPassword(event.target.value)}
+          aria-invalid={passwordStrength(password) === 'tooShort'}
+          aria-describedby={`${idPrefix}-password-hint`}
         />
-        <PasswordHint password={password} />
+        <PasswordHint id={`${idPrefix}-password-hint`} password={password} />
       </div>
       <div className="flex items-center gap-2">
         <Checkbox

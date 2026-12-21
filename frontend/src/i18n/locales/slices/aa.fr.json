@@ -53,6 +53,7 @@
         "legacyBasic": "Remplissez ces deux champs."
       },
       "strength": {
+        "tooShortSpoken": "Trop court : il faut au moins {{min_length}} caractères",
         "tooShort": "Trop court : {{length}} sur {{min_length}} caractères",
         "ok": "Acceptable",
         "good": "Bon",

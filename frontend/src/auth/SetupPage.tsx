@@ -68,6 +68,7 @@ export function SetupPage({
     return () => window.clearInterval(timer);
   }, [kioskScreen]);
 
+  const legacyMissing = tried && (legacyUser.length === 0 || legacyPassword.length === 0);
   const ready =
     username.trim().length > 0 &&
     newPasswordReady(password, confirm) &&
@@ -78,6 +79,7 @@ export function SetupPage({
     if (busy) return;
     if (!ready) {
       setTried(true);
+      setError(null);
       focusFirstInvalid(event.currentTarget);
       return;
     }
@@ -173,6 +175,7 @@ export function SetupPage({
                 value={legacyUser}
                 onChange={(event) => setLegacyUser(event.target.value)}
                 aria-invalid={tried && legacyUser.length === 0}
+                aria-describedby={legacyMissing ? 'auth-legacy-error' : undefined}
               />
             </div>
             <div className="space-y-1.5">
@@ -185,10 +188,11 @@ export function SetupPage({
                 value={legacyPassword}
                 onChange={(event) => setLegacyPassword(event.target.value)}
                 aria-invalid={tried && legacyPassword.length === 0}
+                aria-describedby={legacyMissing ? 'auth-legacy-error' : undefined}
               />
             </div>
-            {tried && (legacyUser.length === 0 || legacyPassword.length === 0) && (
-              <FieldError>{t('auth.setup.missing.legacyBasic')}</FieldError>
+            {legacyMissing && (
+              <FieldError id="auth-legacy-error">{t('auth.setup.missing.legacyBasic')}</FieldError>
             )}
           </fieldset>
         )}
