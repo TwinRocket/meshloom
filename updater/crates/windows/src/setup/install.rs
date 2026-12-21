@@ -35,7 +35,6 @@ use crate::sys::{
 
 /// Windows 10 22H2.
 const OLDEST_BUILD: u32 = 19_045;
-const FIREWALL_RULE: &str = "name=Meshloom";
 
 /// The release this installer came with; the build script gives it. It only chooses where to
 /// look when the computer follows no channel yet.
@@ -234,12 +233,14 @@ impl Setup {
             engine.unpack(&zip, &version, &mut percent)?;
         }
         progress.step(Step::Starting);
+        let old_port = layout.settings().ok().map(|settings| settings.port);
         if let Err(error) = layout.set_settings(&settings) {
             if again {
                 engine.start_again();
             }
             return Err(error);
         }
+        close_firewall(old_port);
         // Without the Windows firewall service there is no rule to add, and none is needed.
         if let Err(error) = open_firewall(settings.port) {
             (engine.log)(&format!("no firewall rule: {error}"));
@@ -308,7 +309,7 @@ impl Setup {
                 service.delete()?;
             }
         }
-        close_firewall();
+        close_firewall(layout.settings().ok().map(|settings| settings.port));
         // Nobody reads the log, which goes with the rest.
         put_screen_back(layout);
         drop(lock);
@@ -498,30 +499,30 @@ impl Write for Hashing<'_> {
 
 /// Lets the devices of a private network reach the interface. Public networks stay closed.
 fn open_firewall(port: u16) -> Result<()> {
-    close_firewall();
-    run_system_tool(
-        "netsh.exe",
-        &[
-            "advfirewall",
-            "firewall",
-            "add",
-            "rule",
-            FIREWALL_RULE,
-            "dir=in",
-            "action=allow",
-            "protocol=TCP",
-            &format!("localport={port}"),
-            "profile=private",
-        ],
-    )
+    let mut args = vec!["advfirewall", "firewall", "add", "rule"];
+    let rule = firewall_rule(Some(port));
+    args.extend(rule.iter().map(String::as_str));
+    args.push("action=allow");
+    run_system_tool("netsh.exe", &args)
 }
 
-/// Fails when there is no such rule, which is what is wanted.
-fn close_firewall() {
-    let _ = run_system_tool(
-        "netsh.exe",
-        &["advfirewall", "firewall", "delete", "rule", FIREWALL_RULE],
-    );
+/// Removes the rule made for `port`; for any port when it is not known. Fails when there is
+/// no such rule, which is what is wanted.
+fn close_firewall(port: Option<u16>) {
+    let mut args = vec!["advfirewall", "firewall", "delete", "rule"];
+    let rule = firewall_rule(port);
+    args.extend(rule.iter().map(String::as_str));
+    let _ = run_system_tool("netsh.exe", &args);
+}
+
+/// What tells the rule of the installer. Its name is not enough: people give the same one to
+/// rules of their own, for a public network or for the radio proxy.
+fn firewall_rule(port: Option<u16>) -> Vec<String> {
+    let mut rule = ["name=Meshloom", "dir=in", "profile=private", "protocol=TCP"]
+        .map(str::to_owned)
+        .to_vec();
+    rule.extend(port.map(|port| format!("localport={port}")));
+    rule
 }
 
 fn remove_if_there(path: &Path, remove: impl Fn(&Path) -> io::Result<()>) -> Result<()> {
@@ -634,6 +635,18 @@ mod tests {
         for folder in [layout.versions(), layout.state(), layout.work()] {
             fs::create_dir_all(folder).unwrap();
         }
+    }
+
+    #[test]
+    fn the_firewall_rule_is_told_by_more_than_its_name() {
+        assert_eq!(
+            firewall_rule(Some(8001)).join(" "),
+            "name=Meshloom dir=in profile=private protocol=TCP localport=8001"
+        );
+        assert_eq!(
+            firewall_rule(None).join(" "),
+            "name=Meshloom dir=in profile=private protocol=TCP"
+        );
     }
 
     #[test]
