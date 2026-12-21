@@ -37,12 +37,16 @@ export const UPDATE_KIND_STORAGE_KEY = 'meshloom.updateKind';
 export const UPDATE_FROM_STORAGE_KEY = 'meshloom.updateFrom';
 export const UPDATE_TOAST_SEEN_KEY = 'meshloom.updateToastSeen';
 
-const PHASE_PERCENT: Record<OssUpdateJobPhase, number> = {
-  preparing: 10,
-  downloading: 50,
-  installing: 80,
-  restarting: 90,
-  done: 100,
+/**
+ * The part of the bar each phase fills. A job's `percent` is that of its phase, so it runs
+ * from 0 to 100 several times in one update.
+ */
+const PHASE_SPAN: Record<OssUpdateJobPhase, readonly [start: number, end: number]> = {
+  preparing: [2, 5],
+  downloading: [5, 45],
+  installing: [45, 90],
+  restarting: [90, 99],
+  done: [100, 100],
 };
 
 export function normalizeUpdateVersion(value: string | null | undefined): string {
@@ -67,14 +71,16 @@ export function jobProgressPercent(
   job: OssUpdateJob | null | undefined,
   fallbackPhase?: OssUpdateJobPhase | null
 ): number {
-  if (typeof job?.percent === 'number' && Number.isFinite(job.percent)) {
-    return Math.max(0, Math.min(100, job.percent));
-  }
+  const percent =
+    typeof job?.percent === 'number' && Number.isFinite(job.percent)
+      ? Math.max(0, Math.min(100, job.percent))
+      : 0;
   const phase = job?.phase ?? fallbackPhase ?? null;
-  if (phase && phase in PHASE_PERCENT) {
-    return PHASE_PERCENT[phase];
+  if (phase && phase in PHASE_SPAN) {
+    const [start, end] = PHASE_SPAN[phase];
+    return start + ((end - start) * percent) / 100;
   }
-  return 0;
+  return percent;
 }
 
 export const ossUpdateActions = {
@@ -192,6 +198,8 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
   const [applyError, setApplyError] = useState<string | null>(null);
 
   const statusRef = useRef<OssUpdateStatus | null>(null);
+  /** The last phase the job itself reported. */
+  const jobPhaseRef = useRef<OssUpdateJobPhase | null>(null);
   const onSeeUpdateRef = useRef(options?.onSeeUpdate);
   const onSeeUpdate = options?.onSeeUpdate;
   // The toast click handler runs long after render; keep the latest callback.
@@ -322,6 +330,11 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
   const currentTarget = () =>
     targetRef.current ?? readUpdateTarget() ?? statusRef.current?.latest ?? null;
 
+  /** Within one update the bar only moves forward. */
+  const advanceProgress = (percent: number) => {
+    setProgressPercent((shown) => Math.max(shown, percent));
+  };
+
   const tickJob = async () => {
     if (reloadingRef.current || cancelledRef.current) return;
     const target = currentTarget();
@@ -344,7 +357,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         setShowProgress(true);
         setApplyError(updateErrorText(data, i18n.t));
         setProgressPhase(data.job.phase);
-        setProgressPercent(jobProgressPercent(data.job));
+        advanceProgress(jobProgressPercent(data.job));
         return;
       }
 
@@ -353,7 +366,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         setShowProgress(true);
         setApplyError(null);
         setProgressPhase(data.job.phase);
-        setProgressPercent(jobProgressPercent(data.job));
+        advanceProgress(jobProgressPercent(data.job));
         stopRestartTimeout();
         armSucceededStaleTimeout();
         return;
@@ -365,7 +378,8 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         setShowProgress(true);
         setApplyError(null);
         setProgressPhase(data.job.phase);
-        setProgressPercent(jobProgressPercent(data.job));
+        advanceProgress(jobProgressPercent(data.job));
+        jobPhaseRef.current = data.job.phase;
         if (data.job.phase === 'restarting') {
           armRestartTimeout();
         } else {
@@ -378,7 +392,10 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
       setApplying(true);
       setShowProgress(true);
       setProgressPhase('restarting');
-      setProgressPercent(PHASE_PERCENT.restarting);
+      // One lost answer during the download is not the restart: the bar waits for the next.
+      if (jobPhaseRef.current !== 'preparing' && jobPhaseRef.current !== 'downloading') {
+        advanceProgress(PHASE_SPAN.restarting[0]);
+      }
       armRestartTimeout();
       try {
         const health = await api.getHealth();
@@ -418,6 +435,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
       setApplyError(null);
       const fallbackPhase: OssUpdateJobPhase | null =
         data.job.phase ?? (stored ? 'restarting' : null);
+      jobPhaseRef.current = fallbackPhase;
       setProgressPhase(fallbackPhase);
       setProgressPercent(jobProgressPercent(data.job, fallbackPhase));
       startJobPolling();
@@ -432,7 +450,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     setShowProgress(true);
     setApplying(true);
     setProgressPhase('restarting');
-    setProgressPercent(PHASE_PERCENT.restarting);
+    setProgressPercent(PHASE_SPAN.restarting[0]);
     startJobPolling();
   };
 
@@ -482,7 +500,8 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     setApplying(true);
     setApplyError(null);
     setProgressPhase('preparing');
-    setProgressPercent(PHASE_PERCENT.preparing);
+    setProgressPercent(PHASE_SPAN.preparing[0]);
+    jobPhaseRef.current = 'preparing';
     try {
       if (typeof api.applyUpdate !== 'function') {
         startJobPolling();
@@ -500,11 +519,11 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         setApplying(false);
         setApplyError(updateErrorText(next, i18n.t));
         setProgressPhase(next.job.phase);
-        setProgressPercent(jobProgressPercent(next.job));
+        advanceProgress(jobProgressPercent(next.job));
         return;
       }
       setProgressPhase(next.job?.phase ?? 'preparing');
-      setProgressPercent(jobProgressPercent(next.job, next.job?.phase ?? 'preparing'));
+      advanceProgress(jobProgressPercent(next.job, next.job?.phase ?? 'preparing'));
       startJobPolling();
     } catch (err) {
       if (cancelledRef.current) return;
@@ -520,7 +539,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         return;
       }
       setProgressPhase('restarting');
-      setProgressPercent(PHASE_PERCENT.restarting);
+      setProgressPercent(PHASE_SPAN.restarting[0]);
       startJobPolling();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only touch refs and state setters, so the first-render closures stay valid

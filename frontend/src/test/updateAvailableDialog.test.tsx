@@ -169,6 +169,22 @@ describe('UpdateAvailableDialog', () => {
     expect(screen.queryByRole('button', { name: i18n.t('updates.close') })).not.toBeInTheDocument();
   });
 
+  it('says that the installation can take minutes without the bar moving', () => {
+    render(
+      <UpdateAvailableDialog
+        open
+        updates={updates}
+        applying
+        progressPercent={85}
+        progressPhase="installing"
+        onClose={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(i18n.t('updates.phase.installing'))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('updates.phaseSlow'))).toBeInTheDocument();
+  });
+
   it('shows a failed job error without a close-blocking overlay', () => {
     render(
       <UpdateAvailableDialog

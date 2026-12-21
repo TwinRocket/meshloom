@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- **The progress bar of an update only moves forward.** It went back to zero at each step. During the long steps, the window now says that the bar can stand still for a few minutes. You see it from the update after this one: the version you leave draws the bar.
+
 ---
 
 ## [5.2.0-rc.2] - 2026-12-21

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { OssUpdateJobPhase, OssUpdateStatus } from '../types';
+import { cn } from '../lib/utils';
 import { failedItsTrial } from '../utils/updateError';
 import { resolveHoldReason } from '../utils/updateHold';
 import { WindowsInstallerHelp } from './WindowsInstallerHelp';
@@ -60,7 +61,7 @@ function VersionRows({ current, latest }: { current: string; latest: string }) {
   );
 }
 
-function ProgressBar({ percent }: { percent: number }) {
+function ProgressBar({ percent, active }: { percent: number; active: boolean }) {
   const clamped = Math.max(0, Math.min(100, percent));
   return (
     <div
@@ -71,7 +72,10 @@ function ProgressBar({ percent }: { percent: number }) {
       aria-valuenow={Math.round(clamped)}
     >
       <div
-        className="h-full bg-primary transition-[width] duration-300 ease-out"
+        className={cn(
+          'h-full bg-primary transition-[width] duration-300 ease-out',
+          active && 'animate-pulse motion-reduce:animate-none'
+        )}
         style={{ width: `${clamped}%` }}
       />
     </div>
@@ -138,7 +142,7 @@ export function UpdateAvailableDialog({
 
         {showProgress ? (
           <div className="space-y-3">
-            <ProgressBar percent={progressPercent} />
+            <ProgressBar percent={progressPercent} active={blocking} />
             {applyError ? (
               <>
                 <p className="text-[0.8125rem] text-destructive">{applyError}</p>
@@ -148,7 +152,11 @@ export function UpdateAvailableDialog({
               </>
             ) : (
               <p className="text-[0.8125rem] text-muted-foreground" aria-live="polite">
-                {progressPhase ? t(`updates.phase.${progressPhase}`) : null}
+                {progressPhase === 'installing' || progressPhase === 'restarting'
+                  ? t('updates.phaseSlow')
+                  : progressPhase
+                    ? t(`updates.phase.${progressPhase}`)
+                    : null}
               </p>
             )}
           </div>
