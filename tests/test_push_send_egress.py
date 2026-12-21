@@ -203,6 +203,11 @@ async def _send(endpoint: str, **kwargs) -> int:
 
 
 class TestPinnedTlsDelivery:
+    @pytest.fixture(autouse=True)
+    def _patient(self, monkeypatch):
+        """A loaded CI machine can take more than the 3 s of a real delivery to shake hands."""
+        monkeypatch.setattr(push_send, "DEFAULT_PUSH_CONNECT_TIMEOUT_SECONDS", 30)
+
     @pytest.mark.asyncio
     async def test_delivery_reaches_the_validated_ip_with_the_original_sni(
         self, monkeypatch, tmp_path

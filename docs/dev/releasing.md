@@ -139,6 +139,10 @@ machine and hands over two files, `meshloom-X.Y.Z-windows-x64.zip` and `Meshloom
   the apt/dnf repository, the Pi image. A failure there is repaired by re-running the job.
   Until `SHA256SUMS.asc` is up, a Windows computer and the Docker helper that look for this
   version install nothing and say so.
+- **`nfpm-armhf.yml` takes its recipe from `main`, not from the tag.** A re-run of a run older
+  than the Rust updater (5.2.0 and before) stops with "No updater at": the old workflow does
+  not build it. A new dispatch works, but replaces the published armhf package of that version
+  with one that has the helpers of `main`: do it only if that package is missing.
 
 ### Repair a release that stopped before `publish`
 
