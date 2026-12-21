@@ -1,16 +1,46 @@
 ## [Unreleased]
 
+---
+
+## [5.2.1-rc.1] - 2026-12-21
+
+A test version of the corrections after 5.2.0. The database does not change. With the beta channel, **Settings → Updates** offers this version. To leave it before the final release, see [Go back](https://github.com/TwinRocket/meshloom/blob/5.2.1-rc.1/docs/user/en/prerelease.md#go-back).
+
+### Known limits of this pre-release
+
+- **The new update checks start with the update after this one.** The version you leave runs the update, so going from 5.2.0 to this version still works the old way.
+
 ### Changed
 
 - The update and channel helpers of the Linux packages are now one small program, shared with the Windows updater. Nothing changes for you.
 
 ### Fixed
 
-- **A password that is too short is now said in red, with a gauge.** The page that creates the administrator only said it in small gray text, and its button did nothing. The button now names what is missing.
+- **A password that is too short is now said in red, with a gauge.** The pages that create the administrator, change a password or create a user only said it in small gray text, and the administrator page’s button did nothing. The button now names what is missing, and screen readers hear which field is wrong.
 - **Docker: an update says when the disk is full.** Meshloom looks at the space left before it downloads anything, and says how much to free. The old message was "docker compose pull failed".
 - **A slow update is no longer called a failure after 20 minutes** while it still moves.
-- **Windows: repairing or uninstalling Meshloom leaves your own firewall rules alone.** It used to remove every rule named "Meshloom".
+- **Windows: repairing or uninstalling Meshloom leaves your other firewall rules alone.** It used to remove every rule named "Meshloom". A failed installation no longer leaves its rule behind.
 - **Windows: the box that asks what to do with your data has the Meshloom icon.**
+
+### Français
+
+Une version de test des corrections après la 5.2.0. La base de données ne change pas. Avec le canal bêta, **Réglages → Mises à jour** vous propose cette version. Pour la quitter avant la version finale, voir [Revenir en arrière](https://github.com/TwinRocket/meshloom/blob/5.2.1-rc.1/docs/user/fr/prerelease.md#revenir-en-arrière).
+
+#### Limites connues de cette pré-version
+
+- **Les nouveaux contrôles de mise à jour commencent à la mise à jour suivante.** C’est la version que vous quittez qui fait la mise à jour : le passage de la 5.2.0 à cette version se fait donc encore à l’ancienne.
+
+#### Modifications
+
+- Les outils de mise à jour et de canal des paquets Linux ne forment plus qu’un petit programme, partagé avec l’outil de mise à jour de Windows. Rien ne change pour vous.
+
+#### Corrections
+
+- **Un mot de passe trop court est maintenant signalé en rouge, avec une jauge.** Les pages qui créent l’administrateur, changent un mot de passe ou créent un utilisateur ne le disaient qu’en petit texte gris, et le bouton de la page de l’administrateur ne faisait rien. Le bouton dit maintenant ce qui manque, et les lecteurs d’écran annoncent le champ en cause.
+- **Docker : une mise à jour dit quand le disque est plein.** Meshloom regarde la place libre avant de télécharger quoi que ce soit, et dit combien en libérer. L’ancien message était « docker compose pull failed ».
+- **Une mise à jour lente n’est plus déclarée en échec au bout de 20 minutes** tant qu’elle avance.
+- **Windows : réparer ou désinstaller Meshloom ne touche plus à vos autres règles de pare-feu.** Avant, toutes les règles nommées « Meshloom » étaient supprimées. Une installation qui échoue ne laisse plus sa règle derrière elle.
+- **Windows : la fenêtre qui demande quoi faire de vos données porte l’icône de Meshloom.**
 
 ---
 
