@@ -108,7 +108,7 @@ cannot stop them or change what they run. Arguments given to `StartService` are 
 - The programs are not signed with a Windows certificate (owner decision). SmartScreen warns
   when the installer is opened from the Internet, and Smart App Control, where it is on,
   refuses them: see "Trying a version first".
-- DLLs are searched in `System32` only, the C runtime is linked in.
+- The DLLs the programs import are searched in `System32` only, and the C runtime is linked in.
 
 ## Update
 
@@ -337,6 +337,9 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo deny check
 ```
+
+On a release tag, CI leaves the advisories out of `cargo deny`: `main` has just passed them, and
+one published since would stop a release whose version is already on `main`.
 
 **RUSTSEC-2023-0071 (`rsa`, the Marvin attack) does not apply.** It measures the time of
 operations with a private key; the updater holds none and only verifies signatures

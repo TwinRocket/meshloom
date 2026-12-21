@@ -397,10 +397,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # A release tag leaves out the advisories: main has just passed them, and one published
+      # since would stop a release whose version is already out on main, for good.
       - name: Advisories, licences and sources
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           manifest-path: updater/Cargo.toml
+          command-arguments: ${{ startsWith(github.ref, 'refs/tags/') && 'bans licenses sources' || '' }}
 
   # One stable name to require in branch protection and to `needs:` from other
   # workflows, whatever the matrix above grows into.
