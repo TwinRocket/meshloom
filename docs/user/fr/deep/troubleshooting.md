@@ -86,10 +86,10 @@ Un port série ne peut servir qu’un programme. Si une autre application MeshCo
 
 ## Une mise à jour Docker échoue : le disque est plein
 
-Docker range ses images sur le disque de `/var/lib/docker`, souvent une petite partition à part. Les versions qui suivent la 5.2.0 le disent avant de télécharger quoi que ce soit ; une version plus ancienne affiche seulement `docker compose pull failed` ou `docker compose pull/up failed`. Regardez la place restante, puis retirez les images qu’aucun conteneur n’utilise (cela n’enlève rien dont Meshloom ait besoin) :
+Docker range ses images dans `/var/lib/docker` ou `/var/lib/containerd`, souvent sur une petite partition à part (`docker info -f '{{.DockerRootDir}}'` donne un autre emplacement si vous en avez choisi un). Les versions qui suivent la 5.2.0 le disent avant de télécharger quoi que ce soit ; une version plus ancienne affiche seulement `docker compose pull failed` ou `docker compose pull/up failed`. Regardez la place restante, puis retirez les images qu’aucun conteneur n’utilise. Cela n’enlève rien dont Meshloom ait besoin, mais Docker devra retélécharger les images de vos autres services qui n’ont pas de conteneur :
 
 ```
-df -h /var/lib/docker
+df -h /var/lib/docker /var/lib/containerd
 sudo docker image prune -a
 ```
 

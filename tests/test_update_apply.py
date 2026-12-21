@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,6 +12,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from app.services import update_apply
 from app.services.update_apply import (
     APPLY_TIMEOUT_ERROR,
     DOCKER_FREE_BYTES,
@@ -40,8 +42,10 @@ def job_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _free_space(monkeypatch: pytest.MonkeyPatch, free: int) -> None:
-    usage = SimpleNamespace(total=10**10, used=10**10 - free, free=free)
-    monkeypatch.setattr("app.services.update_apply.shutil.disk_usage", lambda path: usage)
+    """`free` bytes for root, and nothing for the others."""
+    disk = SimpleNamespace(f_frsize=1, f_bfree=free, f_bavail=0)
+    # Windows has no `statvfs`, and no Docker install.
+    monkeypatch.setattr(update_apply.os, "statvfs", lambda path: disk, raising=False)
 
 
 def test_package_request_path_is_canonical() -> None:
@@ -249,6 +253,7 @@ async def test_start_apply_compose_writes_request(job_dir: Path) -> None:
     assert (job_dir / "request-update").read_text(encoding="utf-8").strip() == "1"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no Docker install on Windows")
 @pytest.mark.asyncio
 async def test_a_full_docker_disk_is_said_before_anything_is_asked(
     job_dir: Path, monkeypatch: pytest.MonkeyPatch
@@ -256,7 +261,7 @@ async def test_a_full_docker_disk_is_said_before_anything_is_asked(
     _free_space(monkeypatch, DOCKER_FREE_BYTES - 1)
     job = await start_apply("compose", target="1.2.3")
     assert (job["state"], job["phase"], job["code"]) == ("failed", "preparing", "disk_full")
-    assert "599 MB free" in job["error"]
+    assert "299 MB free" in job["error"]
     assert not (job_dir / "request-update").exists()
     # Room again: nothing stands in the way of the next try.
     _free_space(monkeypatch, DOCKER_FREE_BYTES)
@@ -270,7 +275,7 @@ async def test_an_unreadable_disk_does_not_stop_an_update(
     def unreadable(path: str) -> None:
         raise OSError("no")
 
-    monkeypatch.setattr("app.services.update_apply.shutil.disk_usage", unreadable)
+    monkeypatch.setattr(update_apply.os, "statvfs", unreadable, raising=False)
     assert (await start_apply("compose"))["state"] == "applying"
 
 
@@ -944,7 +949,9 @@ def test_stale_helper_status_does_not_hide_a_new_request(job_dir: Path, status_f
         # A helper from before `updated_at`.
         (None, 30 * 60, "applying"),
         (None, HELPER_SILENCE_SECONDS, "failed"),
-        # A clock that was ahead: its date is ignored.
+        # A clock that stepped back a little under a helper at work.
+        (3600, 3600 - 60, "applying"),
+        # A clock that was far ahead: its date is ignored.
         (10**6, 60, "applying"),
         (10**6, HELPER_SILENCE_SECONDS, "failed"),
     ],

@@ -86,10 +86,10 @@ A serial port can only serve one program. If another MeshCore app, a serial cons
 
 ## A Docker update fails: the disk is full
 
-Docker keeps its images on the disk of `/var/lib/docker`, often a small partition of its own. Versions after 5.2.0 say so before they download anything; an older one only says `docker compose pull failed` or `docker compose pull/up failed`. Look at the space left, then remove the images that no container uses (this removes nothing that Meshloom needs):
+Docker keeps its images under `/var/lib/docker` or `/var/lib/containerd`, often on a small partition of its own (`docker info -f '{{.DockerRootDir}}'` tells another place if you chose one). Versions after 5.2.0 say so before they download anything; an older one only says `docker compose pull failed` or `docker compose pull/up failed`. Look at the space left, then remove the images that no container uses. This removes nothing that Meshloom needs, but Docker will have to download again the images of your other services that have no container:
 
 ```
-df -h /var/lib/docker
+df -h /var/lib/docker /var/lib/containerd
 sudo docker image prune -a
 ```
 

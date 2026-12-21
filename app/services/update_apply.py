@@ -16,7 +16,7 @@ import asyncio
 import json
 import logging
 import os
-import shutil
+import sys
 import time
 from pathlib import Path
 from typing import Any, Literal, cast, get_args
@@ -57,9 +57,12 @@ REQUEST_TTL_SECONDS = 20 * 60
 # systemd ends their unit after 30 minutes: the helper's own answer must come first.
 HELPER_SILENCE_SECONDS = 35 * 60
 APPLY_TIMEOUT_ERROR = "apply timed out"
-# The image takes about 560 MB once unpacked (amd64, 5.2.0). An estimate on the low side: it
-# is there to refuse a download that cannot succeed, not one that is only tight.
-DOCKER_FREE_BYTES = 600 * 1000 * 1000
+# The image takes about 560 MB once unpacked (amd64, 5.2.0), less the layers that did not
+# change. An estimate on the low side: it is there to refuse a download that cannot succeed,
+# not one that is only tight.
+DOCKER_FREE_BYTES = 300 * 1000 * 1000
+# A clock corrected by the network can step back a little under a running helper.
+CLOCK_STEP_SECONDS = 120
 COOLDOWN_ERROR = "update requested too soon; try again in a few minutes"
 # How long the polkit fallback watches the oneshot leave its initial state.
 HELPER_START_CHECK_SECONDS = 5.0
@@ -399,8 +402,8 @@ def _gone_silent(job: dict[str, Any], now: int) -> bool:
     heard = job.get("updated_at")
     if not isinstance(heard, int):
         return now - started >= REQUEST_TTL_SECONDS
-    # A clock set back since must not keep the job alive for ever.
-    last = heard if started <= heard <= now else started
+    # A clock set far back since must not keep the job alive for ever.
+    last = heard if started <= heard <= now + CLOCK_STEP_SECONDS else started
     return now - last >= HELPER_SILENCE_SECONDS
 
 
@@ -536,12 +539,16 @@ async def _check_helper_started(service: str, before: str) -> None:
 def check_docker_space() -> None:
     """Refuse a download that cannot fit: ``docker compose pull`` would only say it failed.
 
-    The root of this container is on the file system where Docker keeps its images.
+    The root of this container is on the file system where Docker keeps its images. Docker
+    writes as root: the blocks that ext4 keeps for root count as free.
     """
+    if sys.platform == "win32":
+        return
     try:
-        free = shutil.disk_usage("/").free
+        disk = os.statvfs("/")
     except OSError:
         return
+    free = disk.f_bfree * disk.f_frsize
     if free < DOCKER_FREE_BYTES:
         raise NotEnoughSpace(
             f"not enough space for the new Docker image: {free // 10**6} MB free where Docker "

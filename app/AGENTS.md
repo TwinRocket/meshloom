@@ -1816,7 +1816,8 @@ comments of `updater/crates/linux`, `scripts/setup/helpers/compose-update`,
     is ignored. The app adds its own (`too_soon`, `timed_out`...). On Windows the interface
     shows only translated text; elsewhere it still shows `error`, but for the next one.
   - Docker: before it asks the helper, the app refuses with `disk_full` when less than
-    `DOCKER_FREE_BYTES` is free on `/`, which in a container is the disk of Docker's images.
+    `DOCKER_FREE_BYTES` is free on `/`, which in a container is the disk of Docker's images
+    (`f_bfree`: Docker writes as root and may use the blocks kept for it).
     It needs nothing from the helper, so it also covers the ones installed long ago.
   - A job expires (`timed_out`) 20 minutes after a request nobody took up, or 35 minutes after
     the helper's last `updated_at`: apt, dnf and docker are silent while they download, and
