@@ -21,14 +21,15 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::SystemServices::SS_NOPREFIX;
 use windows_sys::Win32::UI::Controls::{
     BST_CHECKED, BST_UNCHECKED, ICC_PROGRESS_CLASS, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX,
-    InitCommonControlsEx, PBM_SETPOS, PROGRESS_CLASSW,
+    InitCommonControlsEx, PBM_SETPOS, PROGRESS_CLASSW, TASKDIALOG_BUTTON, TASKDIALOGCONFIG,
+    TDCBF_CANCEL_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_SIZE_TO_CONTENT, TaskDialogIndirect,
 };
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX, BS_DEFPUSHBUTTON, CW_USEDEFAULT,
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, IDC_ARROW,
-    IDYES, IsDialogMessageW, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONERROR,
+    IDCANCEL, IDYES, IsDialogMessageW, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONERROR,
     MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, MSG,
     MessageBoxW, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassW,
     SPI_GETNONCLIENTMETRICS, SW_SHOW, SendMessageW, SetWindowTextW, ShowWindow,
@@ -167,24 +168,30 @@ fn silent(setup: &Setup, options: &Options) -> i32 {
 }
 
 fn uninstall(setup: &Setup, options: &Options, language: Language) -> i32 {
+    let mut delete_data = options.delete_data;
     if !options.silent {
-        let (question, icon) = if options.delete_data {
-            (language.confirm_delete(), MB_ICONWARNING)
-        } else {
-            (language.confirm_uninstall(), MB_ICONQUESTION)
-        };
-        let style = MB_YESNO | MB_DEFBUTTON2 | icon;
-        if message(null_mut(), question, style) != IDYES {
+        if !delete_data {
+            match ask_what_to_keep(language) {
+                Ok(Some(delete)) => delete_data = delete,
+                Ok(None) => return FAILED,
+                Err(error) => return fail(options, language, &error, Some(setup)),
+            }
+        }
+        let style = MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING;
+        if delete_data && message(null_mut(), language.confirm_delete(), style) != IDYES {
             return FAILED;
         }
     }
-    match setup.uninstall(options.delete_data) {
+    match setup.uninstall(delete_data) {
         Ok(left) => {
-            let (text, icon, code) = if left.is_empty() {
+            let (mut text, icon, code) = if left.is_empty() {
                 (language.uninstalled().to_owned(), MB_ICONINFORMATION, DONE)
             } else {
                 (language.left_behind(&left), MB_ICONWARNING, FAILED)
             };
+            if !delete_data && setup.has_data() {
+                text = format!("{text}\n\n{}", language.data_kept());
+            }
             say(&text);
             if !options.silent {
                 message(null_mut(), &text, MB_OK | icon);
@@ -193,6 +200,55 @@ fn uninstall(setup: &Setup, options: &Options, language: Language) -> i32 {
         }
         Err(error) => fail(options, language, &error, Some(setup)),
     }
+}
+
+/// Asks whether to uninstall, and whether the data goes too. `None`: do not uninstall.
+/// Keeping is what is chosen when the box opens, and Enter alone uninstalls nothing.
+fn ask_what_to_keep(language: Language) -> Result<Option<bool>> {
+    const UNINSTALL: i32 = 100;
+    const KEEP: i32 = 200;
+    const DELETE: i32 = 201;
+    let title = wide(format!("Meshloom{TEST}"));
+    let question = wide(language.uninstall_question());
+    let (keep, delete) = (wide(language.keep_data()), wide(language.delete_data()));
+    let uninstall = wide(language.uninstall());
+    let buttons = [TASKDIALOG_BUTTON {
+        nButtonID: UNINSTALL,
+        pszButtonText: uninstall.as_ptr(),
+    }];
+    let choices = [
+        TASKDIALOG_BUTTON {
+            nButtonID: KEEP,
+            pszButtonText: keep.as_ptr(),
+        },
+        TASKDIALOG_BUTTON {
+            nButtonID: DELETE,
+            pszButtonText: delete.as_ptr(),
+        },
+    ];
+    let config = TASKDIALOGCONFIG {
+        cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
+        dwFlags: TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT,
+        dwCommonButtons: TDCBF_CANCEL_BUTTON,
+        pszWindowTitle: title.as_ptr(),
+        pszMainInstruction: question.as_ptr(),
+        cButtons: buttons.len() as u32,
+        pButtons: buttons.as_ptr(),
+        nDefaultButton: IDCANCEL,
+        cRadioButtons: choices.len() as u32,
+        pRadioButtons: choices.as_ptr(),
+        nDefaultRadioButton: KEEP,
+        ..Default::default()
+    };
+    let (mut button, mut choice) = (0, 0);
+    // SAFETY: the texts and the buttons outlive the call; no callback.
+    let result = unsafe { TaskDialogIndirect(&config, &mut button, &mut choice, null_mut()) };
+    if result < 0 {
+        return Err(Error::other(format!(
+            "could not ask what to keep ({result:#x})"
+        )));
+    }
+    Ok((button == UNINSTALL).then_some(choice == DELETE))
 }
 
 // ── the window ───────────────────────────────────────────────────────────────

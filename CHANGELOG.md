@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Added
+
+- **Windows: the uninstaller asks what to do with your data.** It keeps your messages, settings and accounts unless you choose to delete everything, and then asks you to confirm.
+
 ### Fixed
 
 - **The progress bar of an update only moves forward.** It went back to zero at each step. During the long steps, the window now says that the bar can stand still for a few minutes. You see it from the update after this one: the version you leave draws the bar.
