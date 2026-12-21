@@ -14,7 +14,9 @@
       "new": "New password",
       "submit": "Change password",
       "kioskTitle": "Password change required",
-      "kioskMessage": "This display account cannot change a password itself. Ask an administrator to fix the account."
+      "kioskMessage": "This display account cannot change a password itself. Ask an administrator to fix the account.",
+      "missingCurrent": "Enter your current password.",
+      "sameAsCurrent": "Choose a password that is not the current one."
     }
   }
 }

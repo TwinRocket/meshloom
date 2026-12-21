@@ -118,10 +118,11 @@ describe('session gate', () => {
     expect(await screen.findByText(t('auth.setup.legacyBasic.title'))).toBeInTheDocument();
     await fillSetupForm(user);
     const submit = screen.getByRole('button', { name: t('auth.setup.submit') });
-    expect(submit).toBeDisabled();
+    await user.click(submit);
+    expect(screen.getByText(t('auth.setup.missing.legacyBasic'))).toBeInTheDocument();
+    expect(fetchFn.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
     await user.type(screen.getByLabelText(t('auth.setup.legacyBasic.username')), 'mesh');
     await user.type(screen.getByLabelText(t('auth.setup.legacyBasic.password')), 'old secret');
-    expect(submit).toBeEnabled();
     await user.click(submit);
 
     expect(await screen.findByTestId('app')).toBeInTheDocument();
@@ -340,23 +341,37 @@ describe('session gate', () => {
     expect(screen.queryByText(t('auth.setup.kioskBanner.title'))).not.toBeInTheDocument();
   });
 
-  it('keeps the setup button off until the password is long enough and confirmed', async () => {
+  it('says in red what is wrong with the password, and sends nothing until it is right', async () => {
     const user = userEvent.setup();
-    stubFetch({ 'GET /auth/session': () => jsonResponse({ ...base, setup_required: true }) });
+    const fetchFn = stubFetch({
+      'GET /auth/session': () => jsonResponse({ ...base, setup_required: true }),
+    });
     render(
       <SessionProvider>
         <Probe />
       </SessionProvider>
     );
-    await screen.findByLabelText(t('auth.username'));
-    await user.type(screen.getByLabelText(t('auth.username')), 'owner');
+    const username = await screen.findByLabelText(t('auth.username'));
+    const submit = screen.getByRole('button', { name: t('auth.setup.submit') });
+    // Pressed on an empty form, the button names every missing field and goes to the first.
+    await user.click(submit);
+    for (const field of ['username', 'password', 'confirm']) {
+      expect(screen.getByText(t(`auth.setup.missing.${field}`))).toBeInTheDocument();
+    }
+    await waitFor(() => expect(username).toHaveFocus());
+    await user.type(username, 'owner');
     await user.type(screen.getByLabelText(t('auth.password')), 'short');
-    expect(screen.getByText(t('auth.setup.strength.tooShort'))).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: t('auth.setup.submit') })).toBeDisabled();
+    const tooShort = t('auth.setup.strength.tooShort', { length: 5, min_length: 10 });
+    expect(screen.getByText(tooShort).closest('p')).toHaveClass('text-destructive');
+    expect(screen.getByLabelText(t('auth.password'))).toBeInvalid();
+    await user.click(submit);
+    await waitFor(() => expect(screen.getByLabelText(t('auth.password'))).toHaveFocus());
     await user.type(screen.getByLabelText(t('auth.password')), ' but now long enough');
     await user.type(screen.getByLabelText(t('auth.setup.confirmPassword')), 'different');
+    expect(screen.getByLabelText(t('auth.password'))).toBeValid();
     expect(screen.getByText(t('auth.setup.passwordMismatch'))).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: t('auth.setup.submit') })).toBeDisabled();
+    await user.click(submit);
+    expect(fetchFn.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
   });
 
   it('shows the login page to an anonymous visitor and signs in', async () => {

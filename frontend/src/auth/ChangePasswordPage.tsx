@@ -6,7 +6,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { AuthLayout } from './AuthLayout';
-import { passwordStrength } from './passwordStrength';
+import { FieldError, focusFirstInvalid, NewPasswordFields, newPasswordReady } from './NewPassword';
 import { PASSWORD_MIN_LENGTH } from './types';
 
 /**
@@ -30,21 +30,21 @@ export function ChangePasswordPage({
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState(false);
 
-  const strength = passwordStrength(next);
-  const mismatch = confirm.length > 0 && confirm !== next;
-  const ready =
-    current.length > 0 &&
-    strength !== 'empty' &&
-    strength !== 'tooShort' &&
-    confirm === next &&
-    next !== current;
+  const same = next.length > 0 && next === current;
+  const ready = current.length > 0 && newPasswordReady(next, confirm) && !same;
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !ready) return;
+    if (busy) return;
+    if (!ready) {
+      setTried(true);
+      focusFirstInvalid(event.currentTarget);
+      return;
+    }
     setBusy(true);
     setError(null);
     setPolicy(false);
@@ -92,41 +92,22 @@ export function ChangePasswordPage({
             autoFocus
             value={current}
             onChange={(event) => setCurrent(event.target.value)}
+            aria-invalid={tried && current.length === 0}
           />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="auth-new-password">{t('auth.changePassword.new')}</Label>
-          <Input
-            id="auth-new-password"
-            name="new-password"
-            type="password"
-            autoComplete="new-password"
-            value={next}
-            onChange={(event) => setNext(event.target.value)}
-            aria-describedby="auth-new-password-hint"
-          />
-          <div id="auth-new-password-hint" className="space-y-0.5 text-xs text-muted-foreground">
-            <p>{t('auth.setup.passwordPolicy', { min_length: PASSWORD_MIN_LENGTH })}</p>
-            <p aria-live="polite" data-strength={strength}>
-              {strength !== 'empty' && t(`auth.setup.strength.${strength}`)}
-            </p>
-          </div>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="auth-confirm-new-password">{t('auth.setup.confirmPassword')}</Label>
-          <Input
-            id="auth-confirm-new-password"
-            name="confirm-password"
-            type="password"
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-            aria-invalid={mismatch}
-          />
-          {mismatch && (
-            <p className="text-xs text-destructive">{t('auth.setup.passwordMismatch')}</p>
+          {tried && current.length === 0 && (
+            <FieldError>{t('auth.changePassword.missingCurrent')}</FieldError>
           )}
         </div>
+        <NewPasswordFields
+          idPrefix="auth-new"
+          label={t('auth.changePassword.new')}
+          password={next}
+          onPassword={setNext}
+          confirm={confirm}
+          onConfirm={setConfirm}
+          tried={tried}
+          problem={same ? t('auth.changePassword.sameAsCurrent') : null}
+        />
         {error && (
           <div role="alert" className="space-y-1 text-sm text-destructive">
             <p>{error}</p>
@@ -137,7 +118,7 @@ export function ChangePasswordPage({
             )}
           </div>
         )}
-        <Button type="submit" className="w-full" disabled={busy || !ready}>
+        <Button type="submit" className="w-full" disabled={busy}>
           {t('auth.changePassword.submit')}
         </Button>
         {onSignOut && (

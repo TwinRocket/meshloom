@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '../../api';
 import { formatAccessError } from '../../auth/accessErrors';
-import { passwordStrength } from '../../auth/passwordStrength';
-import { PASSWORD_MIN_LENGTH, type AuthMe } from '../../auth/types';
+import { FieldError, newPasswordReady, PasswordHint } from '../../auth/NewPassword';
+import { type AuthMe } from '../../auth/types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -53,13 +53,7 @@ export function AccessProfilePanel() {
   if (!me) return null;
 
   const nameDirty = displayName.trim() !== me.display_name;
-  const strength = passwordStrength(next);
-  const passwordReady =
-    current.length > 0 &&
-    strength !== 'empty' &&
-    strength !== 'tooShort' &&
-    confirm === next &&
-    next !== current;
+  const passwordReady = current.length > 0 && newPasswordReady(next, confirm) && next !== current;
 
   const saveName = async (event: FormEvent) => {
     event.preventDefault();
@@ -162,11 +156,12 @@ export function AccessProfilePanel() {
               />
             </div>
           </div>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            {t('auth.setup.passwordPolicy', { min_length: PASSWORD_MIN_LENGTH })}
-          </p>
+          <PasswordHint password={next} />
           {confirm.length > 0 && confirm !== next && (
-            <p className="text-[0.8125rem] text-destructive">{t('auth.setup.passwordMismatch')}</p>
+            <FieldError>{t('auth.setup.passwordMismatch')}</FieldError>
+          )}
+          {next.length > 0 && next === current && (
+            <FieldError>{t('auth.changePassword.sameAsCurrent')}</FieldError>
           )}
           {passwordError && (
             <p role="alert" className="text-sm text-destructive">
