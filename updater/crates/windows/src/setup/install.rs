@@ -155,6 +155,8 @@ impl Setup {
                 log(&e.message);
             }
         }
+        // While `settings.json` still tells the port.
+        close_firewall(self.layout.settings().ok().map(|settings| settings.port));
         if !self.remove_program() {
             log("some files could not be removed");
         }
@@ -240,7 +242,10 @@ impl Setup {
             }
             return Err(error);
         }
-        close_firewall(old_port);
+        // The new port too: a rule may be left from an installation that was cut short.
+        for port in [old_port, Some(settings.port)] {
+            close_firewall(port);
+        }
         // Without the Windows firewall service there is no rule to add, and none is needed.
         if let Err(error) = open_firewall(settings.port) {
             (engine.log)(&format!("no firewall rule: {error}"));
