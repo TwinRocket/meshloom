@@ -65,8 +65,8 @@ rotation steps are in `pkg/keys/README.md`.
    `create_github_release.sh` never create a tag). That workflow runs the quality gate,
    then `preflight`: `check_version_consistency.sh` and a check that the secret
    matches `pkg/keys`. Then it builds the frontend zip and the nFPM `.deb`/`.rpm`
-   for amd64 and arm64 (`nfpm-stage` assembles the tree without the key, `nfpm`
-   signs it with nFPM), and the Windows zip and installer ("Windows", below). Once all of
+   for amd64 and arm64 (`linux-updater` builds the root helper with cargo and
+   `nfpm-stage` assembles the tree, both without the key; `nfpm` signs it with nFPM), and the Windows zip and installer ("Windows", below). Once all of
    them are built, it publishes the GitHub release with `install.sh`. Then it calls:
    - `publish-linux-repo.yml`: rebuilds a **signed apt + dnf repository** and
      deploys it to GitHub Pages (`https://twinrocket.github.io/meshloom`), with
@@ -299,7 +299,7 @@ nothing when that suite serves a stable version.
 
 ### Switching a package install between suites
 
-`/usr/lib/meshloom/set-channel stable|beta` (root, `pkg/nfpm/set-channel`) rewrites the
+`/usr/lib/meshloom/set-channel stable|beta` (root, `updater/crates/linux/src/channel.rs`) rewrites the
 suite of the apt or dnf source and installs nothing: channel `beta` is suite `testing`.
 `apply-update` then installs from there. Nothing goes down on the way back: the host keeps
 its release candidate until `stable` serves something higher, with `apply-update`, `apt
@@ -310,7 +310,7 @@ upgrade` and `dnf upgrade` alike.
   `.service`, the channel is a literal in `ExecStart=`, and root never reads, deletes or
   chowns the file. Polkit lets `meshloom` start those two services, as a fallback.
 - The package source is the only truth. `/var/lib/meshloom-update/channel.json` reports it
-  (its shape is in the header of `set-channel`); postinstall and every start of
+  (its shape is in `channel.rs`); postinstall and every start of
   `meshloom.service` publish it again (`--publish`), so an edit by hand or by the installer
   shows after a restart. `--publish` keeps an error less than 10 minutes old, so the
   restart that ends an update does not hide a request refused because of it. No file
@@ -318,7 +318,7 @@ upgrade` and `dnf upgrade` alike.
 - Only the exact source `install.sh` and `postinstall.sh` write is changed, after the
   signature checks of `apply-update` (`--check-sources`). Anything else is refused
   (`custom_source`, `unsigned_source`, `no_source`), and so is beta on armhf (`armhf`).
-  The form of the source lives in those two files and in `set-channel`: change the three together.
+  The form of the source lives in those two files and in `updater/crates/linux/src/source.rs`: change the three together.
 - It shares a lock with `apply-update` and allows one change every 10 s.
 - postinstall may make a source signed, but keeps its suite: only `set-channel` and the
   installers move a host.
@@ -456,8 +456,8 @@ No job that runs third-party code holds the key or a write token:
 
 | Workflow | Without the key | With the key |
 |---|---|---|
-| `release.yml` | `frontend` (npm), `nfpm-stage` (`uv sync`), `windows` (npm, cargo, `uv sync`) | `preflight`, `nfpm` |
-| `nfpm-armhf.yml` | `frontend` (npm), `assemble` (build backends, under QEMU) | `package` |
+| `release.yml` | `frontend` (npm), `linux-updater` (cargo), `nfpm-stage` (`uv sync`), `windows` (npm, cargo, `uv sync`) | `preflight`, `nfpm` |
+| `nfpm-armhf.yml` | `frontend` (npm), `updater` (cargo), `assemble` (build backends, under QEMU) | `package` |
 | `publish-linux-repo.yml` | `deploy` (Pages token) | `build` |
 | `sign-manifest.yml` | | `sign-manifest` |
 

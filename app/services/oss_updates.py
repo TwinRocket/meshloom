@@ -10,7 +10,7 @@ release candidate. What is offered depends on the channel of the machine
 
 No answer means no update information. The last known status is kept, but nothing
 is auto-applied on it: a hold published since would go unseen, and the root helpers
-resolve their target on their own (``pkg/nfpm/apply-update``,
+resolve their target on their own (``updater/crates/linux``,
 ``scripts/setup/helpers/compose-update``), so ``latest`` is only what the app shows
 and compares, never what gets installed.
 

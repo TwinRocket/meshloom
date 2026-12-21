@@ -5,7 +5,7 @@ import type { OssUpdateChannelChange } from '../types';
 /**
  * The sentences a machine writes in `channel.json` when it refuses a channel change, and
  * their string under `settings.updates.channel.refusal`. They come from
- * `pkg/nfpm/set-channel`, `scripts/setup/helpers/compose-update` and
+ * `updater/crates/linux`, `scripts/setup/helpers/compose-update` and
  * `updater/crates/core`; `channelRefusal.test.ts` reads the first two.
  */
 const REFUSALS: readonly [RegExp, string][] = [

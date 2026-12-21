@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Changed
+
+- The update and channel helpers of the Linux packages are now one small program, shared with the Windows updater. Nothing changes for you.
+
 ---
 
 ## [5.2.0] - 2026-12-21

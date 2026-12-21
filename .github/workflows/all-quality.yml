@@ -374,6 +374,23 @@ jobs:
       - name: Tests
         run: cargo test --locked --workspace
 
+      # The commands of the .deb and .rpm, as they are shipped, against fake machines.
+      - name: Install uv
+        if: runner.os == 'Linux'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.1"
+
+      - name: The commands of the Linux packages
+        if: runner.os == 'Linux'
+        working-directory: .
+        env:
+          PYTHONPATH: .
+          MESHLOOM_LINUX_UPDATER: ${{ runner.temp }}/linux-updater
+        run: |
+          scripts/build/build_linux_updater.sh --arch amd64 --output "$MESHLOOM_LINUX_UPDATER"
+          uv run --frozen pytest tests/test_update_helpers_exec.py -q -rs
+
       # Installs a fake Meshloom, with real services, on this throwaway machine: updates it,
       # breaks it, repairs it and removes it.
       - name: A whole life of the Windows services

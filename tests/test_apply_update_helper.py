@@ -1,88 +1,29 @@
-"""Safety checks for the privileged nfpm apply-update helper.
-
-Reads packaging files only. The helper must upgrade the meshloom package
-alone and must never run a system-wide apt/dnf upgrade.
-"""
+"""Safety checks for the units that run the root side of the packages. Reads files only."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parents[1] / "pkg" / "nfpm"
-SCRIPT = PKG / "apply-update"
+REPO = Path(__file__).resolve().parents[1]
+PKG = REPO / "pkg" / "nfpm"
+UPDATER = REPO / "updater" / "crates" / "linux" / "src"
 SERVICE = PKG / "meshloom-update.service"
 PATH_UNIT = PKG / "meshloom-update.path"
 POLKIT = PKG / "meshloom-update.polkit"
-SET_CHANNEL = PKG / "set-channel"
 NFPM = PKG / "nfpm.yaml.tmpl"
 
-_SYSTEM_UPGRADE = re.compile(
-    r"(?:^|[;&|]|\n)\s*(?:apt-get\s+(?:dist-)?upgrade|apt\s+(?:dist-)?upgrade|dnf\s+upgrade)\b",
-    re.MULTILINE,
-)
 
-
-def _active_shell(text: str) -> str:
-    lines = []
-    for raw in text.splitlines():
-        code = raw.split("#", 1)[0].strip()
-        if code:
-            lines.append(code)
-    return "\n".join(lines)
-
-
-def test_apply_update_is_meshloom_only() -> None:
-    text = SCRIPT.read_text(encoding="utf-8")
-    active = _active_shell(text)
-
-    assert _SYSTEM_UPGRADE.search(active) is None
-    assert "update || fail" in active
-    assert "install -y --only-upgrade meshloom" in active
-    assert re.search(r"(?m)install -y meshloom$", active)
-    assert "dnf -y --refresh --disablerepo='*' --enablerepo=meshloom" in active
-    assert '"$DNF_ACTION" meshloom' in active
-    assert "APT::Status-Fd" in active
-    assert "PHASE=restarting" in active
-    assert "systemctl enable meshloom || true" in active
-    assert "systemctl is-active --quiet meshloom" in active
-    assert "systemctl enable meshloom || fail" not in active
-
-
-def test_apply_update_never_touches_app_files() -> None:
-    """Root reads, deletes and chowns nothing the app can write."""
-    text = SCRIPT.read_text(encoding="utf-8")
-    active = _active_shell(text)
-    assert "/var/lib/meshloom/" not in active
-    assert "/var/lib/meshloom\n" not in active
-    assert "request-update" not in active
-    assert "update-job.json" not in active
-    assert "MESHLOOM_UPDATE_JOB_PATH" not in active
-    assert "chown" not in active
-    assert "/var/lib/meshloom-update" in active
-    # Status is published atomically in a root directory.
-    mktemp_at = text.index('tmp=$(mktemp "$STATE_DIR/.status.XXXXXX")')
-    chmod_at = text.index('chmod 0644 "$tmp"', mktemp_at)
-    mv_at = text.index('mv -f "$tmp" "$STATUS_PATH"', chmod_at)
-    assert mktemp_at < chmod_at < mv_at
-    # The FIFO lives in the unit's RuntimeDirectory.
-    assert 'FIFO="$RUN_DIR/apt-status.$$"' in text
-    # Test root override only behind the explicit flag.
-    assert 'if [ "${MESHLOOM_HELPER_TESTING:-}" = 1 ]; then' in text
-
-
-def test_apply_update_fails_closed_on_unsigned_sources() -> None:
-    text = SCRIPT.read_text(encoding="utf-8")
-    assert "require_signed_sources apt_source_problems" in text
-    assert "require_signed_sources dnf_source_problems" in text
-    assert "(trusted|allow-insecure|allow-weak|allow-downgrade-to-insecure)=yes" in text
-    assert "signed-by=" in text
-    assert "repo_gpgcheck" in text
-    assert 'Pin: origin "twinrocket.github.io"' in text
-    assert "APT::Get::AllowUnauthenticated=false" in text
-    assert text.index("require_signed_sources apt_source_problems") < text.index(
-        "apt-get $APT_SECURE update"
-    )
+def test_the_updater_never_touches_app_files() -> None:
+    """Root reads, deletes and chowns nothing the app can write. What it does with apt, dnf
+    and its own files is run for real in test_update_helpers_exec.py."""
+    sources = sorted(UPDATER.glob("*.rs"))
+    assert len(sources) >= 4
+    for source in sources:
+        lines = source.read_text(encoding="utf-8").splitlines()
+        code = "\n".join(line for line in lines if not line.lstrip().startswith("//"))
+        for word in ('"/var/lib/meshloom"', "/var/lib/meshloom/", "request-", "chown"):
+            assert word not in code, f"{source.name}: {word}"
 
 
 def test_update_unit_and_polkit_are_start_only() -> None:
@@ -133,13 +74,6 @@ def test_polkit_allows_exactly_the_three_package_services() -> None:
         "meshloom-channel-beta.service",
     ]
     assert polkit.count("==") == 6
-
-
-def test_set_channel_never_touches_app_files() -> None:
-    active = _active_shell(SET_CHANNEL.read_text(encoding="utf-8"))
-    assert "/var/lib/meshloom/" not in active
-    assert "request-channel" not in active
-    assert "chown" not in active
 
 
 def test_channel_units_carry_the_channel_as_a_literal() -> None:

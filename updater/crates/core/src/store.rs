@@ -6,6 +6,9 @@
 //! - the *state* directory, which nobody else opens: the lock, the cooldown stamp and
 //!   the chosen channel. A file the app could open is a file it could keep locked.
 //!
+//! The Linux packages have one directory for both: there, the lock's own mode keeps the app
+//! out, and the package source is the chosen channel.
+//!
 //! Every file is replaced in one step, so a reader (or a power cut) sees the old content
 //! or the new one, never a half.
 
@@ -22,6 +25,7 @@ use crate::error::{Context, Error, Kind, Result};
 use crate::version::Version;
 
 pub const COOLDOWN_SECONDS: u64 = 120;
+const LAST_START: &str = "last-start";
 /// `update_apply.py` cuts `error` there.
 const MAX_ERROR_CHARS: usize = 500;
 
@@ -96,7 +100,16 @@ pub struct ChannelReport {
 /// Held until dropped; the system also releases it when the process ends.
 #[derive(Debug)]
 pub struct Lock {
-    _file: File,
+    #[cfg_attr(not(unix), expect(dead_code, reason = "held, not read"))]
+    file: File,
+}
+
+/// For a backend whose children must keep the lock if it is killed while they work.
+#[cfg(unix)]
+impl std::os::fd::AsFd for Lock {
+    fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        self.file.as_fd()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -117,16 +130,15 @@ impl Store {
     /// One update or channel switch at a time. Tries for `wait`, then gives up as `Busy`.
     pub fn lock(&self, wait: Duration) -> Result<Lock> {
         let path = self.state_dir.join("lock");
-        let file = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&path)
-            .context("could not open the lock")?;
+        let mut options = OpenOptions::new();
+        options.create(true).truncate(false).write(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let file = options.open(&path).context("could not open the lock")?;
         let start = Instant::now();
         loop {
             match file.try_lock() {
-                Ok(()) => return Ok(Lock { _file: file }),
+                Ok(()) => return Ok(Lock { file }),
                 Err(TryLockError::WouldBlock) if start.elapsed() < wait => {
                     std::thread::sleep(Duration::from_millis(100));
                 }
@@ -144,19 +156,25 @@ impl Store {
     /// Seconds left before another update may start. A stamp from the future (the clock
     /// was set back) does not count.
     pub fn cooldown(&self, now: u64) -> Option<u64> {
-        let last: u64 = read_small(&self.state_dir.join("last-start"))?
+        self.seconds_left(LAST_START, COOLDOWN_SECONDS, now)
+    }
+
+    pub fn stamp_start(&self, now: u64) -> Result<()> {
+        self.stamp(LAST_START, now)
+    }
+
+    /// Same as `cooldown`, for another stamp and another wait.
+    pub fn seconds_left(&self, stamp: &str, wait: u64, now: u64) -> Option<u64> {
+        let last: u64 = read_small(&self.state_dir.join(stamp))?
             .trim()
             .parse()
             .ok()?;
         let age = now.checked_sub(last)?;
-        (age < COOLDOWN_SECONDS).then(|| COOLDOWN_SECONDS - age)
+        (age < wait).then(|| wait - age)
     }
 
-    pub fn stamp_start(&self, now: u64) -> Result<()> {
-        write_atomic(
-            &self.state_dir.join("last-start"),
-            format!("{now}\n").as_bytes(),
-        )
+    pub fn stamp(&self, stamp: &str, now: u64) -> Result<()> {
+        write_atomic(&self.state_dir.join(stamp), format!("{now}\n").as_bytes())
     }
 
     /// The recorded channel; stable until one is chosen.
@@ -283,7 +301,7 @@ pub fn write_atomic(path: &Path, content: &[u8]) -> Result<()> {
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| Error::other(format!("not a file path: {}", path.display())))?;
-    let tmp = path.with_file_name(format!(".{name}.new"));
+    let tmp = path.with_file_name(temporary(name));
     let done = (|| {
         // Only a run killed half-way leaves one; the directory is the updater's own.
         match fs::remove_file(&tmp) {
@@ -310,6 +328,16 @@ pub fn write_atomic(path: &Path, content: &[u8]) -> Result<()> {
         let _ = fs::remove_file(&tmp);
     }
     done.context(format_args!("could not write {}", path.display()))
+}
+
+/// On Linux two processes may write the same file at once: `channel.json` is published
+/// without the lock.
+fn temporary(name: &str) -> String {
+    if cfg!(unix) {
+        format!(".{name}.{}.new", std::process::id())
+    } else {
+        format!(".{name}.new")
+    }
 }
 
 /// Windows refuses to replace a file while a reader has it open (Python's `open` does not
@@ -473,13 +501,20 @@ mod tests {
         assert_eq!(refused.kind, Kind::Busy);
         drop(held);
         store.lock(Duration::ZERO).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let lock = fs::metadata(dir.path().join("lock")).unwrap();
+            assert_eq!(lock.permissions().mode() & 0o777, 0o600);
+        }
     }
 
     #[test]
     fn a_write_replaces_the_file_and_leaves_nothing_beside_it() {
         let dir = TempDir::new();
         let path = dir.path().join("status.json");
-        fs::write(dir.path().join(".status.json.new"), "left by a killed run").unwrap();
+        let left = dir.path().join(temporary("status.json"));
+        fs::write(left, "left by a killed run").unwrap();
         write_atomic(&path, b"one").unwrap();
         write_atomic(&path, b"two").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"two");

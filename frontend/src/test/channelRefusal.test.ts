@@ -20,10 +20,14 @@ function sentences(script: string, command: string): string[] {
 
 describe('why the machine refused a channel change', () => {
   it('translates every refusal of the package helper', () => {
-    const script = read('pkg/nfpm/set-channel');
-    const all = [...sentences(script, 'refuse'), 'the channel could not be changed'];
-    expect(all.length).toBeGreaterThanOrEqual(7);
-    expect(script).toContain(`ERROR="${all[all.length - 1]}"`);
+    const source = read('updater/crates/linux/src/channel.rs');
+    const refusals = [...source.matchAll(/\brefuse\(\s*(?:&format!\(\s*)?"(.*)"/g)];
+    const all = refusals.map(([, text]) => text.replace('{left}', '7'));
+    expect(all).toHaveLength(source.match(/\brefuse\(/g)?.length ?? 0);
+    expect(all).toHaveLength(6);
+    const failed = 'the channel could not be changed';
+    expect(source).toContain(`const COULD_NOT_CHANGE: &str = "${failed}";`);
+    all.push(failed);
     for (const text of all) expect(channelRefusalText(text, i18n.t), text).toBeTruthy();
   });
 

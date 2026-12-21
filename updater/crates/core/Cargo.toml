@@ -9,19 +9,23 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-pgp.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
-rustls.workspace = true
-ureq.workspace = true
-zip.workspace = true
+pgp = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
+ureq = { workspace = true, optional = true }
+zip = { workspace = true, optional = true }
 
 [lints]
 workspace = true
 
 [features]
+default = ["download"]
+# Gets a version by itself: HTTPS, signatures, zip. The packages do without, as apt and dnf
+# do that for them; it also brings the only dependency that needs a C compiler.
+download = ["dep:pgp", "dep:rustls", "dep:sha2", "dep:ureq", "dep:zip"]
 # Throwaway release key and download origin, baked in at compile time, so that a local
 # build can be tested in a virtual machine (docs/dev/windows.md, "Test a build"). Never
 # in a release: tests/test_updater_workspace.py checks that no workflow turns it on.
-test-build = []
+test-build = ["download"]

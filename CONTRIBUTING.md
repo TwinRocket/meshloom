@@ -13,7 +13,7 @@
 
 ## Local Development
 
-You need [uv](https://docs.astral.sh/uv/) with Python 3.13 or later (CI tests 3.13 and 3.14) and Node.js 26 (`.nvmrc`; CI reads the same file).
+You need [uv](https://docs.astral.sh/uv/) with Python 3.13 or later (CI tests 3.13 and 3.14) and Node.js 26 (`.nvmrc`; CI reads the same file). [rustup](https://rustup.rs) is needed only to build the Linux packages or the Windows version (`updater/`), and on Linux the gate uses it to test the packages' update helper.
 
 ### Backend
 
@@ -151,7 +151,8 @@ overload). The figures and how to read them: `docs/dev/plugins-security.md`,
 | `build_windows_zip.ps1` | Builds `meshloom-X.Y.Z-windows-x64.zip` and `Meshloom-Setup.exe`, on Windows (called by `windows-package.yml`). |
 | `wait_for_github_release.sh` | Waits until the release of a tag is public; fails when the Release workflow ended without publishing it (called by `docker.yml`). |
 | `create_github_release.sh` | Creates the GitHub release with changelog notes (called by `release.yml`). Never creates a tag: fails unless `X.Y.Z` exists on origin and points at the built commit. |
-| `build_nfpm_packages.sh` | Builds Meshloom `.deb` and `.rpm` packages with nFPM. |
+| `build_nfpm_packages.sh` | Builds Meshloom `.deb` and `.rpm` packages with nFPM. Takes the update helper with `--updater`, or builds it. |
+| `build_linux_updater.sh` | Cross-builds the packages' update helper (`updater/crates/linux`), a static program, with rustup and no emulation (`docs/dev/linux-packages.md`). |
 | `check_rpm_signed.py` | Fails unless each `.rpm` carries a signature header. |
 | `check_deb_signed.py` | Fails unless each `.deb`'s origin signature verifies against a keyring. |
 | `neutralize_project_version.py` | Pins the project's own version in the dependency manifests so the Docker dependency layer stays cached across releases. |

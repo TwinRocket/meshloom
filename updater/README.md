@@ -1,14 +1,17 @@
 # Updater
 
-One updater for every kind of installation, in Rust. Today: Windows. The apt/dnf and Compose
-backends come later and will replace `pkg/nfpm/apply-update`, `pkg/nfpm/set-channel` and
-`scripts/setup/helpers/compose-update`.
+One updater for every kind of installation, in Rust. Today: Windows and the `.deb`/`.rpm`
+packages. Compose comes later and will replace `scripts/setup/helpers/compose-update`.
 
 - `crates/core`: versions, channels, status files, lock and cooldown, downloads, signatures,
-  zip, and the order of an update (`run.rs`). Platform-free.
+  zip, and the order of an update (`run.rs`). Platform-free. Downloads, signatures and zip are
+  behind the `download` feature.
 - `crates/windows`: the Windows service host, updater and installer (`docs/dev/windows.md`).
+- `crates/linux`: `apply-update` and `set-channel` of the packages, one static program on top
+  of apt and dnf (`docs/dev/linux-packages.md`). It uses core's files, lock and versions, not
+  `Backend`.
 
-A platform implements the `Backend` trait of `crates/core/src/run.rs`: what is installed, what
+A platform that downloads its own update implements the `Backend` trait of `crates/core/src/run.rs`: what is installed, what
 is offered, fetch, install, restart. Everything else is shared.
 
 Rules:
@@ -25,4 +28,5 @@ Rules:
   is set aside.
 
 The commands are in `docs/dev/windows.md`, "Checks". They are not part of
-`scripts/quality/all_quality.sh`; CI runs them.
+`scripts/quality/all_quality.sh`; CI runs them. The gate does build the Linux program, on a
+Linux with rustup, to run `tests/test_update_helpers_exec.py` against it.

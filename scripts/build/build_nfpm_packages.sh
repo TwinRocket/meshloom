@@ -19,6 +19,7 @@ ARCH=""
 OUTPUT_DIR="$REPO_ROOT/dist"
 SKIP_FRONTEND=0
 STAGE_DIR=""
+UPDATER=""
 STAGE_ONLY=0
 PACKAGE_ONLY=0
 DEPS_ONLY=0
@@ -36,6 +37,9 @@ Options:
   --deps-only          Download Python and uv-sync deps; do not copy app/
   --skip-deps          Finish staging over an existing --deps-only tree
   --package-only       Pack an already assembled --stage-dir
+  --updater FILE       The program of build_linux_updater.sh for this architecture.
+                       Default: the one --stage-only left in the tree, or a fresh
+                       build (needs rustup) where the tree is assembled
   --help
 
 Interpreter:
@@ -54,7 +58,8 @@ interpreter runs, which for armv7 means emulation, and nFPM publishes no armv7
 binary to run there. So the tree is assembled under emulation and packed after.
 
 --deps-only / --skip-deps split that assembly so a Docker layer can cache the
-compiled deps without being invalidated by app/ or a version bump.
+compiled deps without being invalidated by app/ or a version bump. Neither builds
+the updater: it needs no emulation, so it comes with --updater when packing.
 
 Release jobs split --stage-only from --package-only for another reason: assembling
 runs third-party build code (uv sync), so it never shares a job with the signing key.
@@ -68,6 +73,7 @@ while [ $# -gt 0 ]; do
         --output-dir) OUTPUT_DIR="${2:-}"; shift 2 ;;
         --skip-frontend) SKIP_FRONTEND=1; shift ;;
         --stage-dir) STAGE_DIR="${2:-}"; shift 2 ;;
+        --updater) UPDATER="${2:-}"; shift 2 ;;
         --stage-only) STAGE_ONLY=1; shift ;;
         --deps-only) DEPS_ONLY=1; shift ;;
         --skip-deps) SKIP_DEPS=1; shift ;;
@@ -79,11 +85,11 @@ done
 
 [ -n "$VERSION" ] || { echo "--version is required" >&2; exit 1; }
 case "$ARCH" in
-    amd64) PY_TRIPLE="x86_64-unknown-linux-gnu"; NFPM_ARCH="amd64" ;;
-    arm64) PY_TRIPLE="aarch64-unknown-linux-gnu"; NFPM_ARCH="arm64" ;;
+    amd64) PY_TRIPLE="x86_64-unknown-linux-gnu"; NFPM_ARCH="amd64"; ELF_MACHINE=3e00 ;;
+    arm64) PY_TRIPLE="aarch64-unknown-linux-gnu"; NFPM_ARCH="arm64"; ELF_MACHINE=b700 ;;
     # Raspberry Pi OS 32-bit is hard-float. nFPM names this one after the Go
     # architecture and turns it into armhf for deb.
-    armhf) PY_TRIPLE="armv7-unknown-linux-gnueabihf"; NFPM_ARCH="arm7" ;;
+    armhf) PY_TRIPLE="armv7-unknown-linux-gnueabihf"; NFPM_ARCH="arm7"; ELF_MACHINE=2800 ;;
     *) echo "--arch must be amd64, arm64 or armhf" >&2; exit 1 ;;
 esac
 
@@ -170,6 +176,29 @@ require_assembled_tree() {
     }
 }
 
+# Root runs this program on every machine: a regular file, for the right processor.
+require_updater() {
+    if [ -L "$UPDATER" ] || [ ! -f "$UPDATER" ]; then
+        echo "No updater at $UPDATER (scripts/build/build_linux_updater.sh, --updater)" >&2
+        exit 1
+    fi
+    if [ "$(od -An -tx1 -N4 "$UPDATER" | tr -d ' ')" != 7f454c46 ] \
+        || [ "$(od -An -tx1 -j18 -N2 "$UPDATER" | tr -d ' ')" != "$ELF_MACHINE" ]; then
+        echo "$UPDATER is not a program for $ARCH" >&2
+        exit 1
+    fi
+    UPDATER="$(cd "$(dirname "$UPDATER")" && pwd)/$(basename "$UPDATER")"
+}
+
+stage_updater() {
+    if [ -n "$UPDATER" ]; then
+        require_updater
+        install -m 0755 "$UPDATER" "$STAGING/updater"
+    else
+        "$SCRIPT_DIR/build_linux_updater.sh" --arch "$ARCH" --output "$STAGING/updater"
+    fi
+}
+
 download_standalone_python() {
     echo "[nfpm] Downloading standalone Python ${PYVER} (${ARCH})..."
     mkdir -p "$OPT"
@@ -254,6 +283,8 @@ elif [ "$SKIP_DEPS" -eq 1 ]; then
     copy_project_files
     rewrite_venv_paths
 else
+    stage_updater
+    UPDATER=
     download_standalone_python
     copy_project_files
     create_venv
@@ -265,6 +296,8 @@ if [ "$STAGE_ONLY" -eq 1 ] || [ "$DEPS_ONLY" -eq 1 ] || [ "$SKIP_DEPS" -eq 1 ]; 
     exit 0
 fi
 
+UPDATER="${UPDATER:-$STAGING/updater}"
+require_updater
 mkdir -p "$OUTPUT_DIR"
 
 SIGN_KEY_FILE="${MESHLOOM_SIGN_KEY_FILE:-}"
@@ -301,6 +334,7 @@ sed \
     -e "s|__NFPM_VERSION__|$VERSION|g" \
     -e "s|__STAGING__|$STAGING|g" \
     -e "s|__PKGDIR__|$PKGDIR|g" \
+    -e "s|__UPDATER__|$UPDATER|g" \
     -e "s|__RPIDIR__|$REPO_ROOT/pkg/rpi|g" \
     "$PKGDIR/nfpm.yaml.tmpl" | filter_arch_lines "$ARCH" >"$CFG"
 

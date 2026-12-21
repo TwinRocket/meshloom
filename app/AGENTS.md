@@ -1743,14 +1743,14 @@ part of the Community API contract.
 
 **The root side never reads anything the app writes.** The app runs as the
 unprivileged user `meshloom`; only these paths cross the boundary (the header
-comments of `pkg/nfpm/apply-update`, `scripts/setup/helpers/compose-update`,
+comments of `updater/crates/linux`, `scripts/setup/helpers/compose-update`,
 `install.sh` and `services/update_apply.py` point here):
 
 - **Trigger, app to root.** The app writes `/var/lib/meshloom/request-update`;
   `meshloom-update.path` (`PathChanged=`) starts `meshloom-update.service`, and
   polkit lets `meshloom` start only that unit (and the two channel units) as a fallback. The helper never
   reads, deletes or chowns the request file.
-- **Target.** `pkg/nfpm/apply-update` upgrades only the `meshloom` package from the
+- **Target.** `/usr/lib/meshloom/apply-update` (`updater/crates/linux`, `docs/dev/linux-packages.md`) upgrades only the `meshloom` package from the
   signed repository (`signed-by=` / `gpgcheck=1`, apt pin), fails closed if that
   source is not signature-checked, and has a 120 s cooldown. On dnf it then installs
   `bubblewrap` from the system repositories when it is missing (best effort: the
