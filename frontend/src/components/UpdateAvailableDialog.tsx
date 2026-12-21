@@ -152,7 +152,9 @@ export function UpdateAvailableDialog({
               </>
             ) : (
               <p className="text-[0.8125rem] text-muted-foreground" aria-live="polite">
-                {progressPhase === 'installing' || progressPhase === 'restarting'
+                {progressPhase === 'downloading' ||
+                progressPhase === 'installing' ||
+                progressPhase === 'restarting'
                   ? t('updates.phaseSlow')
                   : progressPhase
                     ? t(`updates.phase.${progressPhase}`)

@@ -200,6 +200,8 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
   const statusRef = useRef<OssUpdateStatus | null>(null);
   /** The last phase the job itself reported. */
   const jobPhaseRef = useRef<OssUpdateJobPhase | null>(null);
+  /** The bar shows a guess made without an answer: the first phase reported replaces it. */
+  const guessedRef = useRef(false);
   const onSeeUpdateRef = useRef(options?.onSeeUpdate);
   const onSeeUpdate = options?.onSeeUpdate;
   // The toast click handler runs long after render; keep the latest callback.
@@ -378,7 +380,12 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         setShowProgress(true);
         setApplyError(null);
         setProgressPhase(data.job.phase);
-        advanceProgress(jobProgressPercent(data.job));
+        if (guessedRef.current && data.job.phase) {
+          guessedRef.current = false;
+          setProgressPercent(jobProgressPercent(data.job));
+        } else {
+          advanceProgress(jobProgressPercent(data.job));
+        }
         jobPhaseRef.current = data.job.phase;
         if (data.job.phase === 'restarting') {
           armRestartTimeout();
@@ -435,7 +442,8 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
       setApplyError(null);
       const fallbackPhase: OssUpdateJobPhase | null =
         data.job.phase ?? (stored ? 'restarting' : null);
-      jobPhaseRef.current = fallbackPhase;
+      jobPhaseRef.current = data.job.phase;
+      guessedRef.current = !data.job.phase;
       setProgressPhase(fallbackPhase);
       setProgressPercent(jobProgressPercent(data.job, fallbackPhase));
       startJobPolling();
@@ -451,6 +459,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     setApplying(true);
     setProgressPhase('restarting');
     setProgressPercent(PHASE_SPAN.restarting[0]);
+    guessedRef.current = true;
     startJobPolling();
   };
 
@@ -502,6 +511,7 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
     setProgressPhase('preparing');
     setProgressPercent(PHASE_SPAN.preparing[0]);
     jobPhaseRef.current = 'preparing';
+    guessedRef.current = false;
     try {
       if (typeof api.applyUpdate !== 'function') {
         startJobPolling();
@@ -539,7 +549,6 @@ export function useOssUpdates(options?: UseOssUpdatesOptions): UseOssUpdatesResu
         return;
       }
       setProgressPhase('restarting');
-      setProgressPercent(PHASE_SPAN.restarting[0]);
       startJobPolling();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only touch refs and state setters, so the first-render closures stay valid

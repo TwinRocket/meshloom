@@ -231,6 +231,36 @@ describe('useOssUpdates', () => {
     }
   });
 
+  const downloading = (percent: number) =>
+    status({
+      job: { state: 'applying', phase: 'downloading', percent, error: null, started_at: 1 },
+    });
+
+  it('does not jump to the restart when the answer to the request is lost', async () => {
+    const getUpdates = vi.spyOn(api, 'getUpdates').mockResolvedValue(status());
+    vi.spyOn(api, 'applyUpdate').mockRejectedValue(new Error('lost'));
+    const { result } = renderHook(() => useOssUpdates());
+    await waitFor(() => expect(result.current.status).toBeTruthy());
+
+    getUpdates.mockResolvedValue(downloading(10));
+    await act(async () => {
+      await result.current.apply();
+    });
+    await waitFor(() => expect(result.current.progressPhase).toBe('downloading'));
+    expect(result.current.progressPercent).toBe(9);
+  });
+
+  it('replaces its guess when a reloaded page gets its first answer', async () => {
+    sessionStorage.setItem(UPDATE_TARGET_STORAGE_KEY, '1.1.0');
+    vi.spyOn(api, 'getHealth').mockRejectedValue(new Error('down'));
+    vi.spyOn(api, 'getUpdates')
+      .mockRejectedValueOnce(new Error('lost'))
+      .mockResolvedValue(downloading(10));
+    const { result } = renderHook(() => useOssUpdates());
+    await waitFor(() => expect(result.current.progressPhase).toBe('downloading'));
+    expect(result.current.progressPercent).toBe(9);
+  });
+
   it('stops on a failed job and does not reload', async () => {
     const reload = vi.spyOn(ossUpdateActions, 'reloadWindow').mockImplementation(() => {});
     vi.spyOn(api, 'getUpdates').mockResolvedValue(
