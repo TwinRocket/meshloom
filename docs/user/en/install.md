@@ -171,9 +171,12 @@ That copy holds secrets: keep it private.
 
 ### Uninstall on Windows
 
-Open **Settings > Apps > Installed apps** (**Apps & features** on Windows 10), find **Meshloom** and choose **Uninstall**. Your messages and settings stay on the PC, and a new installation finds them.
+Open **Settings > Apps > Installed apps** (**Apps & features** on Windows 10), find **Meshloom** and choose **Uninstall**. Meshloom then asks what to do with your data:
 
-To erase them too, for good, then delete the folder `C:\ProgramData\Meshloom`. Windows hides it: paste `C:\ProgramData` in the address bar of File Explorer.
+- **Keep my messages, settings and accounts for a later installation**: already chosen. They stay on the PC, and a new installation finds them.
+- **Delete everything permanently**: nothing can bring them back, so Meshloom asks you to confirm. Make a [full backup](/en/docs/backup/) first if you are not sure.
+
+If you kept them and want to erase them later, delete the folder `C:\ProgramData\Meshloom`. Windows hides it: paste `C:\ProgramData` into the address bar of File Explorer.
 
 ## On Home Assistant
 

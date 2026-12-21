@@ -171,9 +171,12 @@ Cette copie contient des secrets : gardez-la pour vous.
 
 ### Désinstaller sous Windows
 
-Ouvrez **Paramètres > Applications > Applications installées** (**Applications et fonctionnalités** sous Windows 10), cherchez **Meshloom** et choisissez **Désinstaller**. Vos messages et vos réglages restent sur le PC, et une nouvelle installation les retrouve.
+Ouvrez **Paramètres > Applications > Applications installées** (**Applications et fonctionnalités** sous Windows 10), cherchez **Meshloom** et choisissez **Désinstaller**. Meshloom demande alors quoi faire de vos données :
 
-Pour les effacer aussi, définitivement, supprimez ensuite le dossier `C:\ProgramData\Meshloom`. Windows le cache : collez `C:\ProgramData` dans la barre d’adresse de l’Explorateur de fichiers.
+- **Garder mes messages, mes réglages et mes comptes, pour une prochaine installation** : déjà choisi. Ils restent sur le PC, et une nouvelle installation les retrouve.
+- **Tout supprimer définitivement** : rien ne pourra les faire revenir, Meshloom vous demande donc de confirmer. Faites d’abord une [sauvegarde complète](/docs/backup/) si vous hésitez.
+
+Si vous les avez gardés et voulez les effacer plus tard, supprimez le dossier `C:\ProgramData\Meshloom`. Windows le cache : collez `C:\ProgramData` dans la barre d’adresse de l’Explorateur de fichiers.
 
 ## Sur Home Assistant
 

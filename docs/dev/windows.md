@@ -268,7 +268,10 @@ Meshloom-Setup --uninstall --delete-data
   before and after the installation, failed or not, with the setting to change. The installer never changes it.
   It asks the firewall for the profiles in use: with a private network and a public one at the
   same time, it says nothing.
-- Uninstalling keeps `data` unless `--delete-data` is given. A program cannot delete itself:
+- Uninstalling asks what to keep: the data stays unless the user picks the other choice, then
+  confirms it. `--delete-data` picks it on the command line and asks only for the confirmation;
+  `--silent` asks nothing and keeps the data unless `--delete-data` is given.
+- A program cannot delete itself:
   a copy stays in `Program Files` as `Meshloom-uninstall-<time>.tmp` until the next restart.
 - A folder held by another program does not stop the uninstallation. An empty one goes at the
   next restart; one that still has files is named at the end, when everything else is done, with

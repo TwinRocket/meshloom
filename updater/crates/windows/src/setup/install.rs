@@ -284,6 +284,11 @@ impl Setup {
         Ok(version)
     }
 
+    /// Whether there is anything to find again after an uninstallation that keeps the data.
+    pub fn has_data(&self) -> bool {
+        self.layout.data().is_dir()
+    }
+
     /// Removes everything but the data, and the data too when asked. Returns the folders
     /// that still have files in them, held by another program.
     ///
