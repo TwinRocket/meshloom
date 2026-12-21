@@ -33,7 +33,8 @@ export function failedItsTrial(status: OssUpdateStatus): boolean {
 
 /**
  * Why the last update failed. On Windows always a translated sentence: the machine sends a
- * code, and an unknown one gets a general message. Elsewhere the machine's own text.
+ * code, and an unknown one gets a general message. Elsewhere the machine's own text, but
+ * for a full Docker disk, which Meshloom checks itself.
  */
 export function updateErrorText(status: OssUpdateStatus, t: TFunction): string {
   if (status.install_kind === 'windows') {
@@ -43,6 +44,9 @@ export function updateErrorText(status: OssUpdateStatus, t: TFunction): string {
     return t(`updates.error.${status.job.code ?? 'other'}`, {
       defaultValue: t('updates.error.other'),
     });
+  }
+  if (status.install_kind === 'compose' && status.job.code === 'disk_full') {
+    return t('updates.error.docker_disk_full');
   }
   return status.job.error || t('updates.failed');
 }

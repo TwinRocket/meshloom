@@ -17,6 +17,7 @@
       "new_version_does_not_start": "La nouvelle version n’a pas démarré. Lancez l’installeur pour la réparer. Vos données sont conservées.",
       "new_version_failed_trial": "La nouvelle version ne démarre pas sur cet ordinateur. Rien n’a changé : votre version actuelle continue de fonctionner.",
       "disk_full": "Il n’y a plus assez de place sur le disque. Libérez de l’espace, puis réessayez.",
+      "docker_disk_full": "Il n’y a plus assez de place sur le disque où Docker range ses images. Libérez au moins 1 Go, puis réessayez. Rien n’a changé : votre version actuelle continue de fonctionner.",
       "network": "Le téléchargement n’a pas abouti. Vérifiez la connexion à Internet, puis réessayez.",
       "signature": "Meshloom n’a pas pu vérifier l’origine de la mise à jour. Rien n’a été installé. Réessayez plus tard.",
       "not_available": "Cette version n’est pas encore disponible pour Windows. Rien n’a été installé. Réessayez plus tard.",

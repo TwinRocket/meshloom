@@ -53,8 +53,8 @@ A machine on 5.1 or 5.2 is updated once more by its shell `apply-update`:
 - the old `set-channel` calls `sh /usr/lib/meshloom/apply-update --check-sources`. If it runs
   in the moment between the two renames, `sh` reads a program and fails: `channel.json` says
   `unsigned_source` until the scriptlet publishes it again, a second later;
-- `RuntimeDirectory=` stays in `meshloom-update.service`: the 5.1 helper keeps its pipe
-  there, and the unit reloaded during its own run must not remove it.
+- `RuntimeDirectory=` stays in `meshloom-update.service`: the shell helper of 5.2.0 and older
+  keeps its pipe there, and the unit reloaded during its own run must not remove it.
 
 Every update after that runs the program. A package upgrade replaces the running program by a
 rename too: the process keeps its inode until it exits.

@@ -24,7 +24,7 @@ export const OSS_UPDATE_RESTART_TIMEOUT_MS = 5 * 60 * 1000;
 /**
  * The Windows updater gives the running version 90 s to stop, then the new one 10 minutes
  * to answer (a long database migration). Its own answer must come first; the backend gives
- * up on the whole update after 20 minutes.
+ * up on an updater that has said nothing for longer than that.
  */
 export const OSS_UPDATE_RESTART_TIMEOUT_WINDOWS_MS = 15 * 60 * 1000;
 /** Helper finished and the API is back, but current !== target. */

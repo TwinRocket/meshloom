@@ -16,6 +16,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import time
 from pathlib import Path
 from typing import Any, Literal, cast, get_args
@@ -50,8 +51,15 @@ UPDATE_PATH_UNIT = PACKAGE_UNIT_DIR / "meshloom-update.path"
 CHANNEL_REQUEST_NAMES = {"stable": "request-channel-stable", "beta": "request-channel-beta"}
 CHANNEL_UNITS = {"stable": "meshloom-channel-stable", "beta": "meshloom-channel-beta"}
 AUTO_UPDATE_BACKOFF_SECONDS = 6 * 3600
-APPLYING_TTL_SECONDS = 20 * 60
+# No helper has taken up the request: it will not come.
+REQUEST_TTL_SECONDS = 20 * 60
+# Silence of a helper at work. apt, dnf and docker say nothing while they download, and
+# systemd ends their unit after 30 minutes: the helper's own answer must come first.
+HELPER_SILENCE_SECONDS = 35 * 60
 APPLY_TIMEOUT_ERROR = "apply timed out"
+# The image takes about 560 MB once unpacked (amd64, 5.2.0). An estimate on the low side: it
+# is there to refuse a download that cannot succeed, not one that is only tight.
+DOCKER_FREE_BYTES = 600 * 1000 * 1000
 COOLDOWN_ERROR = "update requested too soon; try again in a few minutes"
 # How long the polkit fallback watches the oneshot leave its initial state.
 HELPER_START_CHECK_SECONDS = 5.0
@@ -69,6 +77,10 @@ apply_lock = asyncio.Lock()
 
 class UpdateApplyBusy(Exception):
     """A helper job is already applying."""
+
+
+class NotEnoughSpace(Exception):
+    """The new image does not fit on the disk of Docker."""
 
 
 def data_dir() -> Path:
@@ -254,6 +266,9 @@ def _normalize_record(
         "error": error[:500] if isinstance(error, str) else None,
         "started_at": _int_or_none(data.get("started_at")),
     }
+    updated_at = _int_or_none(data.get("updated_at"))
+    if updated_at is not None:
+        record["updated_at"] = updated_at
     code = as_error_code(data.get("code"))
     if state == "failed" and code is not None:
         record["code"] = code
@@ -306,6 +321,8 @@ def read_job() -> dict[str, Any]:
     ):
         for key in _PUBLIC_JOB_KEYS:
             merged[key] = helper.get(key)
+        # Every helper sends `started_at` at least: from here on, it is at work.
+        merged["updated_at"] = helper.get("updated_at", helper_started)
         if helper.get("state") == "cooldown":
             merged["state"] = "failed"
             merged["error"] = helper.get("error") or COOLDOWN_ERROR
@@ -370,6 +387,23 @@ def _as_phase(value: Any) -> JobPhase | None:
     return None
 
 
+def _gone_silent(job: dict[str, Any], now: int) -> bool:
+    """Whether an ``applying`` job has given no sign of life for too long.
+
+    Counted from the last word of the helper, not from the request: a slow download that
+    still moves is not a failure.
+    """
+    started = job.get("started_at")
+    if not isinstance(started, int):
+        return False
+    heard = job.get("updated_at")
+    if not isinstance(heard, int):
+        return now - started >= REQUEST_TTL_SECONDS
+    # A clock set back since must not keep the job alive for ever.
+    last = heard if started <= heard <= now else started
+    return now - last >= HELPER_SILENCE_SECONDS
+
+
 def expire_stale_applying_job(*, now: int | None = None) -> dict[str, Any]:
     """Turn a helper job that never finished into failed so apply is not 409 forever."""
     current = read_job()
@@ -379,7 +413,7 @@ def expire_stale_applying_job(*, now: int | None = None) -> dict[str, Any]:
     if not isinstance(stamp, int):
         return current
     current_now = now if now is not None else int(time.time())
-    if current_now - stamp < APPLYING_TTL_SECONDS:
+    if not _gone_silent(current, current_now):
         return current
     last = current.get("last_attempt")
     target = current.get("target")
@@ -462,7 +496,7 @@ async def _start_package_service(service: str) -> None:
         raise RuntimeError(detail)
     # --no-block returns 0 even when systemd refuses the start (start limit,
     # failed condition). Check that the oneshot really ran or is running so
-    # the UI does not sit on "applying" until the 20 min expiry.
+    # the UI does not sit on "applying" until it expires.
     await _check_helper_started(service, before)
 
 
@@ -497,6 +531,22 @@ async def _check_helper_started(service: str, before: str) -> None:
         await asyncio.sleep(0.5)
     reason = props.get("Result") or props.get("ActiveState") or "unknown"
     raise RuntimeError(f"{service} did not start ({reason})")
+
+
+def check_docker_space() -> None:
+    """Refuse a download that cannot fit: ``docker compose pull`` would only say it failed.
+
+    The root of this container is on the file system where Docker keeps its images.
+    """
+    try:
+        free = shutil.disk_usage("/").free
+    except OSError:
+        return
+    if free < DOCKER_FREE_BYTES:
+        raise NotEnoughSpace(
+            f"not enough space for the new Docker image: {free // 10**6} MB free where Docker "
+            f"keeps its images, {DOCKER_FREE_BYTES // 10**6} MB needed"
+        )
 
 
 def start_compose_helper() -> None:
@@ -548,7 +598,8 @@ def _follow_running_update(target: str | None) -> dict[str, Any] | None:
         helper is None
         or helper.get("state") != "applying"
         or not isinstance(started, int)
-        or not 0 <= int(time.time()) - started < APPLYING_TTL_SECONDS
+        or started > (now := int(time.time()))
+        or _gone_silent({"updated_at": started, **helper}, now)
     ):
         return None
     write_job(state="applying", phase="preparing", started_at=started, target=target)
@@ -565,6 +616,7 @@ async def start_apply(kind: str, *, target: str | None = None) -> dict[str, Any]
             if kind == "package":
                 await start_package_helper()
             elif kind == "compose":
+                check_docker_space()
                 start_compose_helper()
             elif kind == "windows":
                 await start_windows_helper(job["started_at"])
@@ -579,6 +631,9 @@ async def start_apply(kind: str, *, target: str | None = None) -> dict[str, Any]
                     if running is not None:
                         return running
                 logger.warning("Could not start the Meshloom updater: %s", exc)
+            elif isinstance(exc, NotEnoughSpace):
+                code = "disk_full"
+                logger.warning("Update not started: %s", exc)
             else:
                 logger.exception("Failed to start Meshloom apply helper")
             return write_job(

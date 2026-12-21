@@ -84,6 +84,17 @@ Une autre application modifie probablement les emplacements de canal de la radio
 
 Un port série ne peut servir qu’un programme. Si une autre application MeshCore, une console série ou un second Meshloom le tient, les tentatives de connexion échouent en boucle. Après trois lignes « Serial Connection started » identiques, Meshloom écrit un seul `WARNING` sur une possible contention et cesse de répéter la ligne. Fermez l’autre programme.
 
+## Une mise à jour Docker échoue : le disque est plein
+
+Docker range ses images sur le disque de `/var/lib/docker`, souvent une petite partition à part. Les versions qui suivent la 5.2.0 le disent avant de télécharger quoi que ce soit ; une version plus ancienne affiche seulement `docker compose pull failed` ou `docker compose pull/up failed`. Regardez la place restante, puis retirez les images qu’aucun conteneur n’utilise (cela n’enlève rien dont Meshloom ait besoin) :
+
+```
+df -h /var/lib/docker
+sudo docker image prune -a
+```
+
+Gardez au moins 1 Go libre, puis relancez la mise à jour.
+
 ## Meshloom refuse de démarrer après une mise à niveau
 
 Le journal dit lequel de ces cas vous concerne. **Not enough free disk space to copy the database** : libérez la place indiquée, puis redémarrez (avec un paquet Linux : `sudo systemctl reset-failed meshloom && sudo systemctl start meshloom`, la ligne du journal le rappelle). Votre base n’a pas changé. Ce qu’une copie interrompue a laissé (`meshcore.db.copy-in-progress`) est supprimé au démarrage suivant et ne compte pas dans la place. **This database is at schema N, newer than this version** : vous lancez une version plus ancienne que celle qui a utilisé la base en dernier. Relancez cette version, ou [remettez la copie faite avant la mise à niveau](/docs/deep/install-paths/#revenir-à-une-version-plus-ancienne). **Meshloom could not start**, suivi d’une trace d’erreur : une étape du démarrage a échoué, par exemple la mise à niveau de la base. Le processus s’arrête, sans recopier la base à chaque essai. Un paquet Linux réessaie toutes les quelques secondes, 20 fois par heure, puis s’arrête : `sudo systemctl reset-failed meshloom` autorise de nouveaux essais une fois la cause réglée, et une mise à jour du paquet le fait pour vous. Docker continue d’essayer, plus rapproché au début, puis une fois par minute. L’add-on Home Assistant ne redémarre pas seul, sauf si vous avez activé **Watchdog** sur sa page, et même alors il abandonne après quelques essais. Signalez le journal dans un ticket, ou revenez en arrière avec la même copie.

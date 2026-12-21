@@ -16,7 +16,7 @@ TimeoutStartSec=30min
 # Root-owned status directory the app only reads (status.json).
 StateDirectory=meshloom-update
 StateDirectoryMode=0755
-# Where the shell helper of 5.1 keeps a pipe. It can be running when this file replaces its
+# Where the shell helper of 5.2.0 and older keeps a pipe. It can be running when this file replaces its
 # own unit, and systemd only removes the directory of a unit that names it.
 RuntimeDirectory=meshloom-update
 RuntimeDirectoryMode=0700
