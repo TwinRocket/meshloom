@@ -1,14 +1,48 @@
 ## [Unreleased]
 
+---
+
+## [5.2.0-rc.2] - 2026-12-21
+
+The second test version of Meshloom for Windows. It fixes what testers found in the first one. The database does not change. If you installed `5.2.0-rc.1` with the beta channel, **Settings → Updates** offers this version. To leave it before the final release, see [Go back](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.2/docs/user/en/prerelease.md#go-back).
+
+### Known limits of this pre-release
+
+- **Windows warns you when you open the installer.** It is not signed with a Windows certificate yet: choose **More info**, then **Run anyway**. Edge may hold the download first: click **…**, then **Keep**, then the small arrow next to **Delete** and **Keep anyway**. Where Smart App Control is on, Windows blocks Meshloom, sometimes even its uninstaller. Do not turn that protection off for Meshloom: wait for a signed version.
+- **Tested on Windows 11 and Windows 10 22H2, with a network (TCP) radio and a USB radio.** Bluetooth radios and sleep have not been tested with the installed version.
+- **No automatic way back.** If a version stops when it starts, run a good `Meshloom-Setup.exe` again: it repairs Meshloom and keeps your data.
+- **Meshloom manages the contacts stored on your radio,** on every system: repeaters that are not favorites leave the radio when it connects, and stay in Meshloom. See [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.2/docs/user/en/deep/radio.md).
+
 ### Changed
 
-- **Windows: the installer keeps the PC awake by default.** **Keep this PC awake while plugged in** is now ticked at a first installation, with a new option under it, also ticked: **Still turn the screen off after 10 minutes**. It sets the display timeout of the power plan on mains power, and uninstalling puts it back. Running the installer again keeps the choices you made. [Power settings on Windows](docs/user/en/install.md#power-settings-on-windows).
+- **Windows: the installer keeps the PC awake by default.** **Keep this PC awake while plugged in** is now ticked at a first installation, with a new option under it, also ticked: **Still turn the screen off after 10 minutes**. It sets the display timeout of the power plan on mains power, and uninstalling puts it back. Running the installer again keeps the choices you made: if you installed `5.2.0-rc.1` without keeping the PC awake, run `Meshloom-Setup.exe` again to tick it. [Power settings on Windows](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.2/docs/user/en/install.md#power-settings-on-windows).
 
 ### Fixed
 
-- **Windows: a repair no longer finds a damaged file in a working installation.** Some compiled Python files were checked against a date that installing changes, so any Python started by an administrator rewrote them. They are now built so that they never change.
 - **Windows: a USB radio connects with Auto-detect.** It used to work only with its port chosen by hand (`COM4`, for example), and Auto-detect ended with "Windows refused access".
+- **Windows: a repair no longer finds a damaged file in a working installation.** Some compiled Python files were checked against a date that installing changes, so any Python started by an administrator rewrote them. They are now built so that they never change.
 - **Settings → Radio: a Bluetooth error goes away when you pick USB or network.** It stayed on screen after switching back.
+
+### Français
+
+La deuxième version de test de Meshloom pour Windows. Elle corrige ce que les testeurs ont trouvé dans la première. La base de données ne change pas. Si vous avez installé la `5.2.0-rc.1` avec le canal bêta, **Réglages → Mises à jour** vous propose cette version. Pour la quitter avant la version finale, voir [Revenir en arrière](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.2/docs/user/fr/prerelease.md#revenir-en-arrière).
+
+#### Limites connues de cette pré-version
+
+- **Windows vous avertit à l’ouverture de l’installeur.** Il n’est pas encore signé avec un certificat Windows : choisissez **Informations complémentaires**, puis **Exécuter quand même**. Edge peut d’abord retenir le téléchargement : cliquez sur **…**, puis sur **Conserver**, puis sur la petite flèche à côté de **Supprimer** et sur **Conserver quand même**. Si le Contrôle intelligent des applications est activé, Windows bloque Meshloom, parfois même sa désinstallation. Ne désactivez pas cette protection pour Meshloom : attendez une version signée.
+- **Testée sur Windows 11 et Windows 10 22H2, avec une radio en réseau (TCP) et une radio USB.** Les radios Bluetooth et la mise en veille n’ont pas été testées avec la version installée.
+- **Pas de retour arrière automatique.** Si une version s’arrête au démarrage, relancez un bon `Meshloom-Setup.exe` : il répare Meshloom et garde vos données.
+- **Meshloom gère les contacts enregistrés dans votre radio,** sur tous les systèmes : les répéteurs qui ne sont pas des favoris quittent la radio à la connexion, et restent dans Meshloom. Voir [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.2/docs/user/fr/deep/radio.md).
+
+#### Changements
+
+- **Windows : l’installeur garde le PC allumé par défaut.** **Garder ce PC allumé quand il est branché** est maintenant coché à la première installation, avec une nouvelle option en dessous, cochée aussi : **Éteindre quand même l’écran au bout de 10 minutes**. Elle règle la mise en veille de l’écran du mode d’alimentation sur secteur, et la désinstallation la remet comme avant. Relancer l’installeur garde vos choix : si vous avez installé la `5.2.0-rc.1` sans garder le PC allumé, relancez `Meshloom-Setup.exe` pour le cocher. [Alimentation et veille sous Windows](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.2/docs/user/fr/install.md#alimentation-et-veille-sous-windows).
+
+#### Corrections
+
+- **Windows : une radio USB se connecte en détection automatique.** Elle ne marchait qu’avec son port choisi à la main (`COM4`, par exemple), et la détection automatique finissait par « Windows a refusé l’accès ».
+- **Windows : une réparation ne trouve plus de fichier abîmé dans une installation qui marche.** Des fichiers Python compilés étaient vérifiés d’après une date que l’installation change, si bien que tout Python lancé par un administrateur les réécrivait. Ils sont maintenant construits pour ne jamais changer.
+- **Réglages → Radio : une erreur Bluetooth disparaît quand vous choisissez USB ou réseau.** Elle restait affichée après le changement.
 
 ---
 
