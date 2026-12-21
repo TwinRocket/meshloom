@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,9 +12,12 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
+from app.services import update_apply
 from app.services.update_apply import (
     APPLY_TIMEOUT_ERROR,
-    APPLYING_TTL_SECONDS,
+    DOCKER_FREE_BYTES,
+    HELPER_SILENCE_SECONDS,
+    REQUEST_TTL_SECONDS,
     UpdateApplyBusy,
     expire_stale_applying_job,
     job_is_applying,
@@ -33,7 +37,15 @@ from app.services.update_apply import (
 @pytest.fixture
 def job_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("MESHLOOM_UPDATE_JOB_PATH", str(tmp_path / "update-job.json"))
+    _free_space(monkeypatch, DOCKER_FREE_BYTES)
     return tmp_path
+
+
+def _free_space(monkeypatch: pytest.MonkeyPatch, free: int) -> None:
+    """`free` bytes for root, and nothing for the others."""
+    disk = SimpleNamespace(f_frsize=1, f_bfree=free, f_bavail=0)
+    # Windows has no `statvfs`, and no Docker install.
+    monkeypatch.setattr(update_apply.os, "statvfs", lambda path: disk, raising=False)
 
 
 def test_package_request_path_is_canonical() -> None:
@@ -241,6 +253,42 @@ async def test_start_apply_compose_writes_request(job_dir: Path) -> None:
     assert (job_dir / "request-update").read_text(encoding="utf-8").strip() == "1"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no Docker install on Windows")
+@pytest.mark.asyncio
+async def test_a_full_docker_disk_is_said_before_anything_is_asked(
+    job_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _free_space(monkeypatch, DOCKER_FREE_BYTES - 1)
+    job = await start_apply("compose", target="1.2.3")
+    assert (job["state"], job["phase"], job["code"]) == ("failed", "preparing", "disk_full")
+    assert "299 MB free" in job["error"]
+    assert not (job_dir / "request-update").exists()
+    # Room again: nothing stands in the way of the next try.
+    _free_space(monkeypatch, DOCKER_FREE_BYTES)
+    assert (await start_apply("compose", target="1.2.3"))["state"] == "applying"
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_disk_does_not_stop_an_update(
+    job_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unreadable(path: str) -> None:
+        raise OSError("no")
+
+    monkeypatch.setattr(update_apply.os, "statvfs", unreadable, raising=False)
+    assert (await start_apply("compose"))["state"] == "applying"
+
+
+@pytest.mark.asyncio
+async def test_only_docker_looks_at_the_disk(
+    job_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """apt and dnf check it themselves, and `/` says nothing about theirs."""
+    _free_space(monkeypatch, 0)
+    with patch("app.services.update_apply.start_package_helper", new=AsyncMock()):
+        assert (await start_apply("package"))["state"] == "applying"
+
+
 @pytest.mark.asyncio
 async def test_start_apply_rejects_second_job(job_dir: Path) -> None:
     write_job(state="applying", phase="installing")
@@ -263,7 +311,7 @@ def test_expire_stale_job_survives_unwritable_file(
         raise PermissionError("denied")
 
     monkeypatch.setattr("app.services.update_apply.write_job", boom)
-    expired = expire_stale_applying_job(now=1 + APPLYING_TTL_SECONDS + 5)
+    expired = expire_stale_applying_job(now=1 + REQUEST_TTL_SECONDS + 5)
     assert expired["state"] == "failed"
     assert expired["error"] == APPLY_TIMEOUT_ERROR
     assert expired["target"] == "9.9.9"
@@ -278,7 +326,7 @@ def test_stale_applying_job_expires(job_dir: Path) -> None:
         last_attempt=1,
         target="9.9.9",
     )
-    expired = expire_stale_applying_job(now=1 + APPLYING_TTL_SECONDS + 5)
+    expired = expire_stale_applying_job(now=1 + REQUEST_TTL_SECONDS + 5)
     assert expired["state"] == "failed"
     assert expired["error"] == APPLY_TIMEOUT_ERROR
     assert expired["target"] == "9.9.9"
@@ -887,6 +935,41 @@ def test_stale_helper_status_does_not_hide_a_new_request(job_dir: Path, status_f
     job = read_job()
     assert job["state"] == "applying"
     assert job["phase"] == "preparing"
+
+
+@pytest.mark.parametrize(
+    ("spoke_after", "asked_after", "state"),
+    [
+        # A slow download that still moves, an hour later.
+        (3600, 3600 + 60, "applying"),
+        (3600, 3600 + HELPER_SILENCE_SECONDS, "failed"),
+        # apt or docker, silent from the start: systemd lets them work for 30 minutes.
+        (0, 30 * 60, "applying"),
+        (0, HELPER_SILENCE_SECONDS, "failed"),
+        # A helper from before `updated_at`.
+        (None, 30 * 60, "applying"),
+        (None, HELPER_SILENCE_SECONDS, "failed"),
+        # A clock that stepped back a little under a helper at work.
+        (3600, 3600 - 60, "applying"),
+        # A clock that was far ahead: its date is ignored.
+        (10**6, 60, "applying"),
+        (10**6, HELPER_SILENCE_SECONDS, "failed"),
+    ],
+)
+def test_an_update_expires_on_silence_not_on_duration(
+    job_dir: Path, status_file: Path, spoke_after: int | None, asked_after: int, state: str
+) -> None:
+    start = 1_000_000
+    write_job(state="applying", phase="preparing", started_at=start, last_attempt=start)
+    spoke = None if spoke_after is None else start + spoke_after
+    _helper_status(status_file, started_at=start, updated_at=spoke)
+    assert expire_stale_applying_job(now=start + asked_after)["state"] == state
+
+
+def test_a_request_nobody_takes_up_expires_sooner(job_dir: Path) -> None:
+    write_job(state="applying", phase="preparing", started_at=1, last_attempt=1)
+    assert expire_stale_applying_job(now=REQUEST_TTL_SECONDS)["state"] == "applying"
+    assert expire_stale_applying_job(now=1 + REQUEST_TTL_SECONDS)["code"] == "timed_out"
 
 
 def test_app_side_failure_beats_helper_status(job_dir: Path, status_file: Path) -> None:

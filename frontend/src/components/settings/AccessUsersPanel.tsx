@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '../../api';
 import { formatAccessError } from '../../auth/accessErrors';
+import { newPasswordReady, PasswordHint } from '../../auth/NewPassword';
 import { passwordStrength } from '../../auth/passwordStrength';
 import { useSession } from '../../auth/SessionProvider';
-import { PASSWORD_MIN_LENGTH, type AuthRole, type AuthUserRow } from '../../auth/types';
+import { type AuthRole, type AuthUserRow } from '../../auth/types';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import {
@@ -95,10 +96,10 @@ function PasswordFields({
           autoComplete="new-password"
           value={password}
           onChange={(event) => onPassword(event.target.value)}
+          aria-invalid={passwordStrength(password) === 'tooShort'}
+          aria-describedby={`${idPrefix}-password-hint`}
         />
-        <p className="text-[0.8125rem] text-muted-foreground">
-          {t('auth.setup.passwordPolicy', { min_length: PASSWORD_MIN_LENGTH })}
-        </p>
+        <PasswordHint id={`${idPrefix}-password-hint`} password={password} />
       </div>
       <div className="flex items-center gap-2">
         <Checkbox
@@ -112,10 +113,7 @@ function PasswordFields({
   );
 }
 
-const passwordOk = (password: string) => {
-  const strength = passwordStrength(password);
-  return strength !== 'empty' && strength !== 'tooShort';
-};
+const passwordOk = (password: string) => newPasswordReady(password, password);
 
 function CreateUserDialog({
   open,

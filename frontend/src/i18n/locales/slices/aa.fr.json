@@ -46,8 +46,15 @@
       "confirmPassword": "Confirmer le mot de passe",
       "passwordMismatch": "Les deux mots de passe diffèrent.",
       "passwordPolicy": "Au moins {{min_length}} caractères, différent du nom d'utilisateur. Quelques mots à la suite font un bon mot de passe.",
+      "missing": {
+        "username": "Choisissez un nom d’utilisateur.",
+        "password": "Choisissez un mot de passe.",
+        "confirm": "Retapez le mot de passe ici.",
+        "legacyBasic": "Remplissez ces deux champs."
+      },
       "strength": {
-        "tooShort": "Trop court",
+        "tooShortSpoken": "Trop court : il faut au moins {{min_length}} caractères",
+        "tooShort": "Trop court : {{length}} sur {{min_length}} caractères",
         "ok": "Acceptable",
         "good": "Bon",
         "strong": "Solide"

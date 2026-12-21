@@ -46,8 +46,15 @@
       "confirmPassword": "Confirm the password",
       "passwordMismatch": "The two passwords differ.",
       "passwordPolicy": "At least {{min_length}} characters, different from the user name. A few words in a row make a good password.",
+      "missing": {
+        "username": "Choose a user name.",
+        "password": "Choose a password.",
+        "confirm": "Type the password again here.",
+        "legacyBasic": "Fill in both fields."
+      },
       "strength": {
-        "tooShort": "Too short",
+        "tooShortSpoken": "Too short: at least {{min_length}} characters are needed",
+        "tooShort": "Too short: {{length}} of {{min_length}} characters",
         "ok": "Acceptable",
         "good": "Good",
         "strong": "Strong"

@@ -7,8 +7,8 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { LearnMoreLink } from '../components/settings/LearnMoreLink';
 import { AuthLayout } from './AuthLayout';
-import { passwordStrength } from './passwordStrength';
-import { PASSWORD_MIN_LENGTH, noSessionReason, type AuthSessionInfo } from './types';
+import { FieldError, focusFirstInvalid, NewPasswordFields, newPasswordReady } from './NewPassword';
+import { noSessionReason, type AuthSessionInfo } from './types';
 
 /** How often the kiosk screen asks whether the administrator exists yet. */
 export const KIOSK_SETUP_POLL_MS = 5000;
@@ -41,6 +41,8 @@ export function SetupPage({
   const [legacyUser, setLegacyUser] = useState('');
   const [legacyPassword, setLegacyPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  // The button always answers: pressed too early, it says what is missing.
+  const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The server can refuse a page that loaded as local (a public address declared since).
   const [refused, setRefused] = useState<{ url?: string } | null>(null);
@@ -66,18 +68,21 @@ export function SetupPage({
     return () => window.clearInterval(timer);
   }, [kioskScreen]);
 
-  const strength = passwordStrength(password);
-  const mismatch = confirm.length > 0 && confirm !== password;
+  const legacyMissing = tried && (legacyUser.length === 0 || legacyPassword.length === 0);
   const ready =
     username.trim().length > 0 &&
-    strength !== 'empty' &&
-    strength !== 'tooShort' &&
-    confirm === password &&
+    newPasswordReady(password, confirm) &&
     (!setupLegacyBasic || (legacyUser.length > 0 && legacyPassword.length > 0));
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !ready) return;
+    if (busy) return;
+    if (!ready) {
+      setTried(true);
+      setError(null);
+      focusFirstInvalid(event.currentTarget);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -169,6 +174,8 @@ export function SetupPage({
                 autoFocus
                 value={legacyUser}
                 onChange={(event) => setLegacyUser(event.target.value)}
+                aria-invalid={tried && legacyUser.length === 0}
+                aria-describedby={legacyMissing ? 'auth-legacy-error' : undefined}
               />
             </div>
             <div className="space-y-1.5">
@@ -180,8 +187,13 @@ export function SetupPage({
                 autoComplete="off"
                 value={legacyPassword}
                 onChange={(event) => setLegacyPassword(event.target.value)}
+                aria-invalid={tried && legacyPassword.length === 0}
+                aria-describedby={legacyMissing ? 'auth-legacy-error' : undefined}
               />
             </div>
+            {legacyMissing && (
+              <FieldError id="auth-legacy-error">{t('auth.setup.missing.legacyBasic')}</FieldError>
+            )}
           </fieldset>
         )}
         <div className="space-y-1.5">
@@ -196,7 +208,14 @@ export function SetupPage({
             autoFocus={!setupLegacyBasic}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
+            aria-invalid={tried && username.trim().length === 0}
+            aria-describedby={
+              tried && username.trim().length === 0 ? 'auth-username-error' : undefined
+            }
           />
+          {tried && username.trim().length === 0 && (
+            <FieldError id="auth-username-error">{t('auth.setup.missing.username')}</FieldError>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="auth-display-name">{t('auth.setup.displayName')}</Label>
@@ -208,45 +227,21 @@ export function SetupPage({
             onChange={(event) => setDisplayName(event.target.value)}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="auth-password">{t('auth.password')}</Label>
-          <Input
-            id="auth-password"
-            name="new-password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-describedby="auth-password-hint"
-          />
-          <div id="auth-password-hint" className="space-y-0.5 text-xs text-muted-foreground">
-            <p>{t('auth.setup.passwordPolicy', { min_length: PASSWORD_MIN_LENGTH })}</p>
-            <p aria-live="polite" data-strength={strength}>
-              {strength !== 'empty' && t(`auth.setup.strength.${strength}`)}
-            </p>
-          </div>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="auth-password-confirm">{t('auth.setup.confirmPassword')}</Label>
-          <Input
-            id="auth-password-confirm"
-            name="confirm-password"
-            type="password"
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-            aria-invalid={mismatch}
-          />
-          {mismatch && (
-            <p className="text-xs text-destructive">{t('auth.setup.passwordMismatch')}</p>
-          )}
-        </div>
+        <NewPasswordFields
+          idPrefix="auth"
+          label={t('auth.password')}
+          password={password}
+          onPassword={setPassword}
+          confirm={confirm}
+          onConfirm={setConfirm}
+          tried={tried}
+        />
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
-        <Button type="submit" className="w-full" disabled={busy || !ready}>
+        <Button type="submit" className="w-full" disabled={busy}>
           {t('auth.setup.submit')}
         </Button>
       </form>

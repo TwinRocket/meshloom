@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '../../api';
 import { formatAccessError } from '../../auth/accessErrors';
+import { FieldError, newPasswordReady, PasswordHint } from '../../auth/NewPassword';
 import { passwordStrength } from '../../auth/passwordStrength';
-import { PASSWORD_MIN_LENGTH, type AuthMe } from '../../auth/types';
+import { type AuthMe } from '../../auth/types';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -53,13 +54,9 @@ export function AccessProfilePanel() {
   if (!me) return null;
 
   const nameDirty = displayName.trim() !== me.display_name;
-  const strength = passwordStrength(next);
-  const passwordReady =
-    current.length > 0 &&
-    strength !== 'empty' &&
-    strength !== 'tooShort' &&
-    confirm === next &&
-    next !== current;
+  const mismatch = confirm.length > 0 && confirm !== next;
+  const same = next.length > 0 && next === current;
+  const passwordReady = current.length > 0 && newPasswordReady(next, confirm) && next !== current;
 
   const saveName = async (event: FormEvent) => {
     event.preventDefault();
@@ -147,6 +144,12 @@ export function AccessProfilePanel() {
                 autoComplete="new-password"
                 value={next}
                 onChange={(event) => setNext(event.target.value)}
+                aria-invalid={passwordStrength(next) === 'tooShort' || same}
+                aria-describedby={
+                  same
+                    ? 'access-new-password-same access-new-password-hint'
+                    : 'access-new-password-hint'
+                }
               />
             </div>
             <div className="space-y-1.5">
@@ -159,14 +162,21 @@ export function AccessProfilePanel() {
                 autoComplete="new-password"
                 value={confirm}
                 onChange={(event) => setConfirm(event.target.value)}
+                aria-invalid={mismatch}
+                aria-describedby={mismatch ? 'access-confirm-password-error' : undefined}
               />
             </div>
           </div>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            {t('auth.setup.passwordPolicy', { min_length: PASSWORD_MIN_LENGTH })}
-          </p>
-          {confirm.length > 0 && confirm !== next && (
-            <p className="text-[0.8125rem] text-destructive">{t('auth.setup.passwordMismatch')}</p>
+          <PasswordHint id="access-new-password-hint" password={next} />
+          {mismatch && (
+            <FieldError id="access-confirm-password-error">
+              {t('auth.setup.passwordMismatch')}
+            </FieldError>
+          )}
+          {same && (
+            <FieldError id="access-new-password-same">
+              {t('auth.changePassword.sameAsCurrent')}
+            </FieldError>
           )}
           {passwordError && (
             <p role="alert" className="text-sm text-destructive">

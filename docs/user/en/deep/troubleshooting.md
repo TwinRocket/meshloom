@@ -84,6 +84,17 @@ Another app is probably changing the channel slots on the radio under Meshloom. 
 
 A serial port can only serve one program. If another MeshCore app, a serial console or a second Meshloom holds it, connection attempts keep failing. After three identical "Serial Connection started" lines, Meshloom writes one `WARNING` about possible contention and stops repeating the line. Close the other program.
 
+## A Docker update fails: the disk is full
+
+Docker keeps its images under `/var/lib/docker` or `/var/lib/containerd`, often on a small partition of its own (`docker info -f '{{.DockerRootDir}}'` tells another place if you chose one). Versions after 5.2.0 say so before they download anything; an older one only says `docker compose pull failed` or `docker compose pull/up failed`. Look at the space left, then remove the images that no container uses. This removes nothing that Meshloom needs, but Docker will have to download again the images of your other services that have no container:
+
+```
+df -h /var/lib/docker /var/lib/containerd
+sudo docker image prune -a
+```
+
+Keep at least 1 GB free, then start the update again.
+
 ## Meshloom refuses to start after an upgrade
 
 The log says which of these it is. **Not enough free disk space to copy the database**: free the space it names, then start again (with a Linux package: `sudo systemctl reset-failed meshloom && sudo systemctl start meshloom`, the log line says so). Your database has not changed. What a copy cut short left behind (`meshcore.db.copy-in-progress`) is removed at the next start and does not count against the space. **This database is at schema N, newer than this version**: you are running an older version than the one that last used the database. Run that version again, or [put back the copy made before the upgrade](/en/docs/deep/install-paths/#going-back-to-an-older-version). **Meshloom could not start**, followed by a traceback: a step of the start failed, such as an upgrade of the database. The process stops, without copying the database again at each try. A Linux package tries again every few seconds, 20 times in an hour, then stops: `sudo systemctl reset-failed meshloom` allows new tries once the cause is fixed, and a package upgrade does it for you. Docker keeps trying, closer together at first, then once a minute. The Home Assistant add-on does not restart by itself unless you turned on **Watchdog** on its page, and even then it gives up after a few tries. Report the log in an issue, or go back with the same copy.

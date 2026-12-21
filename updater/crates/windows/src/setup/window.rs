@@ -22,20 +22,21 @@ use windows_sys::Win32::System::SystemServices::SS_NOPREFIX;
 use windows_sys::Win32::UI::Controls::{
     BST_CHECKED, BST_UNCHECKED, ICC_PROGRESS_CLASS, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX,
     InitCommonControlsEx, PBM_SETPOS, PROGRESS_CLASSW, TASKDIALOG_BUTTON, TASKDIALOGCONFIG,
-    TDCBF_CANCEL_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_SIZE_TO_CONTENT, TaskDialogIndirect,
+    TDCBF_CANCEL_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_SIZE_TO_CONTENT, TDN_CREATED,
+    TaskDialogIndirect,
 };
 use windows_sys::Win32::UI::HiDpi::GetDpiForSystem;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX, BS_DEFPUSHBUTTON, CW_USEDEFAULT,
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, IDC_ARROW,
-    IDCANCEL, IDYES, IsDialogMessageW, LoadCursorW, LoadIconW, MB_DEFBUTTON2, MB_ICONERROR,
-    MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MESSAGEBOX_STYLE, MSG,
-    MessageBoxW, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage, RegisterClassW,
-    SPI_GETNONCLIENTMETRICS, SW_SHOW, SendMessageW, SetWindowTextW, ShowWindow,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HICON, ICON_BIG,
+    ICON_SMALL, IDC_ARROW, IDCANCEL, IDYES, IsDialogMessageW, LoadCursorW, LoadIconW,
+    MB_DEFBUTTON2, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK,
+    MB_YESNO, MESSAGEBOX_STYLE, MSG, MessageBoxW, NONCLIENTMETRICSW, PostMessageW, PostQuitMessage,
+    RegisterClassW, SPI_GETNONCLIENTMETRICS, SW_SHOW, SendMessageW, SetWindowTextW, ShowWindow,
     SystemParametersInfoW, TranslateMessage, WM_APP, WM_CLOSE, WM_COMMAND, WM_DESTROY, WM_SETFONT,
-    WNDCLASSW, WS_CAPTION, WS_CHILD, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU, WS_TABSTOP,
-    WS_VISIBLE,
+    WM_SETICON, WNDCLASSW, WS_CAPTION, WS_CHILD, WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
+    WS_TABSTOP, WS_VISIBLE,
 };
 
 use super::args::{Options, USAGE};
@@ -238,10 +239,11 @@ fn ask_what_to_keep(language: Language) -> Result<Option<bool>> {
         cRadioButtons: choices.len() as u32,
         pRadioButtons: choices.as_ptr(),
         nDefaultRadioButton: KEEP,
+        pfCallback: Some(give_icon),
         ..Default::default()
     };
     let (mut button, mut choice) = (0, 0);
-    // SAFETY: the texts and the buttons outlive the call; no callback.
+    // SAFETY: the texts and the buttons outlive the call, and `give_icon` keeps nothing.
     let result = unsafe { TaskDialogIndirect(&config, &mut button, &mut choice, null_mut()) };
     if result < 0 {
         return Err(Error::other(format!(
@@ -249,6 +251,32 @@ fn ask_what_to_keep(language: Language) -> Result<Option<bool>> {
         )));
     }
     Ok((button == UNINSTALL).then_some(choice == DELETE))
+}
+
+/// Windows gives this box a general icon, in its title and in the taskbar.
+unsafe extern "system" fn give_icon(
+    window: HWND,
+    notification: u32,
+    _: WPARAM,
+    _: LPARAM,
+    _: isize,
+) -> i32 {
+    if notification.cast_signed() == TDN_CREATED {
+        // SAFETY: the box exists, and Windows keeps a shared icon until the program ends.
+        unsafe {
+            let icon = our_icon();
+            for size in [ICON_BIG, ICON_SMALL] {
+                SendMessageW(window, WM_SETICON, size as usize, icon as isize);
+            }
+        }
+    }
+    0
+}
+
+/// The first resource of `build.rs`.
+unsafe fn our_icon() -> HICON {
+    // SAFETY: this program's own module, and a resource number.
+    unsafe { LoadIconW(GetModuleHandleW(null()), std::ptr::without_provenance(1)) }
 }
 
 // ── the window ───────────────────────────────────────────────────────────────
@@ -331,8 +359,7 @@ fn window(setup: Setup, options: Options, language: Language) -> Result<i32> {
         RegisterClassW(&WNDCLASSW {
             lpfnWndProc: Some(on_message),
             hInstance: instance,
-            // The first resource of `build.rs`.
-            hIcon: LoadIconW(instance, std::ptr::without_provenance(1)),
+            hIcon: our_icon(),
             hCursor: LoadCursorW(null_mut(), IDC_ARROW),
             hbrBackground: (COLOR_3DFACE + 1) as usize as HBRUSH,
             lpszClassName: class.as_ptr(),

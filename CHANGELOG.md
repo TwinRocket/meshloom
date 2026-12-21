@@ -4,6 +4,14 @@
 
 - The update and channel helpers of the Linux packages are now one small program, shared with the Windows updater. Nothing changes for you.
 
+### Fixed
+
+- **A password that is too short is now said in red, with a gauge.** The page that creates the administrator only said it in small gray text, and its button did nothing. The button now names what is missing.
+- **Docker: an update says when the disk is full.** Meshloom looks at the space left before it downloads anything, and says how much to free. The old message was "docker compose pull failed".
+- **A slow update is no longer called a failure after 20 minutes** while it still moves.
+- **Windows: repairing or uninstalling Meshloom leaves your own firewall rules alone.** It used to remove every rule named "Meshloom".
+- **Windows: the box that asks what to do with your data has the Meshloom icon.**
+
 ---
 
 ## [5.2.0] - 2026-12-21

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SettingsUpdatesSection } from '../components/settings/SettingsUpdatesSection';
 import i18n from '../i18n';
-import { WINDOWS_INSTALLER_URL } from '../utils/updateError';
+import { updateErrorText, WINDOWS_INSTALLER_URL } from '../utils/updateError';
 import type { OssUpdateJob, OssUpdateStatus } from '../types';
 
 const idleJob: OssUpdateJob = {
@@ -290,6 +290,18 @@ describe('SettingsUpdatesSection', () => {
     );
     rerender(<SettingsUpdatesSection updates={status({ install_kind: 'compose' })} />);
     expect(screen.queryByTestId('updates-legacy-helper')).not.toBeInTheDocument();
+  });
+
+  it('says in plain words that the Docker disk is full', () => {
+    const base = status({ install_kind: 'compose' });
+    const failed = (code: 'disk_full' | null) => ({
+      ...base,
+      job: { ...base.job, state: 'failed' as const, error: 'the English detail', code },
+    });
+    expect(updateErrorText(failed('disk_full'), i18n.t)).toBe(
+      i18n.t('updates.error.docker_disk_full')
+    );
+    expect(updateErrorText(failed(null), i18n.t)).toBe('the English detail');
   });
 
   it('says when a package install follows the pre-release channel', () => {

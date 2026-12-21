@@ -181,7 +181,8 @@ runs without privilege. So when it starts Meshloom and sees that word, it starts
   steps 9 and 10, then says `succeeded`, or `failed` with `new_version_does_not_start`.
 
 `status.json` is in a folder that only administrators and the system write to. When the updater
-alone dies and Meshloom does not restart, the app stops believing `applying` after 20 minutes.
+alone dies and Meshloom does not restart, the app stops believing `applying` 35 minutes after
+the last `updated_at`. A slow download goes on writing its percentage, so it does not expire.
 
 **"The new version answers"** means: `/api/health` answers 200, the version in it, when there
 is one, is the right one, and the process that listens on the port was started by the
@@ -262,7 +263,9 @@ Meshloom-Setup --uninstall --delete-data
 - Port already used: the window offers the next free one; `--silent` stops with code 3 and
   names it. An installation keeps its port. The check reads the list of listening ports and
   never listens itself: the Windows firewall would ask about the installer.
-- The firewall rule opens the port on private networks only. Without the Windows firewall
+- The firewall rule opens the port on private networks only. A repair or an uninstallation
+  removes that rule alone (name, direction, profile, protocol and port), not the ones that the
+  user named "Meshloom" too. Without the Windows firewall
   service no rule can be added: `install.log` says so and the installation goes on.
 - On a network that Windows calls public, phones cannot reach Meshloom. The window says so
   before and after the installation, failed or not, with the setting to change. The installer never changes it.

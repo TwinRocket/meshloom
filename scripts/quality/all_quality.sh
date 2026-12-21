@@ -66,7 +66,7 @@ cd "$REPO_ROOT"
 # The commands of the Linux packages are compiled; without Rust, only the CI tests them.
 if [ "$(uname -s)" = Linux ] && command -v rustup >/dev/null 2>&1; then
     export MESHLOOM_LINUX_UPDATER="$REPO_ROOT/updater/target/linux-updater"
-    scripts/build/build_linux_updater.sh --output "$MESHLOOM_LINUX_UPDATER" 2>/dev/null
+    scripts/build/build_linux_updater.sh --output "$MESHLOOM_LINUX_UPDATER"
 else
     echo "no rustup on this Linux: apply-update and set-channel are not tested here"
 fi
