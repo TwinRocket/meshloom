@@ -1,5 +1,5 @@
 {
-  "release": "5.2.0-rc.1",
+  "release": "5.2.0",
   "migrations": {
     "_001_add_last_read_at.py": "76b5d301bd1b6ffdf1b9e823998d1db998062338bd1dee6ab171a5f63812ab83",
     "_002_drop_decrypt_attempt_columns.py": "fdd5b0257eea761e45a00d017041c6ea974929a785c79790aabab1875badc9d0",

@@ -6,20 +6,23 @@
 
 ---
 
-## [5.2.0-rc.1] - 2026-12-20
+## [5.2.0] - 2026-12-21
 
-The first version of Meshloom for Windows, for testers. On the other systems it only brings small corrections. The database does not change. To leave it before the final release, see [Go back](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/en/prerelease.md#go-back).
+Meshloom now runs on Windows, with its own installer. On the other systems, this version brings small corrections. The database does not change.
 
-### Known limits of this pre-release
+### Good to know on Windows
 
-- **Windows warns you when you open the installer.** It is not signed with a Windows certificate yet: choose **More info**, then **Run anyway**. Edge may hold the download first: click **…**, then **Keep**, then the small arrow next to **Delete** and **Keep anyway**. Where Smart App Control is on, Windows blocks Meshloom, sometimes even its uninstaller. Do not turn that protection off for Meshloom: wait for a signed version.
-- **Tested on Windows 11 with a network (TCP) radio.** Windows 10, USB and Bluetooth radios have not been tested with the installed version, nor has sleep.
+- **Windows warns you when you open the installer.** It is not signed with a Windows certificate yet: choose **More info**, then **Run anyway**. Edge may hold the download first: click **…**, then **Keep**, then the small arrow next to **Delete** and **Keep anyway**. Where Smart App Control is on, Windows blocks Meshloom, sometimes even its uninstaller. Do not turn that protection off for Meshloom: wait for a signed version. See [Windows shows a warning](https://meshloom.app/en/docs/install/#windows-shows-a-warning).
+- **Tested on Windows 11 and Windows 10 22H2, with a network (TCP) radio and a USB radio.** Bluetooth radios and sleep have not been tested with the installed version. Extensions do not work on Windows.
 - **No automatic way back.** If a version stops when it starts, run a good `Meshloom-Setup.exe` again: it repairs Meshloom and keeps your data.
-- **Meshloom manages the contacts stored on your radio,** on every system: repeaters that are not favorites leave the radio when it connects, and stay in Meshloom. See [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/en/deep/radio.md).
+- **Meshloom manages the contacts stored on your radio,** on every system: repeaters that are not favorites leave the radio when it connects, and stay in Meshloom. See [Radio](https://meshloom.app/en/docs/deep/radio/).
+- **If you tested a release candidate,** install this version from **Settings → Updates**. Your machine then stays on the beta until you choose **Stable** there.
 
 ### Added
 
-- **Meshloom for Windows, for testers.** Download `Meshloom-Setup.exe` from the release page and open it: Meshloom starts with Windows and updates from **Settings → Updates**. For 64-bit Windows 11 or Windows 10 22H2. Windows warns about an unknown publisher, because the installer is not signed with a Windows certificate, and Smart App Control blocks it where it is on. Windows 10 and Bluetooth radios have not been tested yet, and extensions do not work on Windows. [On Windows](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/en/install.md#on-windows) explains each step.
+- **Meshloom for Windows.** Download `Meshloom-Setup.exe` from the release page and open it: Meshloom starts with Windows and updates from **Settings → Updates**. For 64-bit Windows 11 or Windows 10 22H2. [On Windows](https://meshloom.app/en/docs/install/#on-windows) explains each step.
+- **The Windows installer can keep the PC awake while it is plugged in,** and still turn the screen off after 10 minutes. Both options are ticked at a first installation, and uninstalling puts your power settings back. [Power settings on Windows](https://meshloom.app/en/docs/install/#power-settings-on-windows).
+- **The Windows uninstaller asks what to do with your data.** It keeps your messages, settings and accounts unless you choose to delete everything, and then asks you to confirm. [Uninstall on Windows](https://meshloom.app/en/docs/install/#uninstall-on-windows).
 
 ### Changed
 
@@ -27,46 +30,47 @@ The first version of Meshloom for Windows, for testers. On the other systems it 
 
 ### Fixed
 
-- **A Bluetooth search without Bluetooth says so in plain words**, and no longer shows a raw error.
-- **Docker: `:latest` no longer moves before the release is out.** The image of a version now waits for its release to be published.
-- **On Windows, the Extensions page no longer offers to pause** extensions that cannot run there.
-- **The time of the next automatic install is correct once you choose the beta**: if the install hours are open, the update starts at once instead of up to 6 hours later.
-- **The text of notifications is readable in the light themes**, like the version line of **Update available**.
-- **When the machine refuses a channel change, the reason is in your language.**
-- **On Windows, the page waits long enough for a slow restart**, and says that your version keeps working when the new one fails its trial.
-- **The message of a failed update no longer comes back** once you have closed it, or once you have installed another version.
+- **The progress bar of an update only moves forward.** It went back to zero at each step. During the long steps, the window now says that the bar can stand still for a few minutes. You see it from the update after this one: the version you leave draws the bar.
 - **An update shows as done as soon as the new version runs**, instead of staying on “Restarting”.
+- **The message of a failed update no longer comes back** once you have closed it, or once you have installed another version.
+- **The time of the next automatic install is correct once you choose the beta**: if the install hours are open, the update starts at once instead of up to 6 hours later.
+- **When the machine refuses a channel change, the reason is in your language.**
+- **A Bluetooth search without Bluetooth says so in plain words**, and no longer shows a raw error. The error goes away when you pick USB or network.
+- **The text of notifications is readable in the light themes**, like the version line of **Update available**.
+- **Docker: `:latest` no longer moves before the release is out.** The image of a version now waits for its release to be published.
 
 ### Français
 
-La première version de Meshloom pour Windows, pour les testeurs. Sur les autres systèmes, elle n’apporte que de petites corrections. La base de données ne change pas. Pour la quitter avant la version finale, voir [Revenir en arrière](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/fr/prerelease.md#revenir-en-arrière).
+Meshloom tourne maintenant sous Windows, avec son propre installeur. Sur les autres systèmes, cette version apporte de petites corrections. La base de données ne change pas.
 
-#### Limites connues de cette pré-version
+#### Bon à savoir sous Windows
 
-- **Windows vous avertit à l’ouverture de l’installeur.** Il n’est pas encore signé avec un certificat Windows : choisissez **Informations complémentaires**, puis **Exécuter quand même**. Edge peut d’abord retenir le téléchargement : cliquez sur **…**, puis sur **Conserver**, puis sur la petite flèche à côté de **Supprimer** et sur **Conserver quand même**. Si le Contrôle intelligent des applications est activé, Windows bloque Meshloom, parfois même sa désinstallation. Ne désactivez pas cette protection pour Meshloom : attendez une version signée.
-- **Testée sur Windows 11 avec une radio en réseau (TCP).** Windows 10, les radios USB et Bluetooth n’ont pas été testés avec la version installée, ni la mise en veille.
+- **Windows vous avertit à l’ouverture de l’installeur.** Il n’est pas encore signé avec un certificat Windows : choisissez **Informations complémentaires**, puis **Exécuter quand même**. Edge peut d’abord retenir le téléchargement : cliquez sur **…**, puis sur **Conserver**, puis sur la petite flèche à côté de **Supprimer** et sur **Conserver quand même**. Si le Contrôle intelligent des applications est activé, Windows bloque Meshloom, parfois même sa désinstallation. Ne désactivez pas cette protection pour Meshloom : attendez une version signée. Voir [Windows affiche un avertissement](https://meshloom.app/docs/install/#windows-affiche-un-avertissement).
+- **Testé sur Windows 11 et Windows 10 22H2, avec une radio en réseau (TCP) et une radio USB.** Les radios Bluetooth et la mise en veille n’ont pas été testées avec la version installée. Les extensions ne fonctionnent pas sous Windows.
 - **Pas de retour arrière automatique.** Si une version s’arrête au démarrage, relancez un bon `Meshloom-Setup.exe` : il répare Meshloom et garde vos données.
-- **Meshloom gère les contacts enregistrés dans votre radio,** sur tous les systèmes : les répéteurs qui ne sont pas des favoris quittent la radio à la connexion, et restent dans Meshloom. Voir [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/fr/deep/radio.md).
+- **Meshloom gère les contacts enregistrés dans votre radio,** sur tous les systèmes : les répéteurs qui ne sont pas des favoris quittent la radio à la connexion, et restent dans Meshloom. Voir [Radio](https://meshloom.app/docs/deep/radio/).
+- **Si vous avez testé une version candidate,** installez cette version depuis **Réglages → Mises à jour**. Votre machine reste ensuite sur la bêta jusqu’à ce que vous y choisissiez **Stable**.
 
 #### Ajouts
 
-- **Meshloom pour Windows, pour les testeurs.** Téléchargez `Meshloom-Setup.exe` depuis la page des versions et ouvrez-le : Meshloom démarre avec Windows et se met à jour depuis **Réglages → Mises à jour**. Pour Windows 11 ou Windows 10 22H2, en 64 bits. Windows parle d’un éditeur inconnu, car l’installeur n’est pas signé avec un certificat Windows, et le Contrôle intelligent des applications le bloque quand il est activé. Windows 10 et les radios Bluetooth n’ont pas encore été testés, et les extensions ne fonctionnent pas sous Windows. [Sous Windows](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.1/docs/user/fr/install.md#sous-windows) explique chaque étape.
+- **Meshloom pour Windows.** Téléchargez `Meshloom-Setup.exe` depuis la page des versions et ouvrez-le : Meshloom démarre avec Windows et se met à jour depuis **Réglages → Mises à jour**. Pour Windows 11 ou Windows 10 22H2, en 64 bits. [Sous Windows](https://meshloom.app/docs/install/#sous-windows) explique chaque étape.
+- **L’installeur Windows peut garder le PC allumé quand il est branché,** et éteindre quand même l’écran au bout de 10 minutes. Les deux options sont cochées à la première installation, et la désinstallation remet vos réglages d’alimentation. [Alimentation et veille sous Windows](https://meshloom.app/docs/install/#alimentation-et-veille-sous-windows).
+- **La désinstallation sous Windows demande quoi faire de vos données.** Elle garde vos messages, vos réglages et vos comptes, sauf si vous choisissez de tout supprimer, et vous demande alors de confirmer. [Désinstaller sous Windows](https://meshloom.app/docs/install/#désinstaller-sous-windows).
 
-#### Changements
+#### Modifications
 
 - **Des mots plus clairs pour relier une radio.** **Réglages → Radio** parle d’USB, de réseau ou de Bluetooth, dit ce qu’il faut laisser tel quel et quoi faire si aucune radio n’est trouvée.
 
 #### Corrections
 
-- **Une recherche Bluetooth sans Bluetooth le dit simplement**, et n’affiche plus une erreur brute.
-- **Docker : `:latest` n’avance plus avant la sortie de la version.** L’image d’une version attend maintenant que celle-ci soit publiée.
-- **Sous Windows, la page Extensions ne propose plus de mettre en pause** des extensions qui ne peuvent pas y tourner.
-- **L’heure de la prochaine installation automatique est exacte après le choix de la bêta** : pendant les heures d’installation, la mise à jour démarre tout de suite au lieu d’attendre jusqu’à 6 heures.
-- **Le texte des notifications est lisible dans les thèmes clairs**, comme la ligne de version de **Mise à jour disponible**.
-- **Quand la machine refuse un changement de canal, la raison est dans votre langue.**
-- **Sous Windows, la page attend assez longtemps un redémarrage lent**, et dit que votre version continue de fonctionner quand la nouvelle échoue à son essai.
-- **Le message d’une mise à jour échouée ne revient plus** une fois que vous l’avez fermé, ou que vous avez installé une autre version.
+- **La barre de progression d’une mise à jour ne fait plus qu’avancer.** Elle revenait à zéro à chaque étape. Pendant les étapes longues, la fenêtre dit maintenant que la barre peut rester immobile quelques minutes. Vous le verrez à partir de la mise à jour suivante : c’est la version que vous quittez qui dessine la barre.
 - **Une mise à jour est indiquée comme terminée dès que la nouvelle version tourne**, au lieu de rester sur « Redémarrage ».
+- **Le message d’une mise à jour échouée ne revient plus** une fois que vous l’avez fermé, ou que vous avez installé une autre version.
+- **L’heure de la prochaine installation automatique est exacte après le choix de la bêta** : pendant les heures d’installation, la mise à jour démarre tout de suite au lieu d’attendre jusqu’à 6 heures.
+- **Quand la machine refuse un changement de canal, la raison est dans votre langue.**
+- **Une recherche Bluetooth sans Bluetooth le dit simplement**, et n’affiche plus une erreur brute. L’erreur disparaît quand vous choisissez USB ou réseau.
+- **Le texte des notifications est lisible dans les thèmes clairs**, comme la ligne de version de **Mise à jour disponible**.
+- **Docker : `:latest` n’avance plus avant la sortie de la version.** L’image d’une version attend maintenant que celle-ci soit publiée.
 
 ---
 

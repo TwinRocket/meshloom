@@ -16,7 +16,7 @@ been tried. The user page is `docs/user/{en,fr}/install.md`, "On Windows".
 ```text
 C:\Program Files\Meshloom\          administrators and the system write, users read
   current                           the version that runs: "5.2.0"
-  settings.json                     {"port":8000,"keep_awake":false}
+  settings.json                     {"port":8000,"keep_awake":true,"screen_off":true}
   versions\5.2.0\                   one folder per version, never changed once named
     files.sha256                    its files as unpacked, for a repair
     python\                         private CPython, dependencies in Lib\site-packages
@@ -25,7 +25,8 @@ C:\Program Files\Meshloom\          administrators and the system write, users r
     keys\                           release keyring of that version
   versions\.new-5.3.0\              being unpacked, then tried
   versions\.old-5.2.0\              a damaged version that has just been replaced
-  state\                            administrators only: lock, last start, channel
+  state\                            administrators only: lock, last start, channel,
+                                    screen.json (what the installer changed in the power plan)
   work\                             administrators only: downloads
 C:\ProgramData\Meshloom\            the service passes through
   data\                             the service writes: meshcore.db, secrets.key
@@ -79,7 +80,9 @@ python\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port <port> --no-prox
 - Crash: the host stops with an error and the service manager starts it again after 5
   seconds, 30 seconds, then every 2 minutes.
 - Keep awake, when chosen in the installer: the computer does not go to sleep while it is
-  plugged in. The screen still turns off.
+  plugged in (`SetThreadExecutionState`, checked every 30 seconds). No setting changes, and the
+  request ends with the host. On battery, Windows' own settings apply. The screen still turns
+  off after the display timeout of the power plan: see "Power settings" below.
 
 **The updater services.** The Meshloom account can start and query them, nothing else: it
 cannot stop them or change what they run. Arguments given to `StartService` are not read
@@ -105,7 +108,7 @@ cannot stop them or change what they run. Arguments given to `StartService` are 
 - The programs are not signed with a Windows certificate (owner decision). SmartScreen warns
   when the installer is opened from the Internet, and Smart App Control, where it is on,
   refuses them: see "Trying a version first".
-- DLLs are searched in `System32` only, the C runtime is linked in.
+- The DLLs the programs import are searched in `System32` only, and the C runtime is linked in.
 
 ## Update
 
@@ -234,7 +237,7 @@ lets go of it.
 administrator rights. Options and exit codes: `crates/windows/src/setup/args.rs`.
 
 ```text
-Meshloom-Setup --silent --zip C:\x\meshloom-5.2.0-windows-x64.zip --port 8080 --keep-awake
+Meshloom-Setup --silent --zip C:\x\meshloom-5.2.0-windows-x64.zip --port 8080 --no-screen-off
 Meshloom-Setup --uninstall --silent
 Meshloom-Setup --uninstall --delete-data
 ```
@@ -265,7 +268,10 @@ Meshloom-Setup --uninstall --delete-data
   before and after the installation, failed or not, with the setting to change. The installer never changes it.
   It asks the firewall for the profiles in use: with a private network and a public one at the
   same time, it says nothing.
-- Uninstalling keeps `data` unless `--delete-data` is given. A program cannot delete itself:
+- Uninstalling asks what to keep: the data stays unless the user picks the other choice, then
+  confirms it. `--delete-data` picks it on the command line and asks only for the confirmation;
+  `--silent` asks nothing and keeps the data unless `--delete-data` is given.
+- A program cannot delete itself:
   a copy stays in `Program Files` as `Meshloom-uninstall-<time>.tmp` until the next restart.
 - A folder held by another program does not stop the uninstallation. An empty one goes at the
   next restart; one that still has files is named at the end, when everything else is done, with
@@ -277,8 +283,50 @@ Meshloom-Setup --uninstall --delete-data
   `Get-CimInstance Win32_UserProfile` and `Remove-CimInstance`. The uninstaller does not try:
   the documented call, `DeleteProfileW`, still failed with "in use" two and a half minutes after
   the service was deleted (tried in CI on Windows Server).
+- The compiled Python files of the zip are all unchecked-hash `.pyc` (PEP 552): never
+  compared with their source, whose date unpacking changes, and never written again. A
+  date-based one would be written again by any Python that can write in the folder, such as
+  one an administrator starts, and the next repair would take the version for a damaged one.
+  This is how 5.2.0-rc.1 shipped 72 of them: compileall kept the files that its own Python had
+  just written for the modules it imports. The build now passes `-f`, sets
+  `PYTHONDONTWRITEBYTECODE`, and ends with `scripts/build/check_windows_bytecode.py`, which
+  refuses any other `.pyc`.
 - The icon comes from `frontend/public`. `build.rs` writes the resource file itself, so the build
   needs no resource compiler.
+
+### Power settings
+
+Two options, ticked at a first installation (`Settings::default`, `crates/windows/src/layout.rs`).
+A later run, a repair included, starts from what `settings.json` says, so an option the user
+unticked stays unticked; `--keep-awake`, `--no-keep-awake`, `--screen-off` and
+`--no-screen-off` override it.
+
+| Option | What changes | Uninstalling |
+| --- | --- | --- |
+| Keep this PC awake while plugged in | Nothing in Windows: the host asks not to sleep while on mains power | Nothing to put back |
+| Still turn the screen off after 10 minutes (only with the first) | The display timeout on mains power of the active power plan, set to 10 minutes when it is "never" or longer. Battery settings are not touched | Put back as it was found, unless the user has changed it since |
+
+`crates/windows/src/screen.rs` writes down what it found in `state\screen.json` before it
+changes anything, and applies the option once: a timeout the user chooses later in Windows
+stays, through repairs and updates. Unticking either option at a later run puts the timeout
+back, under the same condition. A laptop on battery sleeps and turns its screen off as Windows
+says, so it does not run flat in a bag. The updater does not touch power settings.
+
+## Radio over USB
+
+A COM port has one owner at a time: a second open fails with `PermissionError(13)` ("Windows
+refused access") while another handle lives. Auto-detect (`radio_serial_port` empty) probes each
+port with a full `MeshCore.create_serial`, then the real connection opens the chosen port again.
+The serial transport (`serial_asyncio_fast`) closes the port in a background task, after
+`MeshCore.disconnect()` has returned, so `test_serial_device` (`app/radio.py`) waits until the
+probe's pyserial handle reports `is_open == False` (2 s at most) before it returns. If Windows
+still refuses the port, the real open of an auto-detected port tries again, 4 times in all,
+0.5 s apart. An explicit port, and Linux and macOS, open once as before.
+`tests/test_serial_autodetect_windows.py` models the exclusive port.
+
+When meshcore gets no answer it reopens the same port with DTR inverted right after closing it
+(`MeshCore.create_serial`); on Windows that second open can be refused the same way. That is in the
+library, not fixed here.
 
 ## Checks
 
@@ -289,6 +337,9 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo deny check
 ```
+
+On a release tag, CI leaves the advisories out of `cargo deny`: `main` has just passed them, and
+one published since would stop a release whose version is already on `main`.
 
 **RUSTSEC-2023-0071 (`rsa`, the Marvin attack) does not apply.** It measures the time of
 operations with a private key; the updater holds none and only verifies signatures

@@ -17,7 +17,7 @@ import {
   versionsMatch,
 } from '../hooks/useOssUpdates';
 import i18n from '../i18n';
-import type { OssUpdateJob, OssUpdateStatus } from '../types';
+import type { OssUpdateJob, OssUpdateJobPhase, OssUpdateStatus } from '../types';
 import { getSettingsHash } from '../utils/urlHash';
 
 const toastMock = vi.hoisted(() => vi.fn());
@@ -54,7 +54,7 @@ function status(overrides: Partial<OssUpdateStatus> = {}): OssUpdateStatus {
 }
 
 describe('jobProgressPercent', () => {
-  it('prefers a numeric percent over the phase map', () => {
+  it('places the percent of a phase in the part of the bar that phase fills', () => {
     expect(
       jobProgressPercent({
         state: 'applying',
@@ -63,13 +63,13 @@ describe('jobProgressPercent', () => {
         error: null,
         started_at: 1,
       })
-    ).toBe(42);
+    ).toBeCloseTo(63.9);
   });
 
-  it('maps phases when percent is null', () => {
-    expect(jobProgressPercent({ ...idleJob, phase: 'preparing' })).toBe(10);
-    expect(jobProgressPercent({ ...idleJob, phase: 'downloading' })).toBe(50);
-    expect(jobProgressPercent({ ...idleJob, phase: 'installing' })).toBe(80);
+  it('starts at the beginning of the phase when percent is null', () => {
+    expect(jobProgressPercent({ ...idleJob, phase: 'preparing' })).toBe(2);
+    expect(jobProgressPercent({ ...idleJob, phase: 'downloading' })).toBe(5);
+    expect(jobProgressPercent({ ...idleJob, phase: 'installing' })).toBe(45);
     expect(jobProgressPercent({ ...idleJob, phase: 'restarting' })).toBe(90);
     expect(jobProgressPercent({ ...idleJob, phase: 'done' })).toBe(100);
   });
@@ -163,7 +163,7 @@ describe('useOssUpdates', () => {
     expect(api.applyUpdate).toHaveBeenCalledTimes(1);
     expect(result.current.applying).toBe(true);
     expect(result.current.showProgress).toBe(true);
-    expect(result.current.progressPercent).toBe(40);
+    expect(result.current.progressPercent).toBe(21);
   });
 
   it('opens the overlay when a job is already applying', async () => {
@@ -184,8 +184,81 @@ describe('useOssUpdates', () => {
       expect(result.current.applying).toBe(true);
     });
     expect(result.current.showProgress).toBe(true);
-    expect(result.current.progressPercent).toBe(80);
+    expect(result.current.progressPercent).toBe(45);
     expect(result.current.progressPhase).toBe('installing');
+  });
+
+  it('never moves the bar back during an update, even when an answer is lost', async () => {
+    vi.useFakeTimers();
+    try {
+      const at = (phase: OssUpdateJobPhase, percent: number | null) =>
+        status({ job: { state: 'applying', phase, percent, error: null, started_at: 1 } });
+      const answers: Array<OssUpdateStatus | Error> = [
+        at('preparing', null),
+        at('downloading', null),
+        at('downloading', 60),
+        new Error('lost'),
+        at('downloading', 100),
+        at('installing', null),
+        at('installing', 0),
+        at('installing', 90),
+        at('restarting', null),
+        new Error('restarting'),
+      ];
+      let last = answers[0];
+      vi.spyOn(api, 'getHealth').mockRejectedValue(new Error('down'));
+      vi.spyOn(api, 'getUpdates').mockImplementation(async () => {
+        last = answers.shift() ?? last;
+        if (last instanceof Error) throw last;
+        return last;
+      });
+
+      const { result } = renderHook(() => useOssUpdates());
+      const seen: number[] = [];
+      for (let i = 0; i < 14; i += 1) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(i === 0 ? 0 : OSS_UPDATE_JOB_POLL_MS);
+        });
+        seen.push(result.current.progressPercent);
+      }
+
+      expect(seen).toEqual([...seen].sort((a, b) => a - b));
+      expect(seen).toContain(29); // the lost answer did not jump to the restart
+      expect(seen).toContain(45);
+      expect(seen[seen.length - 1]).toBe(90);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  const downloading = (percent: number) =>
+    status({
+      job: { state: 'applying', phase: 'downloading', percent, error: null, started_at: 1 },
+    });
+
+  it('does not jump to the restart when the answer to the request is lost', async () => {
+    const getUpdates = vi.spyOn(api, 'getUpdates').mockResolvedValue(status());
+    vi.spyOn(api, 'applyUpdate').mockRejectedValue(new Error('lost'));
+    const { result } = renderHook(() => useOssUpdates());
+    await waitFor(() => expect(result.current.status).toBeTruthy());
+
+    getUpdates.mockResolvedValue(downloading(10));
+    await act(async () => {
+      await result.current.apply();
+    });
+    await waitFor(() => expect(result.current.progressPhase).toBe('downloading'));
+    expect(result.current.progressPercent).toBe(9);
+  });
+
+  it('replaces its guess when a reloaded page gets its first answer', async () => {
+    sessionStorage.setItem(UPDATE_TARGET_STORAGE_KEY, '1.1.0');
+    vi.spyOn(api, 'getHealth').mockRejectedValue(new Error('down'));
+    vi.spyOn(api, 'getUpdates')
+      .mockRejectedValueOnce(new Error('lost'))
+      .mockResolvedValue(downloading(10));
+    const { result } = renderHook(() => useOssUpdates());
+    await waitFor(() => expect(result.current.progressPhase).toBe('downloading'));
+    expect(result.current.progressPercent).toBe(9);
   });
 
   it('stops on a failed job and does not reload', async () => {
@@ -667,7 +740,7 @@ describe('useOssUpdates', () => {
       await result.current.apply();
     });
     await waitFor(() => {
-      expect(result.current.progressPercent).toBe(50);
+      expect(result.current.progressPercent).toBe(25);
     });
     expect(result.current.applying).toBe(true);
     expect(result.current.applyError).toBeNull();

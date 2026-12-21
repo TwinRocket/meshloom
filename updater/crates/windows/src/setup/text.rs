@@ -54,6 +54,14 @@ impl Language {
         )
     }
 
+    /// Under `keep_awake`, which it goes with.
+    pub fn screen_off(self) -> &'static str {
+        self.pick(
+            "Éteindre quand même l’écran après 10 minutes",
+            "Still turn the screen off after 10 minutes",
+        )
+    }
+
     pub fn install(self) -> &'static str {
         self.pick("Installer", "Install")
     }
@@ -104,14 +112,29 @@ impl Language {
         }
     }
 
-    pub fn confirm_uninstall(self) -> &'static str {
+    pub fn uninstall_question(self) -> &'static str {
+        self.pick("Désinstaller Meshloom ?", "Uninstall Meshloom?")
+    }
+
+    pub fn keep_data(self) -> &'static str {
         self.pick(
-            "Désinstaller Meshloom ?\n\nVos messages et réglages seront conservés.",
-            "Uninstall Meshloom?\n\nYour messages and settings will be kept.",
+            "Garder mes messages, mes réglages et mes comptes, pour une prochaine installation",
+            "Keep my messages, settings and accounts for a later installation",
         )
     }
 
-    /// Asked again when the command line says `--delete-data`.
+    pub fn delete_data(self) -> &'static str {
+        self.pick(
+            "Tout supprimer définitivement",
+            "Delete everything permanently",
+        )
+    }
+
+    pub fn uninstall(self) -> &'static str {
+        self.pick("Désinstaller", "Uninstall")
+    }
+
+    /// Asked before anything is deleted, whether the window or the command line chose it.
     pub fn confirm_delete(self) -> &'static str {
         self.pick(
             "Désinstaller Meshloom et supprimer définitivement vos messages, vos réglages et \
@@ -124,6 +147,15 @@ impl Language {
         self.pick(
             "Meshloom est désinstallé.",
             "Meshloom has been uninstalled.",
+        )
+    }
+
+    pub fn data_kept(self) -> &'static str {
+        self.pick(
+            "Vos messages, réglages et comptes sont restés sur ce PC : une nouvelle \
+             installation les retrouvera.",
+            "Your messages, settings and accounts are still on this PC: a new installation \
+             will find them.",
         )
     }
 
@@ -290,7 +322,13 @@ mod tests {
     #[test]
     fn no_button_has_an_ampersand() {
         for language in [Language::French, Language::English] {
-            for text in [language.keep_awake(), language.install(), language.open()] {
+            let texts = [
+                language.keep_awake(),
+                language.screen_off(),
+                language.install(),
+                language.open(),
+            ];
+            for text in texts {
                 assert!(!text.contains('&'), "{text}");
             }
         }

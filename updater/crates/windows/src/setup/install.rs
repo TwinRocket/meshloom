@@ -25,7 +25,9 @@ use crate::engine::{Engine, MAX_ZIP, WindowsBackend, download, offered};
 use crate::files;
 use crate::layout::{APP_SERVICE, CHECK_SERVICE, DEFAULT_PORT, Layout, Settings, asset_version};
 use crate::logfile::Journal;
+use crate::screen;
 use crate::sys::machine::{UPDATER_SERVICES, WindowsMachine, is_under};
+use crate::sys::power::PowerPlans;
 use crate::sys::scm::Service;
 use crate::sys::{
     layout, net, registry, run_system_tool, security, start_menu_shortcut, system_dir, wide,
@@ -60,6 +62,13 @@ impl Setup {
 
     pub fn settings(&self) -> Settings {
         self.layout.settings().unwrap_or_default()
+    }
+
+    /// The choices the window starts from, or that `--silent` installs: those of the command
+    /// line, else those of the last run (a repair keeps an option the user unticked), else the
+    /// defaults of a first installation.
+    pub fn chosen(&self, options: &Options, port: u16) -> Settings {
+        chosen(options, port, self.settings())
     }
 
     /// The port to use, and a free one to offer instead when another program has it.
@@ -140,6 +149,7 @@ impl Setup {
     /// A first installation that stopped before anything ran leaves its log and the folders
     /// of `ProgramData`, nothing else.
     fn forget(&self, log: &dyn Fn(&str)) {
+        log(&put_screen_back(&self.layout));
         let check = Service::open(CHECK_SERVICE).and_then(|s| s.map_or(Ok(()), Service::delete));
         for done in [check, registry::unregister()] {
             if let Err(e) = done {
@@ -234,6 +244,12 @@ impl Setup {
         if let Err(error) = open_firewall(settings.port) {
             (engine.log)(&format!("no firewall rule: {error}"));
         }
+        // A setting of comfort: it never stops the installation.
+        let screen_off = settings.keep_awake && settings.screen_off;
+        (engine.log)(
+            &screen::apply(&layout.screen_note(), screen_off, &PowerPlans)
+                .unwrap_or_else(|error| format!("screen setting not changed: {error}")),
+        );
         // A candidate leads to the next one, then to the final release.
         if store.chosen_channel().is_none() && !version.is_final() {
             store.set_channel(Channel::Beta)?;
@@ -268,6 +284,11 @@ impl Setup {
         Ok(version)
     }
 
+    /// Whether there is anything to find again after an uninstallation that keeps the data.
+    pub fn has_data(&self) -> bool {
+        self.layout.data().is_dir()
+    }
+
     /// Removes everything but the data, and the data too when asked. Returns the folders
     /// that still have files in them, held by another program.
     ///
@@ -288,6 +309,8 @@ impl Setup {
             }
         }
         close_firewall();
+        // Nobody reads the log, which goes with the rest.
+        put_screen_back(layout);
         drop(lock);
         self.step_aside()?;
         let mut left = self.remove_folders(delete_data, PATIENCE, &remove_at_restart);
@@ -365,6 +388,20 @@ impl Setup {
         remove_at_restart(&aside);
         Ok(())
     }
+}
+
+fn chosen(options: &Options, port: u16, before: Settings) -> Settings {
+    Settings {
+        port,
+        keep_awake: options.keep_awake.unwrap_or(before.keep_awake),
+        screen_off: options.screen_off.unwrap_or(before.screen_off),
+    }
+}
+
+/// Puts back the display timeout the installer changed, if the user has not changed it since.
+fn put_screen_back(layout: &Layout) -> String {
+    screen::apply(&layout.screen_note(), false, &PowerPlans)
+        .unwrap_or_else(|error| format!("screen setting not put back: {error}"))
 }
 
 /// The channel chosen on this computer. Without one, the installer of a candidate looks for
@@ -749,6 +786,29 @@ mod tests {
         assert_eq!(channel_to_search(None, None), Stable);
         assert_eq!(channel_to_search(Some(Stable), Some("5.2.0-rc.1")), Stable);
         assert_eq!(channel_to_search(Some(Beta), Some("5.2.0")), Beta);
+    }
+
+    #[test]
+    fn a_later_run_keeps_what_was_chosen() {
+        let first = Settings::default();
+        assert!(
+            first.keep_awake && first.screen_off,
+            "ticked at a first installation"
+        );
+        let none = Options::default();
+        let unticked = Settings {
+            port: 8001,
+            keep_awake: false,
+            screen_off: false,
+        };
+        assert_eq!(chosen(&none, 8001, unticked), unticked);
+        let asked = Options {
+            keep_awake: Some(true),
+            ..Options::default()
+        };
+        let settings = chosen(&asked, 8002, unticked);
+        assert!(settings.keep_awake && !settings.screen_off);
+        assert_eq!(settings.port, 8002);
     }
 
     #[test]

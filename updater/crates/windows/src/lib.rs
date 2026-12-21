@@ -6,6 +6,7 @@ pub mod files;
 pub mod health;
 pub mod layout;
 pub mod logfile;
+pub mod screen;
 pub mod setup;
 
 #[cfg(windows)]

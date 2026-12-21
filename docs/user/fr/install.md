@@ -94,18 +94,24 @@ Vos données restent où elles étaient : `/var/lib/meshloom` pour le paquet, le
 
 Meshloom tourne sur un PC ordinaire avec Windows 11, ou Windows 10 version 22H2, en 64 bits. Il démarre avec Windows et travaille en arrière-plan. Vous l’utilisez dans votre navigateur.
 
-**C’est nouveau.** La première version pour Windows, la `5.2.0-rc.1`, est une [pré-version](/docs/prerelease/) destinée aux testeurs. Windows 10 et les radios en Bluetooth n’ont pas encore été testés. Les [extensions](/docs/deep/plugins/) ne fonctionnent pas sous Windows.
+**C’est nouveau.** Meshloom tourne sous Windows depuis la version 5.2.0. Il a été testé sous Windows 11 et Windows 10 22H2, avec une radio en réseau et en USB. Les radios en Bluetooth n’ont pas encore été testées. Les [extensions](/docs/deep/plugins/) ne fonctionnent pas sous Windows.
 
 ### Télécharger et installer sous Windows
 
 1. Ouvrez la [page des versions](https://github.com/TwinRocket/meshloom/releases). Prenez la version la plus récente qui a **Meshloom-Setup.exe** dans sa liste **Assets** (cliquez sur **Assets** si la liste est repliée), et cliquez sur ce fichier. Si Edge retient le téléchargement : [que faire](#windows-affiche-un-avertissement). Une version marquée **Pre-release** est destinée aux testeurs.
 2. Ouvrez le fichier téléchargé. Windows vous avertit : [que faire](#windows-affiche-un-avertissement).
-3. Choisissez si le PC reste allumé quand il est branché. Un PC en veille n’entend rien du mesh. Cliquez sur **Installer** et attendez quelques minutes.
+3. Laissez cochée la case **Garder ce PC allumé quand il est branché** : un PC en veille n’entend rien du mesh. L’écran s’éteint quand même après 10 minutes. Cliquez sur **Installer** et attendez quelques minutes. [Ce que changent ces options](#alimentation-et-veille-sous-windows).
 4. Cliquez sur **Ouvrir Meshloom**, créez votre compte, puis choisissez votre radio : [Premier lancement](/docs/first-run/). Avant cela, sachez que Meshloom retire de la radio les répéteurs qui ne sont pas en favori : [ce qui quitte la radio](/docs/deep/radio/#ce-qui-quitte-la-radio).
 
 Ensuite, ouvrez **Meshloom** depuis le menu Démarrer.
 
 Si l’installeur dit que cette version n’est pas encore disponible pour Windows, sa publication n’est pas terminée : réessayez une heure plus tard.
+
+### Alimentation et veille sous Windows
+
+- **Garder ce PC allumé quand il est branché** ne change aucun réglage de Windows : tant que Meshloom tourne sur secteur, il demande à Windows de ne pas se mettre en veille. Sur batterie, un portable se met en veille comme d’habitude.
+- **Éteindre quand même l’écran après 10 minutes** règle l’écran du mode d’alimentation actuel pour qu’il s’éteigne après 10 minutes sur secteur, s’il était réglé sur jamais ou sur plus long. Les réglages sur batterie ne changent pas.
+- Relancer l’installeur garde vos choix. Si vous changez ensuite le réglage de l’écran dans Windows, Meshloom le laisse. Décochez l’option, ou désinstallez Meshloom, pour retrouver le réglage d’avant.
 
 ### Windows affiche un avertissement
 
@@ -165,9 +171,12 @@ Cette copie contient des secrets : gardez-la pour vous.
 
 ### Désinstaller sous Windows
 
-Ouvrez **Paramètres > Applications > Applications installées** (**Applications et fonctionnalités** sous Windows 10), cherchez **Meshloom** et choisissez **Désinstaller**. Vos messages et vos réglages restent sur le PC, et une nouvelle installation les retrouve.
+Ouvrez **Paramètres > Applications > Applications installées** (**Applications et fonctionnalités** sous Windows 10), cherchez **Meshloom** et choisissez **Désinstaller**. Meshloom demande alors quoi faire de vos données :
 
-Pour les effacer aussi, définitivement, supprimez ensuite le dossier `C:\ProgramData\Meshloom`. Windows le cache : collez `C:\ProgramData` dans la barre d’adresse de l’Explorateur de fichiers.
+- **Garder mes messages, mes réglages et mes comptes, pour une prochaine installation** : déjà choisi. Ils restent sur le PC, et une nouvelle installation les retrouve.
+- **Tout supprimer définitivement** : rien ne pourra les faire revenir, Meshloom vous demande donc de confirmer. Faites d’abord une [sauvegarde complète](/docs/backup/) si vous hésitez.
+
+Si vous les avez gardés et voulez les effacer plus tard, supprimez le dossier `C:\ProgramData\Meshloom`. Windows le cache : collez `C:\ProgramData` dans la barre d’adresse de l’Explorateur de fichiers.
 
 ## Sur Home Assistant
 

@@ -2115,6 +2115,7 @@
     "failed": "Update failed",
     "restartTimeout": "The node did not come back with the new version.",
     "versionUnchanged": "The helper finished, but this node is still on the previous version.",
+    "phaseSlow": "This step can take a few minutes, and the bar can stand still. Meshloom then restarts by itself.",
     "phase": {
       "preparing": "Preparing",
       "downloading": "Downloading",
