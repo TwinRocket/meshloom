@@ -1,12 +1,44 @@
 ## [Unreleased]
 
+---
+
+## [5.2.0-rc.3] - 2026-12-21
+
+The third test version of Meshloom for Windows, and the last one planned before 5.2.0. The database does not change. With the beta channel, **Settings → Updates** offers this version. To leave it before the final release, see [Go back](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.3/docs/user/en/prerelease.md#go-back).
+
+### Known limits of this pre-release
+
+- **Windows warns you when you open the installer.** It is not signed with a Windows certificate yet: choose **More info**, then **Run anyway**. Edge may hold the download first: click **…**, then **Keep**, then the small arrow next to **Delete** and **Keep anyway**. Where Smart App Control is on, Windows blocks Meshloom, sometimes even its uninstaller. Do not turn that protection off for Meshloom: wait for a signed version.
+- **Tested on Windows 11 and Windows 10 22H2, with a network (TCP) radio and a USB radio.** Bluetooth radios and sleep have not been tested with the installed version.
+- **No automatic way back.** If a version stops when it starts, run a good `Meshloom-Setup.exe` again: it repairs Meshloom and keeps your data.
+- **Meshloom manages the contacts stored on your radio,** on every system: repeaters that are not favorites leave the radio when it connects, and stay in Meshloom. See [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.3/docs/user/en/deep/radio.md).
+
 ### Added
 
-- **Windows: the uninstaller asks what to do with your data.** It keeps your messages, settings and accounts unless you choose to delete everything, and then asks you to confirm.
+- **Windows: the uninstaller asks what to do with your data.** It keeps your messages, settings and accounts unless you choose to delete everything, and then asks you to confirm. [Uninstall on Windows](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.3/docs/user/en/install.md#uninstall-on-windows).
 
 ### Fixed
 
 - **The progress bar of an update only moves forward.** It went back to zero at each step. During the long steps, the window now says that the bar can stand still for a few minutes. You see it from the update after this one: the version you leave draws the bar.
+
+### Français
+
+La troisième version de test de Meshloom pour Windows, et la dernière prévue avant la 5.2.0. La base de données ne change pas. Avec le canal bêta, **Réglages → Mises à jour** vous propose cette version. Pour la quitter avant la version finale, voir [Revenir en arrière](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.3/docs/user/fr/prerelease.md#revenir-en-arrière).
+
+#### Limites connues de cette pré-version
+
+- **Windows vous avertit à l’ouverture de l’installeur.** Il n’est pas encore signé avec un certificat Windows : choisissez **Informations complémentaires**, puis **Exécuter quand même**. Edge peut d’abord retenir le téléchargement : cliquez sur **…**, puis sur **Conserver**, puis sur la petite flèche à côté de **Supprimer** et sur **Conserver quand même**. Si le Contrôle intelligent des applications est activé, Windows bloque Meshloom, parfois même sa désinstallation. Ne désactivez pas cette protection pour Meshloom : attendez une version signée.
+- **Testée sur Windows 11 et Windows 10 22H2, avec une radio en réseau (TCP) et une radio USB.** Les radios Bluetooth et la mise en veille n’ont pas été testées avec la version installée.
+- **Pas de retour arrière automatique.** Si une version s’arrête au démarrage, relancez un bon `Meshloom-Setup.exe` : il répare Meshloom et garde vos données.
+- **Meshloom gère les contacts enregistrés dans votre radio,** sur tous les systèmes : les répéteurs qui ne sont pas des favoris quittent la radio à la connexion, et restent dans Meshloom. Voir [Radio](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.3/docs/user/fr/deep/radio.md).
+
+#### Ajouts
+
+- **Windows : la désinstallation demande quoi faire de vos données.** Elle garde vos messages, vos réglages et vos comptes, sauf si vous choisissez de tout supprimer, et vous demande alors de confirmer. [Désinstaller sous Windows](https://github.com/TwinRocket/meshloom/blob/5.2.0-rc.3/docs/user/fr/install.md#désinstaller-sous-windows).
+
+#### Corrections
+
+- **La barre de progression d’une mise à jour ne fait plus qu’avancer.** Elle revenait à zéro à chaque étape. Pendant les étapes longues, la fenêtre dit maintenant que la barre peut rester immobile quelques minutes. Vous le verrez à partir de la mise à jour suivante : c’est la version que vous quittez qui dessine la barre.
 
 ---
 
