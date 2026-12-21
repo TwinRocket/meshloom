@@ -145,7 +145,11 @@ export function AccessProfilePanel() {
                 value={next}
                 onChange={(event) => setNext(event.target.value)}
                 aria-invalid={passwordStrength(next) === 'tooShort' || same}
-                aria-describedby="access-new-password-hint"
+                aria-describedby={
+                  same
+                    ? 'access-new-password-same access-new-password-hint'
+                    : 'access-new-password-hint'
+                }
               />
             </div>
             <div className="space-y-1.5">
@@ -169,7 +173,11 @@ export function AccessProfilePanel() {
               {t('auth.setup.passwordMismatch')}
             </FieldError>
           )}
-          {same && <FieldError>{t('auth.changePassword.sameAsCurrent')}</FieldError>}
+          {same && (
+            <FieldError id="access-new-password-same">
+              {t('auth.changePassword.sameAsCurrent')}
+            </FieldError>
+          )}
           {passwordError && (
             <p role="alert" className="text-sm text-destructive">
               {passwordError}
