@@ -2,13 +2,14 @@
 
 ---
 
-## [5.2.1-rc.1] - 2026-12-21
+## [5.2.1] - 2026-12-22
 
-A test version of the corrections after 5.2.0. The database does not change. With the beta channel, **Settings → Updates** offers this version. To leave it before the final release, see [Go back](https://github.com/TwinRocket/meshloom/blob/5.2.1-rc.1/docs/user/en/prerelease.md#go-back).
+Corrections after 5.2.0. The database does not change.
 
-### Known limits of this pre-release
+### Good to know
 
-- **The new update checks start with the update after this one.** The version you leave runs the update, so going from 5.2.0 to this version still works the old way.
+- **The new update checks start with the update after this one.** The version you leave runs the update, so going from 5.2.0 to 5.2.1 still works the old way.
+- **If you tested a release candidate,** install this version from **Settings → Updates**. Your machine then stays on the beta until you choose **Stable** there.
 
 ### Changed
 
@@ -24,11 +25,12 @@ A test version of the corrections after 5.2.0. The database does not change. Wit
 
 ### Français
 
-Une version de test des corrections après la 5.2.0. La base de données ne change pas. Avec le canal bêta, **Réglages → Mises à jour** vous propose cette version. Pour la quitter avant la version finale, voir [Revenir en arrière](https://github.com/TwinRocket/meshloom/blob/5.2.1-rc.1/docs/user/fr/prerelease.md#revenir-en-arrière).
+Des corrections après la 5.2.0. La base de données ne change pas.
 
-#### Limites connues de cette pré-version
+#### Bon à savoir
 
-- **Les nouveaux contrôles de mise à jour commencent à la mise à jour suivante.** C’est la version que vous quittez qui fait la mise à jour : le passage de la 5.2.0 à cette version se fait donc encore à l’ancienne.
+- **Les nouveaux contrôles de mise à jour commencent à la mise à jour suivante.** C’est la version que vous quittez qui fait la mise à jour : le passage de la 5.2.0 à la 5.2.1 se fait donc encore à l’ancienne.
+- **Si vous avez testé une version candidate,** installez cette version depuis **Réglages → Mises à jour**. Votre machine reste ensuite sur la bêta jusqu’à ce que vous y choisissiez **Stable**.
 
 #### Modifications
 

@@ -1,6 +1,6 @@
 [project]
 name = "meshloom"
-version = "5.2.1-rc.1"
+version = "5.2.1"
 description = "Meshloom - Web interface for MeshCore radio mesh networks"
 readme = "README.md"
 # FSL-1.1-ALv2 has no SPDX identifier yet: PEP 639 LicenseRef. The plugin SDK

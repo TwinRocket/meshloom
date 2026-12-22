@@ -1019,7 +1019,7 @@ wheels = [
 
 [[package]]
 name = "meshloom"
-version = "5.2.1rc1"
+version = "5.2.1"
 source = { virtual = "." }
 dependencies = [
     { name = "aiolimiter" },
