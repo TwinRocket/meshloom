@@ -2,6 +2,7 @@
 
 import logging
 import time
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from meshcore import EventType
@@ -10,9 +11,14 @@ from pydantic import BaseModel, Field
 from app.auth.permissions import require
 from app.decoder import outgoing_group_text_packet_hash
 from app.models import Channel
-from app.region_scope import normalize_region_scope
+from app.region_scope import (
+    REGION_NAME_MAX_BYTES,
+    is_valid_region_name,
+    normalize_region_scope,
+)
 from app.repository import AppSettingsRepository, MessageRepository
 from app.services.directory import directory_is_available
+from app.services.flood_scope import radio_can_send_unscoped
 from app.services.message_send import (
     NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
     allocate_outgoing_sender_timestamp,
@@ -39,15 +45,31 @@ MESH_TEST_RADIO_SLOT = 0
 MESH_TEST_BODY_PREFIX = "meshloom-test"
 
 
+MeshTestScopeMode = Literal["known", "custom", "unscoped"]
+
+
 class MeshTestRequest(BaseModel):
+    scope_mode: MeshTestScopeMode = Field(
+        default="known",
+        description=(
+            "'known' scopes the packet to one of the known regions, 'custom' to any "
+            "region name, 'unscoped' sends a plain flood. Applies to this test only."
+        ),
+    )
     flood_scope: str = Field(
-        description="Region the test packet is scoped to. Must be a known region."
+        default="",
+        description=(
+            "Region the test packet is scoped to. Must be a known region in 'known' "
+            "mode; ignored in 'unscoped' mode."
+        ),
     )
 
 
 class MeshTestResponse(BaseModel):
     packet_hash: str
     sent_at: int
+    scope_mode: MeshTestScopeMode
+    # Empty when the test was sent unscoped.
     flood_scope: str
     origin_lat: float | None = None
     origin_lon: float | None = None
@@ -71,6 +93,24 @@ async def _resolve_known_region(requested: str) -> str:
         if normalize_region_scope(region) == normalized:
             return region
     raise HTTPException(status_code=400, detail=f"Unknown region: {requested!r}")
+
+
+async def _resolve_scope(request: MeshTestRequest) -> str:
+    """The region this test is sent with, empty for a plain flood, or raise 400."""
+    if request.scope_mode == "unscoped":
+        return ""
+    if request.scope_mode == "known":
+        return await _resolve_known_region(request.flood_scope)
+    if not is_valid_region_name(request.flood_scope):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "mesh_test_scope_invalid",
+                "message": "Invalid region name",
+                "params": {"limit": REGION_NAME_MAX_BYTES},
+            },
+        )
+    return normalize_region_scope(request.flood_scope).removeprefix("#")
 
 
 async def _clear_test_slot(mc, slot: int = MESH_TEST_RADIO_SLOT) -> None:
@@ -103,7 +143,10 @@ async def _clear_test_slot(mc, slot: int = MESH_TEST_RADIO_SLOT) -> None:
     "/mesh-test", response_model=MeshTestResponse, dependencies=[Depends(require("admin"))]
 )
 async def send_mesh_test(request: MeshTestRequest) -> MeshTestResponse:
-    """Send one scoped GroupText on the built-in test channel and report its hash.
+    """Send one GroupText on the built-in test channel and report its hash.
+
+    The scope is this test's own: ``send_channel_message_with_effective_scope``
+    puts the radio's standing scope back afterwards, a failed send included.
 
     Nothing is persisted: no Channel row, no Message row, no send-slot cache
     entry. The packet is only observable through Community reach, which is why
@@ -115,7 +158,7 @@ async def send_mesh_test(request: MeshTestRequest) -> MeshTestResponse:
             detail="The mesh test needs Meshloom Community to collect observations",
         )
 
-    region = await _resolve_known_region(request.flood_scope)
+    region = await _resolve_scope(request)
     radio_manager.require_connected()
     test_slot = radio_manager.temp_channel_slot(MESH_TEST_RADIO_SLOT)
 
@@ -132,6 +175,21 @@ async def send_mesh_test(request: MeshTestRequest) -> MeshTestResponse:
 
     try:
         async with radio_manager.radio_operation("send_mesh_test", pause_polling=True) as mc:
+            # The page reports the scope used, so never call a scoped flood unscoped.
+            if request.scope_mode == "unscoped" and not await radio_can_send_unscoped(
+                mc, fw_ver=radio_manager.firmware_ver_code
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail={
+                        "code": "mesh_test_unscoped_unsupported",
+                        "message": (
+                            "The radio has a default region, and its firmware is too old "
+                            "to send without one"
+                        ),
+                    },
+                )
+
             radio_name = mc.self_info.get("name", "") if mc.self_info else ""
             text_with_sender = f"{radio_name}: {body}" if radio_name else body
             # No Message row is written, so this only keeps two tests fired in the
@@ -143,7 +201,7 @@ async def send_mesh_test(request: MeshTestRequest) -> MeshTestResponse:
                 text=text_with_sender,
                 requested_timestamp=sent_at,
             )
-            logger.info("Sending mesh test scoped to %s", region)
+            logger.info("Sending mesh test, scope: %s", region or "(unscoped)")
 
             try:
                 result = await send_channel_message_with_effective_scope(
@@ -194,6 +252,7 @@ async def send_mesh_test(request: MeshTestRequest) -> MeshTestResponse:
     return MeshTestResponse(
         packet_hash=packet_hash,
         sent_at=sent_at,
+        scope_mode=request.scope_mode,
         flood_scope=region,
         origin_lat=origin[0] if origin is not None else None,
         origin_lon=origin[1] if origin is not None else None,

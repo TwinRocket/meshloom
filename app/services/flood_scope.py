@@ -54,6 +54,25 @@ async def set_radio_flood_scope(mc, scope: str | None, *, fw_ver: int | None = N
     return await mc.commands.set_flood_scope("")
 
 
+async def radio_can_send_unscoped(mc, *, fw_ver: int | None) -> bool:
+    """Whether an unscoped request really leaves the radio unscoped.
+
+    Older firmware falls back to its own default scope (see
+    ``set_radio_flood_scope``), so it can only send unscoped when it has none. A
+    radio that rejects the query has no default scope at all; one that does not
+    answer is not trusted.
+    """
+    if firmware_supports_unscoped_mode(fw_ver):
+        return True
+    result = await mc.commands.get_default_flood_scope()
+    if result is None:
+        return False
+    if result.type != EventType.DEFAULT_FLOOD_SCOPE:
+        return True
+    key_hex = str((result.payload or {}).get("scope_key") or "")
+    return set(key_hex) <= {"0"}
+
+
 async def force_radio_unscoped(mc) -> Any:
     """Tell the radio to send following flood packets unscoped until mode 0."""
 

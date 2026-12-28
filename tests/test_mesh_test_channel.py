@@ -70,6 +70,9 @@ def _make_mc(name="TestNode"):
     mc.commands.send = AsyncMock(return_value=_make_radio_result())
     mc.commands.set_channel = AsyncMock(return_value=_make_radio_result())
     mc.commands.send_chan_msg = AsyncMock(return_value=_make_radio_result())
+    mc.commands.get_default_flood_scope = AsyncMock(
+        return_value=MagicMock(type=EventType.DEFAULT_FLOOD_SCOPE, payload={})
+    )
     return mc
 
 
@@ -333,6 +336,131 @@ class TestMeshTestEndpoint:
             await send_mesh_test(MeshTestRequest(flood_scope=REGION))
 
         assert radio_manager.get_channel_send_cache_snapshot() == []
+
+
+class TestMeshTestScopeModes:
+    async def _send(self, mc, **request):
+        with (
+            patch("app.routers.tools.radio_manager.require_connected", return_value=mc),
+            patch.object(radio_manager, "_meshcore", mc),
+        ):
+            return await send_mesh_test(MeshTestRequest(**request))
+
+    @staticmethod
+    def _scopes(mc) -> list[str]:
+        """Every scope change sent to the radio, "unscoped" for the mode-1 frame."""
+        scopes = [
+            (call.args[0] if name == "set_flood_scope" else "unscoped")
+            for name, call in (
+                (c[0], c)
+                for c in mc.commands.mock_calls
+                if c[0] == "set_flood_scope" or (c[0] == "send" and c.args[0][:1] == b"\x36")
+            )
+        ]
+        return scopes
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("name", ["Secret-Zone", "#Secret-Zone", "  Secret-Zone "])
+    async def test_custom_scope_needs_no_known_region(self, test_db, name):
+        await _enable_mesh_test([])
+        await AppSettingsRepository.update(flood_scope="#fr")
+        mc = _make_mc()
+
+        response = await self._send(mc, scope_mode="custom", flood_scope=name)
+
+        assert (response.scope_mode, response.flood_scope) == ("custom", "Secret-Zone")
+        assert self._scopes(mc) == ["#Secret-Zone", "#fr"]
+        settings = await AppSettingsRepository.get()
+        assert settings.flood_scope == "#fr"
+        assert settings.known_regions == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("name", ["", "  ", "*", "0", "#", "a b", "a\nb", "é" * 16])
+    async def test_invalid_custom_scope_is_refused_before_the_radio(self, test_db, name):
+        await _enable_mesh_test()
+        mc = _make_mc()
+
+        with pytest.raises(HTTPException) as exc_info:
+            await self._send(mc, scope_mode="custom", flood_scope=name)
+
+        assert exc_info.value.status_code == 400
+        assert exc_info.value.detail["code"] == "mesh_test_scope_invalid"  # type: ignore[index]
+        assert mc.commands.mock_calls == []
+
+    @pytest.mark.asyncio
+    async def test_unscoped_overrides_the_standing_scope_then_restores_it(self, test_db):
+        await _enable_mesh_test([])
+        await AppSettingsRepository.update(flood_scope="#fr")
+        mc = _make_mc()
+
+        with patch.object(radio_manager, "firmware_ver_code", 12):
+            response = await self._send(mc, scope_mode="unscoped")
+
+        assert (response.scope_mode, response.flood_scope) == ("unscoped", "")
+        assert self._scopes(mc) == ["unscoped", "#fr"]
+        mc.commands.get_default_flood_scope.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("mode", "applied"), [("custom", "#zone"), ("unscoped", "unscoped"), ("known", "#nl-gr")]
+    )
+    @pytest.mark.parametrize("failure", ["error", "exception", "no_response"])
+    async def test_standing_scope_is_restored_when_the_send_fails(
+        self, test_db, mode, applied, failure
+    ):
+        await _enable_mesh_test()
+        await AppSettingsRepository.update(flood_scope="#fr")
+        mc = _make_mc()
+        mc.commands.send_chan_msg = {
+            "error": AsyncMock(return_value=MagicMock(type=EventType.ERROR, payload="boom")),
+            "exception": AsyncMock(side_effect=RuntimeError("boom")),
+            "no_response": AsyncMock(return_value=None),
+        }[failure]
+        scope = {"custom": "zone", "unscoped": "", "known": REGION}[mode]
+
+        with (
+            patch.object(radio_manager, "firmware_ver_code", 12),
+            pytest.raises(RuntimeError if failure == "exception" else HTTPException),
+        ):
+            await self._send(mc, scope_mode=mode, flood_scope=scope)
+
+        assert self._scopes(mc) == [applied, "#fr"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("reply", "sent"),
+        [
+            (MagicMock(type=EventType.DEFAULT_FLOOD_SCOPE, payload={}), True),
+            (
+                MagicMock(type=EventType.DEFAULT_FLOOD_SCOPE, payload={"scope_key": "00" * 16}),
+                True,
+            ),
+            (MagicMock(type=EventType.ERROR, payload={}), True),
+            (
+                MagicMock(type=EventType.DEFAULT_FLOOD_SCOPE, payload={"scope_key": "ab" * 16}),
+                False,
+            ),
+            (None, False),
+        ],
+    )
+    async def test_old_firmware_sends_unscoped_only_without_a_default_scope(
+        self, test_db, reply, sent
+    ):
+        await _enable_mesh_test()
+        mc = _make_mc()
+        mc.commands.get_default_flood_scope = AsyncMock(return_value=reply)
+
+        with patch.object(radio_manager, "firmware_ver_code", 11):
+            if sent:
+                await self._send(mc, scope_mode="unscoped")
+            else:
+                with pytest.raises(HTTPException) as exc_info:
+                    await self._send(mc, scope_mode="unscoped")
+                assert exc_info.value.status_code == 422
+                detail = exc_info.value.detail
+                assert detail["code"] == "mesh_test_unscoped_unsupported"  # type: ignore[index]
+
+        assert mc.commands.send_chan_msg.await_count == (1 if sent else 0)
 
 
 class TestObserverRoleAndRssi:
