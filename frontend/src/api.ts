@@ -122,6 +122,7 @@ import type {
   RawPacketHistoryResponse,
   MaintenanceResult,
   MeshTestResponse,
+  MeshTestScope,
   Message,
   MessagesAroundResponse,
   RawPacket,
@@ -1258,10 +1259,10 @@ export const api = {
     fetchJson<PacketObserverReachResponse>(
       `/directory/packets/${encodeURIComponent(packetHash)}/reach`
     ),
-  runMeshTest: (floodScope: string) =>
+  runMeshTest: (scope: MeshTestScope) =>
     fetchJson<MeshTestResponse>('/tools/mesh-test', {
       method: 'POST',
-      body: JSON.stringify({ flood_scope: floodScope }),
+      body: JSON.stringify({ scope_mode: scope.mode, flood_scope: scope.region }),
     }),
   getPacketObserverReachCounts: (hashes: string[]) =>
     fetchJson<PacketObserverReachCountsResponse>('/directory/packets/reach-counts', {

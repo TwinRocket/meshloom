@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Added
+
+- **The radio test can use any scope.** Before each test, choose a known region, type the name of another one, or send without a region. The choice applies to that test only, and the scope used is shown with the results.
+
+### Français
+
+#### Ajouts
+
+- **Le test radio accepte toutes les portées.** Avant chaque test, choisissez une région connue, saisissez le nom d’une autre, ou envoyez sans région. Ce choix ne vaut que pour ce test, et la portée utilisée s’affiche avec les résultats.
+
 ---
 
 ## [5.2.1] - 2026-12-22

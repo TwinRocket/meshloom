@@ -1,12 +1,22 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Contact, DirectoryResolveHopsResponse, PacketObserverReachResponse } from '../types';
+import type {
+  Contact,
+  DirectoryResolveHopsResponse,
+  MeshTestResponse,
+  MeshTestScope,
+  PacketObserverReachResponse,
+} from '../types';
 import { CONTACT_TYPE_REPEATER } from '../types';
 import { MESH_TEST_RUN_KEY } from '../utils/meshTest';
 import i18n from '../i18n';
 
+const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('../components/ui/sonner', () => ({ toast: toastMocks }));
+
 const apiMocks = vi.hoisted(() => ({
+  runMeshTest: vi.fn<(scope: MeshTestScope) => Promise<MeshTestResponse>>(),
   getPacketObserverReach: vi.fn<(hash: string) => Promise<PacketObserverReachResponse>>(),
   resolveDirectoryHops: vi.fn<(hops: string[]) => Promise<DirectoryResolveHopsResponse>>(
     async () => ({ resolved: {} })
@@ -15,6 +25,7 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock('../api', () => ({
   api: {
+    runMeshTest: (scope: MeshTestScope) => apiMocks.runMeshTest(scope),
     getPacketObserverReach: (hash: string) => apiMocks.getPacketObserverReach(hash),
     resolveDirectoryHops: (hops: string[]) => apiMocks.resolveDirectoryHops(hops),
   },
@@ -186,6 +197,86 @@ describe('MeshTestView', () => {
     expect(marked.some((text) => text.includes('Member-Nice'))).toBe(true);
     expect(marked.some((text) => text.includes('Member-Cannes'))).toBe(true);
     expect(marked.some((text) => text.includes('Upstream'))).toBe(false);
+  });
+});
+
+describe('MeshTestView scope', () => {
+  const emptyReach: PacketObserverReachResponse = {
+    directory_enabled: true,
+    observer_count: 0,
+    observers: [],
+    origin_available: false,
+    sealed: false,
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    toastMocks.error.mockReset();
+    apiMocks.runMeshTest.mockReset();
+    apiMocks.getPacketObserverReach.mockReset();
+    apiMocks.getPacketObserverReach.mockResolvedValue(emptyReach);
+  });
+
+  const runWith = (modeKey: string, region?: string) => {
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('meshTest.run') }));
+    fireEvent.click(screen.getByRole('radio', { name: i18n.t(modeKey) }));
+    if (region !== undefined) {
+      fireEvent.change(screen.getByLabelText(i18n.t('meshTest.region')), {
+        target: { value: region },
+      });
+    }
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('meshTest.confirmRun') }));
+  };
+
+  it('shows that a test was sent unscoped, and still does after a reload', async () => {
+    apiMocks.runMeshTest.mockResolvedValue({
+      packet_hash: 'abc',
+      sent_at: 1,
+      scope_mode: 'unscoped',
+      flood_scope: '',
+      origin_lat: null,
+      origin_lon: null,
+    });
+    const view = render(<MeshTestView contacts={[]} knownRegions={[]} radioConnected />);
+    runWith('meshTest.scopeModeUnscoped');
+
+    // The dialog offers the same words: wait until it is gone.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByText(i18n.t('meshTest.scopeModeUnscoped'))).toBeInTheDocument();
+    expect(apiMocks.runMeshTest).toHaveBeenCalledWith({ mode: 'unscoped', region: '' });
+
+    view.unmount();
+    render(<MeshTestView contacts={[]} knownRegions={[]} radioConnected />);
+    expect(await screen.findByText(i18n.t('meshTest.scopeModeUnscoped'))).toBeInTheDocument();
+  });
+
+  it('shows the custom scope the server used', async () => {
+    apiMocks.runMeshTest.mockResolvedValue({
+      packet_hash: 'abc',
+      sent_at: 1,
+      scope_mode: 'custom',
+      flood_scope: 'Secret-Zone',
+      origin_lat: null,
+      origin_lon: null,
+    });
+    render(<MeshTestView contacts={[]} knownRegions={['fr']} radioConnected />);
+    runWith('meshTest.scopeModeCustom', '#Secret-Zone');
+
+    expect(await screen.findByText('Secret-Zone')).toBeInTheDocument();
+    expect(apiMocks.runMeshTest).toHaveBeenCalledWith({ mode: 'custom', region: '#Secret-Zone' });
+  });
+
+  it('says why a scope was refused and keeps the typed name', async () => {
+    apiMocks.runMeshTest.mockRejectedValue(new Error('refused'));
+    render(<MeshTestView contacts={[]} knownRegions={['fr']} radioConnected />);
+    runWith('meshTest.scopeModeCustom', 'a b');
+
+    await waitFor(() =>
+      expect(toastMocks.error).toHaveBeenCalledWith(i18n.t('meshTest.sendFailed'), {
+        description: 'refused',
+      })
+    );
+    expect(screen.getByLabelText(i18n.t('meshTest.region'))).toHaveValue('a b');
   });
 });
 
