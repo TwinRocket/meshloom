@@ -14,6 +14,8 @@
         "cidr": "Network (CIDR)",
         "user": "Signed in as",
         "pickUser": "Choose an account",
+        "noAccount": "No account to choose: an administrator cannot be signed in without a password. Create a kiosk, viewer or member account first.",
+        "noAccountLink": "Open the user list",
         "add": "Add a network",
         "remove": "Remove",
         "save": "Save networks",

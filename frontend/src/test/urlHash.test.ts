@@ -289,6 +289,13 @@ describe('settings URL hashes', () => {
     expect(parseHashSettingsAnchor()).toBe('backup');
   });
 
+  it('parses the link to the users of Users & Access', () => {
+    window.location.hash = '#settings/access/users';
+
+    expect(parseHashSettingsSection()).toBe('access');
+    expect(parseHashSettingsAnchor()).toBe('users');
+  });
+
   it('ignores an unknown anchor but keeps the section', () => {
     window.location.hash = '#settings/database/elsewhere';
 

@@ -14,6 +14,8 @@
         "cidr": "Réseau (CIDR)",
         "user": "Connecté en tant que",
         "pickUser": "Choisir un compte",
+        "noAccount": "Aucun compte à choisir : un administrateur ne peut pas être connecté sans mot de passe. Créez d'abord un compte kiosque, lecteur ou membre.",
+        "noAccountLink": "Ouvrir la liste des utilisateurs",
         "add": "Ajouter un réseau",
         "remove": "Retirer",
         "save": "Enregistrer les réseaux",

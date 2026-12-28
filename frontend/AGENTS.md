@@ -1364,7 +1364,8 @@ utilities`, and an unlayered rule beats every utility whatever its specificity.
    `ConversationPane.tsx` and `isMessageConversation` in `useConversationMessages.ts`.
    `#settings/<section>/<anchor>` opens a section at a known anchor
    (`SETTINGS_ANCHORS`): `#settings/database/backup` scrolls to `#settings-backup`,
-   the target of the public backup docs. The anchor is remembered once when the
+   the target of the public backup docs, and `#settings/access/users` scrolls to the
+   user list (linked from the trusted networks panel). The anchor is remembered once when the
    hash is read (in `useAppShell`'s state initializer and on popstate, never on
    each render: the hash is rewritten as settings open and the lazy section mounts
    later), a hash without an anchor never clears it, and the section takes it once.
