@@ -18,7 +18,7 @@ from app.region_scope import (
 )
 from app.repository import AppSettingsRepository, MessageRepository
 from app.services.directory import directory_is_available
-from app.services.flood_scope import radio_can_send_unscoped
+from app.services.flood_scope import UnscopedBlocker, unscoped_blocker
 from app.services.message_send import (
     NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
     allocate_outgoing_sender_timestamp,
@@ -44,6 +44,21 @@ router = APIRouter(prefix="/tools", tags=["tools"])
 MESH_TEST_RADIO_SLOT = 0
 MESH_TEST_BODY_PREFIX = "meshloom-test"
 
+
+_UNSCOPED_REFUSALS: dict[UnscopedBlocker, dict[str, str]] = {
+    "default_region": {
+        "code": "mesh_test_unscoped_unsupported",
+        "message": "The radio has a default region, and its firmware is too old to send without one",
+    },
+    "unconfirmed": {
+        "code": "mesh_test_unscoped_unconfirmed",
+        "message": "The radio did not say whether it has a default region",
+    },
+    "proxy": {
+        "code": "mesh_test_unscoped_proxy",
+        "message": "A radio reached through another Meshloom sends with that instance's region",
+    },
+}
 
 MeshTestScopeMode = Literal["known", "custom", "unscoped"]
 
@@ -110,7 +125,7 @@ async def _resolve_scope(request: MeshTestRequest) -> str:
                 "params": {"limit": REGION_NAME_MAX_BYTES},
             },
         )
-    return normalize_region_scope(request.flood_scope).removeprefix("#")
+    return request.flood_scope.strip().removeprefix("#")
 
 
 async def _clear_test_slot(mc, slot: int = MESH_TEST_RADIO_SLOT) -> None:
@@ -176,19 +191,10 @@ async def send_mesh_test(request: MeshTestRequest) -> MeshTestResponse:
     try:
         async with radio_manager.radio_operation("send_mesh_test", pause_polling=True) as mc:
             # The page reports the scope used, so never call a scoped flood unscoped.
-            if request.scope_mode == "unscoped" and not await radio_can_send_unscoped(
-                mc, fw_ver=radio_manager.firmware_ver_code
-            ):
-                raise HTTPException(
-                    status_code=422,
-                    detail={
-                        "code": "mesh_test_unscoped_unsupported",
-                        "message": (
-                            "The radio has a default region, and its firmware is too old "
-                            "to send without one"
-                        ),
-                    },
-                )
+            if request.scope_mode == "unscoped":
+                blocker = await unscoped_blocker(mc, radio_manager)
+                if blocker is not None:
+                    raise HTTPException(status_code=422, detail=_UNSCOPED_REFUSALS[blocker])
 
             radio_name = mc.self_info.get("name", "") if mc.self_info else ""
             text_with_sender = f"{radio_name}: {body}" if radio_name else body
@@ -217,6 +223,9 @@ async def send_mesh_test(request: MeshTestRequest) -> MeshTestResponse:
                     error_broadcast_fn=broadcast_error,
                     flood_scope_override=region,
                     register_slot=False,
+                    # Known regions keep the plain send path, custom and unscoped are
+                    # what the user asks for by hand: put them on the radio for sure.
+                    force_scope=request.scope_mode != "known",
                 )
             finally:
                 await _clear_test_slot(mc, test_slot)

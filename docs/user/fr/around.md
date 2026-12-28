@@ -126,7 +126,7 @@ Sans HTTPS, la page indique comment y remédier : installer un certificat TLS, o
 
 ## Le test radio
 
-**Test radio** envoie un message de test sur le réseau et liste les radios de Community qui l’ont entendu : combien, à quelle distance, avec combien de sauts. Il n’est disponible que lorsque Meshloom Community est actif. Avant chaque test, vous choisissez sa portée : une **Région connue** (parmi celles enregistrées dans les réglages radio), une **Autre région** dont vous saisissez le nom exact, ou **Sans région** (flood simple). Ce choix ne vaut que pour ce test, et votre portée habituelle est rétablie ensuite. **Sans région** demande un firmware en version 12 ou plus récente quand la radio a sa propre région par défaut. La portée utilisée s’affiche avec les résultats.
+**Test radio** envoie un message de test sur le réseau et liste les radios de Community qui l’ont entendu : combien, à quelle distance, avec combien de sauts. Il n’est disponible que lorsque Meshloom Community est actif. Avant chaque test, vous choisissez sa portée : une **Région connue** (parmi celles enregistrées dans les réglages radio), une **Autre région** dont vous saisissez le nom exact, ou **Sans région** (flood simple). Ce choix ne vaut que pour ce test, et votre portée habituelle est rétablie ensuite. **Sans région** demande un firmware en version 12 ou plus récente quand la radio a sa propre région par défaut, et ne fonctionne pas à travers le proxy radio d’un autre Meshloom. La portée utilisée s’affiche avec les résultats.
 
 ## Ça prend de la place
 

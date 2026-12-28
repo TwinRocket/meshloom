@@ -23,13 +23,13 @@ const apiMocks = vi.hoisted(() => ({
   ),
 }));
 
-vi.mock('../api', () => ({
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
   api: {
     runMeshTest: (scope: MeshTestScope) => apiMocks.runMeshTest(scope),
     getPacketObserverReach: (hash: string) => apiMocks.getPacketObserverReach(hash),
     resolveDirectoryHops: (hops: string[]) => apiMocks.resolveDirectoryHops(hops),
   },
-  formatApiError: (err: unknown) => (err instanceof Error ? err.message : String(err)),
 }));
 
 vi.mock('../components/MeshTestMap', () => ({
@@ -40,6 +40,7 @@ vi.mock('../components/MeshTestMap', () => ({
   }) => <div data-testid="mesh-test-map" data-hop-count={observers[0]?.path.length ?? 0} />,
 }));
 
+import { ApiError } from '../api';
 import { MeshTestView } from '../components/MeshTestView';
 import { setCommunityStatus } from '../stores/communityStore';
 
@@ -267,13 +268,18 @@ describe('MeshTestView scope', () => {
   });
 
   it('says why a scope was refused and keeps the typed name', async () => {
-    apiMocks.runMeshTest.mockRejectedValue(new Error('refused'));
+    apiMocks.runMeshTest.mockRejectedValue(
+      new ApiError('Invalid region name', 400, {
+        code: 'mesh_test_scope_invalid',
+        params: { limit: 30 },
+      })
+    );
     render(<MeshTestView contacts={[]} knownRegions={['fr']} radioConnected />);
     runWith('meshTest.scopeModeCustom', 'a b');
 
     await waitFor(() =>
       expect(toastMocks.error).toHaveBeenCalledWith(i18n.t('meshTest.sendFailed'), {
-        description: 'refused',
+        description: i18n.t('errors.mesh_test_scope_invalid', { limit: 30 }),
       })
     );
     expect(screen.getByLabelText(i18n.t('meshTest.region'))).toHaveValue('a b');

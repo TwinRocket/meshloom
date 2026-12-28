@@ -1414,7 +1414,9 @@
     }
   },
   "errors": {
-    "mesh_test_scope_invalid": "Ce nom de région n’est pas valide : pas d’espace, {{limit}} octets au maximum.",
+    "mesh_test_scope_invalid": "Ce nom de région n’est pas valide : lettres, chiffres, - et _ uniquement, {{limit}} octets au maximum.",
+    "mesh_test_unscoped_unconfirmed": "La radio n’a pas indiqué si elle a une région par défaut : le test n’a pas été envoyé. Réessayez.",
+    "mesh_test_unscoped_proxy": "Cette radio passe par un autre Meshloom, qui envoie avec sa propre région. Lancez ce test là-bas.",
     "mesh_test_unscoped_unsupported": "Cette radio a une région par défaut, et son firmware ne sait pas envoyer sans région (il faut la version 12 ou plus récente).",
     "message_too_long": "Le message est trop long pour la radio : {{bytes}} octets, la limite est de {{limit}} octets.",
     "notification_rule_unknown": "Cette règle de notification n’existe plus.",

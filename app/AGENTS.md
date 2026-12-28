@@ -194,8 +194,9 @@ and the OpenAPI page (`/docs`), not a table here.
 - `services/test_channel.py` (`#meshloom-testing`, radio self-test and
   `POST /tools/mesh-test`) stores no channel and no message. `scope_mode` picks the
   scope of that one test: `known` (default, must be in `known_regions`), `custom` (any
-  name `is_valid_region_name` accepts) or `unscoped`, refused (422) when older firmware
-  would use its own default region instead (`radio_can_send_unscoped`).
+  name `is_valid_region_name` accepts) or `unscoped`, refused (422) when the radio
+  could send scoped anyway (`unscoped_blocker`: default region on older firmware, no
+  answer, or a Meshloom radio proxy).
 - `plugins/` is the plugin package format: manifest model, permission registry, config
   schema subset and archive validator, with the exported contract (`docs/dev/plugins.md`),
   plus the static attention scan of local sources (`plugins/attention.py`, whose import

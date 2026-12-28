@@ -1414,7 +1414,9 @@
     }
   },
   "errors": {
-    "mesh_test_scope_invalid": "This region name is not valid: no spaces, {{limit}} bytes at most.",
+    "mesh_test_scope_invalid": "This region name is not valid: letters, digits, - and _ only, {{limit}} bytes at most.",
+    "mesh_test_unscoped_unconfirmed": "The radio did not say whether it has a default region, so the test was not sent. Try again.",
+    "mesh_test_unscoped_proxy": "This radio is reached through another Meshloom, which sends with its own region. Run this test there.",
     "mesh_test_unscoped_unsupported": "This radio has a default region, and its firmware cannot send without one (version 12 or newer is needed).",
     "message_too_long": "The message is too long for the radio: {{bytes}} bytes, the limit is {{limit}} bytes.",
     "notification_rule_unknown": "This notification rule no longer exists.",

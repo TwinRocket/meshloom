@@ -13,6 +13,7 @@ from meshcore import EventType
 from app.data.meshcore_channels import channel_key_hash_byte, hashtag_key_from_name
 from app.decoder import encrypt_group_text, outgoing_group_text_packet_hash
 from app.radio import radio_manager
+from app.radio_proxy.protocol import PROXY_MODEL_PREFIX
 from app.repository import (
     AppSettingsRepository,
     ChannelRepository,
@@ -375,7 +376,26 @@ class TestMeshTestScopeModes:
         assert settings.known_regions == []
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("name", ["", "  ", "*", "0", "#", "a b", "a\nb", "é" * 16])
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "",
+            "  ",
+            "*",
+            "0",
+            "#",
+            "#0",
+            "#*",
+            "##fr",
+            "$private",
+            "a b",
+            "a\nb",
+            "a.b",
+            "fr,nl",
+            "a" * 31,
+            "é" * 16,
+        ],
+    )
     async def test_invalid_custom_scope_is_refused_before_the_radio(self, test_db, name):
         await _enable_mesh_test()
         mc = _make_mc()
@@ -427,40 +447,86 @@ class TestMeshTestScopeModes:
         assert self._scopes(mc) == [applied, "#fr"]
 
     @pytest.mark.asyncio
+    async def test_longest_custom_name_is_accepted(self, test_db):
+        await _enable_mesh_test()
+        mc = _make_mc()
+
+        response = await self._send(mc, scope_mode="custom", flood_scope="#" + "a" * 30)
+
+        assert response.flood_scope == "a" * 30
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("reply", "sent"),
+        ("mode", "saved", "expected"),
+        [("unscoped", "", ["unscoped", "unscoped"]), ("custom", "#fr", ["#fr", "#fr"])],
+    )
+    async def test_scope_is_applied_even_when_it_equals_the_saved_one(
+        self, test_db, mode, saved, expected
+    ):
+        """The saved scope may never have reached the radio."""
+        await _enable_mesh_test()
+        await AppSettingsRepository.update(flood_scope=saved)
+        mc = _make_mc()
+
+        with patch.object(radio_manager, "firmware_ver_code", 12):
+            await self._send(mc, scope_mode=mode, flood_scope="fr")
+
+        assert self._scopes(mc) == expected
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("fw_ver", [11, None])
+    @pytest.mark.parametrize(
+        ("event", "payload", "refusal"),
         [
-            (MagicMock(type=EventType.DEFAULT_FLOOD_SCOPE, payload={}), True),
+            (EventType.DEFAULT_FLOOD_SCOPE, {}, None),
+            (EventType.DEFAULT_FLOOD_SCOPE, {"scope_key": "00" * 16}, None),
+            (EventType.ERROR, {}, None),
+            (EventType.ERROR, {"error_code": 1}, None),
             (
-                MagicMock(type=EventType.DEFAULT_FLOOD_SCOPE, payload={"scope_key": "00" * 16}),
-                True,
+                EventType.DEFAULT_FLOOD_SCOPE,
+                {"scope_key": "ab" * 16},
+                "mesh_test_unscoped_unsupported",
             ),
-            (MagicMock(type=EventType.ERROR, payload={}), True),
-            (
-                MagicMock(type=EventType.DEFAULT_FLOOD_SCOPE, payload={"scope_key": "ab" * 16}),
-                False,
-            ),
-            (None, False),
+            # What meshcore returns when the radio did not answer.
+            (EventType.ERROR, {"reason": "no_event_received"}, "mesh_test_unscoped_unconfirmed"),
+            (EventType.ERROR, {"error": "write failed"}, "mesh_test_unscoped_unconfirmed"),
         ],
     )
     async def test_old_firmware_sends_unscoped_only_without_a_default_scope(
-        self, test_db, reply, sent
+        self, test_db, fw_ver, event, payload, refusal
     ):
         await _enable_mesh_test()
         mc = _make_mc()
-        mc.commands.get_default_flood_scope = AsyncMock(return_value=reply)
+        mc.commands.get_default_flood_scope = AsyncMock(
+            return_value=MagicMock(type=event, payload=payload)
+        )
 
-        with patch.object(radio_manager, "firmware_ver_code", 11):
-            if sent:
+        with patch.object(radio_manager, "firmware_ver_code", fw_ver):
+            if refusal is None:
                 await self._send(mc, scope_mode="unscoped")
             else:
-                with pytest.raises(HTTPException) as exc_info:
-                    await self._send(mc, scope_mode="unscoped")
-                assert exc_info.value.status_code == 422
-                detail = exc_info.value.detail
-                assert detail["code"] == "mesh_test_unscoped_unsupported"  # type: ignore[index]
+                await self._assert_refused(mc, refusal)
 
-        assert mc.commands.send_chan_msg.await_count == (1 if sent else 0)
+        assert mc.commands.send_chan_msg.await_count == (0 if refusal else 1)
+
+    @pytest.mark.asyncio
+    async def test_unscoped_is_refused_through_a_radio_proxy(self, test_db):
+        await _enable_mesh_test()
+        mc = _make_mc()
+
+        with (
+            patch.object(radio_manager, "firmware_ver_code", 10),
+            patch.object(radio_manager, "device_model", f"{PROXY_MODEL_PREFIX} x"),
+        ):
+            await self._assert_refused(mc, "mesh_test_unscoped_proxy")
+
+        mc.commands.send_chan_msg.assert_not_awaited()
+
+    async def _assert_refused(self, mc, code: str) -> None:
+        with pytest.raises(HTTPException) as exc_info:
+            await self._send(mc, scope_mode="unscoped")
+        assert exc_info.value.status_code == 422
+        assert exc_info.value.detail["code"] == code  # type: ignore[index]
 
 
 class TestObserverRoleAndRssi:

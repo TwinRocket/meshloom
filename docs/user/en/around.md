@@ -126,7 +126,7 @@ Without HTTPS, the page shows how to fix it: install a TLS certificate, or tell 
 
 ## Radio test
 
-**Radio test** sends one test message across the network and lists the Community radios that heard it: how many, how far, and how many hops. It is only available when Meshloom Community is on. Before each test you choose its scope: a **Known region** (one of those saved in the radio settings), an **Other region** whose exact name you type, or **No region** (plain flood). The choice applies to that test only, and your usual scope is restored afterwards. **No region** needs firmware version 12 or newer when the radio has a default region of its own. The scope used is shown with the results.
+**Radio test** sends one test message across the network and lists the Community radios that heard it: how many, how far, and how many hops. It is only available when Meshloom Community is on. Before each test you choose its scope: a **Known region** (one of those saved in the radio settings), an **Other region** whose exact name you type, or **No region** (plain flood). The choice applies to that test only, and your usual scope is restored afterwards. **No region** needs firmware version 12 or newer when the radio has a default region of its own, and does not work through the radio proxy of another Meshloom. The scope used is shown with the results.
 
 ## It takes space
 
