@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Fixed
+
+- **Login-free on the local network: the page now says why there is no account to choose.** An administrator is never offered there, so with only administrators the list was empty without a word. The page now says to create a kiosk, viewer or member account first, and links to the user list.
+
+### Français
+
+#### Corrections
+
+- **Accès sans connexion sur le réseau local : la page dit maintenant pourquoi il n’y a aucun compte à choisir.** Un administrateur n’y est jamais proposé : avec seulement des administrateurs, la liste restait vide sans un mot. La page demande maintenant de créer d’abord un compte kiosque, lecteur ou membre, et renvoie vers la liste des utilisateurs.
+
 ---
 
 ## [5.2.1] - 2026-12-22

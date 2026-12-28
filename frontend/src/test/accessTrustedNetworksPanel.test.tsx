@@ -10,8 +10,10 @@ import {
   AccessSecurityNoticeBanner,
   AccessTrustedNetworksPanel,
 } from '../components/settings/AccessTrustedNetworksPanel';
+import { AccessUsersPanel } from '../components/settings/AccessUsersPanel';
 import { toast } from '../components/ui/sonner';
 import i18n from '../i18n';
+import { requestSettingsAnchor } from '../utils/urlHash';
 
 vi.mock('../components/ui/sonner', () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), warning: vi.fn() }),
@@ -132,6 +134,40 @@ describe('AccessTrustedNetworksPanel', () => {
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(t('settings.access.trustedNetworks.saved'))
     );
+  });
+
+  it('says why there is no account to choose, with a link to the user list', async () => {
+    vi.spyOn(api, 'listAuthUsers').mockResolvedValue([
+      user({ id: 1, username: 'root', role: 'admin' }),
+      user({ id: 3, username: 'gone', disabled: true }),
+    ]);
+    render(<AccessTrustedNetworksPanel />);
+    const note = await screen.findByTestId('trusted-networks-no-account');
+    expect(note).toHaveTextContent(t('settings.access.trustedNetworks.noAccount'));
+    expect(
+      screen.getByRole('link', { name: t('settings.access.trustedNetworks.noAccountLink') })
+    ).toHaveAttribute('href', '#settings/access/users');
+  });
+
+  it('opens the user list at its heading when the link was followed', async () => {
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    try {
+      requestSettingsAnchor('access', 'users');
+      render(<AccessUsersPanel />);
+      await waitFor(() => expect(scrolled).toEqual(['access-users']));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('says nothing about missing accounts when one can be chosen', async () => {
+    render(<AccessTrustedNetworksPanel />);
+    await screen.findByText(t('settings.access.trustedNetworks.add'));
+    expect(screen.queryByTestId('trusted-networks-no-account')).toBeNull();
   });
 
   it('lists a saved rule naming an administrator as refused, and never offers one', async () => {
