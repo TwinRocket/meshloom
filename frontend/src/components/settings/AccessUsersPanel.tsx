@@ -20,6 +20,7 @@ import {
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { toast } from '../ui/sonner';
+import { takeSettingsAnchor } from '../../utils/urlHash';
 import { AccessConfirmDialog } from './AccessConfirmDialog';
 import { ACCESS_ROLES, SELECT_CLASS } from './accessShared';
 import { SettingsGroup, SettingsGroupHeader } from './settingsPrimitives';
@@ -427,6 +428,14 @@ export function AccessUsersPanel() {
       cancelled = true;
     };
   }, [version, t]);
+
+  // #settings/access/users: open at the users, once the list has its height.
+  const loaded = users !== null;
+  useEffect(() => {
+    if (loaded && takeSettingsAnchor('access') === 'users') {
+      document.getElementById('access-users')?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [loaded]);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setBusy(true);

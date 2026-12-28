@@ -153,6 +153,8 @@ export function parseHashConversation(
 const SETTINGS_ANCHORS: Partial<Record<SettingsSection, readonly string[]>> = {
   // The flasher's public docs link users to the backup (docs/user/*/backup.md).
   database: ['backup'],
+  // The trusted networks panel sends an administrator with no usable account there.
+  access: ['users'],
 };
 
 function parseHashSettingsTarget(): { section: SettingsSection; anchor: string | null } | null {

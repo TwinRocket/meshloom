@@ -128,7 +128,7 @@ Sign-in delays, the audit log and the session list record the address a request 
 
 ## Trusted networks
 
-An administrator can let devices on the local network in without a login, in **Settings → Connection → Local network**. This is the **Login-free on the local network** switch, plus rules: each rule is a network (`192.168.1.50`, `192.168.1.0/24`) and the account those devices act as. The list is empty by default.
+An administrator can let devices on the local network in without a login, in **Settings → Connection → Local network**. This is the **Login-free on the local network** switch, plus rules: each rule is a network (`192.168.1.50`, `192.168.1.0/24`) and the account those devices act as. The list is empty by default. You need a kiosk, viewer or member account: if you only have administrators, the page says so and links to the user list, where you create one.
 
 The switch is the master control: it is **off by default, and off after an upgrade even if rules already exist**, so existing rules sign nobody in until an administrator turns it on (the start-up log says so). Only an administrator can turn it on or off, and each change is written to the audit log. While it is on, a rule applies only to a device connecting **directly from a local address**: the private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), the shared range `100.64.0.0/10` (CGNAT), link-local addresses, loopback only inside the Home Assistant add-on, and IPv6 unique-local or link-local addresses or the host's own on-link prefix. A public address is never signed in, even if a rule covers it. A request that carries an `Authorization` header is never signed in by a rule either.
 

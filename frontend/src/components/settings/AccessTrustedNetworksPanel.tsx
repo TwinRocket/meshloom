@@ -200,6 +200,21 @@ export function AccessTrustedNetworksPanel({
           {t('settings.access.trustedNetworks.none')}
         </p>
       )}
+      {enabledUsers.length === 0 && (
+        <p
+          role="note"
+          data-testid="trusted-networks-no-account"
+          className="rounded-md border border-border bg-muted/50 p-2 text-[0.8125rem]"
+        >
+          {t('settings.access.trustedNetworks.noAccount')}{' '}
+          <a
+            href="#settings/access/users"
+            className="underline underline-offset-2 hover:text-primary"
+          >
+            {t('settings.access.trustedNetworks.noAccountLink')}
+          </a>
+        </p>
+      )}
       <ul className="space-y-2">
         {draft.map((rule, index) => {
           const reason = inactiveReason(rule);
