@@ -45,7 +45,7 @@ export function SettingsGroupHeader({
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h3 id={id} className="text-base font-semibold tracking-tight">
+      <h3 id={id} className="scroll-mt-4 text-base font-semibold tracking-tight">
         {title}
       </h3>
       {beta && <BetaBadge className="self-center" />}
