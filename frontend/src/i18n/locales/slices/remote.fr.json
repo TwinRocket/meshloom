@@ -92,7 +92,7 @@
         },
         "rotate": {
           "title": "Remplacer la clé Remote ?",
-          "help": "L’instance reçoit une nouvelle adresse, et il faudra autoriser de nouveau chaque appareil.",
+          "help": "L’instance reçoit une nouvelle adresse, et il faudra autoriser ou appairer de nouveau chaque appareil.",
           "confirm": "Remplacer la clé"
         }
       },
@@ -141,7 +141,8 @@
         "origin": {
           "qr": "Autorisé par QR code",
           "approval": "Demande approuvée",
-          "client": "Accès pour une application"
+          "client": "Accès pour une application",
+          "pairing": "Appareil appairé"
         },
         "owner": "Compte {{user}}",
         "ownerYou": "Votre compte",
@@ -231,6 +232,7 @@
     "remote_rate_limited": "Trop de demandes envoyées à Meshloom Remote : réessayez plus tard.",
     "remote_lan_only": "Le QR code d’autorisation ne s’affiche que sur le réseau local.",
     "remote_device_not_found": "Cet appareil n’existe plus.",
+    "remote_device_revoked": "L’accès à distance de cet appareil a été révoqué : appairez-le à nouveau.",
     "remote_access_request_not_found": "Aucune demande ne correspond à ce code. Vérifiez le code affiché sur l’appareil.",
     "remote_offline": "La connexion au relais est coupée : réessayez quand elle sera rétablie.",
     "remote_pass_required": "Cet appareil n’est pas autorisé dans Meshloom Remote.",

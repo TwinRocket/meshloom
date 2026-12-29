@@ -223,6 +223,7 @@ def _row_to_token(row: Any) -> ApiToken:
         expires_at=row["expires_at"],
         revoked_at=row["revoked_at"],
         origin=row["origin"],
+        remote_revoked_at=row["remote_revoked_at"],
     )
 
 

@@ -32,6 +32,7 @@
         "owner": "By {{user}}",
         "expiresAt": "Expires {{when}}",
         "used": "This code was used by the device: pairing is done. Create a new code to pair another device.",
+        "invalid": "This code is no longer valid. Create a new one.",
         "closeRevokes": "Close and cancel the code"
       }
     }

@@ -27,7 +27,7 @@ export interface RemoteDevice {
   user_id: number;
   kind: 'browser' | 'client';
   label: string | null;
-  origin: 'qr' | 'approval' | 'client';
+  origin: 'qr' | 'approval' | 'client' | 'pairing';
   created_at: number;
   pass_expires_at: number;
   last_seen_at: number | null;

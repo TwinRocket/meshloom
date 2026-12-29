@@ -1,4 +1,5 @@
-"""``/api/auth/pairings`` and ``/api/auth/pair``: device pairing codes and their redemption.
+"""``/api/auth/pairings`` and ``/api/auth/pair``: device pairing codes, their redemption
+and the Meshloom Remote pass of a paired device.
 
 Included by ``app/routers/auth.py``. Rules in ``app/auth/pairing.py``; the
 contract a device follows is ``docs/dev/device-pairing.md``.
@@ -15,6 +16,10 @@ contract a device follows is ``docs/dev/device-pairing.md``.
   (both before any lookup), 410 ``auth_pairing_expired`` for every bad code, 409
   ``auth_token_limit`` when the creator holds the maximum of live tokens (the
   code is spent then).
+- ``POST /auth/pair/remote-pass`` declares ``require("read")`` and answers only a
+  device token that came from a pairing: the client pass that lets this device
+  through Meshloom Remote (``remote.issue_paired_pass``, ``remote_*`` errors).
+  The pass is in that answer only, never in a log or an audit row.
 
 Every creation, revocation and redemption writes a ``pairing.created`` /
 ``pairing.revoked`` / ``pairing.used`` row, refusals included (one row per
@@ -33,16 +38,25 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from app.auth import audit, pairing, ratelimit
 from app.auth.fail_log import log_auth_failure
 from app.auth.models import PairingCode
-from app.auth.permissions import FORBIDDEN_CODE, Permission, own_account, public
+from app.auth.permissions import (
+    ACCOUNT_ROLES,
+    FORBIDDEN_CODE,
+    Permission,
+    own_account,
+    public,
+    require,
+)
 from app.auth.principal import Principal, get_principal
 from app.auth.providers import token as token_provider
 from app.repository.auth import (
     MAX_PENDING_PAIRINGS_PER_USER,
     MAX_TOKENS_PER_USER,
+    ApiTokenRepository,
     PairingCodeRepository,
     PairingLimitError,
     UserRepository,
 )
+from app.services import remote
 
 router = APIRouter()
 
@@ -145,6 +159,13 @@ class PairedDoc(BaseModel):
     scopes: list[str]
     user: PairedUser
     urls: list[str]
+
+
+class PairedRemotePass(BaseModel):
+    url: str = Field(description="This instance's Meshloom Remote address")
+    client_pass: str = Field(description="Shown once: the X-Meshloom-Pass header value")
+    expires_at: int
+    device_id: str = Field(description="The device in the list of allowed Remote devices")
 
 
 def _admin(request: Request) -> Principal:
@@ -353,3 +374,33 @@ async def pair(body: PairRequest, request: Request) -> JSONResponse:
         "urls": code.urls,
     }
     return JSONResponse(status_code=201, content=content)
+
+
+@router.post(
+    "/pair/remote-pass",
+    status_code=201,
+    response_model=PairedRemotePass,
+    dependencies=[Depends(require("read"))],
+)
+async def pair_remote_pass(request: Request) -> PairedRemotePass:
+    """The Meshloom Remote client pass of the paired device calling with its own device
+    token. Asking again renews it; revoking the token ends it. 403 ``auth_forbidden`` for
+    any other credential, 403 ``remote_device_revoked`` once its Remote access was revoked,
+    409 ``remote_disabled``, ``remote_not_registered`` or ``remote_community_off``."""
+    principal = get_principal(request)
+    if principal is None:
+        raise _error(401, "auth_required")
+    token = None
+    if principal.credential == "token" and principal.token_id is not None:
+        token = await ApiTokenRepository.get(principal.token_id)
+    if token is None or token.origin != "pairing" or principal.role not in ACCOUNT_ROLES:
+        raise _error(403, FORBIDDEN_CODE, {"permission": "account"})
+    issued = await remote.issue_paired_pass(
+        principal.user, token, audit.actor_from_request(request)
+    )
+    return PairedRemotePass(
+        url=issued.url,
+        client_pass=issued.client_pass,
+        expires_at=issued.expires_at,
+        device_id=issued.device_id,
+    )

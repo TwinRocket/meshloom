@@ -117,7 +117,7 @@ and the OpenAPI page (`/docs`), not a table here.
   `is_lan_host`; never a public host over http); `POST /api/auth/pair` (public) spends it and inserts the device token in one
   transaction (`PairingCodeRepository.redeem`), checking the creator again (fail closed).
   Every bad code is one 410 `auth_pairing_expired` and a failure for the login delays
-  (key `LIMIT_KEY`, `name_rule=False`: per client only, no global slow-down); refused under ingress before any lookup. Routes `routers/auth_pairing.py`.
+  (key `LIMIT_KEY`, `name_rule=False`: per client only, no global slow-down); refused under ingress before any lookup. `POST /api/auth/pair/remote-pass` gives a paired device its Meshloom Remote pass (below). Routes `routers/auth_pairing.py`.
 - `middleware/host_guard.py` is the `Host` guard (docs/dev/auth.md, "Host guard"):
   `host_allowed` is the one rule (trusted-network auto-login calls it directly and
   stays strict in both modes); `HostGuardMiddleware` (inside the proxy-headers
@@ -370,7 +370,11 @@ Design and flows: `docs/dev/remote.md`.
 - **Passes.** `remote_passes.verify_pass` is the contract's verifier (checked on every
   vector case); `remote.verify_device_pass` adds the instance's own device table
   and the device's account (the third check of the edge lock). Deleting an account revokes
-  its devices (`remote.revoke_account_devices`). `remote.renew_browser_pass` renews a browser pass
+  its devices (`remote.revoke_account_devices`). A paired device gets its own client pass with
+  its device token (`remote.issue_paired_pass`): one device per token (`remote_devices.token_id`),
+  revoked with it (`remote.revoke_token_device`, called by `providers/token.revoke_token`), and
+  never given again once it, or every device, was revoked or the key replaced
+  (`api_tokens.remote_revoked_at`; the last two also revoke the pending pairing codes; `docs/dev/remote.md`, "Paired devices"). `remote.renew_browser_pass` renews a browser pass
   through `x-meshloom-set-pass`, which only `HttpStream` adds (`docs/dev/remote.md`, "Renewal
   of a browser pass"). Never log a pass, a token, an enrolment URL or an access code.
 - **Relay link.** The relay client (`services/remote_relay.py`, codec
@@ -859,6 +863,11 @@ run as root).
   columns later migrations drop) and are equal only once the migrations have run
   (`tests/test_migrations/test_migration_101.py` compares the results).
   Model, repository and rules: `docs/dev/auth.md`.
+- Migration 149 adds `remote_devices.token_id` (NULL for every existing row) and its unique
+  partial index `idx_remote_devices_token`, and `api_tokens.remote_revoked_at` (NULL; carried by
+  the `api_tokens` backup section); no `SCHEMA_TABLES` change.
+- Migration 148 adds `app_settings.community_region_automatic` (0: an existing region stays chosen);
+  excluded from backups.
 - Migration 147 adds `app_settings.radio_scheduled_reboot_enabled` (0) and
   `radio_scheduled_reboot_time` (`'04:00'`), both in `V1_SETTING_COLUMNS`.
 - Migration 146 drops `auth_settings.setup_code_hash`: there is no installation code any more

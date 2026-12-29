@@ -1,4 +1,4 @@
-"""``remote_state``, ``remote_devices`` and ``remote_enroll_tokens`` (migration 138).
+"""``remote_state``, ``remote_devices`` and ``remote_enroll_tokens`` (migrations 138, 149).
 
 The Meshloom Remote state of this instance. Rules in ``app/services/remote.py``;
 the Remote key itself is ``app_settings.remote_instance_seed``, read only through
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import aiosqlite
 from pydantic import BaseModel
 
 from app.database import db
@@ -30,12 +31,14 @@ class RemoteDevice(BaseModel):
     user_id: int
     kind: str  # "browser" or "client"
     label: str | None = None
-    origin: str  # "qr", "approval" or "client"
+    origin: str  # "qr", "approval", "client" or "pairing"
     gen: int
     created_at: int
     pass_expires_at: int
     last_seen_at: int | None = None
     revoked_at: int | None = None
+    # The device token this pass lives and dies with (origin "pairing" only).
+    token_id: str | None = None
 
 
 class RemoteEnrollToken(BaseModel):
@@ -57,8 +60,24 @@ _STATE_FIELDS = (
     "last_error",
 )
 _DEVICE_COLUMNS = (
-    "id, user_id, kind, label, origin, gen, created_at, pass_expires_at, last_seen_at, revoked_at"
+    "id, user_id, kind, label, origin, gen, created_at, pass_expires_at, last_seen_at,"
+    " revoked_at, token_id"
 )
+
+
+async def _refuse_paired(conn: aiosqlite.Connection, now: int) -> None:
+    """Refuse every device token of a pairing, whether or not it ever asked for a pass, and
+    revoke every pairing code not redeemed yet: its token would be newer than the refusal.
+    In the caller's transaction, so a redemption comes wholly before it or finds no code."""
+    await conn.execute(
+        "UPDATE api_tokens SET remote_revoked_at = ?"
+        " WHERE origin = 'pairing' AND remote_revoked_at IS NULL",
+        (now,),
+    )
+    await conn.execute(
+        "UPDATE pairing_codes SET revoked_at = ? WHERE used_at IS NULL AND revoked_at IS NULL",
+        (now,),
+    )
 
 
 def _device(row: Any) -> RemoteDevice:
@@ -96,9 +115,14 @@ class RemoteRepository:
             )
 
     @staticmethod
-    async def reset_all(*, keep_enabled: bool = False) -> None:
-        """Forget the registration, every device and every enrolment token."""
+    async def reset_all(*, keep_enabled: bool = False, refuse_paired_at: int | None = None) -> None:
+        """Forget the registration, every device and every enrolment token. The refusals of
+        paired devices stay: they are on their tokens (``api_tokens.remote_revoked_at``).
+        ``refuse_paired_at`` (a rotation) refuses every other paired device too, and revokes the
+        pending pairing codes."""
         async with db.tx() as conn:
+            if refuse_paired_at is not None:
+                await _refuse_paired(conn, refuse_paired_at)
             await conn.execute("DELETE FROM remote_devices")
             await conn.execute("DELETE FROM remote_enroll_tokens")
             if keep_enabled:
@@ -114,11 +138,17 @@ class RemoteRepository:
     # ---------------------------------------------------------------- devices
 
     @staticmethod
-    async def add_device(device: RemoteDevice) -> None:
+    async def add_device(device: RemoteDevice) -> bool:
+        """Store a device. False, nothing written, when it belongs to a device token
+        that is gone, revoked or refused remote access: checked in the insert itself, so a
+        pass never outlives a revocation that ran at the same time."""
         async with db.tx() as conn:
-            await conn.execute(
+            async with conn.execute(
                 f"INSERT INTO remote_devices ({_DEVICE_COLUMNS})"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
+                " WHERE ? IS NULL OR EXISTS"
+                " (SELECT 1 FROM api_tokens WHERE id = ? AND revoked_at IS NULL"
+                " AND remote_revoked_at IS NULL)",
                 (
                     device.id,
                     device.user_id,
@@ -130,8 +160,12 @@ class RemoteRepository:
                     device.pass_expires_at,
                     device.last_seen_at,
                     device.revoked_at,
+                    device.token_id,
+                    device.token_id,
+                    device.token_id,
                 ),
-            )
+            ) as cursor:
+                return cursor.rowcount > 0
 
     @staticmethod
     async def delete_device(device_id: str) -> None:
@@ -143,6 +177,16 @@ class RemoteRepository:
         async with db.readonly() as conn:
             async with conn.execute(
                 f"SELECT {_DEVICE_COLUMNS} FROM remote_devices WHERE id = ?", (device_id,)
+            ) as cursor:
+                row = await cursor.fetchone()
+        return _device(row) if row is not None else None
+
+    @staticmethod
+    async def get_token_device(token_id: str) -> RemoteDevice | None:
+        """The Remote device of a device token, revoked or not."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                f"SELECT {_DEVICE_COLUMNS} FROM remote_devices WHERE token_id = ?", (token_id,)
             ) as cursor:
                 row = await cursor.fetchone()
         return _device(row) if row is not None else None
@@ -162,7 +206,13 @@ class RemoteRepository:
 
     @staticmethod
     async def revoke_device(device_id: str, now: int) -> bool:
+        """Revoke a device, and refuse its device token any later pass."""
         async with db.tx() as conn:
+            await conn.execute(
+                "UPDATE api_tokens SET remote_revoked_at = ? WHERE remote_revoked_at IS NULL"
+                " AND id = (SELECT token_id FROM remote_devices WHERE id = ?)",
+                (now, device_id),
+            )
             async with conn.execute(
                 "UPDATE remote_devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
                 (now, device_id),
@@ -182,9 +232,11 @@ class RemoteRepository:
 
     @staticmethod
     async def bump_generation(now: int) -> int:
-        """Revoke every device: the next generation, every device marked revoked and
+        """Revoke every device: the next generation, every device marked revoked, every
+        paired device refused (with a pass or not), every pending pairing code revoked and
         every pending enrolment token dropped. Returns the new generation."""
         async with db.tx() as conn:
+            await _refuse_paired(conn, now)
             await conn.execute("INSERT OR IGNORE INTO remote_state (id) VALUES (1)")
             await conn.execute("UPDATE remote_state SET gate_gen = gate_gen + 1 WHERE id = 1")
             await conn.execute(

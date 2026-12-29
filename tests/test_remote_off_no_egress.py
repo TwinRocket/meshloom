@@ -44,7 +44,7 @@ BODIES = {
 }
 # Network functions of the service (found from the module: a new one must be listed).
 _NETWORK = {"_registry", "_register_locked", "register", "enable", "unregister", "rotate"}
-_NETWORK |= {"alert_email_state", "set_alert_email", "clear_alert_email"}
+_NETWORK |= {"_rotate", "alert_email_state", "set_alert_email", "clear_alert_email"}
 # Also network, but towards the user's own domain, never the relay (tests/test_remote_domain.py).
 _NETWORK |= {"_probe_domain", "check_custom_domain"}
 # Coroutine functions that never connect.
@@ -68,6 +68,11 @@ _LOCAL = {
     "_new_device",
     "issue_enroll_token",
     "issue_client_pass",
+    "_paired_pass_locked",
+    "issue_paired_pass",
+    "revoke_token_device",
+    "_trim_revoked_list",
+    "_revoked_list_over_limit",
     "_answer_enroll",
     "answer_enroll",
     "approve_access",

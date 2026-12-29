@@ -22,9 +22,13 @@ On autorise chaque appareil une seule fois, pour son propre compte :
 - **Par QR code**, sur le réseau local : appuyez sur **Afficher le QR code** et scannez-le avec l’appareil. Le code ne sert qu’une fois et expire au bout de 15 minutes. Il donne accès à votre compte : ne le partagez pas et n’en publiez pas de capture d’écran. Par le relais, le QR code ne s’affiche jamais.
 - **Par demande d’accès**, pour un appareil sans appareil photo ou loin de chez vous : ouvrez l’adresse de l’instance sur cet appareil et appuyez sur **Demander l’accès**. Il affiche un code ; saisissez-le dans **Demandes d’accès** sur un appareil que vous utilisez déjà. N’approuvez qu’un appareil que vous avez en main et dont l’écran affiche ce code, jamais un code que quelqu’un vous envoie, vous lit ou vous demande d’approuver.
 
-Connectez-vous ensuite sur l’appareil comme d’habitude. Par le relais, il faut **toujours se connecter** : l’accès sans connexion sur le réseau local et les réseaux de confiance ne s’appliquent jamais ([Comptes et accès](/docs/deep/access/#les-réseaux-de-confiance)). Après plusieurs connexions échouées depuis un même réseau, le relais affiche d’abord une courte page de vérification ([Délais de connexion](/docs/deep/access/#les-délais-de-connexion)).
+- **Par appairage**, pour une application mobile qui le permet : une application [appairée par QR code](/docs/deep/access/#appairer-un-appareil) demande elle-même son accès à distance, sans rien scanner de plus. Appairez-la sur le réseau local ou par une adresse publique à vous.
 
-**Appareils autorisés** liste vos appareils (un administrateur voit ceux de tous les comptes). Révoquez un appareil perdu ou inutilisé ; **Révoquer tous les appareils** les coupe tous d’un coup. Un navigateur garde son accès tant que vous vous y connectez et l’utilisez au moins une fois tous les 90 jours ; passé ce délai, il faut l’autoriser de nouveau. Une application ou un script garde son accès 365 jours.
+Connectez-vous ensuite sur l’appareil comme d’habitude (une application appairée l’est déjà). Par le relais, il faut **toujours se connecter** : l’accès sans connexion sur le réseau local et les réseaux de confiance ne s’appliquent jamais ([Comptes et accès](/docs/deep/access/#les-réseaux-de-confiance)). Après plusieurs connexions échouées depuis un même réseau, le relais affiche d’abord une courte page de vérification ([Délais de connexion](/docs/deep/access/#les-délais-de-connexion)).
+
+**Appareils autorisés** liste vos appareils (un administrateur voit ceux de tous les comptes). Révoquez un appareil perdu ou inutilisé ; **Révoquer tous les appareils** les coupe tous d’un coup. Un navigateur garde son accès tant que vous vous y connectez et l’utilisez au moins une fois tous les 90 jours ; passé ce délai, il faut l’autoriser de nouveau. Une application ou un script garde son accès 365 jours ; une application appairée le renouvelle elle-même.
+
+Révoquer le jeton d’une application appairée (**Réglages → Utilisateurs et accès**) la coupe partout. La révoquer seulement dans **Appareils autorisés** coupe son accès à distance, et elle marche encore chez vous ; pour lui rendre cet accès, appairez-la de nouveau. **Révoquer tous les appareils** et **Remplacer la clé** font de même pour chaque application appairée, même si elle n’a jamais utilisé son accès à distance, et annulent les codes d’appairage encore en attente.
 
 Un appareil appartient au compte qui l’a autorisé. Supprimer un compte coupe tous ses appareils, y compris ceux qu’il a approuvés pour quelqu’un d’autre : cette personne redemande alors l’accès.
 
@@ -74,7 +78,7 @@ Le badge sous **État** dit où en est la liaison :
 | Inconnue du relais | Le relais a oublié l’instance et le nouvel enregistrement a échoué. Désactivez puis réactivez Remote ; si cela ne suffit pas, remplacez la clé. |
 | Quota mensuel atteint | L’instance a dépassé son [quota mensuel](#limites). Remote revient le 1er du mois suivant (UTC) : Meshloom réessaie seul toutes les 15 à 20 minutes. Le réseau local n’est pas touché : Meshloom continue de fonctionner chez vous. |
 | En pause | TwinRocket a mis l’instance en pause. Meshloom réessaie seul après 15 à 20 minutes. Le réseau local n’est pas touché. |
-| Remplacée | Une autre installation utilise la clé de cette instance, souvent une [copie du dossier de données](#les-sauvegardes-et-la-clé-remote). Une clé ne sert qu’à une installation : remplacez la clé ici, puis autorisez de nouveau chaque appareil. |
+| Remplacée | Une autre installation utilise la clé de cette instance, souvent une [copie du dossier de données](#les-sauvegardes-et-la-clé-remote). Une clé ne sert qu’à une installation : remplacez la clé ici, puis autorisez (ou appairez) de nouveau chaque appareil. |
 | Bannie | TwinRocket a banni l’instance ; Meshloom n’essaie plus. [Écrivez à TwinRocket](#aide-et-signalements) si vous pensez que c’est une erreur. |
 | Mise à jour requise | Le relais n’accepte plus cette version : mettez Meshloom à jour, Remote se reconnecte ensuite. |
 | Relais en pause | Le service est en pause pour toutes les instances (maintenance ou capacité). Meshloom réessaie après 5 à 15 minutes. |
@@ -113,7 +117,7 @@ Sans adresse confirmée, la pause a lieu quand même, sans e-mail. Aucun e-mail 
 
 - **Désactiver** : plus rien n’est envoyé au relais et vos appareils ne peuvent plus ouvrir l’instance de l’extérieur. L’adresse et les appareils autorisés sont conservés pour la prochaine activation.
 - **Quitter Meshloom Remote** (administrateurs) : le relais supprime l’enregistrement de l’instance et Remote se désactive. La clé reste sur cette machine et l’adresse vous reste réservée 30 jours : réactivez Remote dans ce délai pour retrouver la même adresse, passé ce délai une nouvelle est attribuée. Remote et Community doivent être activés, car Meshloom doit joindre le relais. Le relais refuse tant que l’instance est en pause (quota mensuel compris), gelée ou bannie : désactivez plutôt Remote, et quittez une fois la pause terminée.
-- **Remplacer la clé** : une nouvelle clé et une nouvelle adresse ; tous les appareils autorisés et les demandes en attente sont oubliés, il faut autoriser de nouveau chaque appareil.
+- **Remplacer la clé** : une nouvelle clé et une nouvelle adresse ; tous les appareils autorisés et les demandes en attente sont oubliés, il faut autoriser de nouveau chaque appareil et appairer de nouveau chaque application appairée.
 
 Pour faire mener votre propre domaine à l’adresse, créez de votre côté une redirection d’URL vers `https://<nom>.meshloom.link` : un vrai `CNAME` ne peut pas fonctionner (erreur 1014). Voir [Votre propre domaine pour Meshloom Remote](/docs/deep/remote-domain/). Pour joindre Meshloom avec vos propres outils, voir [Accès à distance par vos propres moyens](/docs/deep/remote-self-hosted/).
 
@@ -121,7 +125,7 @@ Pour faire mener votre propre domaine à l’adresse, créez de votre côté une
 
 La clé Remote est conservée dans la base de données de l’instance.
 
-- **Les sauvegardes de Meshloom** (la sauvegarde complète, **Télécharger meshcore.db**) ne la contiennent pas. Après en avoir restauré une, l’instance a une nouvelle clé et Remote est désactivé, sans adresse ni appareil : réactivez-le et autorisez de nouveau chaque appareil.
+- **Les sauvegardes de Meshloom** (la sauvegarde complète, **Télécharger meshcore.db**) ne la contiennent pas. Après en avoir restauré une, l’instance a une nouvelle clé et Remote est désactivé, sans adresse ni appareil : réactivez-le et autorisez de nouveau chaque appareil. Une application appairée retrouve son accès d’elle-même, sauf si vous l’aviez révoqué.
 - **Toute autre copie du dossier de données** (une sauvegarde Home Assistant, une sauvegarde de volume ou de disque, un fichier copié à la main) contient la clé : gardez-la aussi privée que l’instance. La restaurer ramène la même clé et la même adresse. Si deux copies tournent en même temps, elles s’éjectent du relais l’une l’autre et Meshloom affiche **Remplacée**. Si une telle copie a pu sortir, appuyez sur **Remplacer la clé**.
 - **Restaurez depuis le réseau local.** Restaurer une sauvegarde désactive normalement Remote, ce qui coupe la connexion que vous utiliseriez. Une sauvegarde complète est limitée à 64 Mio et le relais refuse tout envoi de plus de 100 Mio. Une copie de la base, qui peut être plus grosse, se remet en place sur la machine elle-même ([Base de données et mises à jour](/docs/deep/install-paths/#base-de-données-et-mises-à-jour)). La télécharger par le relais compte dans le trafic mensuel.
 

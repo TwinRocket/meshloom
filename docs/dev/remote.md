@@ -38,7 +38,7 @@ both.
   `GET /api/remote`.
 - The instance JWT is the Community wire format with `aud` `relay.meshloom.link`, a
   300 s lifetime and a required `jti`: one per registry request, one per relay connect.
-- The slug belongs to the key: a new key means a new slug and every device enrols again.
+- The slug belongs to the key: a new key means a new slug and every device enrols (or pairs) again.
 
 ## Opt-in and egress
 
@@ -99,7 +99,7 @@ socket carry it. Without the radio key (`community-client.md`, "HTTP") the refus
 | `register` | (relay client) | The same registration, idempotent: after a close `4003` |
 | `disable` | `POST /api/remote/disable` | Turns Remote off and withdraws the hostname; registration and devices are kept |
 | `unregister` | `DELETE /api/remote` | `DELETE /v1/instances/self` (a 404 `instance_unknown` counts as done), forgets slug and hostname, turns Remote off, **keeps the key** (the registry holds the slug 30 days for it). 409 `remote_disabled` while off |
-| `rotate` | `POST /api/remote/rotate` | Removes the alert e-mail, then deletes the old registration, while the old key still signs (best effort: a refusal such as a pause leaves the registration on the relay), replaces the key, forgets every device, enrolment token and access request, resets the generation, and registers again when Remote is on (a new slug) |
+| `rotate` | `POST /api/remote/rotate` | Removes the alert e-mail, then deletes the old registration, while the old key still signs (best effort: a refusal such as a pause leaves the registration on the relay), forgets every device, enrolment token and access request, refuses every paired device and revokes the pending pairing codes ("Paired devices"), resets the generation, then replaces the key, and registers again when Remote is on (a new slug). If the key cannot be replaced, the devices stay cut off and Remote is unregistered with the old key: rotating again is safe |
 | on_restore `remote` | any restore | The `instance_identity` hook replaced the key; this one forgets registration, devices and tokens and turns Remote off. A database copy also empties the three tables (`SNAPSHOT_EMPTIED_TABLES`) |
 
 `GET /api/remote` returns `state`: `disabled`, `unregistered` (on, no slug) or
@@ -114,7 +114,7 @@ Format and rules: the Remote relay contract, "Passes". The instance signs:
 |---|---|---|
 | `enroll` | 15 min | `POST /api/remote/enroll` (QR code) |
 | `browser` | 90 days, renewed while used | a QR enrolment or an approved access request (the relay sets `__Host-mlgate`), then a renewal |
-| `client` | 365 days | `POST /api/remote/devices/client` (the `X-Meshloom-Pass` header of a script or a phone app), shown once |
+| `client` | 365 days | `POST /api/remote/devices/client` (the `X-Meshloom-Pass` header of a script), or `POST /api/auth/pair/remote-pass` for a paired device ("Paired devices" below); shown once |
 
 `iss` is the slug, `sub` the device id (22 base64url characters), `uid` the Meshloom user
 id the device belongs to, `gen` the current generation. Every device is a row of
@@ -122,7 +122,38 @@ id the device belongs to, `gen` the current generation. Every device is a row of
 
 `verify_device_pass(token, slot)` is the third check of the edge lock, for the relay
 client to run on `x-meshloom-pass`: the contract verdict, then the device must exist,
-not be revoked, belong to the pass's `uid`, and that account must still exist.
+not be revoked, belong to the pass's `uid`, and that account must still exist. The pass of a
+paired device also needs its device token to be live (`ApiTokenRepository.filter_live`).
+
+### Paired devices
+
+A device paired by QR code (`docs/dev/device-pairing.md`, the contract its app follows) asks
+for its own client pass with its device token: `POST /api/auth/pair/remote-pass`
+(`routers/auth_pairing.py`, `remote.issue_paired_pass`). The relay sees an ordinary client
+pass: nothing changes on its side.
+
+- **Who.** A bearer token of origin `pairing` with the `read` scope, owned by an account role
+  other than `kiosk` (the kiosk screen's token has that origin too). Never a session or a
+  token created by hand: those use `POST /api/remote/devices/client`.
+- **One device per token.** `remote_devices.token_id` holds the token's id, under a unique
+  index. The insert itself requires the token to be live, so a revocation that runs at the same
+  time wins. Asking again signs a new pass for the same `sub` and moves `pass_expires_at`
+  (`extend_device_pass`), at most once per 30 s per token (`PAIRED_PASS_INTERVAL_S`). It never
+  revokes the previous pass: the relay would then cut the request that asks, when it comes
+  through Remote.
+- **Dies with the token.** `providers/token.revoke_token` calls `revoke_token_device`, which
+  revokes the device and pushes the gate, without waiting for the registry requests that hold
+  the service lock. `verify_device_pass` refuses it anyway, which covers a
+  disabled owner and any other path.
+- **Revoked stays revoked.** Revoking its Remote device, revoking every device (or passing
+  the 1024 limit) and replacing the key set `api_tokens.remote_revoked_at`: the token gets 403
+  `remote_device_revoked` for good and the device pairs again. The last three do it for every
+  token of a pairing, so also for one that never asked for a pass, and revoke the pairing codes
+  not redeemed yet in the same transaction (`_refuse_paired`): a device enrolled with one would
+  escape the refusal. The refusal is on the token,
+  not on the device row, so it is in a backup and in a database copy; a file older than the
+  revocation does not know it, as for a revoked token. A restore alone
+  refuses nobody: a device that was not revoked asks again and gets the new address.
 
 ### Last seen
 
@@ -198,6 +229,8 @@ same `sub`), sets `__Host-mlgate` and removes the header. The relay's side is co
   revoked. The revoked list of the generation holds the devices whose pass may still be
   presented (until `pass_expires_at` + 60 s, which follows the renewals). Past 1024 ids (the relay's limit), the
   generation is bumped instead.
+- `DELETE /api/auth/tokens/{id}` revokes the Remote device of a paired device's token the
+  same way (`revoke_token_device`).
 - `DELETE /api/auth/users/{id}` revokes the account's devices the same way
   (`revoke_account_devices`), and a device approved through an access request goes with its
   approver, even if someone else signs in on it. Deleting that other person's account does

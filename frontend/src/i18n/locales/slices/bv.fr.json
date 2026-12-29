@@ -32,6 +32,7 @@
         "owner": "Par {{user}}",
         "expiresAt": "Expire {{when}}",
         "used": "Ce code a été utilisé par l'appareil : l'appairage est fait. Créez un nouveau code pour appairer un autre appareil.",
+        "invalid": "Ce code n'est plus valable. Créez-en un nouveau.",
         "closeRevokes": "Fermer et annuler le code"
       }
     }

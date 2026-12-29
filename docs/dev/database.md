@@ -55,7 +55,7 @@ source installs keep the umask they run with: `data/` belongs to whoever runs th
 - One file per version: `app/migrations/_NNN_description.py`, exposing
   `async def migrate(conn)`. The runner (`app/migrations/__init__.py`) discovers
   them by numeric prefix and runs those above `PRAGMA user_version`, in order.
-- Numbering is contiguous from 001. The current head is 148 (the value of
+- Numbering is contiguous from 001. The current head is 149 (the value of
   `LATEST_SCHEMA_VERSION` in `tests/test_migrations/conftest.py`).
 - Each migration runs in one transaction together with the `user_version` bump; a
   failure rolls both back. `await conn.commit()` inside a migration is a no-op
@@ -352,7 +352,8 @@ the `actor_token_id` of audit rows), `user_id` (FK `users(id)`, cascade), `name`
 `token_hash` (unique, SHA-256 hex of the `mlt_…` secret; the secret is never
 stored), `scopes` (JSON list of permissions, within the owner's role),
 `created_at`, `last_used_at` (written at most once a minute), `expires_at`
-(NULL: never), `revoked_at`, `origin` (`ui`/`pairing`, CHECK). At most 100 live
+(NULL: never), `revoked_at`, `origin` (`ui`/`pairing`, CHECK), `remote_revoked_at` (migration 149: since when
+the token of a paired device gets no Remote pass any more, `docs/dev/remote.md`, "Paired devices"). At most 100 live
 per user. Revoked and expired rows stay, so a later use is audited.
 `ApiTokenRepository` (`auth.py`).
 
@@ -365,7 +366,8 @@ Device pairing codes (migration 112, `app/auth/pairing.py`,
 belong to), `label`, `scopes` (JSON list, within the creator's role), `urls`
 (JSON list, the addresses of the QR payload), `created_at`, `expires_at` (at
 most 10 minutes after creation), `used_at` (NULL until spent; a code works
-once), `revoked_at`, `token_id` (FK `api_tokens(id)`, `SET NULL`: the device
+once), `revoked_at` (cancelled, or every Remote device revoked or the Remote key replaced
+meanwhile), `token_id` (FK `api_tokens(id)`, `SET NULL`: the device
 token it gave), `device_name`, `extensions` (the opaque JSON object the device
 sent, for linked keys). At most 10 pending per user. The hourly housekeeping
 deletes rows that hold no token and can no longer give one. Never in the JSON
@@ -496,12 +498,14 @@ device"), `last_error` (the last registry error code). `RemoteRepository`
 
 Devices holding a Remote pass (migration 138): PK `id` (the pass `sub`, 22 base64url
 characters), `user_id` (the account the device belongs to, the pass `uid`), `kind`
-(`browser` or `client`), `label`, `origin` (`qr`, `approval`, `client`), `gen` (the
+(`browser` or `client`), `label`, `origin` (`qr`, `approval`, `client`, `pairing`), `gen` (the
 generation its pass was signed in), `created_at`, `pass_expires_at` (of its latest pass, moved
 by a renewal), `last_seen_at` (the last relayed use, written at most once per 5 minutes; for
-display only, `docs/dev/remote.md`, "Last seen"), `revoked_at`. A revoked row of the current generation is in the relay's revoked list
+display only, `docs/dev/remote.md`, "Last seen"), `revoked_at`, `token_id` (migration 149: the
+device token of a paired device, unique, NULL for the others; `docs/dev/remote.md`, "Paired devices"). A revoked row of the current generation is in the relay's revoked list
 while its pass may still be presented. `RemoteRepository` (`remote.py`). Excluded from
-backups, emptied in a database copy and by every restore.
+backups, emptied in a database copy and by every restore. That a paired device
+was revoked is also on its token (`api_tokens.remote_revoked_at`), which stays.
 
 ### `remote_enroll_tokens`
 
@@ -657,6 +661,7 @@ databases). The current set:
 | `idx_webauthn_credentials_user` | `webauthn_credentials(user_id)` |
 | `idx_ip_bans_expires` | `ip_bans(expires_at)` |
 | `idx_remote_devices_user` | `remote_devices(user_id)` |
+| `idx_remote_devices_token` | unique, `remote_devices(token_id)` where not NULL |
 | `idx_contacts_type_last_seen` | `contacts(type, last_seen)` |
 | `idx_messages_chan_unattributed_sender` | `messages(sender_name)` where `CHAN` and `sender_key IS NULL` |
 | `idx_messages_dedup_null_safe` | unique, `messages(type, conversation_key, text, COALESCE(sender_timestamp, 0))` where `CHAN` |

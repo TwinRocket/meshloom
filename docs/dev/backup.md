@@ -296,7 +296,7 @@ imported by `services/backup.py`.
 - **API tokens.** The `api_tokens` section (`sensitive`, `restore_with="users"`,
   in `ACCOUNT_SECTIONS`) holds every live token (not revoked, not expired):
   id, owner id, name, SHA-256 hash, scopes, created, last used, expiry,
-  origin. Never a secret: the database has none. Its restore replaces the
+  origin, Remote refusal (`remote_revoked_at`). Never a secret: the database has none. Its restore replaces the
   tokens and keeps a row only when its owner exists after the accounts restore
   and that owner's role grants its scopes (`api_token_dropped:<id>`
   otherwise); a hash must be 64 lowercase hex. It runs in the accounts'
@@ -486,7 +486,7 @@ snapshot's, or a service never used) stays empty until its first use creates
 one. The Remote seed is one of its services (`INSTANCE_SEED_SERVICES`), so any
 restore regenerates the Remote identity too; `app/services/remote.py` registers
 `remote`: it forgets the registration, every device and enrolment token
-and turns Remote off, so every device enrols again with the new key; `services/backup_accounts.py` registers `accounts` (reloads the trusted
+and turns Remote off, so every device enrols again with the new key (a paired one asks again by itself, unless its token was refused: `docs/dev/remote.md`, "Paired devices"); `services/backup_accounts.py` registers `accounts` (reloads the trusted
 network rules); `services/backup_plugins.py` registers `plugins` (see "Plugins").
 
 ## Tests

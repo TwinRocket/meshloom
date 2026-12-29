@@ -451,6 +451,22 @@ async def test_api_tokens_round_trip_with_their_hashes_never_their_secrets(
 
 
 @pytest.mark.asyncio
+async def test_a_remote_refusal_travels_with_its_token(backup_db, setup_stub):
+    from app.auth.providers import token as token_provider
+
+    await _seed_accounts(backup_db)
+    bob = await UserRepository.get_by_username("bob")
+    assert bob is not None
+    token, _ = await token_provider.issue_token(bob, "phone", ["read"])
+    async with backup_db.tx() as conn:
+        await conn.execute("UPDATE api_tokens SET remote_revoked_at = 5")
+
+    await run(BackupExportV2.model_validate(await _export()), steps=_meshloom_only())
+    restored = await ApiTokenRepository.get(token.id)
+    assert restored is not None and restored.remote_revoked_at == 5
+
+
+@pytest.mark.asyncio
 async def test_a_restored_token_beyond_its_owners_role_or_without_owner_is_dropped(
     backup_db, setup_stub
 ):
