@@ -206,7 +206,8 @@ These hold for every section; a restore function must keep them:
    - the SQLite snapshot (`GET /settings/backup/database`) sets every
      `app_settings.*_seed` column to NULL in the copy, with the other secrets
      the full backup excludes (`SNAPSHOT_SCRUBBED_COLUMNS`: the BLE PIN and the
-     previous-transport snapshot that holds it) and the local accounts
+     previous-transport snapshot that holds it; also `instance_id`, no secret, so
+     that a restored copy names itself anew to paired phones) and the local accounts
      secrets (`SNAPSHOT_SCRUBBED_AUTH_COLUMNS`: `users.password_hash`,
      `users.totp_secret`, `users.totp_enabled_at`, `users.totp_last_counter`,
      `auth_settings.device_cookie_key`, so a restored copy makes a new
@@ -214,7 +215,7 @@ These hold for every section; a restore function must keep them:
      and `recovery_codes` tables, the plugin config secrets in
      `plugin_secrets` and the Meshloom Remote state (`remote_state`,
      `remote_devices`, `remote_enroll_tokens`) and the cached Community attestations
-     (`community_attestations`), the wake addresses of paired phones (`wake_subscriptions`) and the keys of deleted channels still on a radio slot
+     (`community_attestations`), the wake addresses of paired phones (`wake_subscriptions`), the `Idempotency-Key` of the last sends (`send_keys`) and the keys of deleted channels still on a radio slot
      (`channel_slot_clears_pending`) are emptied,
      `SNAPSHOT_EMPTIED_TABLES`), under `PRAGMA secure_delete`
      so the old values do not stay in the file's free space. The live database

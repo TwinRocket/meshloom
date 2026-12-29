@@ -490,6 +490,9 @@ def test_the_contract_names_every_route_and_error_code_of_the_implementation():
         "DELETE /api/auth/pairings/{id}",
         "POST /api/auth/pair",
         "POST /api/auth/pair/remote-pass",
+        "POST /api/auth/pair/proof",
+        "GET /api/auth/pair/device",
+        "DELETE /api/auth/pair/device",
     ):
         assert route in text, route
     constants = {

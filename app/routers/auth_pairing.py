@@ -20,6 +20,13 @@ contract a device follows is ``docs/dev/device-pairing.md``.
   device token that came from a pairing: the client pass that lets this device
   through Meshloom Remote (``remote.issue_paired_pass``, ``remote_*`` errors).
   The pass is in that answer only, never in a log or an audit row.
+- ``POST /auth/pair/proof`` is public: this instance proves to a paired device that it holds
+  what is stored for its token (``pairing.prove``). The answer never tells whether the token
+  exists; 429 ``auth_rate_limited`` counts every request (``ratelimit.proof_limiter``). No
+  audit row: nobody is identified.
+- ``GET`` and ``DELETE /auth/pair/device`` declare ``own_token()`` and answer only the device
+  token of a pairing, for itself: the instance's current addresses, identifier and features,
+  and its own revocation.
 
 Every creation, revocation and redemption writes a ``pairing.created`` /
 ``pairing.revoked`` / ``pairing.used`` row, refusals included (one row per
@@ -37,17 +44,19 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from app.auth import audit, pairing, ratelimit
 from app.auth.fail_log import log_auth_failure
-from app.auth.models import PairingCode
+from app.auth.models import ApiToken, PairingCode
 from app.auth.permissions import (
     ACCOUNT_ROLES,
     FORBIDDEN_CODE,
     Permission,
     own_account,
+    own_token,
     public,
     require,
 )
 from app.auth.principal import Principal, get_principal
 from app.auth.providers import token as token_provider
+from app.repository import AppSettingsRepository
 from app.repository.auth import (
     MAX_PENDING_PAIRINGS_PER_USER,
     MAX_TOKENS_PER_USER,
@@ -159,6 +168,31 @@ class PairedDoc(BaseModel):
     scopes: list[str]
     user: PairedUser
     urls: list[str]
+    instance_id: str = Field(description="Identifier of this Meshloom's database")
+    features: list[str] = Field(description="What this Meshloom does for a paired device")
+
+
+class ProofRequest(BaseModel):
+    token_id: str = Field(pattern=pairing.TOKEN_ID_PATTERN, description="Never the token")
+    challenge: str = Field(
+        pattern=pairing.CHALLENGE_PATTERN,
+        description="32 random bytes, new for each request, in base64url without padding",
+    )
+
+
+class ProofResponse(BaseModel):
+    nonce: str
+    proof: str = Field(
+        description="base64url HMAC-SHA256, see docs/dev/device-pairing.md: check it before"
+        " sending the token"
+    )
+
+
+class PairedDevice(BaseModel):
+    token_id: str
+    instance_id: str = Field(description="Identifier of this Meshloom's database")
+    urls: list[str] = Field(description="Where this Meshloom is reached now, best first")
+    features: list[str] = Field(description="What this Meshloom does for a paired device")
 
 
 class PairedRemotePass(BaseModel):
@@ -326,6 +360,8 @@ async def pair(body: PairRequest, request: Request) -> JSONResponse:
             {"retry_after": delayed.retry_after_s},
             headers={"Retry-After": str(delayed.retry_after_s)},
         ) from None
+    # Before the code is spent: a failure here must not cost the device its token.
+    instance_id = await AppSettingsRepository.instance_id()
     outcome, secret = await pairing.redeem(
         body.code.get_secret_value(), body.device_name, body.extensions
     )
@@ -372,8 +408,70 @@ async def pair(body: PairRequest, request: Request) -> JSONResponse:
             id=owner.id, username=owner.username, display_name=owner.display_name
         ).model_dump(),
         "urls": code.urls,
+        "instance_id": instance_id,
+        "features": list(pairing.FEATURES),
     }
     return JSONResponse(status_code=201, content=content)
+
+
+async def _paired_token(request: Request) -> tuple[Principal, ApiToken]:
+    """The calling device token; only the token of a pairing passes."""
+    principal = get_principal(request)
+    if principal is None:
+        raise _error(401, "auth_required")
+    token = None
+    if principal.credential == "token" and principal.token_id is not None:
+        token = await ApiTokenRepository.get(principal.token_id)
+    if token is None or token.origin != "pairing" or principal.role not in ACCOUNT_ROLES:
+        raise _error(403, FORBIDDEN_CODE, {"permission": "account"})
+    return principal, token
+
+
+@router.post("/pair/proof", response_model=ProofResponse, dependencies=[Depends(public())])
+async def prove_identity(body: ProofRequest, request: Request) -> ProofResponse:
+    """Prove to a paired device that this is its Meshloom, before it shows its token. Public.
+    A ``token_id`` this Meshloom does not know gets a proof too, one that does not check."""
+    if request.scope.get("auth_via") == "ingress":
+        raise _error(403, "auth_pairing_ingress")
+    try:
+        await ratelimit.proof_limiter.spend(ratelimit.login_limiter.address_key(request.scope))
+    except ratelimit.LoginDelayed as delayed:
+        raise _error(
+            429,
+            "auth_rate_limited",
+            {"retry_after": delayed.retry_after_s},
+            headers={"Retry-After": str(delayed.retry_after_s)},
+        ) from None
+    nonce, proof = await pairing.prove(body.token_id, body.challenge)
+    return ProofResponse(nonce=nonce, proof=proof)
+
+
+@router.get("/pair/device", response_model=PairedDevice, dependencies=[Depends(own_token())])
+async def get_paired_device(request: Request) -> PairedDevice:
+    """What the paired device calling should know of this Meshloom now. The addresses are the
+    kinds of the pairing payload; the LAN one is there when this request used it."""
+    _, token = await _paired_token(request)
+    return PairedDevice(
+        token_id=token.id,
+        instance_id=await AppSettingsRepository.instance_id(),
+        urls=await pairing.candidate_urls(request.scope),
+        features=list(pairing.FEATURES),
+    )
+
+
+@router.delete("/pair/device", status_code=204, dependencies=[Depends(own_token())])
+async def revoke_paired_device(request: Request) -> None:
+    """The paired device calling revokes its own token, and nothing else: its sockets close,
+    its Remote pass and its wake address end with it."""
+    _, token = await _paired_token(request)
+    await token_provider.revoke_token(token.id, audit.actor_from_request(request))
+    await audit.record_request(
+        request,
+        "token.revoked",
+        "success",
+        target=f"token:{token.id}",
+        details={"origin": "pairing", "by": "device"},
+    )
 
 
 @router.post(
@@ -387,14 +485,7 @@ async def pair_remote_pass(request: Request) -> PairedRemotePass:
     token. Asking again renews it; revoking the token ends it. 403 ``auth_forbidden`` for
     any other credential, 403 ``remote_device_revoked`` once its Remote access was revoked,
     409 ``remote_disabled``, ``remote_not_registered`` or ``remote_community_off``."""
-    principal = get_principal(request)
-    if principal is None:
-        raise _error(401, "auth_required")
-    token = None
-    if principal.credential == "token" and principal.token_id is not None:
-        token = await ApiTokenRepository.get(principal.token_id)
-    if token is None or token.origin != "pairing" or principal.role not in ACCOUNT_ROLES:
-        raise _error(403, FORBIDDEN_CODE, {"permission": "account"})
+    principal, token = await _paired_token(request)
     issued = await remote.issue_paired_pass(
         principal.user, token, audit.actor_from_request(request)
     )

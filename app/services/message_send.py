@@ -62,6 +62,9 @@ TrackAckFn = Callable[[str, int, int], bool]
 NowFn = Callable[[], float]
 OutgoingReservationKey = tuple[str, str, str]
 RetryTaskScheduler = Callable[[Any], Any]
+# Called just before the radio is asked to transmit (``app/services/send_once.py``): from
+# then on the message may be on air, whatever the radio answers.
+OnTransmitFn = Callable[[], None]
 
 # Channel echo watchdog: delay before checking for echoes
 ECHO_WATCHDOG_DELAY_SECONDS = 2.0
@@ -163,6 +166,7 @@ async def send_channel_message_with_effective_scope(
     register_slot: bool = True,
     force_scope: bool = False,
     app_settings_repository=AppSettingsRepository,
+    on_transmit: OnTransmitFn | None = None,
 ) -> Any:
     """Send a channel message, temporarily overriding flood scope and/or path hash mode.
 
@@ -325,6 +329,8 @@ async def send_channel_message_with_effective_scope(
                 action_label,
             )
 
+        if on_transmit is not None:
+            on_transmit()
         send_result = await mc.commands.send_chan_msg(
             chan=channel_slot,
             msg=text,
@@ -652,6 +658,7 @@ async def send_direct_message_to_contact(
     arm_retries: bool = True,
     message_repository=MessageRepository,
     contact_repository=ContactRepository,
+    on_transmit: OnTransmitFn | None = None,
 ) -> DirectSendResult:
     """Send a direct message and persist/broadcast the outgoing row."""
     ensure_direct_text_fits(text)
@@ -685,6 +692,8 @@ async def send_direct_message_to_contact(
                 text=text,
                 requested_timestamp=sent_at,
             )
+            if on_transmit is not None:
+                on_transmit()
             result = await mc.commands.send_msg(
                 dst=cached_contact,
                 msg=text,
@@ -857,6 +866,7 @@ async def send_channel_message_to_channel(
     temp_radio_slot: int,
     flood_scope_override: str | _ScopeUnset = SCOPE_UNSET,
     message_repository=MessageRepository,
+    on_transmit: OnTransmitFn | None = None,
 ) -> Any:
     """Send a channel message and persist/broadcast the outgoing row.
 
@@ -928,6 +938,7 @@ async def send_channel_message_to_channel(
                 temp_radio_slot=temp_radio_slot,
                 error_broadcast_fn=error_broadcast_fn,
                 flood_scope_override=flood_scope_override,
+                on_transmit=on_transmit,
             )
 
             if result is None:

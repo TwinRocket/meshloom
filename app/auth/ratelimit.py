@@ -71,6 +71,11 @@ and per-IP rules apply to the client, the per-username slow-down does not
 (one client must not slow every device down; a 128-bit code needs no global
 rule). On a shared address no rule applies to it.
 
+**Identity proofs.** ``POST /api/auth/pair/proof`` has its own budget per client address
+(``proof_limiter``, ``PROOF_MAX`` per ``PROOF_WINDOW_S``): every request counts the same, since
+a delay after failures only would tell which token ids exist. Same address key, so none on a
+shared address: a proof costs one lookup, less than any request with a bad token.
+
 Not covered: ``Authorization: Basic`` is never checked. Concurrent attempts on one pair can each pass
 ``check()`` before the first failure is recorded; the argon2id queue (10)
 bounds that burst.
@@ -100,6 +105,8 @@ USERNAME_FREE_FAILURES = 5
 USERNAME_INTERVAL_S = 1.0
 IP_MAX_FAILURES = 100
 IP_WINDOW_S = 900.0
+PROOF_MAX = 60
+PROOF_WINDOW_S = 60.0
 FORGET_AFTER_S = 900.0
 SWEEP_INTERVAL_S = 60.0
 MAX_KEYS = 4096
@@ -153,8 +160,13 @@ class _FailureWindow(AsyncLimiter):
 
     __slots__ = ("_clock_loop", "audited")
 
-    def __init__(self, clock: Callable[[], float]) -> None:
-        super().__init__(IP_MAX_FAILURES, IP_WINDOW_S)
+    def __init__(
+        self,
+        clock: Callable[[], float],
+        limit: float,
+        period: float,
+    ) -> None:
+        super().__init__(limit, period)
         self._clock_loop = SimpleNamespace(time=clock)
         self.audited = False
 
@@ -401,7 +413,7 @@ class LoginLimiter:
         window = self._ips.pop(address, None)
         if window is None:
             self._make_room(self._ips)
-            window = _FailureWindow(self._clock)
+            window = _FailureWindow(self._clock, IP_MAX_FAILURES, IP_WINDOW_S)
         self._ips[address] = window
         window.audited = False
         if window.has_capacity():
@@ -459,10 +471,36 @@ class LoginLimiter:
         return len(self._pairs), len(self._names), len(self._ips)
 
 
+class ProofLimiter:
+    """The budget of ``POST /api/auth/pair/proof`` (module docstring, "Identity proofs")."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._windows: dict[str, _FailureWindow] = {}
+
+    async def spend(self, address: str | None) -> None:
+        """Count one request, or raise ``LoginDelayed``. ``address`` comes from
+        ``address_key()``: None (shared by every client) has no budget."""
+        if address is None:
+            return
+        window = self._windows.get(address)
+        if window is None:
+            if len(self._windows) >= MAX_KEYS:
+                self._windows = {k: w for k, w in self._windows.items() if not w.is_empty()}
+            while len(self._windows) >= MAX_KEYS:
+                self._windows.pop(next(iter(self._windows)))
+            window = self._windows[address] = _FailureWindow(self._clock, PROOF_MAX, PROOF_WINDOW_S)
+        if not window.has_capacity():
+            raise LoginDelayed("ip", window.retry_after(), False)
+        await window.acquire()
+
+
 login_limiter = LoginLimiter()
+proof_limiter = ProofLimiter()
 
 
 def reset_login_limiter() -> None:
-    """A fresh limiter (tests)."""
-    global login_limiter
+    """Fresh limiters (tests)."""
+    global login_limiter, proof_limiter
     login_limiter = LoginLimiter()
+    proof_limiter = ProofLimiter()

@@ -42,6 +42,11 @@ never checked (no argon2id work), and a 401 never carries a
    ``SECOND_FACTOR_ENROLMENT_ROUTES`` (403 ``auth_2fa_enrolment_required``) and
    every WebSocket upgrade. An unreadable setting counts as on (fail closed).
 
+A bearer token that could not be looked up (the database failed) is not refused: 503
+``auth_unavailable`` with ``Retry-After`` on every route that needs a principal, never a 401, so
+that no device drops a good token. A WebSocket upgrade is refused as always (HTTP 403), which
+says nothing about the token.
+
 A bearer token that does not check writes one ``AUTH_FAIL`` line (``app/auth/fail_log.py``, ``docs/dev/auth-fail-log.md``).
 
 Which role may call which route is the permission registry's decision
@@ -92,6 +97,8 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/auth/kiosk-session"),
         # A device trades its pairing code for a token (``app/routers/auth_pairing.py``).
         ("POST", "/api/auth/pair"),
+        # It asks this instance to prove itself before it shows that token.
+        ("POST", "/api/auth/pair/proof"),
         # OpenID Connect sign-in: browser navigations (``app/routers/auth_oidc.py``).
         ("GET", "/api/auth/oidc/start"),
         ("GET", "/api/auth/oidc/callback"),
@@ -111,6 +118,8 @@ PASSWORD_CHANGE_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/auth/logout"),
         ("GET", "/api/auth/me"),
         ("PATCH", "/api/auth/me"),
+        # A paired device signs itself out.
+        ("DELETE", "/api/auth/pair/device"),
     }
 )
 
@@ -125,6 +134,7 @@ SECOND_FACTOR_ENROLMENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/auth/2fa"),
         ("POST", "/api/auth/2fa/enrol"),
         ("POST", "/api/auth/2fa/confirm"),
+        ("DELETE", "/api/auth/pair/device"),
     }
 )
 
@@ -148,9 +158,14 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 WS_REFUSED_CLOSE_CODE = 1008
 
+# The database failed while a token was looked up: the token is not known to be bad.
+UNAVAILABLE_CODE = "auth_unavailable"
+UNAVAILABLE_RETRY_AFTER_S = 5
+
 _MESSAGES = {
     "auth_required": "Authentication required",
     "auth_invalid_credentials": "Invalid credentials",
+    UNAVAILABLE_CODE: "Could not check the credentials: retry later",
     "auth_setup_required": "No account exists yet: create the administrator first",
     "auth_origin_rejected": "Cross-origin request refused",
     "auth_password_change_required": "Change your password first",
@@ -226,12 +241,19 @@ async def users_exist() -> bool:
 
 
 class _Resolution:
-    __slots__ = ("principal", "credential_failed", "refreshed_cookie")
+    __slots__ = ("principal", "credential_failed", "refreshed_cookie", "token_unchecked")
 
     def __init__(self) -> None:
         self.principal: Principal | None = None
         self.credential_failed = False
         self.refreshed_cookie: str | None = None
+        # A bearer token was sent and could not be looked up.
+        self.token_unchecked = False
+
+
+def _sends_bearer(headers: Headers) -> bool:
+    scheme, _, token = (headers.get("authorization") or "").partition(" ")
+    return scheme.lower() == "bearer" and bool(token.strip())
 
 
 KIOSK_BOOTSTRAP_ROUTE = ("POST", "/api/auth/kiosk-bootstrap")
@@ -362,6 +384,7 @@ class AuthMiddleware:
                 logger.exception("Could not resolve the principal of a request")
                 result = _Resolution()
                 result.credential_failed = True
+                result.token_unchecked = _sends_bearer(headers)
         set_principal(scope, result.principal)
         if result.principal is not None and result.principal.via != via:
             # A trusted network rule signed the request in: audit rows say so.
@@ -380,6 +403,15 @@ class AuthMiddleware:
             return
 
         method = scope.get("method", "GET").upper()
+        needs_principal = (
+            is_api_path(path) and (method, path.rstrip("/") or "/") not in PUBLIC_ROUTES
+        ) or (path.rstrip("/") or "/") in AUTHENTICATED_NON_API_PATHS
+        if result.token_unchecked and needs_principal:
+            # Not a 401: a device drops a token it is told is bad.
+            await self._respond(
+                send, 503, UNAVAILABLE_CODE, path, retry_after=UNAVAILABLE_RETRY_AFTER_S
+            )
+            return
         # Only a bearer token that resolved exempts from the Origin rule.
         token_principal = result.principal is not None and result.principal.credential == "token"
         if (
@@ -390,10 +422,7 @@ class AuthMiddleware:
             await self._respond(send, 403, "auth_origin_rejected", path)
             return
 
-        if result.principal is None and (
-            (is_api_path(path) and (method, path.rstrip("/") or "/") not in PUBLIC_ROUTES)
-            or (path.rstrip("/") or "/") in AUTHENTICATED_NON_API_PATHS
-        ):
+        if result.principal is None and needs_principal:
             if not await users_exist():
                 code = "auth_setup_required"
             elif result.credential_failed:

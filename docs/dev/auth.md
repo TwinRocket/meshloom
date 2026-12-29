@@ -204,7 +204,7 @@ logged at ERROR and the row is not written (a bug at the call site).
   | `totp.enrolled` | `POST /auth/2fa/confirm` (`success` with `details.sessions_revoked`; `failure` for a wrong first code), and the password check of `POST /auth/2fa/enrol` (`failure`, `delayed`, `refused`) |
   | `totp.disabled` | `POST /auth/2fa/disable` (password and code checks too), `meshloom-admin disable-2fa` |
   | `totp.recovery_regenerated` | `POST /auth/2fa/recovery` (password and code checks too) |
-  | `token.created`, `token.revoked` | `POST /auth/tokens` (`details.scopes`, `expires_at`, `origin`), `DELETE /auth/tokens/{id}` (`details.owner` when an admin revokes someone else's); refusals too, outcome `failure` (`refused` for a 403) with `details = {reason, status}` (`token_scope`, `token_expiry_invalid`, `token_limit`, `token_not_found`, `forbidden`) |
+  | `token.created`, `token.revoked` | `POST /auth/tokens` (`details.scopes`, `expires_at`, `origin`), `DELETE /auth/tokens/{id}` (`details.owner` when an admin revokes someone else's), `DELETE /auth/pair/device` (`details.by` `device`); refusals too, outcome `failure` (`refused` for a 403) with `details = {reason, status}` (`token_scope`, `token_expiry_invalid`, `token_limit`, `token_not_found`, `forbidden`) |
   | `token.used` | A refused use of a token that exists (outcome `failure`, `details.reason` `revoked`, `expired`, `owner_disabled`, `ingress`, `scopes_invalid`, `kiosk_route`), at most once a minute per token; successful uses only move `last_used_at`. A refused `POST /auth/kiosk-bootstrap` (outcome `refused`, or `delayed` past the rate limit, `details.route = "kiosk_bootstrap"`) |
   | `session.revoked` | `DELETE /auth/sessions[/{id}]`, `DELETE /auth/users/{id}/sessions` (`details.scope = all`), `meshloom-admin revoke-sessions` |
   | `user.created` | `POST /auth/users` (`details.role`, `must_change`), ingress first visit, `meshloom-admin create-admin` |
@@ -335,7 +335,9 @@ and `websocket` scope:
    else `auth_invalid_credentials` when a credential was sent and did not
    check, else `auth_required`. The other paths outside `/api` (the frontend,
    `NON_API_ACCESS`) stay public, so the login page can load. A database error
-   while resolving fails closed (anonymous). Which role may then call the
+   while resolving fails closed (anonymous); when the request carried a bearer token, a route
+   that needs a principal answers 503 `auth_unavailable` with `Retry-After` instead of 401, so no
+   device drops a good token. Which role may then call the
    route is the permission registry's decision (below).
 4. **WebSocket.** An upgrade to `/api/...` without a principal is refused
    before the route runs, so before `accept()`: close code 1008, which uvicorn
@@ -671,7 +673,8 @@ the repeater and room routes and nothing else.
 `public()` marks a route reachable without a principal; it must also be in
 `PUBLIC_ROUTES` (the test checks both lists agree). `own_account()` is for the
 caller's own profile and sessions: every role but `kiosk`, and never through
-a scoped principal (a scope only narrows, and none grants the account). A route outside
+a scoped principal (a scope only narrows, and none grants the account). `own_token()` is for
+what a token does with itself, whatever its scopes: a token only, never `kiosk`. A route outside
 `/api` goes in `NON_API_ACCESS` (`public` or `authenticated`) in
 `app/auth/middleware.py`.
 
@@ -685,7 +688,7 @@ non-API path missing from `NON_API_ACCESS`, or an emit call
 `send_personal`) in `app/` that passes anything but a `WsEvent` member.
 
 **Refusal.** 403 `{"detail": {"code": "auth_forbidden", "message", "params":
-{"permission"}}}` (`permission` is `account` for `own_account()`), translated
+{"permission"}}}` (`permission` is `account` for `own_account()`, `token` for `own_token()`), translated
 by the frontend (`errors.auth_forbidden`, slice `x`). A refused WebSocket
 upgrade is closed with 1008 before `accept()`. The permission check runs before
 body validation, so a refused caller never gets a 422.
@@ -1002,6 +1005,9 @@ and none by IP alone behind Docker:
   client, the per-username slow-down never does, so one client cannot slow
   every device down. On a shared address no rule applies to it (a 128-bit code
   cannot be guessed; `docs/dev/device-pairing.md`).
+- **Identity proofs.** `POST /auth/pair/proof` has a budget of its own (`proof_limiter`): 60
+  requests a minute per client address, counted whatever the answer, since a delay on failures
+  would tell which token ids exist. None on a shared address.
 - **Not covered.** Concurrent attempts on one pair can each pass `check()`
   before the first failure is recorded (bounded by the argon2id queue of 10).
   Without a known device, under a sustained flood on one name from many
@@ -1649,8 +1655,11 @@ translates `errors.<code>` (slice `x`). Bodies with a password use
 | `POST /auth/pairings` | own account, `admin` only (403 `auth_forbidden` otherwise; never a token) | 201. `{label (1-64), scopes (1-5), ttl (30-600 s, 300 by default)}`: a single-use pairing code bound to those scopes and to the caller. Answers the row (`id, label, scopes, urls, created_at, expires_at, created_by, username`) plus `code` (`mlp_…`) and `qr_payload` (`meshloom://pair?d=…`), the only time they are shown. 400 `auth_token_scope`, 409 `auth_pairing_limit` (`params.max`, 10 pending per user) ([Device pairing](device-pairing.md)) |
 | `GET /auth/pairings` | same | Every pending code, newest first. Never the code |
 | `DELETE /auth/pairings/{id}` | same | 204. Revokes a pending code at once. 404 `auth_pairing_not_found` (unknown or no longer pending) |
-| `POST /auth/pair` | public, login delays per client (no username slow-down) | `{code, device_name (1-64), extensions?}` → 201 `{token, token_id, scopes, user {id, username, display_name}, urls}`: the device token (origin `pairing`, no expiry) of the code's creator with exactly its scopes. 410 `auth_pairing_expired` for every bad code (one answer), 403 `auth_pairing_ingress`, 429 `auth_rate_limited`, 409 `auth_token_limit` ([Device pairing](device-pairing.md)) |
+| `POST /auth/pair` | public, login delays per client (no username slow-down) | `{code, device_name (1-64), extensions?}` → 201 `{token, token_id, scopes, user {id, username, display_name}, urls, instance_id, features}`: the device token (origin `pairing`, no expiry) of the code's creator with exactly its scopes. 410 `auth_pairing_expired` for every bad code (one answer), 403 `auth_pairing_ingress`, 429 `auth_rate_limited`, 409 `auth_token_limit` ([Device pairing](device-pairing.md)) |
 | `POST /auth/pair/remote-pass` | `read`, with the device token of a pairing only (403 `auth_forbidden` otherwise) | 201 `{url, client_pass, expires_at, device_id}`: this device's Meshloom Remote pass, renewed when asked again. 403 `remote_device_revoked`, 409 `remote_disabled`, `remote_not_registered`, `remote_community_off`, 429 `remote_rate_limited` ([Device pairing](device-pairing.md)) |
+| `POST /auth/pair/proof` | public, 60 a minute per client address | `{token_id, challenge}` → `{nonce, proof}`: this instance proves to a paired device that it holds the hash of its token, before the device shows it. An unknown id gets a proof that does not check. 403 `auth_pairing_ingress`, 429 `auth_rate_limited` ([Device pairing](device-pairing.md)) |
+| `GET /auth/pair/device` | `own_token()`, the device token of a pairing only (403 `auth_forbidden` otherwise) | `{token_id, instance_id, urls, features}`: the instance's current addresses and what it does for a paired device ([Device pairing](device-pairing.md)) |
+| `DELETE /auth/pair/device` | same | 204. The calling device token revokes itself ([Device pairing](device-pairing.md)) |
 | `POST /auth/kiosk-bootstrap` | `read`, bearer token of the system `kiosk` account, kiosk host, direct loopback | `{path, expires_in}`: a one-time `/api/auth/kiosk-session?code=…` (60 s). 403 `auth_kiosk_bootstrap_refused` otherwise ("Kiosk device token") |
 | `GET /auth/kiosk-session?code=` | public, kiosk host, direct loopback | 303 to `/`; with a pending code, a session cookie of the `kiosk` account. A used, unknown or expired code sets nothing |
 | `GET /auth/settings` | `admin` | Access settings: `{trusted_proxies, trusted_networks, audit_retention_days, session_lifetime_days, ingress_default_role, security_notices, require_2fa_for_admins, addresses_identify_clients, ip_ban_enabled, ip_ban_max_failures, ip_ban_window_minutes, ip_ban_duration_minutes, ip_ban_max_duration_minutes, shared_address_install, client_public}` (canonical CIDRs; `[{cidr, user_id}]`; days, 366 by default; days, 30 by default; `member` by default; the Access security notice codes, read only; `shared_address_install`: a `compose` or `container` install; `client_public`: this request's client address is public; both read only) |

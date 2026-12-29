@@ -363,7 +363,13 @@ async def run_on_restore_hooks(source: RestoreSource) -> None:
 # Secrets the full backup excludes that a database copy would otherwise carry
 # (the BLE PIN, also inside the previous-transport snapshot). Every
 # ``app_settings.*_seed`` column is cleared too, whatever its name.
-SNAPSHOT_SCRUBBED_COLUMNS: tuple[str, ...] = ("radio_ble_pin", "radio_previous_transport")
+# ``instance_id`` is no secret: a restored copy goes back in time, so it takes a new one and
+# paired phones read their messages again (``docs/dev/device-pairing.md``).
+SNAPSHOT_SCRUBBED_COLUMNS: tuple[str, ...] = (
+    "radio_ble_pin",
+    "radio_previous_transport",
+    "instance_id",
+)
 
 # Consent flags a database copy resets to 0 (the full backup excludes them too).
 SNAPSHOT_RESET_COLUMNS: tuple[str, ...] = (
@@ -395,6 +401,8 @@ SNAPSHOT_EMPTIED_TABLES: tuple[str, ...] = (
     "remote_enroll_tokens",
     # Wake addresses of paired phones (migration 150): the copy must not wake them.
     "wake_subscriptions",
+    # Idempotency-Keys of the last sends (migration 151).
+    "send_keys",
     # Community attestations of the instance keys (migration 142).
     "community_attestations",
     # Keys of deleted channels still on a radio slot (migration 145).

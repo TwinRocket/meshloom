@@ -153,8 +153,38 @@ describe('AccessPairingPanel', () => {
     });
     expect(screen.getByText(t('settings.access.pairing.secretWarning'))).toBeInTheDocument();
     expect(screen.getByTestId('pairing-countdown').textContent).toContain('10:00');
-    // The secret code itself is never written to the page.
-    expect(document.body.textContent).not.toContain('mlp_secret');
+  });
+
+  it('shows the code in text, copies it, and hides it with the QR', async () => {
+    vi.spyOn(api, 'createAuthPairing').mockResolvedValue(createdOf(300));
+    vi.spyOn(api, 'revokeAuthPairing').mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal(
+      'navigator',
+      Object.assign(Object.create(navigator), { clipboard: { writeText } })
+    );
+    try {
+      await renderAs('admin');
+      await fillAndSubmit();
+      const field = (await screen.findByLabelText(
+        t('settings.access.pairing.codeLabel')
+      )) as HTMLInputElement;
+      expect(field.value).toBe('mlp_secret');
+      expect(field.readOnly).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: t('settings.access.pairing.copy') }));
+      expect(
+        await screen.findByRole('button', { name: t('settings.access.pairing.copied') })
+      ).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledWith('mlp_secret');
+      fireEvent.click(
+        screen.getByRole('button', { name: t('settings.access.pairing.cancelCode') })
+      );
+      await waitFor(() =>
+        expect(screen.queryByLabelText(t('settings.access.pairing.codeLabel'))).toBeNull()
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('hides the QR when the code expires and offers a new one', async () => {

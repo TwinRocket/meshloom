@@ -127,7 +127,7 @@ shape in `app/notifications/AGENTS.md`);
 `share_enabled` and the accepted terms are current, never stored); `share_terms_version`, `share_terms_accepted_at` (migration 116): the version of the share
 terms accepted in the consent dialog (0 = never; the current one is `SHARE_TERMS_VERSION` in
 `services/share.py`) and the Unix time of the acceptance, written by the server only, `excluded`
-from backups and reset to 0 in a database copy; `share_instance_seed`: the sharing identity seed (`services/instance_identity.py`), outside `AppSettings`,
+from backups and reset to 0 in a database copy; `instance_id` (migration 151): the identifier paired devices see (`docs/dev/device-pairing.md`), 32 hex characters created on first use, outside `AppSettings`, excluded from backups and cleared in a database copy; `share_instance_seed`: the sharing identity seed (`services/instance_identity.py`), outside `AppSettings`,
 never exported by a backup; `remote_instance_seed` (migration 138): the Meshloom Remote identity
 seed, same rules (the rest of the Remote state is in `remote_state`); `store_online`: the Store egress switch, migration 103, on by default since migration 143
 (every existing row set to 1), in `AppSettings` (`app/plugins/store_egress.py`), exported, kept in a database copy, and a restore applies only an off; `plugins_paused`, `plugins_paused_at`, `plugins_paused_by`: the global plugin
@@ -535,6 +535,15 @@ device token, `ON DELETE CASCADE`), `endpoint` (unique, a secret: never logged n
 off, or when the relay says the address is gone. `WakeSubscriptionRepository`
 (`wake_subscriptions.py`). Excluded from backups, emptied in a database copy.
 
+### `send_keys`
+
+The `Idempotency-Key` of each send (migration 151, `app/services/send_once.py`): PK
+`(user_id, key)` (`user_id` FK `users(id)`, cascade), `request_sha256` (route, key and request:
+never the text), `created_at`, `message_id` (what the send stored) or `error` (JSON
+`{status, detail}` of the refusal it ended with); neither while it runs, or when it was cut
+short. Dropped after 24 hours (at the next use of a key, and hourly), at most 2000 per account.
+`SendKeyRepository` (`send_keys.py`). Excluded from backups, emptied in a database copy.
+
 ### `channel_slot_clears_pending`
 
 Keys of deleted channels whose radio slots are not known to be empty yet (migration 145).
@@ -694,6 +703,7 @@ databases). The current set:
 | `idx_raw_packets_timestamp` | `raw_packets(timestamp)` |
 | `idx_repeater_pane_cache_pk` | `repeater_pane_cache(public_key)` |
 | `idx_repeater_telemetry_pk_ts` | `repeater_telemetry_history(public_key, timestamp)` |
+| `idx_send_keys_created` | `send_keys(created_at)` |
 | `idx_sessions_expires` | `sessions(expires_at)` |
 | `idx_sessions_user` | `sessions(user_id, created_at)` |
 

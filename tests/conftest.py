@@ -86,6 +86,7 @@ async def patched_database(path: str = ":memory:"):
         remote,
         repeater_pane_cache,
         repeater_telemetry,
+        send_keys,
         settings,
         store_repositories,
         telemetry_alert_state,
@@ -127,6 +128,7 @@ async def patched_database(path: str = ":memory:"):
         telemetry_alert_state,
         user_notification_rules,
         store_repositories,
+        send_keys,
         wake_subscriptions,
     ]
     originals = [(mod, mod.db) for mod in submodules]
