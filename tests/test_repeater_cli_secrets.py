@@ -15,6 +15,7 @@ from app.log_redaction import REDACTED, cli_command_for_log, cli_command_hidden_
 from app.models import ContactUpsert
 from app.repository import ContactRepository
 from app.routers.server_control import reset_server_session_roles_for_tests
+from app.services.loomguard_settings import CATALOGUE
 from tests.fixtures.fake_node import FakeNode, connected_node
 from tests.test_log_redaction import (  # noqa: F401 (debug_logs is a fixture)
     assert_no_secret,
@@ -228,12 +229,32 @@ async def test_owner_info_without_the_guest_password_sends_no_command(repeater, 
         ("ab|cd|password abcd", REDACTED, None),
         ("set name Pinewood", f"set {REDACTED}", None),
         ("set prv.key 00ff", f"set prv.key {REDACTED}", None),
+        ("set gest.pssword abcd", f"set {REDACTED}", None),
+        ("get gest.pssword abcd", f"get {REDACTED}", ("gest.pssword abcd",) * 2),
+        ("get abcd", f"get {REDACTED}", ("abcd", "abcd")),
+        ("get name abcd", f"get {REDACTED}", ("name abcd",) * 2),
+        ("get", f"get {REDACTED}", ("", "")),
+        ("set name Hill top", "set name Hill top", ()),
+        ("SET Flood.Max 12", "SET Flood.Max 12", ()),
+        ("get owner.info", "get owner.info", ()),
+        ("set owner.info Nadia, 5 Elm St", f"set owner.info {REDACTED}", None),
+        ("set lat 1.234567", f"set lat {REDACTED}", None),
+        ("get latte", f"get {REDACTED}", ("latte", "latte")),
+        ("lg list 20", "lg list 20", ()),
     ],
 )
 def test_what_a_log_line_shows_of_a_command(command, shown, hidden):
     assert cli_command_for_log(command) == shown
     if hidden is not None:
         assert cli_command_hidden_values(command) == hidden
+
+
+def test_every_loomguard_setting_is_shown():
+    keys = [spec.key for spec in CATALOGUE if spec.key != "powersaving"]
+    assert len(keys) > 20
+    for key in keys:
+        assert cli_command_for_log(f"get {key}") == f"get {key}"
+        assert cli_command_for_log(f"set {key} 1") == f"set {key} 1"
 
 
 def test_the_value_of_a_set_is_registered_whole():

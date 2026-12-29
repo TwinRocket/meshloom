@@ -38,6 +38,7 @@ from app.keystore import (
     has_private_key,
     radio_key_unavailable_code,
 )
+from app.log_redaction import MESSAGE_TEXT_TYPES
 from app.models import (
     CONTACT_TYPE_REPEATER,
     Contact,
@@ -859,7 +860,9 @@ async def _process_direct_message(
                     )
 
             # A CLI command or its answer may carry a password: never its text.
-            is_cli = result.txt_type not in (0, 2) or contact.type == CONTACT_TYPE_REPEATER
+            is_cli = (
+                result.txt_type not in MESSAGE_TEXT_TYPES or contact.type == CONTACT_TYPE_REPEATER
+            )
             logger.debug(
                 "Decrypted DM %s contact %s: %s",
                 "to" if effective_outgoing else "from",
@@ -895,10 +898,9 @@ async def _process_direct_message(
             if not effective_outgoing:
                 from app.notifications.watched_nodes import claim_unstored_dm, observe_sighting
 
-                unstored = result.txt_type == 1 or contact.type == CONTACT_TYPE_REPEATER
                 if (
                     claim_unstored_dm(contact.public_key, result.timestamp, result.message)
-                    if unstored
+                    if is_cli
                     else msg_id is not None
                 ):
                     await observe_sighting(

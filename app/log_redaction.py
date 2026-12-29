@@ -100,7 +100,7 @@ SECRET_IN: frozenset[int] = frozenset(
 # position of the text type. Only these types are plain messages; any other is hidden.
 _TEXT_OUT = 0x02
 _TEXT_IN_TYPE_OFFSET = {0x07: 8, 0x10: 11}
-_MESSAGE_TEXT_TYPES = frozenset({0, 2})  # TXT_TYPE_PLAIN, TXT_TYPE_SIGNED_PLAIN
+MESSAGE_TEXT_TYPES = frozenset({0, 2})  # TXT_TYPE_PLAIN, TXT_TYPE_SIGNED_PLAIN
 
 _SECRET_EVENT_TYPES = ("EventType.CLI_REPLY", "EventType.PRIVATE_KEY", "EventType.CHANNEL_INFO")
 
@@ -351,13 +351,29 @@ def _scrub_literals(text: str) -> str:
 # Every verb of the repeater, room and sensor firmware. Anything else may be a password typed in
 # the wrong place, so nothing of it is shown.
 _CLI_VERBS = frozenset(
-    "advert advert.zerohop board clear clkreboot clock discover.neighbors erase get gps io log "  # noqa: SIM905
+    "advert advert.zerohop board clear clkreboot clock discover.neighbors erase get gps io lg log "  # noqa: SIM905
     "neighbor.remove neighbors password power poweroff powersaving reboot region sensor set "
     "setperm shutdown start stats-core stats-flood stats-flows stats-packets stats-radio "
     "tempradio time ver".split()
 )
-# The secret settings that may be named in a log line, matched as the firmware does: by prefix.
+# The settings shown with their value: numbers, choices and the name. Any other key may be a typo,
+# with a password behind it. ``tests/test_repeater_cli_secrets.py`` checks the LoomGuard keys.
+_CLI_SHOWN_KEYS = frozenset(
+    "acl adc.multiplier advert.interval advert.loc af agc.reset.interval allow.read.only "  # noqa: SIM905
+    "bootloader.ver bridge.baud bridge.channel bridge.delay bridge.enabled bridge.source "
+    "bridge.type cad direct.txdelay dutycycle extra.sf flood.advert.interval flood.colocated "
+    "flood.colocated.mode flood.congestion flood.congestion.reserve flood.dataprio flood.dedup "
+    "flood.dedup.ttl flood.limit flood.limit.bucket flood.limit.dm flood.limit.newflows "
+    "flood.limit.refill flood.limit.wait flood.max flood.max.advert flood.max.unscoped flood.shed "
+    "flood.suppress flood.suppress.copies freq gps.minbatt gps.moved gps.periodmode gps.sched "
+    "gps.timeout int.thresh lgstats loop.detect multi.acks name path.hash.mode "
+    "pwrmgt.bootmv pwrmgt.bootreason pwrmgt.source pwrmgt.support radio radio.fem.rxgain "
+    "radio.fem.txgain radio.rxgain repeat role rxdelay tx txdelay txq.expiry".split()
+)
+# The settings a log line may name, never their value: the secret ones, matched as the firmware
+# does, by prefix, and the private ones, too short for that (``latte`` may be a password).
 _CLI_HIDDEN_KEYS = ("guest.password", "ro.password", "bridge.secret", "prv.key", "wifi.pwd")
+_CLI_PRIVATE_KEYS = frozenset({"lat", "lon", "owner.info", "wifi.ssid"})
 _CLI_HIDDEN_MARKERS = ("pas", "pw", "key", "secret", "pin", "psk", "token", "cred")
 
 
@@ -371,25 +387,39 @@ def _split_cli_command(command: str) -> tuple[str, str, str]:
     return body, verb.lower(), rest[0] if rest else ""
 
 
-def _cli_command_is_harmless(body: str, verb: str) -> bool:
-    return verb in _CLI_VERBS and not any(marker in body.lower() for marker in _CLI_HIDDEN_MARKERS)
+def _cli_command_is_harmless(body: str, verb: str, argument: str) -> bool:
+    if verb not in _CLI_VERBS or any(marker in body.lower() for marker in _CLI_HIDDEN_MARKERS):
+        return False
+    if verb not in ("get", "set"):
+        return True
+    key, *value = argument.split(None, 1) or [""]
+    return key.lower() in _CLI_SHOWN_KEYS and (verb == "set" or not value)
+
+
+def _cli_named_key(argument: str) -> str | None:
+    """The key a log line may name while it hides the value, if ``argument`` starts with one."""
+    lowered = argument.lower()
+    first = lowered.split(None, 1)[:1]
+    if first and first[0] in _CLI_PRIVATE_KEYS:
+        return first[0]
+    return next((key for key in _CLI_HIDDEN_KEYS if lowered.startswith(key)), None)
 
 
 def cli_command_for_log(command: str) -> str:
     """What a log line may show of a CLI command.
 
-    A command that cannot carry a secret is shown whole. Any other shows its verb and, for a
-    known secret setting, its key: never the value. In doubt, hidden. The answer is
+    A command that cannot carry a secret is shown whole, a ``get`` or ``set`` only with a known
+    key. Any other shows its verb and, for a known hidden setting, its key: never the value. In doubt, hidden. The answer is
     never logged by the callers: it may be the late answer of an earlier command.
     """
     body, verb, argument = _split_cli_command(command)
-    if _cli_command_is_harmless(body, verb):
+    if _cli_command_is_harmless(body, verb, argument):
         return command
     if verb not in _CLI_VERBS:
         return REDACTED
     if verb == "password":
         return f"password {REDACTED}"
-    key = next((key for key in _CLI_HIDDEN_KEYS if argument.lower().startswith(key)), None)
+    key = _cli_named_key(argument)
     if key is None or argument.strip().lower() == key:
         return f"{verb} {key or REDACTED}"
     return f"{verb} {key} {REDACTED}"
@@ -398,8 +428,11 @@ def cli_command_for_log(command: str) -> str:
 def cli_command_hidden_values(command: str) -> tuple[str, ...]:
     """What ``cli_command_for_log`` hides of a command, for ``secret_scope()``."""
     body, verb, argument = _split_cli_command(command)
-    if _cli_command_is_harmless(body, verb) or verb == "get":
+    if _cli_command_is_harmless(body, verb, argument):
         return ()
+    if verb == "get":
+        named = argument.strip().lower() == _cli_named_key(argument)
+        return () if named else (argument, argument.strip())
     if verb == "password":
         return argument, argument.strip()
     value = argument.split(None, 1)[1:]
@@ -444,7 +477,7 @@ def _parse_frame(payload: str) -> bytes | None:
 
 
 def _text_type_is_secret(frame: bytes, offset: int) -> bool:
-    return len(frame) <= offset or frame[offset] not in _MESSAGE_TEXT_TYPES
+    return len(frame) <= offset or frame[offset] not in MESSAGE_TEXT_TYPES
 
 
 def _is_secret_out(frame: bytes) -> bool:
@@ -517,7 +550,7 @@ _CONTACT_MESSAGE_TYPE_RE = re.compile(r"[^,]*, \{[^{}]*?'txt_type': (\d+), ")
 def _rule_dispatch(rest: str) -> str | None:
     if rest.startswith(_CONTACT_MESSAGE_EVENT + ","):
         match = _CONTACT_MESSAGE_TYPE_RE.match(rest)
-        if match is None or int(match.group(1)) not in _MESSAGE_TEXT_TYPES:
+        if match is None or int(match.group(1)) not in MESSAGE_TEXT_TYPES:
             return f"{_CONTACT_MESSAGE_EVENT}, {REDACTED}"
         return None
     for event_type in _SECRET_EVENT_TYPES:

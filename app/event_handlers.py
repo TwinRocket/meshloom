@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from meshcore import EventType
 
 from app.auth.ws_events import WsEvent
+from app.log_redaction import MESSAGE_TEXT_TYPES
 from app.models import CONTACT_TYPE_ROOM, Contact, ContactUpsert
 from app.packet_processor import process_raw_packet
 from app.repository import (
@@ -88,10 +89,12 @@ async def on_contact_message(event: "Event") -> None:
         return
     payload = event.payload
 
-    # Skip CLI command responses (txt_type=1) - these are handled by the command endpoint
+    # Skip CLI texts: the answers are handled by the command endpoint, and none is a message
     txt_type = payload.get("txt_type", 0)
-    if txt_type == 1:
-        logger.debug("Skipping CLI response from %s (txt_type=1)", payload.get("pubkey_prefix"))
+    if txt_type not in MESSAGE_TEXT_TYPES:
+        logger.debug(
+            "Skipping CLI text from %s (txt_type=%s)", payload.get("pubkey_prefix"), txt_type
+        )
         # Not stored, but the node was heard. Only a known contact can be watched.
         prefix = payload.get("public_key") or payload.get("pubkey_prefix", "")
         if prefix:
