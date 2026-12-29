@@ -1090,8 +1090,11 @@ async def test_a_gone_subscription_is_deleted_at_the_first_answer(push_owner, mo
 
 
 @pytest.mark.asyncio
-async def test_a_403_never_removes_a_subscription(push_owner, monkeypatch, caplog):
-    """Every device answers 403 (refused VAPID credentials, a firewall) for longer than
+@pytest.mark.parametrize("status", [401, 403])
+async def test_a_refused_request_never_removes_a_subscription(
+    push_owner, monkeypatch, caplog, status
+):
+    """Every device answers 401 or 403 (refused VAPID credentials, a firewall) for longer than
     the eviction threshold: all are kept, none counts a failure, each is logged once."""
     from app.repository.push_subscriptions import (
         MAX_CONSECUTIVE_FAILURES,
@@ -1104,14 +1107,14 @@ async def test_a_403_never_removes_a_subscription(push_owner, monkeypatch, caplo
 
     with caplog.at_level("WARNING", logger="app.push.manager"):
         announced = await _dispatch_answers(
-            monkeypatch, dict.fromkeys(endpoints, 403), times=MAX_CONSECUTIVE_FAILURES + 5
+            monkeypatch, dict.fromkeys(endpoints, status), times=MAX_CONSECUTIVE_FAILURES + 5
         )
 
     rows = await PushSubscriptionRepository.get_all()
     assert sorted(r["endpoint"] for r in rows) == endpoints
     assert [r["failure_count"] for r in rows] == [0, 0, 0]
     assert announced == []
-    assert caplog.text.count("HTTP 403") == len(endpoints)
+    assert caplog.text.count(f"HTTP {status}") == len(endpoints)
     assert "push-service-body" not in caplog.text
 
 

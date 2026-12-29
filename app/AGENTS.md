@@ -1976,10 +1976,11 @@ so the cascade keeps them, then gives each back to the account of the same `user
 (`BackupPushSubscription.owner`, never the id); `_restore_push` and, after the
 sections, `restore_push_owners` match it to an account here; no match, or an older file
 without it, keeps the first-admin fallback. A push service
-answering 404 or 410 deletes the subscription (`SUBSCRIPTION_GONE_STATUSES`). A 403 refuses
-the request, not the subscription (VAPID credentials, RFC 8292; a firewall or a proxy), and
+answering 404 or 410 deletes the subscription (`SUBSCRIPTION_GONE_STATUSES`). A 401 or 403
+refuses the request, not the subscription (VAPID credentials, RFC 8292: contact address, server
+clock; a firewall or a proxy), and
 can hit every device at once: the subscription is kept, no failure is counted, and it is
-logged at WARNING once per subscription until a push is delivered (`PUSH_FORBIDDEN_STATUS`,
+logged at WARNING once per subscription and status until a push is delivered (`REQUEST_REFUSED_STATUSES`,
 `_SendResult.refused`); the test route answers `push_delivery_failed`. Read the status with
 `push_error_status` (`app/push/send.py`): a `requests.Response` is falsy for any 4xx or 5xx,
 so never test its truth value. Every endpoint passes the

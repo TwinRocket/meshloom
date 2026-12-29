@@ -305,7 +305,7 @@ restore) counts as that administrator's when read (`_OWNER_SQL`, no write);
 `UserRepository.delete` deletes the account's rows explicitly too.
 `PushSubscriptionRepository` (`push_subscriptions.py`), used by `app/push/`.
 A subscription is deleted once `failure_count` reaches 15 consecutive failures,
-or at once when its push service answers 404 or 410. A 403 is not counted.
+or at once when its push service answers 404 or 410. A 401 or 403 is not counted.
 
 ### `user_notification_rules`
 

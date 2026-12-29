@@ -8,8 +8,9 @@ Which events reach Web Push is decided by the notification rules and the dispatc
 subscriptions healthy. A subscription its push service drops (404/410), whose endpoint the
 egress guard refuses for good, or that failed ``MAX_CONSECUTIVE_FAILURES`` times in a row is
 removed and announced to the administrators with ``notify.channel_failed``
-(``app/notifications/failures.py``). A 403 refuses the request, not the subscription: the
-subscription is kept and no failure is counted (``PUSH_FORBIDDEN_STATUS``, ``app/push/send.py``).
+(``app/notifications/failures.py``). A 401 or 403 refuses the request, not the subscription:
+the subscription is kept and no failure is counted (``REQUEST_REFUSED_STATUSES``,
+``app/push/send.py``).
 """
 
 from __future__ import annotations
@@ -45,7 +46,7 @@ from app.notifications.user_rules import (
     redact_message,
 )
 from app.push.send import (
-    PUSH_FORBIDDEN_STATUS,
+    REQUEST_REFUSED_STATUSES,
     SUBSCRIPTION_GONE_STATUSES,
     push_error_status,
     send_push,
@@ -85,7 +86,7 @@ class _SendResult:
     sub_id: str
     success: bool = False
     expired: bool = False
-    # Refused by the egress guard, or by a 403: a configuration state, not a delivery failure.
+    # Refused by the egress guard, or a 401/403: a configuration state, not a failure.
     refused: bool = False
     # Refused for good (``EgressBlocked.permanent``): no setting can lift it.
     invalid: bool = False
@@ -102,7 +103,7 @@ class PushOutcome:
 class PushManager:
     def __init__(self) -> None:
         # (subscription id, code) already logged at WARNING: a liftable refusal
-        # repeats on every dispatch until the setting, DNS or VAPID contact changes.
+        # repeats on every dispatch until the setting, DNS, VAPID contact or clock changes.
         self._refusals_logged: OrderedDict[tuple[str, str], None] = OrderedDict()
         # Subscription id -> monotonic time a DNS answer first held a forbidden address.
         self._forbidden_since: OrderedDict[str, float] = OrderedDict()
@@ -288,14 +289,15 @@ class PushManager:
                 logger.info("Push subscription expired (HTTP %d), removing %s", status_code, sub_id)
                 result.expired = True
                 self._forget(sub_id)
-            elif status_code == PUSH_FORBIDDEN_STATUS:
-                # Kept and not counted as a failure, or a bad VAPID contact or a firewall
-                # would remove every device after a few messages. Logged once.
+            elif status_code in REQUEST_REFUSED_STATUSES:
+                # Kept and not counted as a failure, or a bad VAPID contact, a wrong clock or
+                # a firewall would remove every device after a few messages. Logged once.
                 result.refused = True
-                if self._first_refusal(sub_id, "http_403"):
+                if self._first_refusal(sub_id, f"http_{status_code}"):
                     logger.warning(
-                        "Push refused (HTTP 403) for %s, subscription kept: "
-                        "check the VAPID contact address and the firewall",
+                        "Push refused (HTTP %d) for %s, subscription kept: check the VAPID "
+                        "contact address, the server clock and the firewall",
+                        status_code,
                         sub_id,
                     )
             else:

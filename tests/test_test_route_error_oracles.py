@@ -226,19 +226,20 @@ class TestPushTestRoute:
         assert await PushSubscriptionRepository.get(sub_id) is None
 
     @pytest.mark.asyncio
-    async def test_a_403_is_a_delivery_failure_and_keeps_the_subscription(
-        self, push_owner, client, caplog
+    @pytest.mark.parametrize("status", [401, 403])
+    async def test_a_refused_request_is_a_delivery_failure_and_keeps_the_subscription(
+        self, push_owner, client, caplog, status
     ):
         await ensure_vapid_keys()
         sub_id = await _subscription("https://93.184.215.14/push")
         with (
-            patch("app.routers.push.send_push", new=AsyncMock(side_effect=_push_error(403))),
+            patch("app.routers.push.send_push", new=AsyncMock(side_effect=_push_error(status))),
             caplog.at_level(logging.WARNING, logger="app.routers.push"),
         ):
             response = await client.post(f"/api/push/subscriptions/{sub_id}/test")
         _assert_coded(response, 422, "push_delivery_failed")
         assert await PushSubscriptionRepository.get(sub_id) is not None
-        assert "Test push failed: WebPushException (HTTP 403)" in caplog.text
+        assert f"Test push failed: WebPushException (HTTP {status})" in caplog.text
         assert "marker" not in caplog.text
 
     @pytest.mark.asyncio

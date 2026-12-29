@@ -1,7 +1,7 @@
 import { useCapabilities } from '../auth/SessionProvider';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from '../components/ui/sonner';
-import { api, formatApiError } from '../api';
+import { api, ApiError, formatApiError, getApiErrorCode } from '../api';
 import i18n from '../i18n';
 import type { PushDefaultsPatch, PushPreferences, PushSubscriptionInfo } from '../types';
 import { getSavedLanguage } from '../utils/languagePreference';
@@ -249,9 +249,9 @@ export function usePushSubscription(): PushSubscriptionState {
     []
   );
 
-  const deleteSubscription = useCallback(
+  /** After the server dropped `subscriptionId`: unsubscribe this browser when it was its own. */
+  const forgetSubscription = useCallback(
     async (subscriptionId: string) => {
-      await api.deletePushSubscription(subscriptionId);
       if (subscriptionId === currentSubscriptionId) {
         setCurrentSubscriptionId(null);
         try {
@@ -267,16 +267,31 @@ export function usePushSubscription(): PushSubscriptionState {
     [currentSubscriptionId, refreshSubscriptions]
   );
 
-  const testPush = useCallback(async (subscriptionId: string) => {
-    try {
-      await api.testPushSubscription(subscriptionId);
-      toast.success(i18n.t('notifications.pushTestSent'));
-    } catch (err) {
-      toast.error(i18n.t('notifications.pushTestFailed'), {
-        description: formatApiError(err, i18n.t),
-      });
-    }
-  }, []);
+  const deleteSubscription = useCallback(
+    async (subscriptionId: string) => {
+      await api.deletePushSubscription(subscriptionId);
+      await forgetSubscription(subscriptionId);
+    },
+    [forgetSubscription]
+  );
+
+  const testPush = useCallback(
+    async (subscriptionId: string) => {
+      try {
+        await api.testPushSubscription(subscriptionId);
+        toast.success(i18n.t('notifications.pushTestSent'));
+      } catch (err) {
+        toast.error(i18n.t('notifications.pushTestFailed'), {
+          description: formatApiError(err, i18n.t),
+        });
+        // The server deleted it. Left in the browser, "Subscribe" would register it again.
+        if (err instanceof ApiError && getApiErrorCode(err.detail)?.code === 'push_stale') {
+          await forgetSubscription(subscriptionId);
+        }
+      }
+    },
+    [forgetSubscription]
+  );
 
   return {
     isSupported,

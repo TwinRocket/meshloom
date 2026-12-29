@@ -281,8 +281,8 @@ async def unsubscribe(subscription_id: str, request: Request) -> dict:
 # The egress guard refuses a private endpoint before any connection (unless
 # push_allow_private_endpoints), so neither the status code nor the answer time
 # says anything about the LAN: every delivery failure, timeout included, is a
-# 422, and push_stale (410) only follows a 404 or 410 from a guarded endpoint. A 403 is
-# a delivery failure: it refuses the request, so the subscription is kept.
+# 422, and push_stale (410) only follows a 404 or 410 from a guarded endpoint. A 401 or 403
+# is a delivery failure: it refuses the request, so the subscription is kept.
 # The cause goes to the server log only. Translated by the UI under errors.<code>.
 _TEST_PUSH_MESSAGES = {
     "push_timeout": "Push delivery timed out",

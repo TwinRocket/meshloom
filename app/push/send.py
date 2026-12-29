@@ -41,9 +41,10 @@ DEFAULT_PUSH_READ_TIMEOUT_SECONDS = 10
 # services also answer 410): delete it.
 SUBSCRIPTION_GONE_STATUSES = frozenset({404, 410})
 # The request was refused, not the subscription: bad VAPID credentials (RFC 8292, 2 and 4.2;
-# Apple's BadJwtToken), a firewall or a reverse proxy. It can hit every device at once and end
-# with a setting, so it never deletes a subscription.
-PUSH_FORBIDDEN_STATUS = 403
+# Mozilla answers 401, Apple 403), often a wrong contact address or server clock, or a firewall
+# or reverse proxy. It can hit every device at once and end with a setting, so it never deletes
+# a subscription.
+REQUEST_REFUSED_STATUSES = frozenset({401, 403})
 
 
 def push_error_status(exc: WebPushException) -> int:
