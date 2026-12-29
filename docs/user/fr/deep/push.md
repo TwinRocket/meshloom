@@ -75,6 +75,7 @@ Révoquer le jeton du téléphone met aussi fin à ses réveils. Tant qu’aucun
 | DELETE | `/api/push/my-pause` | Met fin à votre pause |
 | GET, PUT, DELETE | `/api/push/wake/subscription` | Un téléphone appairé lit, règle ou retire son propre réveil (avec son jeton d’appareil uniquement) |
 | POST | `/api/push/wake/credential` | Ce qu’il faut à un téléphone appairé pour s’inscrire au relais |
+| GET | `/api/push/wake/status` | Pourquoi les réveils des téléphones appairés échouent en ce moment, le cas échéant (administrateur) |
 | GET | `/api/push/preferences` | **Déprécié.** Valeurs par défaut, exceptions et sujet VAPID |
 | PATCH | `/api/push/preferences` | **Déprécié.** Modifie les valeurs par défaut et/ou le sujet VAPID |
 | PUT | `/api/push/preferences/conversations/{key}` | **Déprécié.** Crée ou efface une exception pour une conversation |

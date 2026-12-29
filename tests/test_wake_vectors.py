@@ -130,6 +130,7 @@ class Relay:
         self.requests: list[tuple[str, str, dict[str, Any]]] = []
 
     def request(self, session, method, url, **kwargs):
+        assert session.headers["User-Agent"].startswith("Meshloom/")
         self.requests.append((method.upper(), url, kwargs))
         return self.answer
 

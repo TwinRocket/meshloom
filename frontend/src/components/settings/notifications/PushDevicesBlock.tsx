@@ -120,6 +120,32 @@ function OtherAccountsDevices() {
   );
 }
 
+/** Why the relay does not take the wakes of paired phones now; nothing when all is well. */
+function WakeError() {
+  const { t } = useTranslation();
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getWakeStatus()
+      .then((status) => {
+        if (!cancelled) setError(status.error);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!error) return null;
+  return (
+    <p className="max-w-prose text-[0.8125rem] text-destructive" role="status">
+      {t('settings.notifications.wakeError', { error })}
+    </p>
+  );
+}
+
 /**
  * The browser side of `builtin:push`: this device's subscription, the other devices, the
  * VAPID subject and the private-endpoint switch. It lives inside the push channel card.
@@ -432,6 +458,7 @@ export function PushDevicesBlock({
             <p className="max-w-prose text-[0.8125rem] text-muted-foreground">
               {t('settings.notifications.wakeEnabledHelp')}
             </p>
+            {isAdmin && appSettings?.wake_enabled === true && <WakeError />}
           </div>
         </div>
       </div>

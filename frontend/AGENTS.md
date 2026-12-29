@@ -1202,7 +1202,8 @@ request is refused, and as soon as another version than the one it left runs.
 ### Web Push
 
 `PushDevicesBlock` also holds the administrator's switch for the wakes of paired phones
-(`wake_enabled`, on by default); its help says Community is required. The browser has no other part
+(`wake_enabled`, on by default); its help says Community is required, and an
+administrator sees there why wakes fail (`GET /api/push/wake/status`). The browser has no other part
 in them (`docs/dev/wake.md`).
 
 `public/sw.js` displays notifications and handles clicks. There is no in-tab desktop

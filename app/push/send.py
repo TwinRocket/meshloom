@@ -36,6 +36,7 @@ from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
 
 from app.net.egress_guard import HostAllowlist, ResolvedDestination, validate_destination
 from app.notifications.executor import run_blocking
+from app.version_info import get_app_build_info
 
 logger = logging.getLogger(__name__)
 
@@ -319,6 +320,11 @@ async def _wake_destination(endpoint: str) -> ResolvedDestination:
     )
 
 
+def _name_ourselves(session: requests.Session) -> None:
+    """``Meshloom/<version>``, as for Remote and Links: a firewall may refuse script clients."""
+    session.headers["User-Agent"] = f"Meshloom/{get_app_build_info().version}"
+
+
 async def send_wake(endpoint: str, vapid_private_key: str) -> WakeAnswer:
     """Wake the phone behind ``endpoint``: a signed ``POST`` without a body.
 
@@ -329,6 +335,7 @@ async def send_wake(endpoint: str, vapid_private_key: str) -> WakeAnswer:
     dest = await _wake_destination(endpoint)
 
     def send(session: requests.Session, connect_timeout: int) -> WakeAnswer:
+        _name_ourselves(session)
         try:
             response = webpush(
                 subscription_info={"endpoint": endpoint},
@@ -352,6 +359,7 @@ async def delete_wake_address(endpoint: str) -> WakeAnswer:
     dest = await _wake_destination(endpoint)
 
     def send(session: requests.Session, connect_timeout: int) -> WakeAnswer:
+        _name_ourselves(session)
         return wake_answer(
             session.delete(
                 endpoint,

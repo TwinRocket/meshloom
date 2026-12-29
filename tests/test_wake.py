@@ -19,7 +19,7 @@ from app.notifications.transports.base import Delivery
 from app.notifications.transports.web_push import WebPushTransport
 from app.notifications.user_rules import PushAudience
 from app.push import wake
-from app.push.send import WakeAnswer
+from app.push.send import WakeAnswer, wake_answer
 from app.repository.auth import ApiTokenRepository, UserRepository
 from app.repository.settings import AppSettingsRepository
 from app.repository.wake_subscriptions import WakeSubscriptionRepository, WakeTarget
@@ -28,7 +28,7 @@ from tests.attestation_fakes import FAKE_ATTESTATION
 from tests.auth_helpers import create_user, login, make_client
 from tests.test_auth_tokens import bearer
 from tests.test_remote_paired_pass import PHONE, _pair, _refusal, _revoke_token
-from tests.test_wake_vectors import VAPID, VAPID_PRIVATE
+from tests.test_wake_vectors import VAPID, VAPID_PRIVATE, _response
 
 pytestmark = [pytest.mark.real_auth, pytest.mark.usefixtures("fast_argon2")]
 
@@ -172,6 +172,31 @@ class TestCredential:
         await AppSettingsRepository.update(wake_enabled=False)
         assert await ask() == (409, "wake_disabled")
 
+    async def test_a_refused_attestation_is_renewed_once(self, relay, monkeypatch):
+        token = (await _pair())["token"]
+        renewed: list[str | None] = []
+
+        async def renew(audience: str, rejected: str | None) -> str:
+            assert audience == "wake"
+            renewed.append(rejected)
+            return "renewed"
+
+        async def ask(refused: str | None) -> str:
+            response = await _call(
+                token, "POST", "/credential", json={"refused_attestation": refused}
+            )
+            assert response.status_code == 200, response.text
+            return response.json()["attestation"]
+
+        monkeypatch.setattr(ca, "renew_after_rejection", renew)
+        assert await ask(None) == FAKE_ATTESTATION
+        assert await ask("an older one") == FAKE_ATTESTATION  # already replaced: hand it out
+        assert renewed == []
+        assert await ask(FAKE_ATTESTATION) == "renewed"
+        # At most one an hour, whichever phone asks: the budget is shared.
+        assert await ask(FAKE_ATTESTATION) == FAKE_ATTESTATION
+        assert renewed == [FAKE_ATTESTATION]
+
     async def test_a_limit_per_token(self, relay):
         token = (await _pair())["token"]
         for _ in range(wake.CREDENTIALS_PER_MINUTE):
@@ -266,6 +291,20 @@ class TestEndOfASubscription:
         await _revoke_token(paired["token_id"])
         assert await WakeSubscriptionRepository.delete_all() == []
         await _until(lambda: relay.forgotten == [_address()])
+
+    async def test_a_failure_here_never_keeps_the_remote_pass(self, relay, monkeypatch):
+        from app.auth.providers.token import revoke_token
+        from app.services import remote
+
+        paired = await _phone()
+        passes = AsyncMock()
+        monkeypatch.setattr(remote, "revoke_token_device", passes)
+        monkeypatch.setattr(
+            WakeSubscriptionRepository, "delete", AsyncMock(side_effect=OSError("disk"))
+        )
+        with pytest.raises(OSError):
+            await revoke_token(paired["token_id"])
+        passes.assert_awaited_once()
 
     async def test_with_its_account(self, relay):
         paired = await _phone()
@@ -418,6 +457,52 @@ class TestAnswers:
         assert schedule.blocked_until > time.monotonic() + 30
         assert _address() not in caplog.text and "boom" not in caplog.text
 
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            wake_answer(
+                _response(403, "<html>Attention Required!</html>", {"Content-Type": "text/html"})
+            ),
+            wake_answer(_response(403, '{"detail": "Forbidden"}')),
+            wake_answer(_response(410, '{"detail": "Gone", "code": "gone"}')),
+            wake_answer(_response(404, '{"code": "wake_gone"}')),
+        ],
+        ids=["html_403", "json_403", "json_410", "404"],
+    )
+    async def test_no_number_of_foreign_answers_deletes(self, relay, answer):
+        token_id = (await _phone())["token_id"]
+        clock = SimpleNamespace(now=0.0)
+        manager = wake.WakeManager(clock=lambda: clock.now, socket_open=lambda _token_id: False)
+        relay.answers = [answer] * 20
+        manager.note_message(token_id)
+        phone = manager._phones[token_id]
+        for tries in range(1, 21):  # well past the 15 failures that remove a browser
+            await _until(lambda tries=tries: phone.schedule.failures == tries)
+            clock.now = phone.schedule.blocked_until
+            phone.changed.set()
+        await _until(lambda: len(relay.woken) == 21)  # still there, and woken once it answers
+        assert await _stored() == {token_id: _address()}
+        manager.forget_all()
+
+    async def test_the_administrator_sees_why(self, relay):
+        paired = await _phone(["read"])
+        async with make_client() as admin:
+            await login(admin)
+
+            async def error() -> str | None:
+                response = await admin.get(f"{BASE}/status")
+                assert response.status_code == 200, response.text
+                return response.json()["error"]
+
+            assert await error() is None
+            relay.answers = [KEEP]
+            wake.wake_manager.note_message(paired["token_id"])
+            schedule = wake.wake_manager._phones[paired["token_id"]].schedule
+            await _until(lambda: schedule.failures == 1)
+            await _settled()
+            assert await error() == "HTTP 503 wake_paused"
+        assert (await _call(paired["token"], "GET", "/status")).status_code == 403
+
     async def test_retry_after_is_honoured(self, relay):
         token_id = (await _phone())["token_id"]
         relay.answers = [WakeAnswer(429, "wake_device_limited", 1234)]
@@ -473,6 +558,22 @@ class TestOpenSocket:
         wake.wake_manager.note_socket_closed(token_id)
         await _until(lambda: relay.woken == [_address()])
 
+    async def test_a_silent_socket_holds_it_for_a_minute_only(self, relay):
+        token_id = (await _phone())["token_id"]
+        clock = SimpleNamespace(now=1000.0)
+        manager = wake.WakeManager(clock=lambda: clock.now, socket_open=lambda _token_id: True)
+        manager.note_message(token_id)
+        phone = manager._phones[token_id]
+        await _settled()
+        clock.now += wake.SOCKET_GRACE_S - 1
+        phone.changed.set()
+        await _settled()
+        assert relay.silent
+        clock.now += 1
+        phone.changed.set()
+        await _until(lambda: relay.woken == [_address()])
+        manager.forget_all()
+
     async def test_what_the_websocket_manager_tells(self):
         from app.websocket import WebSocketManager
 
@@ -500,6 +601,155 @@ class TestOpenSocket:
         await manager.disconnect(browser)
         assert manager._recheck_task is not None
         manager._recheck_task.cancel()
+
+
+class TestBrowsersThatFail:
+    """One browser whose push service refuses everything, and one healthy phone."""
+
+    @pytest.fixture
+    async def base(self, relay, monkeypatch):
+        from app.notifications.dispatcher import Dispatcher
+        from app.push import manager as push
+
+        state = SimpleNamespace(now=float(int(time.time())), pushes=0, relay=relay, next_id=0)
+
+        async def refused(*_args: Any, **_kwargs: Any) -> push.PushOutcome:
+            state.pushes += 1
+            return push.PushOutcome(total=1, delivered=0)
+
+        async def no_sleep(_seconds: float) -> None:
+            await asyncio.sleep(0)
+
+        monkeypatch.setattr(push.push_manager, "dispatch_event", refused)
+        paired = await _pair()
+        month = int(time.time()) + 30 * 86400
+        assert (await _register(paired["token"], expires_at=month)).status_code == 200
+        dispatcher = Dispatcher(
+            clock=lambda: state.now, wall_clock=lambda: state.now, sleep=no_sleep
+        )
+
+        async def message() -> None:
+            state.next_id += 1
+            payload = _message(id=state.next_id, text=f"Léa: {state.next_id}")
+            await dispatcher.emit(None, payload=payload, targets=["builtin:push"])
+            await dispatcher.wait_idle()
+
+        state.dispatcher, state.message = dispatcher, message
+        return state
+
+    async def _pause_the_browsers(self, base) -> None:
+        from app.notifications.failures import PAUSE_AFTER
+        from app.repository.notification_channels import NotificationChannelRepository
+
+        for _ in range(PAUSE_AFTER):
+            await base.message()
+            base.now += 600
+        base.now -= 599  # one second after the last failure
+        channel = await NotificationChannelRepository.get("builtin:push")
+        assert channel is not None and (channel.paused_until or 0) > base.now
+        assert base.pushes == PAUSE_AFTER
+        await _until(lambda: base.relay.woken)  # a failed browser delivery wakes the phone too
+        self._start_afresh(base)
+
+    @staticmethod
+    def _start_afresh(base) -> None:
+        """Forget what the phone's own rhythm holds, so the next wake leaves at once."""
+        wake.wake_manager.forget_all()
+        base.relay.woken.clear()
+
+    async def test_their_automatic_pause_does_not_stop_the_wakes(self, base):
+        await self._pause_the_browsers(base)
+        pushes = base.pushes
+        for _ in range(3):
+            await base.message()
+            await _until(lambda: base.relay.woken == [_address()])
+            self._start_afresh(base)
+        assert base.pushes == pushes  # the browsers are left alone
+
+    async def test_the_administrators_pause_still_holds(self, base):
+        from app.repository.notification_channels import NotificationChannelRepository
+
+        await self._pause_the_browsers(base)
+        await NotificationChannelRepository.set_rules({"paused_until": int(base.now) + 3600})
+        await base.message()
+        await _settled()
+        assert base.relay.silent
+
+    async def test_a_disabled_channel_still_wakes_nobody(self, base, test_db):
+        from app.repository.notification_channels import invalidate_cache
+
+        await self._pause_the_browsers(base)
+        async with test_db.tx() as conn:
+            await conn.execute(
+                "UPDATE notification_channels SET enabled = 0 WHERE id = 'builtin:push'"
+            )
+        invalidate_cache()
+        await base.message()
+        await _settled()
+        assert base.relay.silent
+
+    async def test_quiet_hours_hold_then_wake_once(self, base):
+        from datetime import datetime
+
+        from app.repository.notification_channels import (
+            NotificationChannelRepository,
+            NotificationJournalRepository,
+        )
+
+        await self._pause_the_browsers(base)
+        until = int(base.now) + 6 * 3600
+        await NotificationChannelRepository.set_paused_until("builtin:push", until)
+
+        def clock(offset: int) -> str:
+            return datetime.fromtimestamp(base.now + offset).strftime("%H:%M")
+
+        await NotificationChannelRepository.set_rules(
+            {"quiet_hours": {"enabled": True, "start": clock(-3600), "end": clock(3600)}}
+        )
+        await base.message()
+        assert await base.dispatcher.quiet_tick() == 0
+        await _settled()
+        assert base.relay.silent
+        base.now += 2 * 3600
+        await base.dispatcher.quiet_tick()
+        await _until(lambda: base.relay.woken == [_address()])
+        self._start_afresh(base)
+        await base.dispatcher.quiet_tick()
+        await _settled()
+        assert base.relay.silent  # woken once
+        # The browsers still get their summary once they work again.
+        assert await NotificationJournalRepository.counters_take("quiet:")
+
+    async def test_a_digest_wakes_once_per_window(self, base, test_db):
+        from app.repository.notification_channels import (
+            NotificationChannelRepository,
+            invalidate_cache,
+        )
+
+        await self._pause_the_browsers(base)
+        until = int(base.now) + 6 * 3600
+        await NotificationChannelRepository.set_paused_until("builtin:push", until)
+        async with test_db.tx() as conn:
+            await conn.execute(
+                "UPDATE notification_channels SET digest_interval_s = 3600"
+                " WHERE id = 'builtin:push'"
+            )
+        invalidate_cache()
+        await base.message()
+        await base.dispatcher.digest_tick()
+        await _settled()
+        assert base.relay.silent
+        base.now += 3601
+        await base.dispatcher.digest_tick()
+        await _until(lambda: base.relay.woken == [_address()])
+        self._start_afresh(base)
+        await base.message()  # held until the next window
+        await base.dispatcher.digest_tick()
+        await _settled()
+        assert base.relay.silent
+        base.now += 3601
+        await base.dispatcher.digest_tick()
+        await _until(lambda: base.relay.woken == [_address()])
 
 
 class TestNotificationRules:

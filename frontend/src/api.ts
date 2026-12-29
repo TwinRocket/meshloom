@@ -1792,6 +1792,7 @@ export const api = {
       `/notifications/deliveries${suffix ? `?${suffix}` : ''}`
     );
   },
+  getWakeStatus: () => fetchJson<{ error: string | null }>('/push/wake/status'),
   getPushPreferences: () => fetchJson<PushPreferences>('/push/preferences'),
   patchPushPreferences: (partial: { defaults?: PushDefaultsPatch; vapid_subject?: string }) =>
     fetchJson<PushPreferences>('/push/preferences', {

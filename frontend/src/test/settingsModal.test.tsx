@@ -1451,6 +1451,21 @@ describe('SettingsModal', () => {
     );
   });
 
+  it('tells an administrator why the wakes of paired phones fail', async () => {
+    vi.spyOn(api, 'getWakeStatus').mockResolvedValue({ error: 'HTTP 503 wake_paused' });
+    renderModal({
+      externalSidebarNav: true,
+      desktopSection: 'notifications',
+      appSettings: { ...baseSettings, push_private_endpoints_review: true, wake_enabled: true },
+    });
+
+    expect(
+      await screen.findByText(
+        i18n.t('settings.notifications.wakeError', { error: 'HTTP 503 wake_paused' })
+      )
+    ).toBeInTheDocument();
+  });
+
   it('shows the push review notice, re-enables in one click and dismisses', async () => {
     const onSaveAppSettings = vi.fn(async () => {});
     renderModal({

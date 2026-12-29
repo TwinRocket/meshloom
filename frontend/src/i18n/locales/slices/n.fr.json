@@ -28,7 +28,8 @@
       "pushGrandfathered": "Des appareils push datent d'avant la vérification des destinations : le réseau privé reste autorisé pour eux. Décochez la case ci-dessous si aucun n'est sur votre réseau.",
       "pushAllowPrivateSaveFailed": "Échec de l’enregistrement du réglage push",
       "wakeEnabled": "Réveiller les téléphones appairés",
-      "wakeEnabledHelp": "Prévient une application fermée que quelque chose est arrivé, sans aucun contenu. Nécessite Meshloom Community."
+      "wakeEnabledHelp": "Prévient une application fermée que quelque chose est arrivé, sans aucun contenu. Nécessite Meshloom Community.",
+      "wakeError": "Les réveils échouent ({{error}}). Meshloom réessaiera de lui-même."
     }
   }
 }

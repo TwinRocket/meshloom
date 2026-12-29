@@ -28,7 +28,8 @@
       "pushGrandfathered": "Some push devices predate destination checks, so private networks stay allowed for them. Untick the box below if none is on your network.",
       "pushAllowPrivateSaveFailed": "Failed to save the push setting",
       "wakeEnabled": "Wake paired phones",
-      "wakeEnabledHelp": "Lets a closed phone app know something arrived, without any content. Requires Meshloom Community."
+      "wakeEnabledHelp": "Lets a closed phone app know something arrived, without any content. Requires Meshloom Community.",
+      "wakeError": "Wakes are failing ({{error}}). Meshloom will try again by itself."
     }
   }
 }

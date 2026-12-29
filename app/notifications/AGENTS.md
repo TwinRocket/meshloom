@@ -338,7 +338,8 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   `app/push/wake.py`, which wakes the phones it concerns without any content; the result of the
   delivery stays that of the browsers. `message.keyword` also counts administrators who only own
   such a phone (`_admin_phone_owner_ids`), and a Web Push digest carries `directs`, the direct
-  messages among its `count`. `docs/dev/wake.md`, "Who is woken".
+  messages among its `count`. The automatic pause of `builtin:push` holds the browsers only: a
+  message still wakes the phones (`Dispatcher._phones_only`). `docs/dev/wake.md`, "Who is woken".
 - **Message text on Web Push**: `PushManager.dispatch_event` builds a message
   payload (`user_rules.is_message_payload`) in full only for a device whose owner may read it in
   the app (`may_read_message`: `read_private` for a DM, `read` for a channel; an unknown role

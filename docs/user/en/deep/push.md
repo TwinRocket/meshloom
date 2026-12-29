@@ -75,6 +75,7 @@ Revoking the phone's token also ends its wakes. Until a phone asks for it, nothi
 | DELETE | `/api/push/my-pause` | End your pause |
 | GET, PUT, DELETE | `/api/push/wake/subscription` | A paired phone reads, sets or removes its own wake (its device token only) |
 | POST | `/api/push/wake/credential` | What a paired phone needs to register at the relay |
+| GET | `/api/push/wake/status` | Why the wakes of paired phones fail now, if they do (administrator) |
 | GET | `/api/push/preferences` | **Deprecated.** Defaults, exceptions and VAPID subject |
 | PATCH | `/api/push/preferences` | **Deprecated.** Change defaults and/or the VAPID subject |
 | PUT | `/api/push/preferences/conversations/{key}` | **Deprecated.** Set or clear an exception for a conversation |

@@ -13,7 +13,7 @@ The contract is the wake relay part of the Community API contract; its vectors a
 |---|---|
 | `app/push/wake.py` | Who is woken and when, the answers, the end of a subscription, the credential |
 | `app/push/send.py` | The only two requests: `send_wake`, `delete_wake_address` |
-| `app/routers/push_wake.py` | The four routes under `/api/push/wake` |
+| `app/routers/push_wake.py` | The routes under `/api/push/wake`: four for the phone, `/status` for the administrator |
 | `app/repository/wake_subscriptions.py` | The table `wake_subscriptions` (migration 150) |
 | `app/services/instance_identity.py` | The wake key (`app_settings.wake_instance_seed`), `mint_wake_jwt()` |
 | `app/services/community_attestation.py` | The attestation of that key, audience `wake` |
@@ -39,18 +39,18 @@ egress guard with that host as the only one allowed, to the pinned addresses, wi
 - **Wake**: `POST <address>`, no body, `TTL: 0`, a VAPID `Authorization` signed by the Web Push key
   of the instance. Its `sub` is always `https://meshloom.app`: the Remote address and the contact
   of the instance never go to the relay.
-- **Forget**: `DELETE <address>`, no body, no header of ours. Best effort: one try, then the relay
+- **Forget**: `DELETE <address>`, no body. Best effort: one try, then the relay
   drops the address at its expiry (30 days at most).
 
 ## Routes
 
-All four take the device token of a **pairing** only (403 `auth_forbidden` for a session or a
+The phone's four take the device token of a **pairing** only (403 `auth_forbidden` for a session or a
 token created by hand), with the scope `read`, and act on that token only. Coded errors have the
 usual `detail = {code, message, params}`.
 
 | Route | Answer |
 |---|---|
-| `POST /credential` | `{relay, credential, attestation}`, `no-store`. 409 `wake_disabled`, `wake_community_off`, `wake_radio_not_heard`, `wake_community_opted_out`, `wake_community_banned`; 429 `rate_limited`; 503 `wake_unavailable` |
+| `POST /credential` | Optional body `{refused_attestation}`. `{relay, credential, attestation}`, `no-store`. 409 `wake_disabled`, `wake_community_off`, `wake_radio_not_heard`, `wake_community_opted_out`, `wake_community_banned`; 429 `rate_limited`; 503 `wake_unavailable` |
 | `PUT /subscription` | Body `{endpoint, expires_at}`, any other member ignored. The answer of `GET`. 409 `wake_disabled`, 422 for another address form or a past expiry, 429 `rate_limited` |
 | `GET /subscription` | `{enabled, subscription: {endpoint_sha256, expires_at} or null}` |
 | `DELETE /subscription` | 204, whether or not there was one |
@@ -61,6 +61,12 @@ usual `detail = {code, message, params}`.
   it for the end of its token.
 - Per token and minute: 5 credentials, 10 registrations. Community's own limit (12 attestations
   an hour for the three audiences, 4 each here) also answers `rate_limited`.
+- **Refused attestation.** The cached attestation is handed out until 24 h before its end, so a
+  phone whose registration the relay refused with `attestation_missing`, `attestation_invalid` or
+  `attestation_expired` asks once more with that attestation as `refused_attestation`. When it is
+  still the current one, Meshloom asks Community for another (`renew_after_rejection`), at most once
+  an hour for the whole instance: the budget is shared by every phone. Otherwise the current one is
+  returned.
 - The credential lives 300 s and carries `vk`, the VAPID public key that will sign the wakes.
 - One address per token. A new one replaces the old one, which the relay is told to forget. An
   address already held for another token (a phone paired again) moves.
@@ -80,8 +86,12 @@ limits apply as for a browser. Then `wakes()` decides per phone:
 The scopes are those of the token, narrowed by the owner's current role
 (`permissions.token_permissions`); a disabled account is not woken.
 
-The built-in Web Push channel pauses after repeated failures of the browsers' push services
-(`app/notifications/failures.py`). Phones are not woken either while it is paused.
+**Browsers that fail never stop the phones.** The built-in Web Push channel pauses by itself after
+repeated failures of the browsers' push services (`app/notifications/failures.py`). That pause is
+about the browsers: while it lasts and a phone may be woken, a message still goes through the rules,
+the global pause, quiet hours, digest mode and the limits, then `Dispatcher._deliver` wakes the
+phones alone (`_phones_only`; the delivery is journaled `paused`). A summary that is due waits for the browsers and
+wakes the phones once (`_wake_for_digest`). A disabled channel wakes nobody.
 
 ## When
 
@@ -107,6 +117,11 @@ Schedules live in memory. A restart loses the pending wakes; the next message wa
 The status alone never deletes: a firewall in front of the relay can answer a bare 403 or 410. A
 kept answer is not one of the 15 failures that remove a browser. A registration made meanwhile
 starts afresh: what the relay said about the old address does not count.
+
+`GET /api/push/wake/status` (admin) gives the last refusal of a phone whose wakes do not go
+through now, as a short code; the Web Push card shows it under the switch.
+
+Both requests carry `User-Agent: Meshloom/<version>`.
 
 ## End of a subscription
 

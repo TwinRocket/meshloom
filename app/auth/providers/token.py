@@ -141,8 +141,9 @@ async def revoke_token(token_id: str, actor: AuditActor | None = None) -> bool:
 
     revoked = await ApiTokenRepository.revoke(token_id)
     close_token_sockets([token_id])
-    await wake.forget_token(token_id)
     await remote.revoke_token_device(token_id, actor or SYSTEM_ACTOR)
+    # Last: a failure here never keeps a Remote pass alive, and a revoked token wakes nobody.
+    await wake.forget_token(token_id)
     return revoked
 
 

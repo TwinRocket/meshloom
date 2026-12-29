@@ -1,9 +1,10 @@
 """``/api/push/wake``: how a paired phone asks to be woken (``docs/dev/wake.md``).
 
-The four routes declare ``require("read")`` and answer only a device token that came from a
+The four routes of the phone declare ``require("read")`` and answer only a device token that came from a
 pairing, for itself (403 ``auth_forbidden`` otherwise): the subscription lives and dies with that
 token. The phone talks to the relay itself; these routes give it what the relay asks for, then
 keep the address it got. Rules, limits and errors: ``app/push/wake.py``.
+``GET /status`` is the administrator's: why wakes do not go through.
 """
 
 from __future__ import annotations
@@ -27,6 +28,23 @@ class WakeCredentialResponse(BaseModel):
     relay: str = Field(description="Origin of the wake relay, without a trailing slash")
     credential: str = Field(description="Signed by this Meshloom's wake key, valid 5 minutes")
     attestation: str = Field(description="Community attestation of that key")
+
+
+class WakeCredentialRequest(BaseModel):
+    refused_attestation: str | None = Field(
+        default=None,
+        max_length=2048,
+        description=(
+            "The attestation the relay just refused (`attestation_missing`, `attestation_invalid` "
+            "or `attestation_expired`), unchanged: asks for a new one"
+        ),
+    )
+
+
+class WakeStatusResponse(BaseModel):
+    error: str | None = Field(
+        description="Why wakes do not go through now (a short code), null when none is refused"
+    )
 
 
 class WakeSubscriptionRequest(BaseModel):
@@ -95,11 +113,16 @@ async def _view(token_id: str) -> WakeSubscriptionResponse:
 @router.post(
     "/credential", response_model=WakeCredentialResponse, dependencies=[Depends(require("read"))]
 )
-async def create_wake_credential(request: Request, response: Response) -> WakeCredentialResponse:
+async def create_wake_credential(
+    request: Request, response: Response, body: WakeCredentialRequest | None = None
+) -> WakeCredentialResponse:
     """What the phone sends to the relay to register. 409 ``wake_disabled``,
     ``wake_community_off``, ``wake_radio_not_heard``, ``wake_community_opted_out`` or
-    ``wake_community_banned``, 429 ``rate_limited``, 503 ``wake_unavailable``."""
-    issued = await wake.issue_credential(await _paired_token(request))
+    ``wake_community_banned``, 429 ``rate_limited``, 503 ``wake_unavailable``. The body is
+    optional."""
+    issued = await wake.issue_credential(
+        await _paired_token(request), body.refused_attestation if body is not None else None
+    )
     response.headers["Cache-Control"] = "no-store"
     return WakeCredentialResponse(
         relay=issued.relay, credential=issued.credential, attestation=issued.attestation
@@ -140,3 +163,9 @@ async def get_wake_subscription(request: Request) -> WakeSubscriptionResponse:
 async def delete_wake_subscription(request: Request) -> None:
     """Stop waking this phone. 204 whether or not there was a subscription."""
     await wake.forget_token(await _paired_token(request))
+
+
+@router.get("/status", response_model=WakeStatusResponse, dependencies=[Depends(require("admin"))])
+async def get_wake_status() -> WakeStatusResponse:
+    """For the settings page: whether the relay refuses or misses the wakes of a phone."""
+    return WakeStatusResponse(error=wake.wake_manager.error())

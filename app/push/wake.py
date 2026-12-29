@@ -15,7 +15,8 @@ wakes the phone, and the phone reads its base with its own device token.
   wake key (``community_attestation``, audience ``wake``). No exemption on this side either:
   no attestation, no credential.
 - **Who is woken.** ``dispatch`` runs behind the Web Push channel: the notification rules, the
-  account's own rules, mutes, pauses, quiet hours and limits already decided. Only messages (and
+  account's own rules, mutes, pauses, quiet hours and limits already decided. The automatic pause
+  of that channel, about browsers that fail, does not hold wakes (``Dispatcher._phones_only``). Only messages (and
   the summaries that count some) wake a phone, since that is what it reads. The token's scopes, narrowed
   by its owner's current role, decide the rest: ``read``, and ``read_private`` for a direct
   message.
@@ -82,6 +83,9 @@ MAX_CONCURRENT_REQUESTS = 2
 CREDENTIALS_PER_MINUTE = 5
 REGISTRATIONS_PER_MINUTE = 10
 _LIMITER_TOKENS_MAX = 1024
+# A phone may report a refused attestation: at most one early renewal per this many seconds for
+# the whole instance, so that no phone can spend the hourly budget of the others.
+FORCED_RENEWAL_GAP_S = 3600.0
 
 _CODE_RE = re.compile(r"[a-z_]{1,40}")
 _VAPID_KEY_RE = re.compile(r"[A-Za-z0-9_-]{87}")
@@ -308,6 +312,12 @@ class WakeManager:
             phone.schedule.new_address()
             phone.changed.set()
 
+    def error(self) -> str | None:
+        """Why the wakes of a phone do not go through now, None when none is refused."""
+        return next(
+            (p.logged for p in self._phones.values() if p.logged and p.schedule.failures), None
+        )
+
     def forget(self, token_id: str) -> None:
         phone = self._phones.pop(token_id, None)
         if phone is not None:
@@ -448,9 +458,12 @@ class _PerTokenLimiter:
 
 _credentials = _PerTokenLimiter(CREDENTIALS_PER_MINUTE)
 _registrations = _PerTokenLimiter(REGISTRATIONS_PER_MINUTE)
+_last_forced_renewal = float("-inf")
 
 
 def reset_wake_for_tests() -> None:
+    global _last_forced_renewal
+    _last_forced_renewal = float("-inf")
     wake_manager.forget_all()
     wake_manager._slots = None
     _credentials.clear()
@@ -473,14 +486,27 @@ def _usable_vapid_public_key() -> str | None:
     return key if len(raw) == 65 and raw[0] == 4 else None
 
 
-async def issue_credential(token_id: str) -> WakeCredential:
-    """What a phone needs to register at the relay: a credential signed by the wake key, and
-    the Community attestation of that key. Raises ``WakeError``."""
+async def _attestation(refused: str | None) -> str:
+    """The attestation to hand out; ``refused`` is the one the relay just refused to a phone."""
+    global _last_forced_renewal
     from app.services.community_attestation import (
         AUDIENCE_WAKE,
-        AttestationUnavailable,
         attestation_for,
+        renew_after_rejection,
     )
+
+    current = await attestation_for(AUDIENCE_WAKE)
+    now = time.monotonic()
+    if refused != current or now - _last_forced_renewal < FORCED_RENEWAL_GAP_S:
+        return current
+    _last_forced_renewal = now
+    return await renew_after_rejection(AUDIENCE_WAKE, refused)
+
+
+async def issue_credential(token_id: str, refused_attestation: str | None = None) -> WakeCredential:
+    """What a phone needs to register at the relay: a credential signed by the wake key, and
+    the Community attestation of that key. Raises ``WakeError``."""
+    from app.services.community_attestation import AttestationUnavailable
     from app.services.instance_identity import mint_wake_jwt
     from app.services.meshloom_community import community_enabled
 
@@ -494,7 +520,7 @@ async def issue_credential(token_id: str) -> WakeCredential:
         logger.warning("Wake: no usable VAPID key, no credential")
         raise WakeError("wake_unavailable")
     try:
-        attestation = await attestation_for(AUDIENCE_WAKE)
+        attestation = await _attestation(refused_attestation)
     except AttestationUnavailable as exc:
         code = "rate_limited" if exc.rate_limited else _ATTESTATION_CODES.get(exc.reason)
         raise WakeError(code or "wake_unavailable", retry_after=exc.retry_after) from None
