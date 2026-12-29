@@ -147,7 +147,8 @@ class TestIssue:
 
     async def test_pairing_itself_is_unchanged_and_creates_no_remote_device(self, owner):
         paired = await _pair()
-        assert set(paired) == VERSION_1_ANSWER
+        # Fields added since within version 1: an app of before ignores them.
+        assert set(paired) == VERSION_1_ANSWER | {"instance_id", "features"}
         assert f"https://{HOST}" in paired["urls"]
         assert await RemoteRepository.list_devices() == []
 
