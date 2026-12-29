@@ -8,7 +8,8 @@ instance and its devices. Code: `app/auth/pairing.py` (rules in its
 header), `app/routers/auth_pairing.py` (routes), `PairingCodeRepository`
 (`app/repository/auth.py`), table `pairing_codes` (migration 112,
 `docs/dev/database.md`). Tests: `tests/test_auth_pairing.py`, which also checks
-that this page names every route, error code and limit below. Like every doc
+that this page names every route, error code and limit below, and
+`tests/test_remote_paired_pass.py` (the Remote pass). Like every doc
 here, the code wins; a change to this contract is a `CONTRACTS:` commit.
 
 ## Contract version
@@ -16,8 +17,8 @@ here, the code wins; a change to this contract is a `CONTRACTS:` commit.
 **Contract version 1**, payload version `v: 1`. A client pins the
 contract version it implements.
 
-- A change a version-1 client keeps working with (a new optional field in an
-  answer, a new error code it can treat as a generic failure, an added
+- A change a version-1 client keeps working with (a new route, a new optional
+  field in an answer, a new error code it can treat as a generic failure, an added
   address in `urls`) keeps the version and is listed below.
 - A change that breaks a version-1 client (a field removed or retyped, a new
   required request field, a new payload layout) raises the contract version;
@@ -27,6 +28,7 @@ contract version it implements.
 | Version | Change |
 |---|---|
 | 1 | First version. Pairing codes are created by an `admin`; the LAN address in `urls` is only a private, link-local or ULA address or a local-only name; the redemption delays are per client. |
+| 1, added | `POST /api/auth/pair/remote-pass`: a paired device gets its Meshloom Remote pass. Nothing else changes: the pairing answer is the same, and a client that never calls it works as before. |
 
 ## Flow
 
@@ -39,6 +41,8 @@ contract version it implements.
    belongs to the account that created the code, with exactly its scopes.
 4. The device then sends `Authorization: Bearer mlt_…` on every HTTP request
    and on the WebSocket upgrade (`docs/dev/auth.md`, "API and device tokens").
+5. To reach the instance through Meshloom Remote too, the device asks for its
+   pass with that token ("Meshloom Remote" below).
 
 The code works once, whatever the outcome of that one attempt.
 
@@ -69,6 +73,10 @@ meshloom://pair?d=eyJ2IjoxLCJ1cmxzIjpbImh0dHBzOi8vbWVzaC5leGFtcGxlLm9yZyIsImh0dH
 A client tries the addresses in order and posts the code to the first that
 answers; `<url>/api/auth/pair` (a path prefix is kept). It should only send the
 code over `https`, or over `http` to a private (LAN) address the user is on.
+The Remote address (`https://<slug>.meshloom.link`) cannot answer a device that
+has no pass yet (401 `relay_pass_required`): the first pairing takes another
+address, and a client keeps the Remote one for later. Any address that answers
+something other than this contract's answers is skipped the same way.
 
 ## Routes
 
@@ -144,6 +152,40 @@ Errors, checked in this order:
 On 410 the client tells the user to show a new code; it never retries the
 same code.
 
+### `POST /api/auth/pair/remote-pass`
+
+`Authorization: Bearer mlt_…`, the device token of a pairing, with the `read`
+scope. No body. Called on any address that already works for the device.
+
+201:
+
+```json
+{
+  "url": "https://k3xwq2m7ta.meshloom.link",
+  "client_pass": "eyJhbGciOi…",
+  "expires_at": 1830000000,
+  "device_id": "Zk3vQ0m1T9yR2xWc7uNbLg"
+}
+```
+
+`url` is the instance's Remote address now: it replaces any Remote address the
+device knew, since a new Remote key gives a new one. `client_pass` is shown in
+this answer only and is valid 365 days (`expires_at`, Unix seconds); store it
+like the token. `device_id` is the device's entry in Settings → Remote access.
+
+Errors:
+
+| Status | Code | When, and what the client does |
+|---|---|---|
+| 401 | `auth_invalid_credentials` | The token no longer works: pair again. |
+| 403 | `auth_forbidden` | No `read` scope (`params.permission` `read`), or not the token of a pairing (a session, a token created by hand). |
+| 403 | `remote_device_revoked` | Remote access was revoked for this device. It never comes back for this token: drop the pass, keep using the other addresses, and pair again for a new one. |
+| 409 | `remote_disabled`, `remote_not_registered`, `remote_community_off` | The instance is not linked to Remote for now. Ask again later. |
+| 429 | `remote_rate_limited` | More than one request per 30 s for this token (`params.retry_after`, `Retry-After`). |
+
+An instance older than this route answers 404 or 405 without a coded `detail`:
+treat it as not available.
+
 ## Security rules
 
 - **Single use, in one transaction.** The redemption spends the code and
@@ -166,14 +208,33 @@ same code.
   without a trusted proxy) no delay applies: a 128-bit code cannot be guessed.
 - **Never through ingress.** The Supervisor serves one shared origin and signs
   its users in itself; a device token is refused there anyway.
+- **A Remote pass belongs to one device token.** Only the token of a pairing
+  gets one, for itself, and one token never holds two Remote devices. The pass
+  opens the relay's edge lock and nothing else: every request still needs the
+  token, with its scopes. Asking again signs a fresh pass for the same device
+  and leaves the previous one valid until its expiry. Both die at once with the
+  token (revoked, its owner disabled or deleted): the instance checks the token
+  for every relayed request, and tells the relay on a revocation.
+- **A Remote revocation is final for the token.** Revoking the device in
+  Settings → Remote access, or every device, leaves the token working on the
+  other addresses, but it cannot get a pass again, not even after a new Remote
+  key. Otherwise a stolen phone could undo it.
+- **The pass is a secret like the token.** It is in one answer, never in a log,
+  an audit row or a URL. Someone who steals a token on a plain `http` network
+  can also ask for its pass: prefer `https`, and revoke the token of a lost
+  device.
 - **Audit.** `pairing.created`, `pairing.revoked`, `pairing.used` rows
   (`success`, `failure` with `details.reason` `unknown`, `malformed`, `used`,
   `revoked`, `expired`, `owner_unavailable`, `owner_role`, `scope`,
   `token_limit`; `refused` under ingress; one `delayed`/`refused` row per
   login delay). A successful `pairing.used` row is written as the new token
-  (`actor_token_id`) and names the device (`details.device`).
+  (`actor_token_id`) and names the device (`details.device`). Each Remote pass
+  is a `remote.device_enrolled` row (`details.origin` `pairing`; `refused` with
+  `details.reason` for a revoked device), its end a `remote.device_revoked` row.
 - **Backups.** Pairing codes are never in the JSON backup and are emptied in
   the database download; the device tokens travel in the `api_tokens` section.
+  Remote passes never do: a restore gives the instance a new Remote key and turns
+  Remote off, so the device asks for a new pass once it is on again.
   The hourly housekeeping deletes the codes that hold no token and can no
   longer give one.
 
@@ -189,7 +250,30 @@ same code.
   device tokens" list of the settings, or with `DELETE /api/auth/tokens/{id}`. The device then gets
   401 `auth_invalid_credentials`; it should drop the token and offer to pair
   again.
-- **Meshloom Remote.** The Remote edge gate (the relay's lock)
-  lets a request carrying `Authorization: Bearer` through without the portal's
-  cookie; the instance still checks the token. Remote is not in Meshloom yet:
-  until it is, a device uses the public or LAN addresses.
+
+## Meshloom Remote
+
+The relay in front of `https://<slug>.meshloom.link` lets no request through
+without a device pass, whatever its `Authorization` header. A paired device gets
+its own with `POST /api/auth/pair/remote-pass`, then sends both on every request
+to the Remote address, WebSocket upgrade included:
+
+```
+X-Meshloom-Pass: <client_pass>
+Authorization: Bearer mlt_…
+```
+
+- Send the pass only to the `url` it came with, never to the other addresses.
+- **When to ask.** After pairing, when the instance offers a Remote address or the
+  user turns remote access on in the app; again when `expires_at` is less than
+  30 days away (the current pass still works, so this can go through Remote); and
+  from another address after a 401 below.
+- **401 `relay_pass_required`** (from the relay) or **401 `remote_pass_required`**
+  (from the instance): the pass no longer works (expired, revoked, a new Remote
+  key). Ask for a new one on a public or LAN address; `remote_device_revoked`
+  there means pairing again. Another 401 is about the token, as above.
+- Other `relay_*` errors are the relay's: the instance is offline, paused or over
+  a limit. The device keeps its pass and tries again later.
+
+The pass itself, the edge lock and its checks: `docs/dev/remote.md`, "Device
+passes".
