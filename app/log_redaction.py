@@ -357,41 +357,53 @@ _CLI_VERBS = frozenset(
     "tempradio time ver".split()
 )
 # The secret settings that may be named in a log line, matched as the firmware does: by prefix.
-_CLI_SECRET_KEYS = ("guest.password", "ro.password", "bridge.secret", "prv.key", "wifi.pwd")
-_CLI_SECRET_MARKERS = ("pas", "pw", "key", "secret", "pin", "psk", "token", "cred")
+_CLI_HIDDEN_KEYS = ("guest.password", "ro.password", "bridge.secret", "prv.key", "wifi.pwd")
+_CLI_HIDDEN_MARKERS = ("pas", "pw", "key", "secret", "pin", "psk", "token", "cred")
 
 
-def _cli_command_body(command: str) -> str:
-    """``command`` without what the firmware skips: leading spaces and an ``XX|`` prefix."""
+def _split_cli_command(command: str) -> tuple[str, str, str]:
+    """``command`` without what the firmware skips (leading spaces and an ``XX|`` prefix), then
+    its verb in lower case and what follows it."""
     body = command.lstrip()
-    return body[3:].lstrip() if body[2:3] == "|" else body
+    if body[2:3] == "|":
+        body = body[3:].lstrip()
+    verb, *rest = body.split(None, 1) or [""]
+    return body, verb.lower(), rest[0] if rest else ""
 
 
-def cli_command_for_log(command: str) -> tuple[str, tuple[str, ...]]:
-    """What a log line may show of a CLI command, and the secrets to register meanwhile.
+def _cli_command_is_harmless(body: str, verb: str) -> bool:
+    return verb in _CLI_VERBS and not any(marker in body.lower() for marker in _CLI_HIDDEN_MARKERS)
+
+
+def cli_command_for_log(command: str) -> str:
+    """What a log line may show of a CLI command.
 
     A command that cannot carry a secret is shown whole. Any other shows its verb and, for a
     known secret setting, its key: never the value. In doubt, hidden. The answer is
     never logged by the callers: it may be the late answer of an earlier command.
     """
-    body = _cli_command_body(command)
-    verb, *rest = body.split(None, 1)[:2] or [""]
-    argument = rest[0] if rest else ""
-    verb = verb.lower()
+    body, verb, argument = _split_cli_command(command)
+    if _cli_command_is_harmless(body, verb):
+        return command
     if verb not in _CLI_VERBS:
-        return REDACTED, (body,)
-    if not any(marker in body.lower() for marker in _CLI_SECRET_MARKERS):
-        return command, ()
+        return REDACTED
     if verb == "password":
-        return f"password {REDACTED}", (argument, argument.strip())
-    key = next((key for key in _CLI_SECRET_KEYS if argument.lower().startswith(key)), None)
-    shown = f"{verb} {key or REDACTED}"
-    if key is not None and argument.strip().lower() != key:
-        shown = f"{shown} {REDACTED}"
-    if verb == "get":
-        return shown, ()
+        return f"password {REDACTED}"
+    key = next((key for key in _CLI_HIDDEN_KEYS if argument.lower().startswith(key)), None)
+    if key is None or argument.strip().lower() == key:
+        return f"{verb} {key or REDACTED}"
+    return f"{verb} {key} {REDACTED}"
+
+
+def cli_command_hidden_values(command: str) -> tuple[str, ...]:
+    """What ``cli_command_for_log`` hides of a command, for ``secret_scope()``."""
+    body, verb, argument = _split_cli_command(command)
+    if _cli_command_is_harmless(body, verb) or verb == "get":
+        return ()
+    if verb == "password":
+        return argument, argument.strip()
     value = argument.split(None, 1)[1:]
-    return shown, (body, *value, *(part.strip() for part in value))
+    return body, *value, *(part.strip() for part in value)
 
 
 # --------------------------------------------------------------------------

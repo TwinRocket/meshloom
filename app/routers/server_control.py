@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from fastapi import HTTPException
 from meshcore import EventType
 
-from app.log_redaction import cli_command_for_log, secret_scope
+from app.log_redaction import cli_command_for_log, cli_command_hidden_values, secret_scope
 from app.models import (
     CONTACT_TYPE_REPEATER,
     CONTACT_TYPE_ROOM,
@@ -558,8 +558,8 @@ async def _send_cli_and_wait(mc, contact: Contact, cmd: str) -> "tuple[bool, Eve
     # cannot be pulled and mis-attributed to this one.
     await _flush_pending_messages(mc)
 
-    shown, secrets = cli_command_for_log(cmd)
-    with secret_scope(*secrets):
+    shown = cli_command_for_log(cmd)
+    with secret_scope(*cli_command_hidden_values(cmd)):
         send_result = await mc.commands.send_cmd(_send_cmd_destination(contact), cmd)
         if send_result.type == EventType.ERROR:
             logger.debug("Command '%s' send error: %s", shown, send_result.payload)
@@ -727,7 +727,7 @@ async def batch_cli_fetch(
                         role, contact = await _renew_repeater_session(mc, contact)
                         logger.info(
                             "No reply to '%s' from %s; session renewed, access: %s",
-                            cli_command_for_log(cmd)[0],
+                            cli_command_for_log(cmd),
                             key[:12],
                             role or "no reply",
                         )
@@ -737,7 +737,7 @@ async def batch_cli_fetch(
             if response_event is None and not _last_renewal_worked(key):
                 logger.warning(
                     "No response for command '%s' (%s), batch stopped",
-                    cli_command_for_log(cmd)[0],
+                    cli_command_for_log(cmd),
                     field,
                 )
                 break
@@ -747,7 +747,7 @@ async def batch_cli_fetch(
             _note_cli_outcome(key, answered=True)
             results[field] = extract_response_text(response_event)
         else:
-            logger.warning("No response for command '%s' (%s)", cli_command_for_log(cmd)[0], field)
+            logger.warning("No response for command '%s' (%s)", cli_command_for_log(cmd), field)
 
     if not answered:
         _note_cli_outcome(key, answered=False)
@@ -894,8 +894,8 @@ async def send_contact_cli_command(
     The command may set or read a password: the log shows what ``cli_command_for_log`` allows,
     and never the answer, which may be the late one of an earlier command.
     """
-    shown, secrets = cli_command_for_log(command)
-    with secret_scope(*secrets):
+    shown = cli_command_for_log(command)
+    with secret_scope(*cli_command_hidden_values(command)):
         return await _send_contact_cli_command(
             contact, command, shown=shown, operation_name=operation_name
         )

@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.log_redaction import REDACTED, cli_command_for_log, redact_text
+from app.log_redaction import REDACTED, cli_command_for_log, cli_command_hidden_values, redact_text
 from app.models import ContactUpsert
 from app.repository import ContactRepository
 from app.routers.server_control import reset_server_session_roles_for_tests
@@ -25,7 +25,7 @@ from tests.test_log_redaction import (  # noqa: F401 (debug_logs is a fixture)
 
 KEY = "5e" * 32
 PREFIX = bytes.fromhex(KEY)[:6]
-PASSWORDS = ["W1tness-Pw!", "q~Z"]
+WITNESSES = ["W1tness-Pw!", "q~Z"]
 
 
 def text_frame(text: str, text_type: int = 1, *, v3: bool = True) -> bytes:
@@ -105,7 +105,7 @@ async def _command(client, command: str) -> dict:
     return response.json()
 
 
-@pytest.mark.parametrize("password", PASSWORDS)
+@pytest.mark.parametrize("password", WITNESSES)
 async def test_the_login_password_stays_out_of_the_logs(repeater, client, debug_logs, password):  # noqa: F811
     async with connected_node(RepeaterRadio(password)) as (loop, radio):
         with no_settling():
@@ -120,7 +120,7 @@ async def test_the_login_password_stays_out_of_the_logs(repeater, client, debug_
     assert_no_secret(debug_logs, password)
 
 
-@pytest.mark.parametrize("password", PASSWORDS)
+@pytest.mark.parametrize("password", WITNESSES)
 @pytest.mark.parametrize(
     ("command", "shown"),
     [
@@ -161,7 +161,7 @@ async def test_a_command_and_its_answer_stay_out_of_the_logs(
     assert_no_secret(debug_logs, password)
 
 
-@pytest.mark.parametrize("password", PASSWORDS)
+@pytest.mark.parametrize("password", WITNESSES)
 async def test_an_answer_after_the_call_stays_out_of_the_logs(
     repeater,
     client,
@@ -214,7 +214,7 @@ async def test_owner_info_without_the_guest_password_sends_no_command(repeater, 
 
 
 @pytest.mark.parametrize(
-    ("command", "shown", "secrets"),
+    ("command", "shown", "hidden"),
     [
         ("get name", "get name", ()),
         ("set freq 869.525", "set freq 869.525", ()),
@@ -230,14 +230,14 @@ async def test_owner_info_without_the_guest_password_sends_no_command(repeater, 
         ("set prv.key 00ff", f"set prv.key {REDACTED}", None),
     ],
 )
-def test_what_a_log_line_shows_of_a_command(command, shown, secrets):
-    assert cli_command_for_log(command)[0] == shown
-    if secrets is not None:
-        assert cli_command_for_log(command)[1] == secrets
+def test_what_a_log_line_shows_of_a_command(command, shown, hidden):
+    assert cli_command_for_log(command) == shown
+    if hidden is not None:
+        assert cli_command_hidden_values(command) == hidden
 
 
 def test_the_value_of_a_set_is_registered_whole():
-    assert "a b " in cli_command_for_log("set guest.password a b ")[1]
+    assert "a b " in cli_command_hidden_values("set guest.password a b ")
 
 
 def test_a_command_with_a_line_break_is_hidden_whole():
@@ -272,8 +272,8 @@ def test_a_parse_error_on_an_answer_is_hidden(debug_logs):  # noqa: F811
     logging.getLogger("meshcore").error(
         "handle_rx parse error: %s: %s | raw=%s\n%s",
         "ValueError",
-        f"bad {PASSWORDS[1]}",
-        text_frame(f"> {PASSWORDS[1]}").hex(),
+        f"bad {WITNESSES[1]}",
+        text_frame(f"> {WITNESSES[1]}").hex(),
         "Traceback: ...",
     )
-    assert_no_secret(debug_logs, PASSWORDS[1])
+    assert_no_secret(debug_logs, WITNESSES[1])
