@@ -1,7 +1,7 @@
 """Firmware-compatible flood-scope command helpers."""
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from meshcore import EventType
 from meshcore.packets import CommandType
@@ -52,6 +52,37 @@ async def set_radio_flood_scope(mc, scope: str | None, *, fw_ver: int | None = N
         FIRMWARE_VER_UNSCOPED_MODE,
     )
     return await mc.commands.set_flood_scope("")
+
+
+UnscopedBlocker = Literal["default_region", "unconfirmed", "proxy"]
+
+
+async def unscoped_blocker(mc, radio_manager) -> UnscopedBlocker | None:
+    """Why an unscoped request may leave the radio scoped anyway; None when it cannot.
+
+    - A Meshloom radio proxy ignores scope commands: the instance behind it sends
+      with its own settings.
+    - Firmware older than 12 falls back to its own default scope (see
+      ``set_radio_flood_scope``), so it can only send unscoped when it has none. A
+      radio that rejects the query has no such setting.
+    """
+    from app.radio_proxy.protocol import PROXY_MODEL_PREFIX
+
+    if (radio_manager.device_model or "").startswith(PROXY_MODEL_PREFIX):
+        return "proxy"
+    if firmware_supports_unscoped_mode(radio_manager.firmware_ver_code):
+        return None
+    result = await mc.commands.get_default_flood_scope()
+    payload = (result.payload or {}) if result is not None else {}
+    if result is not None and result.type == EventType.DEFAULT_FLOOD_SCOPE:
+        key_hex = str(payload.get("scope_key") or "")
+        return None if set(key_hex) <= {"0"} else "default_region"
+    # meshcore also reports a timeout or a failed write as ERROR, with a "reason" or
+    # an "error". The radio's own refusal carries an "error_code", or nothing.
+    refused = result is not None and result.type == EventType.ERROR
+    if refused and (not payload or "error_code" in payload):
+        return None
+    return "unconfirmed"
 
 
 async def force_radio_unscoped(mc) -> Any:

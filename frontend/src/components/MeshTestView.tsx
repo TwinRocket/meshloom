@@ -10,7 +10,7 @@ import { ToolPaneHeader } from './ToolPaneHeader';
 import { MeshTestRunDialog } from './MeshTestRunDialog';
 import { useDistanceUnit } from '../contexts/DistanceUnitContext';
 import { nodeRoleStyle, normalizeDirectoryRole } from './live/liveRender';
-import type { Contact, PacketObserverReachResponse } from '../types';
+import type { Contact, MeshTestScope, PacketObserverReachResponse } from '../types';
 import { formatDistance, type DirectoryHopHit } from '../utils/pathUtils';
 import {
   hopDisplayName,
@@ -58,7 +58,7 @@ interface MeshTestViewProps {
   /** Leaves this sub-screen for the Tools screen. Phones only. */
   onBackToTools?: () => void;
   contacts: Contact[];
-  /** Regions the radio knows, from radio settings. Empty means nothing to send to. */
+  /** Regions the radio knows, from radio settings. */
   knownRegions: string[];
   floodScope?: string;
   radioConnected: boolean;
@@ -280,17 +280,18 @@ function MeshTestRunView({
   const summary = useMemo(() => meshTestSummary(observers), [observers]);
 
   const handleRun = useCallback(
-    async (region: string) => {
+    async (scope: MeshTestScope) => {
       setSending(true);
       // Taken before the request: the server stamps sent_at on arrival, before the
       // radio send, so this is the same instant on the browser clock.
       const startedAtMs = Date.now();
       try {
-        const response = await api.runMeshTest(region);
+        const response = await api.runMeshTest(scope);
         const next: MeshTestRun = {
           packetHash: response.packet_hash,
           sentAt: response.sent_at,
           startedAtMs,
+          scopeMode: response.scope_mode,
           floodScope: response.flood_scope,
           originLat: response.origin_lat,
           originLon: response.origin_lon,
@@ -392,7 +393,14 @@ function MeshTestRunView({
                         : formatDistance(summary.maxDistanceKm, distanceUnit)
                     }
                   />
-                  <SummaryCell label={t('meshTest.scope')} value={run.floodScope || '—'} />
+                  <SummaryCell
+                    label={t('meshTest.scope')}
+                    value={
+                      run.scopeMode === 'unscoped'
+                        ? t('meshTest.scopeModeUnscoped')
+                        : run.floodScope || '—'
+                    }
+                  />
                   <SummaryCell label={t('meshTest.age')} value={formatAge(ageMs)} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -558,7 +566,7 @@ function MeshTestRunView({
         knownRegions={knownRegions}
         floodScope={floodScope}
         sending={sending}
-        onRun={(region) => void handleRun(region)}
+        onRun={(scope) => void handleRun(scope)}
         onOpenRadioSettings={onOpenRadioSettings}
       />
     </div>

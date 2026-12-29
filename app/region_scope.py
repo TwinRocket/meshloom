@@ -8,6 +8,10 @@ UNSCOPED_OVERRIDE_MARKER = "*"
 # All values that denote explicit unscoped/plain flood, matching firmware parity.
 _UNSCOPED_SENTINELS = {"", "0", UNSCOPED_OVERRIDE_MARKER}
 
+# Longest region name a repeater holds, in UTF-8 bytes: firmware ``RegionEntry.name``
+# is ``char[31]``, the final NUL included.
+REGION_NAME_MAX_BYTES = 30
+
 
 def is_unscoped(scope: str | None) -> bool:
     """True if ``scope`` denotes an explicit unscoped/plain-flood request.
@@ -17,6 +21,28 @@ def is_unscoped(scope: str | None) -> bool:
     blank *before* calling this.
     """
     return (scope or "").strip() in _UNSCOPED_SENTINELS
+
+
+def has_region_name_chars(name: str) -> bool:
+    """Mirrors firmware ``RegionMap::is_name_char``: ``-``, ``$``, ``#``, digits, or
+    any byte ``>= 'A'``. This excludes spaces, dots and commas."""
+    return bool(name) and all(c in "-$#0123456789" or ord(c) >= 0x41 for c in name)
+
+
+def is_valid_region_name(scope: str) -> bool:
+    """True if ``scope`` names a region a repeater can hold and a sender can scope to.
+
+    One leading ``#`` is optional. A ``$`` name is a private region: its key is not
+    derived from the name, so a name alone cannot scope to it.
+    """
+    name = scope.strip().removeprefix("#")
+    return (
+        has_region_name_chars(name)
+        and name.isprintable()
+        and not is_unscoped(name)
+        and not name.startswith(("#", "$"))
+        and len(name.encode("utf-8")) <= REGION_NAME_MAX_BYTES
+    )
 
 
 def normalize_region_scope(scope: str | None) -> str:

@@ -30,6 +30,7 @@ from app.models import (
     RepeaterStatusResponse,
     TelemetryHistoryEntry,
 )
+from app.region_scope import has_region_name_chars
 from app.repository import (
     ContactRepository,
     RepeaterPaneCacheRepository,
@@ -547,17 +548,12 @@ _REGION_DUMP_CAP = 160
 def _is_region_name(name: str) -> bool:
     """Return True if ``name`` is a valid region name (or the wildcard ``*``).
 
-    Mirrors firmware ``RegionMap::is_name_char``: ``-``, ``$``, ``#``, digits, or
-    any byte ``>= 'A'``. Crucially this excludes spaces, so a firmware that does
+    Crucially this excludes spaces, so a firmware that does
     not support regions (older than v1.10) and replies to `region` with
     ``"Unknown command"`` is rejected here rather than mis-parsed as a region —
     which lets the endpoint fall back to the anon path or an empty result.
     """
-    if name == "*":
-        return True
-    if not name:
-        return False
-    return all(c in "-$#0123456789" or ord(c) >= 0x41 for c in name)
+    return name == "*" or has_region_name_chars(name)
 
 
 def _parse_region_dump(text: str) -> tuple[list[RepeaterRegionEntry], bool]:

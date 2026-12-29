@@ -1,4 +1,4 @@
-import type { Contact, ObserverReachEntry } from '../types';
+import type { Contact, MeshTestScopeMode, ObserverReachEntry } from '../types';
 import { stripRegionScopePrefix } from './regionScope';
 import { calculateDistance, isValidLocation } from './pathUtils';
 import { observerReachPollIntervalMs } from './observerReach';
@@ -25,6 +25,8 @@ export interface MeshTestRun {
    * on runs saved before this field existed: those fall back to `sentAt`.
    */
   startedAtMs?: number;
+  /** Absent on runs saved before the scope could be chosen: a known region. */
+  scopeMode?: MeshTestScopeMode;
   floodScope: string;
   originLat: number | null;
   originLon: number | null;
@@ -77,6 +79,9 @@ export function readMeshTestRun(): MeshTestRun | null {
       sentAt: parsed.sentAt,
       ...(typeof parsed.startedAtMs === 'number' && Number.isFinite(parsed.startedAtMs)
         ? { startedAtMs: parsed.startedAtMs }
+        : {}),
+      ...(parsed.scopeMode === 'custom' || parsed.scopeMode === 'unscoped'
+        ? { scopeMode: parsed.scopeMode }
         : {}),
       floodScope: typeof parsed.floodScope === 'string' ? parsed.floodScope : '',
       originLat: typeof parsed.originLat === 'number' ? parsed.originLat : null,

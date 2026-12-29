@@ -161,6 +161,7 @@ async def send_channel_message_with_effective_scope(
     error_broadcast_fn: BroadcastFn,
     flood_scope_override: str | _ScopeUnset = SCOPE_UNSET,
     register_slot: bool = True,
+    force_scope: bool = False,
     app_settings_repository=AppSettingsRepository,
 ) -> Any:
     """Send a channel message, temporarily overriding flood scope and/or path hash mode.
@@ -175,6 +176,9 @@ async def send_channel_message_with_effective_scope(
     audit resolves each cached key against ``channels``, so registering one
     would be reported as a radio inconsistency. The caller owns the slot and is
     responsible for clearing it afterwards.
+
+    ``force_scope=True`` applies an explicit scope even when it equals the saved
+    standing scope: that setting may never have reached the radio.
     """
     if isinstance(flood_scope_override, _ScopeUnset):
         # Fall back to the channel's persisted override, which is tri-state:
@@ -205,7 +209,9 @@ async def send_channel_message_with_effective_scope(
     # Apply only when the desired scope differs from the radio's baseline. A blank
     # desired scope forces unscoped only when explicitly requested; the implicit
     # (channel-default) path leaves the radio untouched when no override is set.
-    apply_scope = desired_scope != baseline_scope and (bool(desired_scope) or scope_explicit)
+    apply_scope = (force_scope or desired_scope != baseline_scope) and (
+        bool(desired_scope) or scope_explicit
+    )
 
     # Path hash mode per-channel override
     override_phm = channel.path_hash_mode_override

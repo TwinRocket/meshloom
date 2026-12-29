@@ -1903,6 +1903,15 @@ export interface PacketObserverReachResponse {
   sealed?: boolean;
 }
 
+/** How a radio test is scoped: a known region, any region name, or a plain flood. */
+export type MeshTestScopeMode = 'known' | 'custom' | 'unscoped';
+
+export interface MeshTestScope {
+  mode: MeshTestScopeMode;
+  /** Region name, empty when unscoped. */
+  region: string;
+}
+
 /**
  * A radio test flood the node just sent, so its reach can be listened for.
  *
@@ -1914,6 +1923,8 @@ export interface PacketObserverReachResponse {
 export interface MeshTestResponse {
   packet_hash: string;
   sent_at: number;
+  scope_mode: MeshTestScopeMode;
+  /** Empty when the test was sent unscoped. */
   flood_scope: string;
   origin_lat: number | null;
   origin_lon: number | null;

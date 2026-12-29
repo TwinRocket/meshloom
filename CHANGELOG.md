@@ -1,10 +1,18 @@
 ## [Unreleased]
 
+### Added
+
+- **The radio test can use any scope.** Before each test, choose a known region, type the name of another one, or send without a region. The choice applies to that test only, and the scope used is shown with the results.
+
 ### Fixed
 
 - **Login-free on the local network: the page now says why there is no account to choose.** An administrator is never offered there, so with only administrators the list was empty without a word. The page now says to create a kiosk, viewer or member account first, and links to the user list.
 
 ### Français
+
+#### Ajouts
+
+- **Le test radio accepte toutes les portées.** Avant chaque test, choisissez une région connue, saisissez le nom d’une autre, ou envoyez sans région. Ce choix ne vaut que pour ce test, et la portée utilisée s’affiche avec les résultats.
 
 #### Corrections
 
