@@ -138,6 +138,9 @@ class HealthResponse(BaseModel):
     connection_info: str | None
     transport_configured: bool = False
     identity: RadioIdentityInfo | None = None
+    # The radio the stored contacts and messages belong to, also while it is away; None before
+    # the first connection. During an identity mismatch, still the previous radio.
+    radio_public_key: str | None = None
     app_info: AppInfoResponse | None = None
     radio_device_info: RadioDeviceInfoResponse | None = None
     radio_stats: RadioStatsSnapshot | None = None
@@ -251,12 +254,14 @@ async def build_health_data(radio_connected: bool, connection_info: str | None) 
 
     transport_configured = False
     identity = None
+    radio_public_key = None
     try:
         from app.services.radio_identity import identity_health_info
         from app.services.radio_transport import get_transport
 
         snapshot = await get_transport()
         transport_configured = snapshot.configured
+        radio_public_key = snapshot.bound_public_key
         if snapshot.identity_state in ("identity_mismatch", "identity_unbound_legacy"):
             radio_state = snapshot.identity_state
             reboot_reason = None
@@ -326,6 +331,7 @@ async def build_health_data(radio_connected: bool, connection_info: str | None) 
         "converted_bots": await bot_conversion.notice(),
         "transport_configured": transport_configured,
         "identity": identity,
+        "radio_public_key": radio_public_key,
         "radio_proxy": _radio_proxy_status(),
         **plugin_fields,
     }

@@ -32,6 +32,7 @@ from app.repository import (
 )
 from app.services.channel_membership import adopt_channel_record
 from app.services.meshloom_community import schedule_hashtag_names_publish
+from app.services.read_state import UpTo, mark_read
 from app.services.test_channel import is_test_channel_key, is_test_channel_name
 from app.websocket import broadcast_event, broadcast_success
 
@@ -387,17 +388,17 @@ async def bulk_create_hashtag_channels(
 
 
 @router.post("/{key}/mark-read", dependencies=[Depends(require("read_private"))])
-async def mark_channel_read(key: str) -> dict:
-    """Mark a channel as read (update last_read_at timestamp)."""
+async def mark_channel_read(key: str, up_to: UpTo = None) -> dict:
+    """Mark a channel as read, up to now or to ``up_to``.
+
+    ``last_read_at`` in the answer is the read mark after the call.
+    """
     channel = await ChannelRepository.get_by_key(key)
     if not channel:
         raise HTTPException(status_code=404, detail="Channel not found")
 
-    updated = await ChannelRepository.update_last_read_at(key)
-    if not updated:
-        raise HTTPException(status_code=500, detail="Failed to update read state")
-
-    return {"status": "ok", "key": channel.key}
+    last_read_at = await mark_read("CHAN", channel.key, up_to)
+    return {"status": "ok", "key": channel.key, "last_read_at": last_read_at}
 
 
 @router.post(

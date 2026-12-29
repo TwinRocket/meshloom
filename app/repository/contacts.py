@@ -625,6 +625,22 @@ class ContactRepository:
         return rowcount > 0
 
     @staticmethod
+    async def advance_last_read_at(public_key: str, timestamp: int, *, now: int) -> bool:
+        """Move the read mark forward to ``timestamp``; False when it is already there or later.
+
+        A mark later than ``now`` (left by a clock that was ahead) is replaced: it would hide
+        every new message until that date.
+        """
+        async with db.tx() as conn:
+            async with conn.execute(
+                "UPDATE contacts SET last_read_at = ? WHERE public_key = ?"
+                " AND (last_read_at IS NULL OR last_read_at < ? OR last_read_at > ?)",
+                (timestamp, public_key.lower(), timestamp, now),
+            ) as cursor:
+                rowcount = cursor.rowcount
+        return rowcount > 0
+
+    @staticmethod
     async def list_prefix_placeholder_keys(full_key: str) -> list[str]:
         """Return shorter stored keys that are prefixes of ``full_key``.
 

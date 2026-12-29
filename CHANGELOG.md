@@ -4,7 +4,7 @@
 
 - **A paired phone app can use Meshloom Remote.** An app paired by QR code can now ask for its own remote access, with nothing more to scan. Revoking its token cuts it everywhere; **Revoke every device** and **Replace the key** also cut every paired app's remote access and cancel the pairing codes still waiting. The app has to support it.
 - **Meshloom can wake a paired phone.** When a message arrives and the phone app is closed, Meshloom can tell it to come and read, without sending any content. It needs Meshloom Community and an app that supports it, and an administrator can turn it off under **Settings → Notifications → Channels**, on the Web Push card.
-- **Paired phone apps get a safer link.** The pairing window also shows the code in text, for an app that cannot scan. An app that supports it can check on your local network that it talks to your Meshloom before sending its token, follow your address changes, revoke itself, and repeat a send whose answer was lost without the message going out twice.
+- **Paired phone apps get a safer link.** The pairing window also shows the code in text, for an app that cannot scan. An app that supports it can check on your local network that it talks to your Meshloom before sending its token, follow your address changes, revoke itself, and repeat a send whose answer was lost without the message going out twice. It can also mark a conversation read only up to the last message it showed, learn at once that a conversation was read elsewhere, and know which radio Meshloom uses.
 
 ### Changed
 
@@ -21,7 +21,7 @@
 
 - **Une application mobile appairée peut utiliser Meshloom Remote.** Une application appairée par QR code peut maintenant demander son propre accès à distance, sans rien scanner de plus. Révoquer son jeton la coupe partout ; **Révoquer tous les appareils** et **Remplacer la clé** coupent aussi l’accès à distance de chaque application appairée et annulent les codes d’appairage encore en attente. L’application doit le prendre en charge.
 - **Meshloom peut réveiller un téléphone appairé.** Quand un message arrive et que l’application mobile est fermée, Meshloom peut lui dire de venir lire, sans envoyer aucun contenu. Il faut Meshloom Community et une application qui le prend en charge ; un administrateur peut le désactiver dans **Réglages → Notifications → Canaux**, sur la carte Web Push.
-- **Un lien plus sûr avec les applications mobiles appairées.** La fenêtre d’appairage montre aussi le code en texte, pour une application qui ne peut pas scanner. Une application qui le prend en charge peut vérifier sur votre réseau local qu’elle parle à votre Meshloom avant d’envoyer son jeton, suivre vos changements d’adresse, se révoquer elle-même et répéter un envoi dont la réponse s’est perdue sans que le message parte deux fois.
+- **Un lien plus sûr avec les applications mobiles appairées.** La fenêtre d’appairage montre aussi le code en texte, pour une application qui ne peut pas scanner. Une application qui le prend en charge peut vérifier sur votre réseau local qu’elle parle à votre Meshloom avant d’envoyer son jeton, suivre vos changements d’adresse, se révoquer elle-même et répéter un envoi dont la réponse s’est perdue sans que le message parte deux fois. Elle peut aussi marquer une conversation comme lue seulement jusqu’au dernier message affiché, savoir aussitôt qu’une conversation a été lue ailleurs, et savoir quelle radio Meshloom utilise.
 
 #### Modifications
 

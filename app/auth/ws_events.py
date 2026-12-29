@@ -13,9 +13,9 @@ This enumeration is the only list of event types:
 A member declares its permission where it is defined, so no type can be added
 without one. A type that is not a member reaches no client (fail closed,
 ``app/websocket.py``). On top of the type's permission, a ``message`` of type
-``PRIV``, a ``raw_packet`` decrypted from a direct message and a
-``notification_event`` about a direct conversation also need ``read_private``
-(per-event content filter, ``app/websocket.py``).
+``PRIV``, a ``raw_packet`` decrypted from a direct message, and a
+``notification_event`` or a ``conversation_read`` about a direct conversation also need
+``read_private`` (per-event content filter, ``app/websocket.py``).
 """
 
 from __future__ import annotations
@@ -48,6 +48,8 @@ class WsEvent(StrEnum):
     COMMUNITY_LIVE = "community_live", "read"
     MESSAGE_ACKED = "message_acked", "read"
     MESSAGE_DELETED = "message_deleted", "read"
+    # A direct conversation also needs ``read_private``.
+    CONVERSATION_READ = "conversation_read", "read"
     RADIO_WIFI = "radio_wifi", "admin"
     # Carries `last_error`: admins only. `health` keeps the statuses for
     # everyone but drops their `last_error` below admin

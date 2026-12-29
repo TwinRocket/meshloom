@@ -725,6 +725,7 @@ permission and the event's `audience` (a permission the caller may add;
 types are `read`. Per event, a client without `read_private` gets:
 
 - no `message` that is not `CHAN` (no `type` counts as private);
+- no `conversation_read` about a direct conversation;
 - a `raw_packet` decrypted from a DM without its decryption;
 - `contact` and `contact_resolved` with `last_contacted` and `last_read_at`
   emptied (`CONTACT_DM_ACTIVITY_FIELDS`, the same fields REST empties);

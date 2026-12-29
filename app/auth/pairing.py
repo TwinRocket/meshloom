@@ -91,7 +91,14 @@ LIMIT_KEY = "\x00pairing"
 
 # What this instance does for a paired device beyond contract version 1's first form. A device
 # that reads no such list talks to an older instance.
-FEATURES: tuple[str, ...] = ("identity_proof", "own_device", "idempotency_key")
+FEATURES: tuple[str, ...] = (
+    "identity_proof",
+    "own_device",
+    "idempotency_key",
+    "mark_read_up_to",
+    "radio_public_key",
+    "conversation_read_event",
+)
 
 PROOF_CONTEXT = "meshloom/base-proof/v1"
 PROOF_BYTES = 32

@@ -24,6 +24,13 @@ export interface MessageDeletedPayload {
   message_id: number;
 }
 
+/** The read mark of a conversation moved; a null key means every conversation of that type. */
+export interface ConversationReadPayload {
+  conversation_type: 'PRIV' | 'CHAN';
+  conversation_key: string | null;
+  last_read_at: number;
+}
+
 export interface ContactDeletedPayload {
   public_key: string;
 }
@@ -84,6 +91,7 @@ export type KnownWsEvent =
   | { type: 'community_live'; data: CommunityLiveStatus }
   | { type: 'message_acked'; data: MessageAckedPayload }
   | { type: 'message_deleted'; data: MessageDeletedPayload }
+  | { type: 'conversation_read'; data: ConversationReadPayload }
   | { type: 'radio_wifi'; data: RadioWifiState }
   | { type: 'plugin_status'; data: PluginStatusEntry }
   | { type: 'notification_channel_changed'; data: NotificationChannelChange }

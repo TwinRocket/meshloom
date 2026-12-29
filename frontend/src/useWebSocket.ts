@@ -246,6 +246,9 @@ export function useWebSocket(options: UseWebSocketOptions) {
           case 'message_deleted':
             handlers.onMessageDeleted?.((msg.data as { message_id: number }).message_id);
             break;
+          case 'conversation_read':
+            // For paired apps: this interface reads the unread counts itself (`useUnreadCounts`).
+            break;
           case 'radio_wifi':
             handlers.onRadioWifi?.(msg.data as RadioWifiState);
             break;

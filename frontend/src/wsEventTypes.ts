@@ -15,6 +15,7 @@ export const WS_EVENT_PERMISSIONS = {
   community_live: 'read',
   message_acked: 'read',
   message_deleted: 'read',
+  conversation_read: 'read',
   radio_wifi: 'admin',
   plugin_status: 'admin',
   notification_channel_changed: 'admin',

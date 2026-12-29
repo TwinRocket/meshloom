@@ -49,6 +49,15 @@ class MessageDeletedPayload(TypedDict):
     message_id: int
 
 
+class ConversationReadPayload(TypedDict):
+    """The read mark of a conversation moved (``app/services/read_state.py``)."""
+
+    conversation_type: Literal["PRIV", "CHAN"]
+    # None: every conversation of that type.
+    conversation_key: str | None
+    last_read_at: int
+
+
 class PluginStatusPayload(TypedDict):
     """A plugin instance's status change (`app/plugins/host.py`)."""
 
@@ -110,6 +119,7 @@ _PAYLOAD_ADAPTERS: dict[WsEvent, TypeAdapter[Any]] = {
     WsEvent.COMMUNITY_LIVE: TypeAdapter(CommunityLiveStatus),
     WsEvent.MESSAGE_ACKED: TypeAdapter(MessageAckedPayload),
     WsEvent.MESSAGE_DELETED: TypeAdapter(MessageDeletedPayload),
+    WsEvent.CONVERSATION_READ: TypeAdapter(ConversationReadPayload),
     WsEvent.RADIO_WIFI: TypeAdapter(RadioWifiState),
     WsEvent.PLUGIN_STATUS: TypeAdapter(PluginStatusPayload),
     WsEvent.NOTIFICATION_CHANNEL_CHANGED: TypeAdapter(NotificationChannelChangedPayload),

@@ -888,6 +888,13 @@ async def send_channel_message_to_channel(
     our_public_key: str | None = None
     text_with_sender = text
     outgoing_message = None
+    transmitting = False
+
+    def note_transmit() -> None:
+        nonlocal transmitting
+        transmitting = True
+        if on_transmit is not None:
+            on_transmit()
 
     try:
         async with radio_manager.radio_operation("send_channel_message") as mc:
@@ -938,7 +945,7 @@ async def send_channel_message_to_channel(
                 temp_radio_slot=temp_radio_slot,
                 error_broadcast_fn=error_broadcast_fn,
                 flood_scope_override=flood_scope_override,
-                on_transmit=on_transmit,
+                on_transmit=note_transmit,
             )
 
             if result is None:
@@ -952,8 +959,9 @@ async def send_channel_message_to_channel(
                 raise HTTPException(
                     status_code=422, detail=f"Failed to send message: {result.payload}"
                 )
-    except Exception:
-        if outgoing_message is not None:
+    except BaseException as exc:
+        # A stop (cancellation) after the send command keeps the row: the message may be on air.
+        if outgoing_message is not None and (isinstance(exc, Exception) or not transmitting):
             await message_repository.delete_by_id(outgoing_message.id)
             outgoing_message = None
         raise
