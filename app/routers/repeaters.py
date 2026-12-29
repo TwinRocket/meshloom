@@ -2,9 +2,9 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.auth.permissions import require
@@ -510,7 +510,16 @@ async def repeater_advert_intervals(public_key: str) -> RepeaterAdvertIntervalsR
     response_model=RepeaterOwnerInfoResponse,
     dependencies=[Depends(require("repeater_admin"))],
 )
-async def repeater_owner_info(public_key: str) -> RepeaterOwnerInfoResponse:
+async def repeater_owner_info(
+    public_key: str,
+    guest_password: Annotated[
+        bool,
+        Query(
+            description="Also read the guest password, with a CLI command. When false, nothing "
+            "but the owner request is sent and guest_password is null."
+        ),
+    ] = True,
+) -> RepeaterOwnerInfoResponse:
     """Fetch owner info, firmware, and guest password from a repeater.
 
     Owner info + firmware + name come from the guest-accessible binary request
@@ -525,11 +534,13 @@ async def repeater_owner_info(public_key: str) -> RepeaterOwnerInfoResponse:
     owner = await fetch_repeater_owner_info_binary(contact) or {}
 
     # Guest password is admin-only; still fetched via CLI (guests get None).
-    cli = await _batch_cli_fetch(
-        contact,
-        "repeater_owner_info",
-        [("get guest.password", "guest_password")],
-    )
+    cli: dict[str, str | None] = {}
+    if guest_password:
+        cli = await _batch_cli_fetch(
+            contact,
+            "repeater_owner_info",
+            [("get guest.password", "guest_password")],
+        )
 
     return RepeaterOwnerInfoResponse(
         owner_info=owner.get("owner_info"),

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from fastapi import HTTPException
 from meshcore import EventType
 
+from app.log_redaction import cli_command_for_log, secret_scope
 from app.models import (
     CONTACT_TYPE_REPEATER,
     CONTACT_TYPE_ROOM,
@@ -390,7 +391,8 @@ async def _attempt_server_login(
 
     try:
         logger.info("Sending login to %s %s", contact_label, contact.public_key[:12])
-        login_result = await mc.commands.send_login(contact.public_key, password)
+        with secret_scope(password):
+            login_result = await mc.commands.send_login(contact.public_key, password)
 
         if login_result.type == EventType.ERROR:
             if on_send_error is not None:
@@ -556,11 +558,13 @@ async def _send_cli_and_wait(mc, contact: Contact, cmd: str) -> "tuple[bool, Eve
     # cannot be pulled and mis-attributed to this one.
     await _flush_pending_messages(mc)
 
-    send_result = await mc.commands.send_cmd(_send_cmd_destination(contact), cmd)
-    if send_result.type == EventType.ERROR:
-        logger.debug("Command '%s' send error: %s", cmd, send_result.payload)
-        return False, None
-    return True, await fetch_contact_cli_response(mc, contact.public_key[:12], timeout=10.0)
+    shown, secrets = cli_command_for_log(cmd)
+    with secret_scope(*secrets):
+        send_result = await mc.commands.send_cmd(_send_cmd_destination(contact), cmd)
+        if send_result.type == EventType.ERROR:
+            logger.debug("Command '%s' send error: %s", shown, send_result.payload)
+            return False, None
+        return True, await fetch_contact_cli_response(mc, contact.public_key[:12], timeout=10.0)
 
 
 async def _renew_repeater_session(mc, contact: Contact) -> tuple[ServerLoginRole | None, Contact]:
@@ -723,7 +727,7 @@ async def batch_cli_fetch(
                         role, contact = await _renew_repeater_session(mc, contact)
                         logger.info(
                             "No reply to '%s' from %s; session renewed, access: %s",
-                            cmd,
+                            cli_command_for_log(cmd)[0],
                             key[:12],
                             role or "no reply",
                         )
@@ -731,7 +735,11 @@ async def batch_cli_fetch(
                 await asyncio.sleep(0.25)
                 _, response_event = await _run_cli_command(operation_name, contact, cmd)
             if response_event is None and not _last_renewal_worked(key):
-                logger.warning("No response for command '%s' (%s), batch stopped", cmd, field)
+                logger.warning(
+                    "No response for command '%s' (%s), batch stopped",
+                    cli_command_for_log(cmd)[0],
+                    field,
+                )
                 break
 
         if response_event is not None:
@@ -739,7 +747,7 @@ async def batch_cli_fetch(
             _note_cli_outcome(key, answered=True)
             results[field] = extract_response_text(response_event)
         else:
-            logger.warning("No response for command '%s' (%s)", cmd, field)
+            logger.warning("No response for command '%s' (%s)", cli_command_for_log(cmd)[0], field)
 
     if not answered:
         _note_cli_outcome(key, answered=False)
@@ -881,7 +889,21 @@ async def send_contact_cli_command(
     *,
     operation_name: str,
 ) -> CommandResponse:
-    """Send a CLI command to a server-capable contact and return the text response."""
+    """Send a CLI command to a server-capable contact and return the text response.
+
+    The command may set or read a password: the log shows what ``cli_command_for_log`` allows,
+    and never the answer, which may be the late one of an earlier command.
+    """
+    shown, secrets = cli_command_for_log(command)
+    with secret_scope(*secrets):
+        return await _send_contact_cli_command(
+            contact, command, shown=shown, operation_name=operation_name
+        )
+
+
+async def _send_contact_cli_command(
+    contact: Contact, command: str, *, shown: str, operation_name: str
+) -> CommandResponse:
     label = get_server_contact_label(contact)
 
     async with radio_manager.radio_operation(
@@ -897,7 +919,7 @@ async def send_contact_cli_command(
         # cannot be pulled and mis-attributed to this one.
         await _flush_pending_messages(mc)
 
-        logger.info("Sending command to %s %s: %s", label, contact.public_key[:12], command)
+        logger.info("Sending command to %s %s: %s", label, contact.public_key[:12], shown)
         send_result = await mc.commands.send_cmd(_send_cmd_destination(contact), command)
 
         if send_result.type == EventType.ERROR:
@@ -912,7 +934,7 @@ async def send_contact_cli_command(
                 "No response from %s %s for command: %s",
                 label,
                 contact.public_key[:12],
-                command,
+                shown,
             )
             return CommandResponse(
                 command=command,
@@ -925,10 +947,10 @@ async def send_contact_cli_command(
             response_event.payload.get("timestamp"),
         )
         logger.info(
-            "Received response from %s %s: %s",
+            "Received response from %s %s to command: %s",
             label,
             contact.public_key[:12],
-            response_text,
+            shown,
         )
 
         return CommandResponse(

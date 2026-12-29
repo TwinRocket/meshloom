@@ -98,6 +98,8 @@ FEATURES: tuple[str, ...] = (
     "mark_read_up_to",
     "radio_public_key",
     "conversation_read_event",
+    "cli_secret_redaction",
+    "owner_info_without_password",
 )
 
 PROOF_CONTEXT = "meshloom/base-proof/v1"
