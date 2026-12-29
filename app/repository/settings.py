@@ -951,6 +951,10 @@ class AppSettingsRepository:
             from app.plugins.store_egress import note_store_online_changed
 
             await note_store_online_changed(result.store_online)
+        if wake_enabled is not None:
+            from app.push.wake import note_wake_enabled_changed
+
+            await note_wake_enabled_changed(result.wake_enabled)
         if destinations_before is not None:
             from app.notify import notify_destination_changed
 

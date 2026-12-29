@@ -203,6 +203,14 @@ class AppSettingsUpdate(BaseModel):
             "and allows the Store requests; false stops both at once"
         ),
     )
+    wake_enabled: bool | None = Field(
+        default=None,
+        description=(
+            "Switch of the wakes of paired phones, for the whole instance (on by default). "
+            "False stops them and forgets every registered phone; a phone registers again by "
+            "itself once it is true. Wakes also need Community on"
+        ),
+    )
     share_terms_accepted: bool | None = Field(
         default=None,
         description=(
@@ -617,6 +625,9 @@ async def update_settings(
     if update.store_online is not None:
         logger.info("Updating store_online to %s", update.store_online)
         kwargs["store_online"] = update.store_online
+    if update.wake_enabled is not None:
+        logger.info("Updating wake_enabled to %s", update.wake_enabled)
+        kwargs["wake_enabled"] = update.wake_enabled
     if update.share_terms_accepted is True:
         if update.share_enabled is not True:
             raise HTTPException(status_code=422, detail="share_terms_accepted needs share_enabled")

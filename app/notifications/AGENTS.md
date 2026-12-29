@@ -334,6 +334,11 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   `PushManager.dispatch_event` re-checks `is_admin_owner` for these payloads
   (`user_rules.admin_push_payload`: a keyword alert is a message payload carrying `keyword`,
   a watched node is `node_seen` / `node_back`, a plugin notification `plugin.notification`).
+- **Paired phones**: `WebPushTransport` first hands each delivery and its audience to
+  `app/push/wake.py`, which wakes the phones it concerns without any content; the result of the
+  delivery stays that of the browsers. `message.keyword` also counts administrators who only own
+  such a phone (`_admin_phone_owner_ids`), and a Web Push digest carries `directs`, the direct
+  messages among its `count`. `docs/dev/wake.md`, "Who is woken".
 - **Message text on Web Push**: `PushManager.dispatch_event` builds a message
   payload (`user_rules.is_message_payload`) in full only for a device whose owner may read it in
   the app (`may_read_message`: `read_private` for a DM, `read` for a channel; an unknown role

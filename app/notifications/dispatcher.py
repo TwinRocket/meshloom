@@ -671,6 +671,17 @@ class Dispatcher:
             )
         )
 
+    async def _admin_phone_owner_ids(self) -> list[int]:
+        """The administrators who own a phone that may be woken (``app/push/wake.py``)."""
+        from app.repository.wake_subscriptions import WakeSubscriptionRepository
+
+        try:
+            targets = await WakeSubscriptionRepository.targets(int(self._wall()))
+        except Exception:
+            logger.debug("wake owners unreadable", exc_info=True)
+            return []
+        return [target.user_id for target in targets if target.role == "admin"]
+
     async def _instance_rule_push_audience(
         self,
         event: NotificationEvent,
@@ -683,6 +694,9 @@ class Dispatcher:
         from app.repository.user_notification_rules import UserNotificationRulesRepository
 
         admins = await self._admin_owner_ids()
+        if event.event == "message.keyword":
+            # A keyword alert also wakes paired phones: their owners count too.
+            admins = list(dict.fromkeys([*(admins or ()), *await self._admin_phone_owner_ids()]))
         if not admins:
             return None
         try:
@@ -1070,7 +1084,9 @@ class Dispatcher:
         names = channel.include_message_text == "always"
         shared = accounts.get(None, [])
         if channel.id != BUILTIN_PUSH_ID or set(accounts) <= {None}:
-            payload = quiet.build_digest(shared, labels, names=names, scope=scope)
+            payload = quiet.build_digest(
+                shared, labels, names=names, scope=scope, directs=channel.id == BUILTIN_PUSH_ID
+            )
             return Delivery(quiet.DIGEST_EVENT, payload) if payload else None
         from app.notifications.user_rules import PushAudience, is_paused
         from app.repository.user_notification_rules import UserNotificationRulesRepository
@@ -1087,7 +1103,7 @@ class Dispatcher:
 
         def digest_for(account: int | str | None) -> dict[str, Any] | None:
             rows = [*shared, *accounts.get(account, [])]
-            return quiet.build_digest(rows, labels, names=names, scope=scope)
+            return quiet.build_digest(rows, labels, names=names, scope=scope, directs=True)
 
         per_user = {
             uid: None if is_paused(overrides.get(uid, {}), now) else digest_for(uid)

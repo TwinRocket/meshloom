@@ -30,8 +30,9 @@ Rules (``docs/dev/auth.md``, "API and device tokens"):
 - **Last use.** ``last_used_at`` is written at most once a minute
   (``ApiTokenRepository.touch``).
 - **Revocation** (``revoke_token``) closes the token's WebSockets at once
-  (``ws_manager.close_tokens``, 1008) and revokes the Meshloom Remote pass a
-  paired device got with it (``remote.revoke_token_device``); a socket closes at its token's
+  (``ws_manager.close_tokens``, 1008), revokes the Meshloom Remote pass a
+  paired device got with it (``remote.revoke_token_device``) and forgets its wake
+  address (``wake.forget_token``); a socket closes at its token's
   ``expires_at`` too, and the manager's periodic recheck catches a disabled
   owner and a revocation from another process.
 """
@@ -131,13 +132,16 @@ def close_token_sockets(token_ids: Iterable[str]) -> int:
 
 
 async def revoke_token(token_id: str, actor: AuditActor | None = None) -> bool:
-    """Revoke one token, close its sockets and revoke its Remote pass (``actor`` signs
-    that audit row; the system by default). True when it was live."""
+    """Revoke one token, close its sockets, revoke its Remote pass (``actor`` signs
+    that audit row; the system by default) and forget its wake address. True when it was
+    live."""
     from app.auth.audit import SYSTEM_ACTOR
+    from app.push import wake
     from app.services import remote
 
     revoked = await ApiTokenRepository.revoke(token_id)
     close_token_sockets([token_id])
+    await wake.forget_token(token_id)
     await remote.revoke_token_device(token_id, actor or SYSTEM_ACTOR)
     return revoked
 

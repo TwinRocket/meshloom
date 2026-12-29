@@ -30,7 +30,7 @@ upgrade is closed with 1008 before ``accept()``.
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Collection, Coroutine, Mapping
 from typing import Any, Literal, get_args
 
 from fastapi import HTTPException, WebSocketException
@@ -67,12 +67,20 @@ def permissions_of(principal: Principal | None) -> frozenset[Permission]:
     """The permissions a principal holds: its role's, narrowed by its token scopes."""
     if principal is None:
         return frozenset()
-    granted = ROLE_PERMISSIONS.get(principal.role, frozenset())
-    if principal.scopes:
-        granted = granted & principal.scopes
-    if "admin" in granted:
-        return _ALL
-    return granted
+    granted: frozenset[Permission] = ROLE_PERMISSIONS.get(principal.role, frozenset())
+    return _narrowed(granted, principal.scopes) if principal.scopes else granted
+
+
+def _narrowed(granted: frozenset[Permission], scopes: Collection[str]) -> frozenset[Permission]:
+    kept: frozenset[Permission] = granted.intersection(scopes)
+    return _ALL if "admin" in kept else kept
+
+
+def token_permissions(role: object, scopes: Collection[str]) -> frozenset[Permission]:
+    """What a token of an account of ``role`` holds, outside a request (``app/push/wake.py``).
+    Nothing for an unknown role or without a scope (fail closed)."""
+    granted = next((p for r, p in ROLE_PERMISSIONS.items() if r == role), frozenset())
+    return _narrowed(granted, scopes)
 
 
 def has_permission(principal: Principal | None, permission: Permission) -> bool:

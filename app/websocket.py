@@ -345,6 +345,10 @@ class WebSocketManager:
         # Open clients by the session or token that opened them.
         self._by_session: dict[str, set[_Client]] = {}
         self._by_token: dict[str, set[_Client]] = {}
+        # Told of each frame a token's socket sends, and of its last socket closing
+        # (``set_token_listeners``).
+        self._on_token_frame: Callable[[str], None] | None = None
+        self._on_token_closed: Callable[[str], None] | None = None
         # Runs while a session socket is open (``_recheck_sessions``).
         self._recheck_task: asyncio.Task[None] | None = None
 
@@ -402,6 +406,18 @@ class WebSocketManager:
                 clients.discard(client)
                 if not clients:
                     del index[key]
+                    if index is self._by_token and self._on_token_closed is not None:
+                        self._on_token_closed(key)
+
+    def set_token_listeners(
+        self, on_frame: Callable[[str], None], on_closed: Callable[[str], None]
+    ) -> None:
+        """What ``app/push/wake.py`` hears of the sockets opened with a token: each frame the
+        client sends, and the last of the token's sockets going. Both get the token id."""
+        self._on_token_frame, self._on_token_closed = on_frame, on_closed
+
+    def has_token_socket(self, token_id: str) -> bool:
+        return token_id in self._by_token
 
     def close_sessions(self, session_ids: Iterable[str]) -> int:
         """Close every socket opened with one of these sessions (policy close
@@ -437,14 +453,16 @@ class WebSocketManager:
         return len(clients)
 
     async def note_activity(self, websocket: WebSocket) -> None:
-        """A frame from the client: slide its session like an HTTP request
-        would, so a page that only keeps a WebSocket open (a kiosk display)
+        """A frame from the client: tell the token listener, or slide the session like an HTTP
+        request would, so a page that only keeps a WebSocket open (a kiosk display)
         is not signed out at expiry. At most one attempt per
         ``LAST_SEEN_WRITE_INTERVAL_S`` per socket, then ``touch()``'s own
         once-a-minute rule."""
         from app.repository.auth import LAST_SEEN_WRITE_INTERVAL_S
 
         client = self.active_connections.get(websocket)
+        if client is not None and client.token_id is not None and self._on_token_frame is not None:
+            self._on_token_frame(client.token_id)
         if client is None or client.session_id is None:
             return
         now = time.time()
