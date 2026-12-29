@@ -202,6 +202,11 @@ def test_parse_send_commands():
     assert parsed.dest == dest
     assert parsed.text == "hello"
 
+    # The destination is 6 bytes however long the text is, and the text ends at the first NUL.
+    long_text = "a text longer than twenty-six bytes"
+    parsed = parse_send_txt(bytes([2, 0, 2]) + bytes(4) + dest + long_text.encode() + b"\0")
+    assert (parsed.dest, parsed.text, parsed.attempt) == (dest, long_text, 2)
+
     chan = bytes([3, 0, 4]) + (222).to_bytes(4, "little") + b"body"
     parsed_chan = parse_send_chan(chan)
     assert parsed_chan.channel_idx == 4
