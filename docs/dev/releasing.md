@@ -62,8 +62,9 @@ rotation steps are in `pkg/keys/README.md`.
      that 5.x, across the hold (`app/AGENTS.md`, Updates).
 2. A tag `X.Y.Z` triggers `release.yml` (`workflow_dispatch` only re-publishes
    an existing tag: `gh workflow run release.yml --ref X.Y.Z`; the workflow and
-   `create_github_release.sh` never create a tag). That workflow runs the quality gate,
-   then `preflight`: `check_version_consistency.sh` and a check that the secret
+   `create_github_release.sh` never create a tag). That workflow first waits
+   for All Quality to be green on `main` for the tagged commit ("One test run per code", below), as
+   `docker.yml` does on its side, then runs `preflight`: `check_version_consistency.sh` and a check that the secret
    matches `pkg/keys`. Then it builds the frontend zip and the nFPM `.deb`/`.rpm`
    for amd64 and arm64 (`linux-updater` builds the root helper with cargo and
    `nfpm-stage` assembles the tree, both without the key; `nfpm` signs it with nFPM), and the Windows zip and installer ("Windows", below). Once all of
@@ -122,7 +123,25 @@ machine and hands over two files, `meshloom-X.Y.Z-windows-x64.zip` and `Meshloom
 - `sign-manifest.yml` requires the two files for any tag that has `windows-package.yml`, and
   not for an older one, which the armhf workflow may still sign again.
 
+## One test run per code
+
+`scripts/ci/tested_code.py` keeps All Quality from testing the same code twice.
+
+- A pull request always runs everything, on its merge with its base. When all is green, the
+  `all-quality` job leaves an artifact named after the Git tree it tested
+  (`tested-tree-<tree>`, 14 days).
+- A push to `main` looks for its own tree. If a green run of this repository (not of a fork)
+  tested exactly it, every job is skipped and `all-quality` is green in seconds. If `main` had
+  moved since the pull request ran, the tree is different and everything runs. So does it at any
+  doubt: API error, expired artifact.
+- The commit of `publish.sh` changes the version, so its tree is new and `main` tests it in full.
+  `release.yml` and `docker.yml` do not test it again: each waits for that run (up to 75 minutes)
+  and stops unless it is green.
+
 ## When a job fails
+
+- **All Quality is red on `main` for the release commit**: Release and Docker stop at "All Quality
+  on main". Re-run the failed jobs of All Quality, then, once green, repair as below.
 
 - **Before `publish`** (tests, `preflight`, packages, Windows): no GitHub release, no
   package, no image. For a final, one thing is public all the same: the add-on, below. A

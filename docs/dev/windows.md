@@ -341,8 +341,8 @@ cargo test --locked --workspace
 cargo deny check
 ```
 
-On a release tag, CI leaves the advisories out of `cargo deny`: `main` has just passed them, and
-one published since would stop a release whose version is already on `main`.
+CI checks the advisories on pull requests only: a release waits for a green `main`, and one
+published since the pull request would stop a release whose version is already on `main`.
 
 **RUSTSEC-2023-0071 (`rsa`, the Marvin attack) does not apply.** It measures the time of
 operations with a private key; the updater holds none and only verifies signatures

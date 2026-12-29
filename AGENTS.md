@@ -172,7 +172,8 @@ cd frontend && npm ci && npm run dev      # Vite on :5173, proxies /api to :8000
 Then it runs `pyright app/ meshloom_plugin/`, `pytest tests/`, `vitest run`, `tsc` and `vite build`.
 CI (`.github/workflows/all-quality.yml`, aggregate job `all-quality`) runs the
 same checks in check mode, and the backend tests on Windows too, on every pull request and on pushes to `main`
-(a branch without a pull request gets no CI), so an unformatted
+(a branch without a pull request gets no CI; `main` skips the code that already passed as is on its
+pull request, `docs/dev/releasing.md`, "One test run per code"), so an unformatted
 file passes locally and fails in CI if you do not commit the autofix. Prettier checks every file under
 `frontend/src/`, Markdown included.
 

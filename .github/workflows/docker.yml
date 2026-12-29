@@ -40,22 +40,46 @@ permissions: {}
 
 jobs:
   # A version tag or a manual run must pass All Quality before any image is built,
-  # let alone pushed. Pull requests and pushes to main already run All Quality as
+  # let alone pushed. A tag waits for the run of main on the same commit
+  # (`main-quality`). Pull requests and pushes to main already run All Quality as
   # their own workflow on the same commit, so :edge is published without waiting for
   # it: a merged commit passed it on its pull request, and a red run after the merge
   # still shows on the branch.
   quality:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/all-quality.yml
     permissions:
       contents: read
+      actions: read
+
+  main-quality:
+    name: All Quality on main
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Wait until All Quality is green on main for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci/tested_code.py wait-main
 
   matrix:
     name: Architectures
-    needs: quality
-    # `quality` is skipped on pull requests and branch pushes; anything else must
-    # have passed it.
-    if: ${{ !cancelled() && (needs.quality.result == 'success' || needs.quality.result == 'skipped') }}
+    needs: [quality, main-quality]
+    # Both are skipped on pull requests and branch pushes; a tag must have passed
+    # `main-quality`, a manual run on a branch `quality`.
+    if: >-
+      ${{ !cancelled()
+      && (needs.quality.result == 'success' || needs.quality.result == 'skipped')
+      && (needs.main-quality.result == 'success'
+      || (needs.main-quality.result == 'skipped' && !startsWith(github.ref, 'refs/tags/'))) }}
     runs-on: ubuntu-latest
     permissions: {}
     outputs:
