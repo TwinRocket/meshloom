@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -116,10 +117,40 @@ async def test_library_reconnect_reruns_identity_gate():
         runtime.meshcore = MagicMock()
         runtime.pause_connection = AsyncMock()
         await on_library_connected(event)
+        await asyncio.sleep(0)
         deny.assert_called_once()
         assert runtime._setup_complete is False
         evaluate.assert_awaited_once()
         runtime.pause_connection.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_another_radio_after_a_library_reconnect_is_disconnected(test_db):
+    """The real meshcore stack: its disconnect waits for the callbacks in flight."""
+    from meshcore import EventType
+    from meshcore.events import Event
+
+    from app.event_handlers import register_event_handlers, unregister_event_handlers
+    from app.radio import radio_manager
+    from app.repository.radio_transport import RadioTransportRepository
+    from app.services.radio_transport import get_transport
+    from tests.fixtures.fake_node import connected_node
+
+    await RadioTransportRepository.bind_public_key("ab" * 32)
+    async with connected_node() as (loop, _node):
+        register_event_handlers(loop.mc)
+        try:
+            await loop.mc.dispatcher.dispatch(Event(EventType.CONNECTED, {"reconnected": True}))
+            async with asyncio.timeout(5):
+                while radio_manager.meshcore is not None:
+                    await asyncio.sleep(0.01)
+        finally:
+            unregister_event_handlers()
+        assert (await get_transport()).identity_state == "identity_mismatch"
+        assert radio_manager.connection_desired is False
+        async with asyncio.timeout(5):
+            await radio_manager._acquire_operation_lock("test", blocking=True)
+        radio_manager._release_operation_lock("test")
 
 
 @pytest.mark.asyncio

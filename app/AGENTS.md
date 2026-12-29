@@ -1106,7 +1106,9 @@ run as root).
 - A live key that differs from `radio_bound_public_key`, or mesh history with no
   bound key (`identity_unbound_legacy`), closes ingest and pauses setup until the
   user adopts or rejects (`POST /radio/identity/adopt|reject`). Do not call
-  `pause_connection()` while the post-connect operation lock is held.
+  `pause_connection()` while the post-connect operation lock is held, nor disconnect from a
+  meshcore callback: `MeshCore.disconnect()` waits for the callbacks in flight, so it would wait
+  for itself with that lock held (`on_library_connected` disconnects in its own task).
 - If post-connect setup fails, `setup_complete` stays false and the monitor
   retries indefinitely. This is intentional: the radio may be rebooting. When
   setup times out (300 s) on both of its two attempts, the backend broadcasts a

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from typing import TYPE_CHECKING
@@ -32,6 +33,8 @@ logger = logging.getLogger(__name__)
 # Track active subscriptions so we can unsubscribe before re-registering
 # This prevents handler duplication after reconnects
 _active_subscriptions: list["Subscription"] = []
+# Disconnects started by a callback (``on_library_connected``), kept until they end.
+_teardown_tasks: set[asyncio.Task[None]] = set()
 
 
 def track_pending_ack(expected_ack: str, message_id: int, timeout_ms: int) -> bool:
@@ -413,8 +416,17 @@ async def on_library_connected(event: "Event") -> None:
     decision = await evaluate_connected_identity(mc)
     if decision != "continue":
         logger.warning("Library reconnect blocked by radio identity gate")
-        await radio_runtime.pause_connection()
-        broadcast_health(False, radio_runtime.connection_info)
+
+        async def tear_down() -> None:
+            await radio_runtime.pause_connection()
+            broadcast_health(False, radio_runtime.connection_info)
+
+        # Never disconnect from a meshcore callback: MeshCore.disconnect() waits for the callbacks
+        # in flight, this one included, while holding the radio operation lock. Adopting the
+        # radio, and stopping the process, would then wait forever.
+        task = asyncio.create_task(tear_down())
+        _teardown_tasks.add(task)
+        task.add_done_callback(_teardown_tasks.discard)
 
 
 async def on_library_disconnected(_event: "Event") -> None:
