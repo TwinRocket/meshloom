@@ -216,13 +216,15 @@ async def test_an_error_after_it_is_given_again(test_db, route, silent):
 
 
 def _firmware(answers: list[bytes], *, confirm: bool):
-    """A radio that gives ``answers`` to the send command. ``confirm``: it answers the next one."""
+    """A radio that gives the first of ``answers`` to the send command and the others just before
+    its answer to the next one (``confirm``)."""
 
     def respond(command: bytes):
         if command[:1] == b"\x02":  # CMD_SEND_TXT_MSG
-            return answers
+            return answers[:1]
         if command[:1] == b"\x05":  # CMD_GET_DEVICE_TIME
-            return (b"\x09" + (1_830_000_000).to_bytes(4, "little"),) if confirm else ()
+            time_answer = b"\x09" + (1_830_000_000).to_bytes(4, "little")
+            return [*answers[1:], time_answer] if confirm else []
         return (b"\x00",)
 
     return respond
