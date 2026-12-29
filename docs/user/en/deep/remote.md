@@ -28,7 +28,7 @@ Then sign in on the device as usual (a paired app already is). Through the relay
 
 **Allowed devices** lists your devices (an administrator sees every account's). Revoke a lost or unused device; **Revoke every device** cuts them all at once. A browser keeps its access as long as you sign in and use it at least once every 90 days; after that it must be allowed again. An app or script keeps its access 365 days; a paired app renews it by itself.
 
-Revoking the token of a paired app (**Settings → Users & Access**) cuts it everywhere. Revoking it only in **Allowed devices** cuts its remote access, and it still works at home; to give the access back, pair it again. **Revoke every device** and **Replace the key** do the same to every paired app, even one that never used its remote access.
+Revoking the token of a paired app (**Settings → Users & Access**) cuts it everywhere. Revoking it only in **Allowed devices** cuts its remote access, and it still works at home; to give the access back, pair it again. **Revoke every device** and **Replace the key** do the same to every paired app, even one that never used its remote access, and cancel the pairing codes still waiting.
 
 A device belongs to the account that allowed it. Deleting an account cuts all its devices, those it approved for someone else included: that person asks for access again.
 

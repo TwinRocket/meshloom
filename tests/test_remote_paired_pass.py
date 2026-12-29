@@ -14,7 +14,12 @@ from typing import Any
 import pytest
 
 from app.auth.audit import SYSTEM_ACTOR
-from app.repository.auth import ApiTokenRepository, AuthAuditRepository, UserRepository
+from app.repository.auth import (
+    ApiTokenRepository,
+    AuthAuditRepository,
+    PairingCodeRepository,
+    UserRepository,
+)
 from app.repository.remote import RemoteRepository
 from app.repository.settings import AppSettingsRepository
 from app.services import remote, remote_relay
@@ -49,18 +54,24 @@ async def owner(community_on):
     remote.reset_remote_for_tests()
 
 
-async def _pair(scopes: list[str] | None = None) -> dict[str, Any]:
-    """A phone paired through the API: the answer of ``POST /api/auth/pair``."""
+async def _create_code(scopes: list[str] | None = None) -> str:
     async with make_client() as admin:
         await login(admin)
         created = await admin.post(
             "/api/auth/pairings", json={"label": "phone", "scopes": scopes or ["read", "send"]}
         )
     assert created.status_code == 201, created.text
+    return created.json()["code"]
+
+
+async def _redeem(code: str):
     async with make_client(client=PHONE) as phone:
-        paired = await phone.post(
-            "/api/auth/pair", json={"code": created.json()["code"], "device_name": "Pixel 8"}
-        )
+        return await phone.post("/api/auth/pair", json={"code": code, "device_name": "Pixel 8"})
+
+
+async def _pair(scopes: list[str] | None = None) -> dict[str, Any]:
+    """A phone paired through the API: the answer of ``POST /api/auth/pair``."""
+    paired = await _redeem(await _create_code(scopes))
     assert paired.status_code == 201, paired.text
     return paired.json()
 
@@ -70,6 +81,22 @@ async def _ask(token: str, *, wait: bool = True):
         remote._rt.paired_passes.clear()
     async with make_client(client=PHONE) as phone:
         return await phone.post(ROUTE, headers=bearer(token))
+
+
+async def _cut_off(kind: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``Revoke every device`` or ``Replace the key``, the registry out of reach."""
+    if kind == "revoke_all":
+        await remote.revoke_all_devices(SYSTEM_ACTOR)
+        return
+
+    async def offline(*args: Any, **kwargs: Any):
+        raise remote.RemoteError("remote_offline")
+
+    monkeypatch.setattr(remote, "_registry", offline)
+    monkeypatch.setattr(remote, "_register_locked", offline)
+    await remote.rotate(SYSTEM_ACTOR)
+    assert await RemoteRepository.list_devices() == []
+    await _link()
 
 
 async def _revoke_token(token_id: str) -> None:
@@ -298,22 +325,28 @@ class TestRevocation:
         """Revoke-all and a new key, for a phone with a pass and one that never asked."""
         paired = await _pair()
         first = (await _ask(paired["token"])).json() if asked else None
-        if cut_off == "revoke_all":
-            await remote.revoke_all_devices(SYSTEM_ACTOR)
-        else:
-
-            async def offline(*args: Any, **kwargs: Any):
-                raise remote.RemoteError("remote_offline")
-
-            monkeypatch.setattr(remote, "_registry", offline)
-            monkeypatch.setattr(remote, "_register_locked", offline)
-            await remote.rotate(SYSTEM_ACTOR)
-            assert await RemoteRepository.list_devices() == []
-            await _link()
+        await _cut_off(cut_off, monkeypatch)
         assert _refusal(await _ask(paired["token"])) == (403, "remote_device_revoked")
         if first is not None:
             assert await _verdict(first["client_pass"]) != "accept"
         assert (await _ask((await _pair())["token"])).status_code == 201  # paired since
+
+    @pytest.mark.parametrize("cut_off", ["revoke_all", "rotate"])
+    async def test_a_cut_off_revokes_the_pending_pairing_codes(self, owner, monkeypatch, cut_off):
+        """A code shown before the cut-off must not enrol a device after it."""
+        code = await _create_code()
+        await _cut_off(cut_off, monkeypatch)
+        assert await PairingCodeRepository.list_pending() == []
+        assert _refusal(await _redeem(code)) == (410, "auth_pairing_expired")
+        assert (await _audit("pairing.used"))[0].details["reason"] == "revoked"
+        assert await ApiTokenRepository.list_live(owner.id) == []
+        assert (await _redeem(await _create_code())).status_code == 201  # created since
+
+    async def test_revoking_one_device_keeps_the_pending_codes(self, owner):
+        issued = (await _ask((await _pair())["token"])).json()
+        code = await _create_code()
+        await remote.revoke_device(issued["device_id"], SYSTEM_ACTOR, owner_id=None)
+        assert (await _redeem(code)).status_code == 201
 
     async def test_after_a_restore_only_a_revoked_device_is_refused(self, owner):
         """A database copy empties ``remote_devices`` and keeps the tokens."""

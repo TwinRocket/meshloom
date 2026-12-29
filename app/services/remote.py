@@ -33,8 +33,8 @@ passes this instance signs (``app/services/remote_passes.py``).
   unregisters and keeps the key (the registry holds the slug 30 days for it).
 - **Rotation and restore.** ``rotate()`` replaces the key: the old registration is
   deleted while the old key still signs, then every device, enrolment token and access
-  request is forgotten, every paired device is refused, and the instance registers again
-  (a new slug). Any restore
+  request is forgotten, every paired device is refused, every pending pairing code is
+  revoked, and the instance registers again (a new slug). Any restore
   (JSON or SQLite) runs the ``remote`` on_restore hook: registration, devices and
   tokens are forgotten and Remote is off (the ``instance_identity`` hook replaced the key).
 - **Devices and the gate.** A device holds a ``browser`` pass (QR enrolment or an
@@ -43,7 +43,8 @@ passes this instance signs (``app/services/remote_passes.py``).
   ``issue_paired_pass``, whose pass dies with its device token). Revoking one adds
   its id to the revoked list of the current generation; revoking every device bumps
   ``gate_gen``. A paired device revoked in any of these ways, a rotation included, gets no
-  pass again with that token (``api_tokens.remote_revoked_at``). ``gate_state()`` is ``{gen, revoked}`` (the HELLO's ``gate`` and the
+  pass again with that token (``api_tokens.remote_revoked_at``); a new generation and a
+  rotation also revoke the pending pairing codes. ``gate_state()`` is ``{gen, revoked}`` (the HELLO's ``gate`` and the
   CONTROL ``gate`` op), pushed at once to the relay link when there is one.
 - **Relay link.** The relay client (``app/services/remote_relay.py``) installs a sender with
   ``set_relay_link`` and forwards relay CONTROL ops to ``handle_control``; it reads

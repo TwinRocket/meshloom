@@ -221,8 +221,9 @@ async def unregister_remote(request: Request, actor: RequestActor = SYSTEM_ACTOR
 
 @router.post("/rotate", response_model=RemoteStatus, dependencies=[Depends(require("admin"))])
 async def rotate_remote(request: Request, actor: RequestActor = SYSTEM_ACTOR) -> RemoteStatus:
-    """A new Remote key: every device is forgotten and enrols again; registered again
-    (a new slug) when Remote is on."""
+    """A new Remote key: every device is forgotten and must be allowed again, or paired again
+    for a paired one (its token gets no pass any more; pending pairing codes are revoked).
+    Registered again (a new slug) when Remote is on."""
     await remote.rotate(actor)
     return await _status(get_principal(request))
 
@@ -331,7 +332,8 @@ async def issue_client_pass(
     dependencies=[Depends(require("admin"))],
 )
 async def revoke_all(actor: RequestActor = SYSTEM_ACTOR) -> RemoteGateResponse:
-    """Revoke every device: a new pass generation, pushed to the relay."""
+    """Revoke every device: a new pass generation, pushed to the relay. Pending pairing codes
+    are revoked too."""
     return RemoteGateResponse(gate_pushed=await remote.revoke_all_devices(actor))
 
 

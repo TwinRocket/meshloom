@@ -374,7 +374,7 @@ Design and flows: `docs/dev/remote.md`.
   its device token (`remote.issue_paired_pass`): one device per token (`remote_devices.token_id`),
   revoked with it (`remote.revoke_token_device`, called by `providers/token.revoke_token`), and
   never given again once it, or every device, was revoked or the key replaced
-  (`api_tokens.remote_revoked_at`; `docs/dev/remote.md`, "Paired devices"). `remote.renew_browser_pass` renews a browser pass
+  (`api_tokens.remote_revoked_at`; the last two also revoke the pending pairing codes; `docs/dev/remote.md`, "Paired devices"). `remote.renew_browser_pass` renews a browser pass
   through `x-meshloom-set-pass`, which only `HttpStream` adds (`docs/dev/remote.md`, "Renewal
   of a browser pass"). Never log a pass, a token, an enrolment URL or an access code.
 - **Relay link.** The relay client (`services/remote_relay.py`, codec

@@ -366,7 +366,8 @@ Device pairing codes (migration 112, `app/auth/pairing.py`,
 belong to), `label`, `scopes` (JSON list, within the creator's role), `urls`
 (JSON list, the addresses of the QR payload), `created_at`, `expires_at` (at
 most 10 minutes after creation), `used_at` (NULL until spent; a code works
-once), `revoked_at`, `token_id` (FK `api_tokens(id)`, `SET NULL`: the device
+once), `revoked_at` (cancelled, or every Remote device revoked or the Remote key replaced
+meanwhile), `token_id` (FK `api_tokens(id)`, `SET NULL`: the device
 token it gave), `device_name`, `extensions` (the opaque JSON object the device
 sent, for linked keys). At most 10 pending per user. The hourly housekeeping
 deletes rows that hold no token and can no longer give one. Never in the JSON

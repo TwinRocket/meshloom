@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import aiosqlite
 from pydantic import BaseModel
 
 from app.database import db
@@ -63,11 +64,20 @@ _DEVICE_COLUMNS = (
     " revoked_at, token_id"
 )
 
-# Every device token of a pairing, whether or not it ever asked for a pass.
-_REFUSE_PAIRED = (
-    "UPDATE api_tokens SET remote_revoked_at = ?"
-    " WHERE origin = 'pairing' AND remote_revoked_at IS NULL"
-)
+
+async def _refuse_paired(conn: aiosqlite.Connection, now: int) -> None:
+    """Refuse every device token of a pairing, whether or not it ever asked for a pass, and
+    revoke every pairing code not redeemed yet: its token would be newer than the refusal.
+    In the caller's transaction, so a redemption comes wholly before it or finds no code."""
+    await conn.execute(
+        "UPDATE api_tokens SET remote_revoked_at = ?"
+        " WHERE origin = 'pairing' AND remote_revoked_at IS NULL",
+        (now,),
+    )
+    await conn.execute(
+        "UPDATE pairing_codes SET revoked_at = ? WHERE used_at IS NULL AND revoked_at IS NULL",
+        (now,),
+    )
 
 
 def _device(row: Any) -> RemoteDevice:
@@ -108,10 +118,11 @@ class RemoteRepository:
     async def reset_all(*, keep_enabled: bool = False, refuse_paired_at: int | None = None) -> None:
         """Forget the registration, every device and every enrolment token. The refusals of
         paired devices stay: they are on their tokens (``api_tokens.remote_revoked_at``).
-        ``refuse_paired_at`` (a rotation) refuses every other paired device too."""
+        ``refuse_paired_at`` (a rotation) refuses every other paired device too, and revokes the
+        pending pairing codes."""
         async with db.tx() as conn:
             if refuse_paired_at is not None:
-                await conn.execute(_REFUSE_PAIRED, (refuse_paired_at,))
+                await _refuse_paired(conn, refuse_paired_at)
             await conn.execute("DELETE FROM remote_devices")
             await conn.execute("DELETE FROM remote_enroll_tokens")
             if keep_enabled:
@@ -222,10 +233,10 @@ class RemoteRepository:
     @staticmethod
     async def bump_generation(now: int) -> int:
         """Revoke every device: the next generation, every device marked revoked, every
-        paired device refused (with a pass or not) and every pending enrolment token
-        dropped. Returns the new generation."""
+        paired device refused (with a pass or not), every pending pairing code revoked and
+        every pending enrolment token dropped. Returns the new generation."""
         async with db.tx() as conn:
-            await conn.execute(_REFUSE_PAIRED, (now,))
+            await _refuse_paired(conn, now)
             await conn.execute("INSERT OR IGNORE INTO remote_state (id) VALUES (1)")
             await conn.execute("UPDATE remote_state SET gate_gen = gate_gen + 1 WHERE id = 1")
             await conn.execute(

@@ -28,7 +28,7 @@ Connectez-vous ensuite sur l’appareil comme d’habitude (une application appa
 
 **Appareils autorisés** liste vos appareils (un administrateur voit ceux de tous les comptes). Révoquez un appareil perdu ou inutilisé ; **Révoquer tous les appareils** les coupe tous d’un coup. Un navigateur garde son accès tant que vous vous y connectez et l’utilisez au moins une fois tous les 90 jours ; passé ce délai, il faut l’autoriser de nouveau. Une application ou un script garde son accès 365 jours ; une application appairée le renouvelle elle-même.
 
-Révoquer le jeton d’une application appairée (**Réglages → Utilisateurs et accès**) la coupe partout. La révoquer seulement dans **Appareils autorisés** coupe son accès à distance, et elle marche encore chez vous ; pour lui rendre cet accès, appairez-la de nouveau. **Révoquer tous les appareils** et **Remplacer la clé** font de même pour chaque application appairée, même si elle n’a jamais utilisé son accès à distance.
+Révoquer le jeton d’une application appairée (**Réglages → Utilisateurs et accès**) la coupe partout. La révoquer seulement dans **Appareils autorisés** coupe son accès à distance, et elle marche encore chez vous ; pour lui rendre cet accès, appairez-la de nouveau. **Révoquer tous les appareils** et **Remplacer la clé** font de même pour chaque application appairée, même si elle n’a jamais utilisé son accès à distance, et annulent les codes d’appairage encore en attente.
 
 Un appareil appartient au compte qui l’a autorisé. Supprimer un compte coupe tous ses appareils, y compris ceux qu’il a approuvés pour quelqu’un d’autre : cette personne redemande alors l’accès.
 
