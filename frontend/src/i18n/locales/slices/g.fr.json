@@ -2,7 +2,9 @@
   "errors": {
     "radio_not_connected": "Radio non connectée",
     "iata_requires_bind": "Le code IATA se change dans les réglages Meshloom Community.",
-    "join_requires_bind": "Rejoignez Meshloom Community depuis ses réglages : le code IATA est d’abord enregistré, puis Community est activé.",
+    "join_requires_bind": "Rejoignez Meshloom Community depuis ses réglages.",
+    "automatic_region_unavailable": "Community ne peut pas déduire votre région pour le moment. Choisissez un code d’aéroport.",
+    "region_needs_position": "Votre radio n’a pas encore de position : réglez-en une, ou choisissez un code d’aéroport.",
     "community_banned": "Cette radio a été bannie de Meshloom Community. Si vous pensez qu’il s’agit d’une erreur, écrivez à ban@meshloom.app.",
     "radio_initializing": "Radio en cours d'initialisation",
     "radio_startup_stuck": "Le démarrage de la radio semble bloqué",

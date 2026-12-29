@@ -66,6 +66,12 @@ describe('SettingsCommunitySection', () => {
     void i18n.changeLanguage(DEFAULT_LOCALE);
   });
 
+  async function openCodeForm() {
+    fireEvent.click(
+      await screen.findByRole('button', { name: i18n.t('settings.community.region.chooseCode') })
+    );
+  }
+
   it('waiting for a position: offers Leave, says why, asks no stats', async () => {
     vi.mocked(api.getCommunity).mockResolvedValue({
       ...offStatus,
@@ -199,6 +205,7 @@ describe('SettingsCommunitySection', () => {
   });
 
   async function clickSuggest() {
+    await openCodeForm();
     fireEvent.click(
       await screen.findByRole('button', { name: i18n.t('settings.community.suggest.button') })
     );
@@ -209,6 +216,7 @@ describe('SettingsCommunitySection', () => {
     expect(
       await screen.findByRole('button', { name: i18n.t('settings.community.joinCta') })
     ).toBeInTheDocument();
+    await openCodeForm();
     const suggest = screen.getByRole('button', {
       name: i18n.t('settings.community.suggest.button'),
     });
@@ -402,6 +410,7 @@ describe('SettingsCommunitySection', () => {
       .mockResolvedValue({ ...offStatus, enabled: true, iata: 'CDG', publisher_configured: true });
     render(<SettingsCommunitySection />);
 
+    await openCodeForm();
     const iata = await screen.findByLabelText(i18n.t('settings.community.iata'));
     fireEvent.change(iata, { target: { value: 'cdg' } });
     fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.community.joinCta') }));
@@ -424,6 +433,7 @@ describe('SettingsCommunitySection', () => {
     );
     render(<SettingsCommunitySection />);
 
+    await openCodeForm();
     const iata = await screen.findByLabelText(i18n.t('settings.community.iata'));
     fireEvent.change(iata, { target: { value: 'lys' } });
     fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.community.joinCta') }));
@@ -475,6 +485,7 @@ describe('SettingsCommunitySection', () => {
     );
     render(<SettingsCommunitySection />);
 
+    await openCodeForm();
     const iata = await screen.findByLabelText(i18n.t('settings.community.iata'));
     fireEvent.change(iata, { target: { value: 'lys' } });
     fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.community.joinCta') }));
@@ -492,6 +503,7 @@ describe('SettingsCommunitySection', () => {
       );
       render(<SettingsCommunitySection />);
 
+      await openCodeForm();
       fireEvent.change(await screen.findByLabelText(i18n.t('settings.community.iata')), {
         target: { value: 'CDG' },
       });
@@ -573,6 +585,132 @@ describe('SettingsCommunitySection', () => {
 
     await waitFor(() => {
       expect(toastMocks.error).toHaveBeenCalledWith(i18n.t('settings.community.iataChangeCap'));
+    });
+  });
+
+  describe('automatic region', () => {
+    const joinName = () => i18n.t('settings.community.joinCta');
+    const onAutomatic: CommunityStatus = {
+      ...offStatus,
+      enabled: true,
+      iata: 'LYS',
+      publisher_configured: true,
+      publisher_connected: true,
+      state: 'active',
+      region_mode: 'automatic',
+      position_available: true,
+    };
+
+    beforeEach(() => {
+      vi.mocked(api.bindCommunityIata).mockResolvedValue({
+        iata: 'LYS',
+        concordance: 'ok',
+        honored_for_buckets: true,
+        distance_km: 18,
+        region_source: 'derived',
+      });
+    });
+
+    it('joins with one button and no code, saying what is sent beforehand', async () => {
+      vi.mocked(api.getCommunity)
+        .mockResolvedValueOnce({ ...offStatus, position_available: true })
+        .mockResolvedValue(onAutomatic);
+      render(<SettingsCommunitySection />);
+
+      const join = await screen.findByRole('button', { name: joinName() });
+      expect(
+        screen.getByText(i18n.t('settings.community.region.automaticHelp'))
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText(i18n.t('settings.community.iata'))).toBeNull();
+      fireEvent.click(join);
+
+      await waitFor(() => {
+        expect(api.bindCommunityIata).toHaveBeenCalledWith({ enable: true });
+      });
+      expect(
+        await screen.findByText(
+          i18n.t('settings.community.region.automaticCurrent', { iata: 'LYS' })
+        )
+      ).toBeInTheDocument();
+      expect(screen.queryByText(i18n.t('settings.community.concordance'))).toBeNull();
+      // Neither the suggestion nor the airport list announces the region.
+      expect(api.suggestCommunityIata).not.toHaveBeenCalled();
+    });
+
+    it('asks for a position, or a code, when the radio has none', async () => {
+      vi.mocked(api.getCommunity).mockResolvedValue({ ...offStatus, position_available: false });
+      render(<SettingsCommunitySection />);
+
+      expect(
+        await screen.findByRole('button', {
+          name: i18n.t('settings.community.waiting.chooseLocation'),
+        })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(i18n.t('settings.community.region.needsPosition'))
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: joinName() })).toBeNull();
+
+      await openCodeForm();
+      fireEvent.change(screen.getByLabelText(i18n.t('settings.community.iata')), {
+        target: { value: 'lys' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: joinName() }));
+      await waitFor(() => {
+        expect(api.bindCommunityIata).toHaveBeenCalledWith({ iata: 'LYS', enable: true });
+      });
+    });
+
+    it('opens the code form when Community cannot derive a region', async () => {
+      vi.mocked(api.bindCommunityIata).mockRejectedValue(
+        new ApiError('Backend sentence', 409, {
+          code: 'automatic_region_unavailable',
+          message: 'Backend sentence',
+        })
+      );
+      render(<SettingsCommunitySection />);
+      fireEvent.click(await screen.findByRole('button', { name: joinName() }));
+
+      expect(await screen.findByLabelText(i18n.t('settings.community.iata'))).toBeInTheDocument();
+      expect(toastMocks.error).toHaveBeenCalledWith(i18n.t('errors.automatic_region_unavailable'));
+      expect(screen.getByRole('button', { name: joinName() })).toBeDisabled();
+    });
+
+    it('keeps the code of an existing installation and offers to switch', async () => {
+      vi.mocked(api.getCommunity)
+        .mockResolvedValueOnce({ ...onAutomatic, iata: 'CDG', region_mode: 'chosen' })
+        .mockResolvedValue(onAutomatic);
+      render(<SettingsCommunitySection />);
+
+      expect(await screen.findByLabelText(i18n.t('settings.community.iata'))).toHaveValue('CDG');
+      expect(api.bindCommunityIata).not.toHaveBeenCalled();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: i18n.t('settings.community.region.switchToAutomatic'),
+        })
+      );
+      await waitFor(() => {
+        expect(api.bindCommunityIata).toHaveBeenCalledWith({});
+      });
+      expect(
+        await screen.findByText(
+          i18n.t('settings.community.region.automaticCurrent', { iata: 'LYS' })
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('lets an automatic region be replaced by a chosen code', async () => {
+      vi.mocked(api.getCommunity).mockResolvedValue(onAutomatic);
+      render(<SettingsCommunitySection />);
+
+      await openCodeForm();
+      fireEvent.change(screen.getByLabelText(i18n.t('settings.community.iata')), {
+        target: { value: 'gva' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('settings.community.bind') }));
+      await waitFor(() => {
+        expect(api.bindCommunityIata).toHaveBeenCalledWith({ iata: 'GVA' });
+      });
     });
   });
 });

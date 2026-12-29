@@ -654,12 +654,25 @@
     "community": {
       "loading": "Chargement de Meshloom Community…",
       "joinTitle": "Meshloom Community",
-      "intro": "Facultatif : partagez ce que votre radio entend sur la carte de Meshloom Community. Saisissez le code de l’aéroport le plus proche pour rejoindre.",
-      "joinHelp": "Enregistrez le code de l’aéroport le plus proche pour rejoindre. Rien n’est partagé avant.",
-      "bannerMessage": "Saisissez le code de l’aéroport le plus proche pour profiter de toutes les fonctions de Meshloom Community.",
+      "intro": "Facultatif : partagez ce que votre radio entend sur la carte de Meshloom Community.",
+      "joinHelp": "Rien n’est partagé tant que vous n’avez pas rejoint.",
+      "bannerMessage": "Choisissez votre région pour profiter de toutes les fonctions de Meshloom Community.",
       "bannerOptedOut": "Meshloom Community est désactivé. Rejoignez-le pour profiter de toutes ses fonctions.",
       "bannerOpenSettings": "Ouvrir les réglages",
       "bannerDismiss": "Ne plus afficher",
+      "region": {
+        "automatic": "Région : automatique",
+        "automaticCurrent": "Région : {{iata}} (automatique)",
+        "automaticHelp": "Community déduit votre région de la position de votre radio, arrondie à 1 km environ sauf si votre radio la diffuse. La région est publique.",
+        "automaticFollows": "Elle suit la position de votre radio.",
+        "needsPosition": "Votre radio n’a pas encore de position : réglez-en une, ou choisissez un code d’aéroport.",
+        "chooseCode": "Choisir un code",
+        "useAutomatic": "Utiliser la région automatique",
+        "keepAutomatic": "Garder la région automatique",
+        "switchToAutomatic": "Passer en automatique",
+        "automaticSaved": "Région automatique : {{iata}}",
+        "positionSaved": "Position enregistrée sur votre radio. Vous pouvez rejoindre."
+      },
       "suggest": {
         "button": "Proposer des codes",
         "loading": "Recherche de codes…",

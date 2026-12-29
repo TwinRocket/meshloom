@@ -2690,6 +2690,15 @@ export interface CommunityStatus {
    * stopped until a restart, a settings change or 12 h. Absent from an older backend.
    */
   banned?: boolean;
+  /**
+   * `automatic`: Community derives `iata` from the radio's position; `chosen`: the user
+   * picked it. Absent: chosen.
+   */
+  region_mode?: 'automatic' | 'chosen';
+  /** Whether the radio has a position to join with; null while no radio is connected. */
+  position_available?: boolean | null;
+  /** Community last answered that it cannot derive a region: offer to choose a code. */
+  automatic_region_unavailable?: boolean;
   /** Set while off after an opt-out Community did not confirm. Absent from an older backend. */
   opt_out_pending?: CommunityOptOutPending | null;
 }
@@ -2702,8 +2711,11 @@ export interface CommunityUpdate {
 }
 
 export interface CommunityIataBindRequest {
-  /** No position: the backend sends the radio's own, rounded unless the radio broadcasts it. */
-  iata: string;
+  /**
+   * Omitted: automatic, Community derives the region. No position here: the backend sends
+   * the radio's own, rounded unless the radio broadcasts it.
+   */
+  iata?: string;
   /** Join: bind with Community first, then turn Community on (only if the bind succeeds). */
   enable?: boolean;
 }
@@ -2715,6 +2727,7 @@ export interface CommunityIataBindResult {
   distance_km: number | null;
   /** Precision of the bound position; null without one (or an older Community). */
   position_precision?: PositionPrecision | null;
+  region_source?: 'declared' | 'derived' | null;
 }
 
 export interface CommunityMeStats {

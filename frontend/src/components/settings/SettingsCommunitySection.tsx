@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { toast } from '../ui/sonner';
-import { api, ApiError, formatApiError } from '../../api';
+import { api, ApiError, formatApiError, getApiErrorCode } from '../../api';
 import type {
   CommunityIataBindResult,
   CommunityIataSuggestion,
@@ -24,6 +24,7 @@ import {
   setCommunityStatus,
   useCommunityStatus,
 } from '../../stores/communityStore';
+import { useCommunityPositionPicker } from '../CommunityPositionPicker';
 import { useCommunityLeave } from '../../hooks/useCommunityLeave';
 
 const IATA_RE = /^[A-Za-z]{3}$/;
@@ -229,12 +230,21 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
   const [statsNeedKey, setStatsNeedKey] = useState(false);
   // The radio key is not on this instance: stays on screen, with the docs link.
   const [radioKeyError, setRadioKeyError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'join' | 'bind' | 'override' | null>(null);
+  const [busy, setBusy] = useState<'join' | 'bind' | 'automatic' | 'override' | null>(null);
+  // The user's switch between the automatic region and a code; null follows the saved mode.
+  const [codeForm, setCodeForm] = useState<boolean | null>(null);
   const [retrying, setRetrying] = useState(false);
   const { requestLeave, leaveDialog } = useCommunityLeave(() => setBindResult(null));
   // Waiting for the radio's position: on, but no stats.
   const active = communityStatusActive(status);
   const waiting = communityWaitingForPosition(status);
+  const {
+    openPicker,
+    saving: savingPosition,
+    picker,
+  } = useCommunityPositionPicker({
+    joining: true,
+  });
 
   // The draft follows the saved IATA whenever it changes (our actions, another
   // tab, the API); typing is left alone while the saved value stays the same.
@@ -248,6 +258,7 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
   const [bindResultEnabled, setBindResultEnabled] = useState(enabled);
   if (enabled !== bindResultEnabled) {
     setBindResultEnabled(enabled);
+    setCodeForm(null);
     if (enabled === false) setBindResult(null);
   }
 
@@ -315,6 +326,13 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
       setRadioKeyError(formatApiError(err, t));
       return;
     }
+    if (
+      err instanceof ApiError &&
+      getApiErrorCode(err.detail)?.code === 'automatic_region_unavailable'
+    ) {
+      // Community cannot derive a region right now: offer the code instead.
+      setCodeForm(true);
+    }
     if (err instanceof ApiError && err.status === 429 && err.message.includes('IATA')) {
       toast.error(
         t(joining ? 'settings.community.joinIataChangeCap' : 'settings.community.iataChangeCap')
@@ -324,27 +342,35 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
     toast.error(formatApiError(err, t));
   };
 
-  const handleJoin = async () => {
+  // One call for all three. Join (`enable`): the backend binds with Community first, and only
+  // then turns Community on, saves the region and starts the publisher; a refused bind leaves
+  // everything as it was. Without a code the region is automatic: Community derives it from the
+  // radio's position, so it is known only from the answer.
+  const bindRegion = async (action: 'join' | 'bind' | 'automatic', automatic: boolean) => {
     const iata = normalizeIata(iataDraft);
-    if (!IATA_RE.test(iata)) {
+    if (!automatic && !IATA_RE.test(iata)) {
       toast.error(t('settings.community.iataInvalid'));
       return;
     }
-    setBusy('join');
+    setBusy(action);
     setRadioKeyError(null);
     try {
-      // One call: the backend binds the IATA with Community first (a token for
-      // this IATA), and only then turns Community on, saves the IATA and starts
-      // the publisher. A refused bind (e.g. the 3-changes-a-week cap) leaves
-      // Community off and the saved IATA as it was.
-      const result = await api.bindCommunityIata({ iata, enable: true });
+      const result = await api.bindCommunityIata({
+        ...(automatic ? {} : { iata }),
+        ...(action === 'join' ? { enable: true } : {}),
+      });
       setBindResult(result);
+      setCodeForm(null);
       const next = await api.getCommunity();
       setCommunityStatus(next);
       await loadStats(next);
-      toast.success(t('settings.community.bindSuccess'));
+      toast.success(
+        automatic
+          ? t('settings.community.region.automaticSaved', { iata: result.iata })
+          : t('settings.community.bindSuccess')
+      );
     } catch (err) {
-      handleCommunityError(err, true);
+      handleCommunityError(err, action === 'join');
       await loadStatus();
     } finally {
       setBusy(null);
@@ -373,30 +399,6 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
     }
   };
 
-  const handleBind = async () => {
-    const iata = normalizeIata(iataDraft);
-    if (!IATA_RE.test(iata)) {
-      toast.error(t('settings.community.iataInvalid'));
-      return;
-    }
-    setBusy('bind');
-    setRadioKeyError(null);
-    try {
-      // One call: the backend clears the old region's status, binds the new
-      // IATA with Community, then saves it and reconnects (in that order).
-      const result = await api.bindCommunityIata({ iata });
-      setBindResult(result);
-      const next = await api.getCommunity();
-      setCommunityStatus(next);
-      await loadStats(next);
-      toast.success(t('settings.community.bindSuccess'));
-    } catch (err) {
-      handleCommunityError(err);
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const handleOverride = async () => {
     setBusy('override');
     setRadioKeyError(null);
@@ -417,6 +419,11 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
   const concordanceSource = bindResult?.concordance ?? meStats?.concordance ?? '';
   const showOverride = Boolean(concordanceSource) && needsOverride(concordanceSource);
   const iataValid = IATA_RE.test(normalizeIata(iataDraft));
+  // Joined: the saved mode. Off: automatic, unless a chosen code is saved (left, then back).
+  const automaticSaved = status?.region_mode === 'automatic';
+  const showCodeForm = codeForm ?? (!automaticSaved && Boolean(status?.enabled || status?.iata));
+  // Null (no radio connected) lets the backend say so.
+  const needsPosition = status?.position_available === false;
 
   if (!status && !statusError) {
     return (
@@ -526,61 +533,162 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
           <p className="text-[0.8125rem] text-muted-foreground">
             {t('settings.community.joinHelp')}
           </p>
-          <div className="space-y-1">
-            <Label htmlFor="community-join-iata">{t('settings.community.iata')}</Label>
-            <Input
-              id="community-join-iata"
-              value={iataDraft}
-              maxLength={3}
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={t('settings.community.iataPlaceholder')}
-              onChange={(event) => setIataDraft(normalizeIata(event.target.value))}
-              className="w-24 uppercase"
-            />
-            <IataHelp />
+          {showCodeForm ? (
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="community-join-iata">{t('settings.community.iata')}</Label>
+                <Input
+                  id="community-join-iata"
+                  value={iataDraft}
+                  maxLength={3}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={t('settings.community.iataPlaceholder')}
+                  onChange={(event) => setIataDraft(normalizeIata(event.target.value))}
+                  className="w-24 uppercase"
+                />
+                <IataHelp />
+              </div>
+              <IataSuggestions
+                selected={iataDraft}
+                disabled={busy !== null}
+                onPick={setIataDraft}
+              />
+            </>
+          ) : (
+            <div className="space-y-1" data-testid="community-region-automatic">
+              <p className="text-sm font-medium">{t('settings.community.region.automatic')}</p>
+              <p className="text-[0.8125rem] text-muted-foreground">
+                {t(
+                  needsPosition
+                    ? 'settings.community.region.needsPosition'
+                    : 'settings.community.region.automaticHelp'
+                )}
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {!showCodeForm && needsPosition ? (
+              <Button type="button" onClick={openPicker} disabled={busy !== null || savingPosition}>
+                {t('settings.community.waiting.chooseLocation')}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => void bindRegion('join', !showCodeForm)}
+                disabled={busy !== null || (showCodeForm && !iataValid)}
+              >
+                {busy === 'join'
+                  ? t('settings.community.joining')
+                  : t('settings.community.joinCta')}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setCodeForm(!showCodeForm)}
+              disabled={busy !== null}
+            >
+              {t(
+                showCodeForm
+                  ? 'settings.community.region.useAutomatic'
+                  : 'settings.community.region.chooseCode'
+              )}
+            </Button>
           </div>
-          <IataSuggestions selected={iataDraft} disabled={busy !== null} onPick={setIataDraft} />
-          <Button
-            type="button"
-            onClick={() => void handleJoin()}
-            disabled={busy !== null || !iataValid}
-          >
-            {busy === 'join' ? t('settings.community.joining') : t('settings.community.joinCta')}
-          </Button>
         </div>
       )}
 
       {status.enabled && (
         <div className="mt-4 space-y-3">
-          <div className="space-y-1">
-            <Label htmlFor="community-iata">{t('settings.community.iata')}</Label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                id="community-iata"
-                value={iataDraft}
-                maxLength={3}
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={t('settings.community.iataPlaceholder')}
-                onChange={(event) => setIataDraft(normalizeIata(event.target.value))}
-                className="w-24 uppercase"
-              />
+          {automaticSaved && (
+            <div className="space-y-1" data-testid="community-region-automatic">
+              <p className="text-sm font-medium">
+                {t('settings.community.region.automaticCurrent', { iata: status.iata })}
+              </p>
+              <p className="text-[0.8125rem] text-muted-foreground">
+                {t(
+                  status.automatic_region_unavailable
+                    ? 'errors.automatic_region_unavailable'
+                    : 'settings.community.region.automaticFollows'
+                )}
+              </p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => void handleBind()}
-                disabled={busy !== null || !iataValid}
+                onClick={() => setCodeForm(!showCodeForm)}
+                disabled={busy !== null}
+                aria-expanded={showCodeForm}
               >
-                {busy === 'bind' ? t('settings.community.binding') : t('settings.community.bind')}
+                {t(
+                  showCodeForm
+                    ? 'settings.community.region.keepAutomatic'
+                    : 'settings.community.region.chooseCode'
+                )}
               </Button>
             </div>
-            <IataHelp />
-            <IataSuggestions selected={iataDraft} disabled={busy !== null} onPick={setIataDraft} />
-          </div>
+          )}
+          {showCodeForm && (
+            <div className="space-y-1">
+              <Label htmlFor="community-iata">{t('settings.community.iata')}</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id="community-iata"
+                  value={iataDraft}
+                  maxLength={3}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={t('settings.community.iataPlaceholder')}
+                  onChange={(event) => setIataDraft(normalizeIata(event.target.value))}
+                  className="w-24 uppercase"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void bindRegion('bind', false)}
+                  disabled={busy !== null || !iataValid}
+                >
+                  {busy === 'bind' ? t('settings.community.binding') : t('settings.community.bind')}
+                </Button>
+              </div>
+              <IataHelp />
+              <IataSuggestions
+                selected={iataDraft}
+                disabled={busy !== null}
+                onPick={setIataDraft}
+              />
+            </div>
+          )}
+          {!automaticSaved && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void bindRegion('automatic', true)}
+                disabled={busy !== null || needsPosition}
+                aria-describedby="community-switch-automatic-help"
+              >
+                {busy === 'automatic'
+                  ? t('settings.community.binding')
+                  : t('settings.community.region.switchToAutomatic')}
+              </Button>
+              <p
+                id="community-switch-automatic-help"
+                className="min-w-0 flex-1 text-[0.8125rem] text-muted-foreground"
+              >
+                {t(
+                  needsPosition
+                    ? 'settings.community.region.needsPosition'
+                    : 'settings.community.region.automaticHelp'
+                )}
+              </p>
+            </div>
+          )}
 
           {waiting && (
             <p className="text-[0.8125rem] text-warning">
@@ -601,7 +709,8 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
             </p>
           )}
 
-          {concordanceSource && (
+          {/* An automatic region comes from the position: nothing to compare. */}
+          {concordanceSource && !automaticSaved && (
             <div className="space-y-2">
               <h4 className="text-sm font-semibold">{t('settings.community.concordance')}</h4>
               <p className="text-[0.8125rem] text-muted-foreground">
@@ -721,6 +830,7 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
           </div>
         </>
       )}
+      {picker}
       {leaveDialog}
     </div>
   );

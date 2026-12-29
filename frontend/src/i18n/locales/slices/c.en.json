@@ -654,12 +654,25 @@
     "community": {
       "loading": "Loading Meshloom Community…",
       "joinTitle": "Meshloom Community",
-      "intro": "Optional: share what your radio hears on the Meshloom Community map. Enter your nearest airport code to join.",
-      "joinHelp": "Save your nearest airport code to join. Nothing is shared before that.",
-      "bannerMessage": "Enter your nearest airport code to use all Meshloom Community features.",
+      "intro": "Optional: share what your radio hears on the Meshloom Community map.",
+      "joinHelp": "Nothing is shared until you join.",
+      "bannerMessage": "Choose your region to use all Meshloom Community features.",
       "bannerOptedOut": "Meshloom Community is off. Join it to use all its features.",
       "bannerOpenSettings": "Open settings",
       "bannerDismiss": "Don't show again",
+      "region": {
+        "automatic": "Region: automatic",
+        "automaticCurrent": "Region: {{iata}} (automatic)",
+        "automaticHelp": "Community works out your region from your radio’s position, rounded to about 1 km unless your radio broadcasts it. The region is public.",
+        "automaticFollows": "It follows your radio’s position.",
+        "needsPosition": "Your radio has no position yet: set one, or choose an airport code.",
+        "chooseCode": "Choose a code",
+        "useAutomatic": "Use the automatic region",
+        "keepAutomatic": "Keep the automatic region",
+        "switchToAutomatic": "Switch to automatic",
+        "automaticSaved": "Automatic region: {{iata}}",
+        "positionSaved": "Position saved on your radio. You can join now."
+      },
       "suggest": {
         "button": "Suggest codes",
         "loading": "Looking for codes…",

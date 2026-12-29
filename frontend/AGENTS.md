@@ -653,7 +653,7 @@ form strings, `settings.extensions.local.*`). Tests: `src/test/pluginsSection.te
   **Go to the settings** button (`focusConfigForm`) focuses the first one.
 - **Settings an update reset**: `droppedFields()` (`pluginsShared.ts`) reads the
   `config_dropped` notice (`attention.fields`, the instance keeps running) or a held instance's
-  `attention.config_dropped`; `InstanceBadges` shows a *Settings reset* badge and the drawer a
+  `attention.config_dropped`; `InstanceBadges` shows a _Settings reset_ badge and the drawer a
   notice with the field names and **Go to the settings**. The server clears the notice on the next
   config save, and the reloaded instance drops it.
 - **Local plugins** (`kind: 'local'`): `CreateLocalDialog` (`POST /plugins`, `echo` or `blank`
@@ -920,7 +920,7 @@ every new or edited string:
   unused (slice and base, see i18n) together with the block that rendered them, and
   keep FR/EN parity. Copy changes never change behaviour.
 - **Docs links**: `components/settings/LearnMoreLink.tsx` (`<LearnMoreLink
-  page="deep/community" />`, label `settings.common.learnMore`) builds the URL with
+page="deep/community" />`, label `settings.common.learnMore`) builds the URL with
   `userDocsUrl(language, page)` (`utils/userDocsUrl.ts`, the only docs-URL helper):
   `https://meshloom.app/docs/<page>/` in French (default locale,
   no prefix), `https://meshloom.app/en/docs/<page>/` in English. No anchor:
@@ -1001,7 +1001,8 @@ every new or edited string:
   not waiting for a position**: every surface treats `waiting_for_position` as off,
   except `SettingsCommunitySection`, which reads `status.enabled` (the opt-in).
 - Joining and changing the IATA are one `PUT /api/community/me/iata` (`enable: true`
-  to join), never a `PATCH` first. Leaving goes through
+  to join; no `iata` for an automatic region), never a `PATCH` first. The region is
+  known only from the answer: never show a suggested code as the automatic one. Leaving goes through
   `hooks/useCommunityLeave.tsx` (its dialog sends `PATCH {enabled: false}`).
 - Never call `/api/community/airports` or ask IATA suggestions while Community is
   off, except the explicit "Suggest codes" click in the IATA form.
