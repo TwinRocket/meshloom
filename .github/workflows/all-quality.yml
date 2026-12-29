@@ -1,10 +1,11 @@
 name: All Quality
 
-# Also a reusable workflow: docker.yml and release.yml call it and wait for it
-# (`needs:`) before building or publishing anything. Tag pushes are therefore
-# not a trigger here: the release and the image run it themselves, once each.
-# Pushes to main, and every pull request whatever its base. Other branches run
-# through their pull request only: running on both tested the same commit twice.
+# The same code is tested once (scripts/ci/tested_code.py). Every pull request runs
+# everything, on its merge with its base. A push to main skips the jobs when exactly that
+# code passed on its pull request; it runs them when main had moved in between. Tag pushes
+# are not a trigger: release.yml and docker.yml wait for the run of main on the tagged
+# commit. Other branches run through their pull request only. Also a reusable workflow,
+# for docker.yml started by hand on a branch.
 on:
   push:
     branches: [main]
@@ -22,8 +23,33 @@ concurrency:
 permissions: {}
 
 jobs:
+  # `!cancelled()` in the jobs below: if this one breaks, they all run.
+  tested:
+    name: Already tested?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 5
+    outputs:
+      tree: ${{ steps.code.outputs.tree }}
+      seen: ${{ steps.code.outputs.seen }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for a green run on exactly this code
+        id: code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci/tested_code.py seen | tee -a "$GITHUB_OUTPUT"
+
   backend-checks:
     name: Backend (Python ${{ matrix.python-version }})
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.seen != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -100,6 +126,8 @@ jobs:
   # skipped there (plugins, POSIX modes, Linux scripts) and why.
   backend-windows:
     name: Backend on Windows (Python 3.13)
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.seen != 'true' }}
     runs-on: windows-latest
     permissions:
       contents: read
@@ -148,6 +176,8 @@ jobs:
 
   backend-lint:
     name: Backend lint and types
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.seen != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -202,6 +232,8 @@ jobs:
   # profile too (io_uring since Docker 25): the backend job proves those.
   plugin-isolation-root:
     name: Plugin isolation as root (Python ${{ matrix.image }})
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.seen != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -260,6 +292,8 @@ jobs:
 
   frontend-checks:
     name: Frontend
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.seen != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -310,6 +344,8 @@ jobs:
   # scripts/quality/ntfy_integration.sh starts the pinned binwiederhier/ntfy image.
   ntfy-integration:
     name: ntfy integration
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.seen != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -340,6 +376,8 @@ jobs:
   # the version to install from updater/rust-toolchain.toml.
   updater:
     name: Updater (${{ matrix.os }})
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.seen != 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -405,6 +443,8 @@ jobs:
 
   updater-dependencies:
     name: Updater dependencies
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.seen != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -414,29 +454,53 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # A release tag leaves out the advisories: main has just passed them, and one published
-      # since would stop a release whose version is already out on main, for good.
+      # Advisories block a pull request only: a release waits for main to be green, and one
+      # published since the pull request would stop, for good, a version already out on main.
       - name: Advisories, licences and sources
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           manifest-path: updater/Cargo.toml
-          command-arguments: ${{ startsWith(github.ref, 'refs/tags/') && 'bans licenses sources' || '' }}
+          command-arguments: ${{ github.event_name != 'pull_request' && 'bans licenses sources' || '' }}
 
   # One stable name to require in branch protection and to `needs:` from other
   # workflows, whatever the matrix above grows into.
   all-quality:
     name: all-quality
     if: ${{ always() }}
-    needs: [backend-lint, backend-checks, backend-windows, plugin-isolation-root, ntfy-integration, frontend-checks, updater, updater-dependencies]
+    needs: [tested, backend-lint, backend-checks, backend-windows, plugin-isolation-root, ntfy-integration, frontend-checks, updater, updater-dependencies]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
+      # All succeeded, or all skipped because this exact code already passed.
       - name: Require every quality job to have succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          SEEN: ${{ needs.tested.outputs.seen }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo "results: $RESULTS"
-          for r in $RESULTS; do
-            [ "$r" = "success" ] || { echo "::error::a quality job ended as '$r'"; exit 1; }
-          done
+          expected=success
+          if [ "$SEEN" = "true" ]; then
+            expected=skipped
+            echo "This exact code already passed All Quality: nothing to run again." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e --arg expected "$expected" \
+            '(.tested.result == "success") and ([del(.tested)[].result] | length > 0 and all(. == $expected))' >/dev/null \
+            || { echo "::error::a quality job did not end as expected ($expected)"; exit 1; }
+
+      # The fingerprint main looks for. Losing it only costs main a full run.
+      - name: Write down the tested tree
+        if: needs.tested.outputs.seen != 'true'
+        env:
+          TREE: ${{ needs.tested.outputs.tree }}
+        run: echo "$TREE" > "$RUNNER_TEMP/tree.txt"
+
+      - name: Leave the fingerprint of the tested code
+        if: needs.tested.outputs.seen != 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree-${{ needs.tested.outputs.tree }}
+          path: ${{ runner.temp }}/tree.txt
+          retention-days: 14
+          overwrite: true

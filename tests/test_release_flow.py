@@ -327,10 +327,10 @@ def test_docker_pr_build_runs_but_pushes_nothing() -> None:
     # `quality` is skipped on branch pushes too; publication must not skip with it.
     assert "needs.build.result == 'success'" in gate
     assert "!cancelled()" in gate
-    # Only version tags and manual runs run `quality`.
-    quality = docker[docker.index("\n  quality:\n") : docker.index("\n  matrix:\n")]
+    # Only a manual run on a branch runs `quality`; a tag waits for main's run.
+    quality = docker[docker.index("\n  quality:\n") : docker.index("\n  main-quality:\n")]
     assert (
-        "github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')"
+        "github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')"
         in quality
     )
     deploy = docker[docker.index("\n  deploy:\n") :]

@@ -81,14 +81,27 @@ jobs:
             echo "prerelease=$PRERELEASE"
           } >> "$GITHUB_OUTPUT"
 
-  # The same lint, typecheck and test suite as every push, on the tagged commit.
-  # Nothing is built or published unless it passes (preflight waits for it, and
-  # every later job waits for preflight).
+  # publish.sh pushed this commit to main just before the tag, and All Quality runs there:
+  # wait for that run instead of testing the same commit again. Nothing is built or
+  # published unless it is green (preflight waits for it, and every later job waits for
+  # preflight).
   quality:
+    name: All Quality on main
     needs: version
-    uses: ./.github/workflows/all-quality.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Wait until All Quality is green on main for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/ci/tested_code.py wait-main
 
   # Before any job names the environment: GitHub would create a missing one with no
   # protection. No key here, and the token can read nothing private.

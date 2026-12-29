@@ -99,13 +99,13 @@ def test_the_quality_gate_waits_for_the_updater() -> None:
     assert jobs["updater"]["permissions"] == {"contents": "read"}
 
 
-def test_an_advisory_blocks_a_change_but_not_a_release_tag() -> None:
-    """publish.sh pushes the version on main before the tag: a tag must not fail for good on
-    an advisory published since main passed."""
+def test_an_advisory_blocks_a_pull_request_but_not_a_release() -> None:
+    """publish.sh pushes the version on main, and the tag waits for that run to be green: it
+    must not fail for good on an advisory published since the pull requests passed."""
     jobs = _jobs(ROOT / ".github" / "workflows" / "all-quality.yml")
     (step,) = [s for s in jobs["updater-dependencies"]["steps"] if "cargo-deny" in s["uses"]]
     assert step["with"]["command-arguments"] == (
-        "${{ startsWith(github.ref, 'refs/tags/') && 'bans licenses sources' || '' }}"
+        "${{ github.event_name != 'pull_request' && 'bans licenses sources' || '' }}"
     )
 
 
