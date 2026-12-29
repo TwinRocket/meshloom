@@ -393,6 +393,8 @@ SNAPSHOT_EMPTIED_TABLES: tuple[str, ...] = (
     "remote_state",
     "remote_devices",
     "remote_enroll_tokens",
+    # Wake addresses of paired phones (migration 150): the copy must not wake them.
+    "wake_subscriptions",
     # Community attestations of the instance keys (migration 142).
     "community_attestations",
     # Keys of deleted channels still on a radio slot (migration 145).

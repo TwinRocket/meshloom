@@ -186,8 +186,9 @@ NotificationLanguage = Literal["auto", "fr", "en"]
 NOTIFICATION_LANGUAGES: tuple[NotificationLanguage, ...] = ("auto", "fr", "en")
 
 # Services with an instance identity, each its own ``app_settings.<service>_instance_seed``
-# column (app/services/instance_identity.py): "share" (migration 102), "remote" (138).
-INSTANCE_SEED_SERVICES: tuple[str, ...] = ("share", "remote")
+# column (app/services/instance_identity.py): "share" (migration 102), "remote" (138),
+# "wake" (150).
+INSTANCE_SEED_SERVICES: tuple[str, ...] = ("share", "remote", "wake")
 
 
 def _share_choice(
@@ -325,7 +326,7 @@ class AppSettingsRepository:
                    radio_scheduled_reboot_enabled, radio_scheduled_reboot_time,
                    share_enabled, share_shorten_mode, share_preview_policy,
                    share_terms_version, share_terms_accepted_at,
-                   store_online, notification_language
+                   store_online, wake_enabled, notification_language
             FROM app_settings WHERE id = 1
             """
         ) as cursor:
@@ -563,6 +564,7 @@ class AppSettingsRepository:
             radio_scheduled_reboot_time=radio_scheduled_reboot_time,
             share_enabled=_flag("share_enabled"),
             store_online=_flag("store_online"),
+            wake_enabled=_flag("wake_enabled", default=True),
             share_terms_version=_count("share_terms_version"),
             share_terms_accepted_at=_count("share_terms_accepted_at"),
             share_shorten_mode=_share_choice(
@@ -621,6 +623,7 @@ class AppSettingsRepository:
         radio_scheduled_reboot_time: str | None = None,
         share_enabled: bool | None = None,
         store_online: bool | None = None,
+        wake_enabled: bool | None = None,
         share_terms_accepted: bool | None = None,
         share_shorten_mode: str | None = None,
         share_preview_policy: str | None = None,
@@ -770,6 +773,7 @@ class AppSettingsRepository:
             ("push_private_endpoints_review", push_private_endpoints_review),
             ("share_enabled", share_enabled),
             ("store_online", store_online),
+            ("wake_enabled", wake_enabled),
             ("radio_scheduled_reboot_enabled", radio_scheduled_reboot_enabled),
         ):
             if flag is not None:
@@ -865,6 +869,7 @@ class AppSettingsRepository:
         radio_scheduled_reboot_time: str | None = None,
         share_enabled: bool | None = None,
         store_online: bool | None = None,
+        wake_enabled: bool | None = None,
         share_terms_accepted: bool | None = None,
         share_shorten_mode: str | None = None,
         share_preview_policy: str | None = None,
@@ -922,6 +927,7 @@ class AppSettingsRepository:
                 radio_scheduled_reboot_time=radio_scheduled_reboot_time,
                 share_enabled=share_enabled,
                 store_online=store_online,
+                wake_enabled=wake_enabled,
                 share_terms_accepted=share_terms_accepted,
                 share_shorten_mode=share_shorten_mode,
                 share_preview_policy=share_preview_policy,

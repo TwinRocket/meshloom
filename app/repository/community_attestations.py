@@ -1,6 +1,7 @@
-"""``community_attestations`` (migration 142): the cached Community attestations.
+"""``community_attestations`` (migrations 142 and 150): the cached Community
+attestations.
 
-One row per audience (``links``, ``remote``). Rules in
+One row per audience (``links``, ``remote``, ``wake``). Rules in
 ``app/services/community_attestation.py``. Never in a backup; a database copy empties
 the table (``SNAPSHOT_EMPTIED_TABLES``) and every restore clears it. The token is never
 logged.
