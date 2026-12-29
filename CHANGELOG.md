@@ -15,7 +15,10 @@
 - **Push notifications: a browser that unsubscribed is removed at once.** Meshloom kept trying it until 15 pushes in a row had failed.
 - **Push notifications: a refusal (`401` or `403`) no longer removes your devices.** It comes from the contact address, the server's clock or a firewall, not from the device. Devices stay registered and receive again once the cause is fixed.
 - **Unread badges follow your other devices.** A conversation read on another device loses its badge at once in an open Meshloom tab.
+- **A cleared unread badge stays cleared.** A slow answer of the server could bring it back.
 - **A direct message the radio refused says so.** When it is certain that nothing was sent, Meshloom says it, instead of leaving a doubt.
+- **Radio proxy: one message, one row.** An app that tries a direct message again through the radio proxy no longer sends the recipient a second one, and Meshloom keeps one row. Direct messages of 26 bytes or more now go through: the proxy refused them. When nothing was sent (radio disconnected, unknown contact, text too long), the app is told so.
+- **A command sent to a room stays out of its conversation.** Repeated by a repeater, it could be stored as a message you sent, password included. If you see one, delete it and change that password.
 - **Passwords of repeaters and rooms stay out of the logs.** Setting or reading one from the console, or signing in at `DEBUG` level, wrote it in the logs and in the debug support snapshot. If you shared a log or a snapshot, change those passwords.
 - **Accepting another radio no longer hangs.** When the radio changed identity during a short connection loss, Meshloom stayed on "initializing" and had to be killed.
 - **A radio that does not answer a send says so clearly.** Meshloom shows that the message may or may not have left, instead of a technical error.
@@ -37,7 +40,10 @@
 - **Notifications push : un navigateur désabonné est retiré aussitôt.** Meshloom continuait d’essayer jusqu’à 15 échecs de suite.
 - **Notifications push : un refus (`401` ou `403`) ne retire plus vos appareils.** Il vient de l’adresse de contact, de l’horloge du serveur ou d’un pare-feu, pas de l’appareil. Les appareils restent enregistrés et reçoivent de nouveau une fois la cause corrigée.
 - **Les pastilles de non-lus suivent vos autres appareils.** Une conversation lue sur un autre appareil perd aussitôt sa pastille dans un onglet Meshloom ouvert.
+- **Une pastille de non-lus effacée le reste.** Une réponse lente du serveur pouvait la faire revenir.
 - **Un message direct refusé par la radio est annoncé comme tel.** Quand il est certain que rien n’est parti, Meshloom le dit, au lieu de laisser un doute.
+- **Proxy radio : un message, une seule ligne.** Une application qui retente un message direct à travers le proxy radio n’en envoie plus un second au destinataire, et Meshloom ne garde qu’une ligne. Les messages directs de 26 octets ou plus passent maintenant : le proxy les refusait. Quand rien n’est parti (radio déconnectée, contact inconnu, texte trop long), l’application en est prévenue.
+- **Une commande envoyée à un salon n’entre plus dans sa conversation.** Répétée par un répéteur, elle pouvait être enregistrée comme un message envoyé par vous, mot de passe compris. Si vous en voyez une, supprimez-la et changez ce mot de passe.
 - **Les mots de passe des répéteurs et des salons restent hors des logs.** En définir ou en lire un depuis la console, ou s’y connecter au niveau `DEBUG`, l’écrivait dans les logs et dans l’instantané de support. Si vous avez partagé un log ou un instantané, changez ces mots de passe.
 - **Accepter une autre radio ne bloque plus.** Quand la radio changeait d’identité pendant une courte coupure, Meshloom restait sur « initialisation » et il fallait le tuer.
 - **Une radio qui ne répond pas à un envoi est annoncée clairement.** Meshloom indique que le message est peut-être parti, ou non, au lieu d’une erreur technique.
