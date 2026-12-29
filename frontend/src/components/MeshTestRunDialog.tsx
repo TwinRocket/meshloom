@@ -180,7 +180,7 @@ export function MeshTestRunDialog({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && canRun) run();
                 }}
-                placeholder="Esperance"
+                placeholder={t('channelInfo.regionPlaceholder')}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}

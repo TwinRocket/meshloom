@@ -1786,6 +1786,7 @@
     "inheritLabel": "inherit global setting",
     "region": "Region",
     "scopeTo": "Scope {{name}} to {{region}}",
+    "regionPlaceholder": "e.g. fr",
     "scopeToRegion": "Scope {{name}} to a region",
     "alwaysUnscoped": "Always send {{name}} unscoped (ignore global region)",
     "useGlobal": "Use global region setting for {{name}}",
