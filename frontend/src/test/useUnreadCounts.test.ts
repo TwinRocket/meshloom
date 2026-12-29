@@ -664,14 +664,14 @@ describe('useUnreadCounts', () => {
     async function renderWithBadges(activeConversation: Conversation | null = null) {
       const mocks = await getMockedApi();
       mocks.getUnreads.mockResolvedValue(unreads({ [CHANNEL_STATE]: 3, [CONTACT_STATE]: 2 }));
-      const { result } = renderWith({ activeConversation });
+      const { result, rerender } = renderWith({ activeConversation });
       await act(async () => {
         await vi.advanceTimersByTimeAsync(0);
       });
       mocks.getUnreads.mockClear();
       mocks.markChannelRead.mockClear();
       mocks.markContactRead.mockClear();
-      return { mocks, result };
+      return { mocks, result, rerender };
     }
 
     beforeEach(() => {
@@ -728,5 +728,35 @@ describe('useUnreadCounts', () => {
       expect(mocks.getUnreads).toHaveBeenCalledTimes(2);
       expect(result.current.unreadCounts).toEqual({ [CONTACT_STATE]: 1 });
     });
+
+    it.each(['opened then left', 'all marked read', 'read elsewhere'])(
+      'a slow answer does not put back a badge cleared meanwhile: %s',
+      async (how) => {
+        const { mocks, result, rerender } = await renderWithBadges();
+        let answer: (value: ReturnType<typeof unreads>) => void = () => {};
+        mocks.getUnreads.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        mocks.getUnreads.mockResolvedValue(unreads({}));
+        await act(async () => {
+          result.current.noteConversationRead(read('PRIV', CONTACT_KEY));
+          await vi.advanceTimersByTimeAsync(1000);
+        });
+        expect(mocks.getUnreads).toHaveBeenCalledTimes(1);
+        if (how === 'opened then left') {
+          const active = { type: 'channel' as const, id: CHANNEL_KEY, name: '#test' };
+          rerender({ channels: [], contacts: [], activeConversation: active });
+          rerender({ channels: [], contacts: [], activeConversation: null });
+        } else if (how === 'all marked read') {
+          act(() => result.current.markAllRead());
+        } else {
+          act(() => result.current.noteConversationRead(read('CHAN', CHANNEL_KEY)));
+        }
+        await act(async () => {
+          answer(unreads({ [CHANNEL_STATE]: 3 }));
+          await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(mocks.getUnreads).toHaveBeenCalledTimes(2);
+        expect(result.current.unreadCounts).toEqual({});
+      }
+    );
   });
 });

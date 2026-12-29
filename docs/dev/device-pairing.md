@@ -7,11 +7,12 @@ one covers Meshloom and the hosted services, and this flow stays between an
 instance and its devices. Code: `app/auth/pairing.py` (rules in its
 header), `app/routers/auth_pairing.py` (routes), `PairingCodeRepository`
 (`app/repository/auth.py`), table `pairing_codes` (migration 112,
-`docs/dev/database.md`), `app/services/send_once.py` ("Sending once"). Tests: `tests/test_auth_pairing.py`, which also checks
-that this page names every route, error code and limit below,
-`tests/test_remote_paired_pass.py` (the Remote pass), `tests/test_paired_device.py` (the
-identity proof, whose example below it computes, and the device's own routes) and
-`tests/test_send_once.py`, `tests/test_read_state.py` ("Read state and radio"). Like every doc
+`docs/dev/database.md`), `app/services/send_once.py` ("Sending once"). Tests:
+`tests/test_auth_pairing.py`, which also checks that this page names every route, error code
+and limit below, `tests/test_remote_paired_pass.py` (the Remote pass),
+`tests/test_paired_device.py` (the identity proof, whose example below it computes, and the
+device's own routes), `tests/test_send_once.py`, `tests/test_read_state.py` ("Read state and
+radio") and `tests/test_repeater_cli_secrets.py` ("Repeater passwords"). Like every doc
 here, the code wins; a change to this contract is a `CONTRACTS:` commit.
 
 ## Contract version
@@ -35,6 +36,7 @@ contract version it implements.
 | 1, added | `instance_id` and `features` in the pairing answer; `POST /api/auth/pair/proof`, `GET` and `DELETE /api/auth/pair/device`; the optional `Idempotency-Key` of the two send routes; 503 `auth_unavailable` where a database failure used to answer 401. A client that knows none of it works as before. |
 | 1, added | `up_to` on the two `mark-read` routes, `radio_public_key` in `GET /api/health` and the `health` event, the `conversation_read` event ("Read state and radio"). `Idempotency-Replayed` is no longer sent with the error of a first attempt that freed its key. A client that knows none of it works as before. |
 | 1, added | 422 `radio_refused_message` on a direct message: it was certainly not sent ("Sending once"). Any other 422 of the radio keeps its meaning: the message may have left. |
+| 1, added | `cli_secret_redaction` and `owner_info_without_password` ("Repeater passwords"). A radio that does not answer a send always gives 422 `radio_no_response_after_send`, where it could give a plain text `detail`. |
 
 ### What this instance can do
 
@@ -50,6 +52,8 @@ ignores the names it does not know.
 | `mark_read_up_to` | `up_to` on the two `mark-read` routes is honoured ("Read state and radio") |
 | `radio_public_key` | `health` carries `radio_public_key` |
 | `conversation_read_event` | The WebSocket sends `conversation_read` |
+| `cli_secret_redaction` | The instance keeps the passwords of repeaters and rooms out of its log ("Repeater passwords") |
+| `owner_info_without_password` | `guest_password=false` on the owner info route is honoured ("Repeater passwords") |
 
 An older instance gives no `features` when pairing, and answers 404 or 405 without a coded
 `detail` to `GET /api/auth/pair/device`. It ignores an `Idempotency-Key`: never repeat a send by
@@ -159,7 +163,7 @@ Public (no account, no cookie). Body:
   "user": {"id": 2, "username": "nadia", "display_name": "Nadia"},
   "urls": ["https://mesh.example.org", "http://192.168.1.10:8000"],
   "instance_id": "9b2f6c0e5d7a4183a6f1c4e2b8d09375",
-  "features": ["identity_proof", "own_device", "idempotency_key", "mark_read_up_to", "radio_public_key", "conversation_read_event"]
+  "features": ["identity_proof", "own_device", "idempotency_key", "mark_read_up_to", "radio_public_key", "conversation_read_event", "cli_secret_redaction", "owner_info_without_password"]
 }
 ```
 
@@ -247,7 +251,7 @@ answers; no limit where clients share one address, as for the pairing).
   "token_id": "4f1c…",
   "instance_id": "9b2f6c0e5d7a4183a6f1c4e2b8d09375",
   "urls": ["https://mesh.example.org", "http://192.168.1.10:8000"],
-  "features": ["identity_proof", "own_device", "idempotency_key", "mark_read_up_to", "radio_public_key", "conversation_read_event"]
+  "features": ["identity_proof", "own_device", "idempotency_key", "mark_read_up_to", "radio_public_key", "conversation_read_event", "cli_secret_redaction", "owner_info_without_password"]
 }
 ```
 
@@ -333,15 +337,15 @@ header, so that a lost answer never puts a message on air twice.
   with a wrong time: when its clock then jumps by more than 24 hours, the keys are forgotten early.
 - **An error before the radio was asked** (radio not connected, unknown contact, text too long)
   frees the key: a repeat really sends. A repeat that was waiting for that attempt gets the same
-  error, without `Idempotency-Replayed`. **An error after it** (422, the radio refused or did not
-  answer) is the result and is given again. To send anyway, the user decides and the app takes a
-  new key.
-- **422 `radio_refused_message`**, on `POST /api/messages/direct` only, with or without a key: the
-  radio refused the message and nothing was transmitted. The app can say "not sent" and offer to
-  send again (with a new key: this one gives the refusal again). Meshloom gives this code only when
-  the radio's answers prove it. After any other 422 of the radio, with a code
-  (`radio_no_response_after_send`) or a plain text `detail`, the message may have left. An older
-  instance never gives the code.
+  error, without `Idempotency-Replayed`. **An error after it** (the 422 below) is the result and is
+  given again. To send anyway, the user decides and the app takes a new key.
+- **The 422 of the radio**, with or without a key:
+  - `radio_refused_message`, on `POST /api/messages/direct` only: nothing was transmitted. The app
+    can say "not sent". Meshloom gives this code only when the radio's answers prove it, and an
+    older instance never does.
+  - `radio_no_response_after_send`: the radio did not answer. The message may have left.
+  - A plain text `detail`: any other error of the radio. The message may have left. An older
+    instance also answers this when the radio is silent.
 - The key belongs to the account, for both routes: it still works after the same account pairs the
   device again. A restored database or backup of the accounts forgets the keys.
 
@@ -376,10 +380,10 @@ An instance that does not list `mark_read_up_to` ignores the parameter and marks
 event (`read`): the public key (64 lowercase hex characters) of the radio the instance's contacts
 and messages belong to, also while the radio is away; `null` before the first connection, and
 while a history kept from an older version, not tied to a radio yet, waits for an administrator to
-say whose it is (`radio_state` `identity_unbound_legacy`). It
-changes when an administrator accepts another radio (which normally erases the contacts and messages
-of the old one) or restores the backup of another radio. While another radio waits for that decision
-(`radio_state` `identity_mismatch`), it is still the old one.
+say whose it is (`radio_state` `identity_unbound_legacy`). It changes when an administrator accepts
+another radio (which normally erases the contacts and messages of the old one) or restores the
+backup of another radio. While another radio waits for that decision (`radio_state`
+`identity_mismatch`), it is still the old one.
 An anonymous caller never gets it.
 
 **Learning that a conversation was read.** The `conversation_read` event of `/api/ws`:
@@ -393,6 +397,22 @@ Incoming messages of that conversation with a `received_at` up to `last_read_at`
 every contact, or every channel of the instance except the pending ones ("mark all as read" sends
 one event for each type). The device that marked the conversation gets the event too. Events are
 missed while the socket is closed: read `GET /api/read-state/unreads` after each connection.
+
+## Repeater passwords
+
+A device with the `repeater_admin` scope logs in to repeaters and sends them commands through the
+instance, passwords included.
+
+- **`cli_secret_redaction`:** at every log level, the instance keeps out of its log (and of
+  `GET /api/debug`) the password of `POST /api/contacts/{public_key}/repeater/login` and
+  `/room/login`, the value set by a secret command of `POST /api/contacts/{public_key}/command`
+  (`password`, `set guest.password`, `set bridge.secret`...) and the answer to any command. An
+  instance that does not list it writes the commands and their answers in clear: do not send it a
+  command that sets or reads a password.
+- **`owner_info_without_password`:** `POST /api/contacts/{public_key}/repeater/owner-info` also
+  reads the guest password, with one more command on air. With the query parameter
+  `guest_password=false`, that command is not sent and `guest_password` is `null` in the answer. An
+  instance that does not list it ignores the parameter and returns the password.
 
 ## Security rules
 

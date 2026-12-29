@@ -785,7 +785,7 @@ class RepeaterOwnerInfoResponse(BaseModel):
     ``owner_info``, ``firmware_version``, and ``name`` come from the
     guest-accessible binary owner-info request (REQ_TYPE_GET_OWNER_INFO / 0x07).
     ``guest_password`` is admin-only and still comes from the CLI, so guests see
-    ``None`` for it.
+    ``None`` for it, and so does a caller that asked to leave it out.
     """
 
     owner_info: str | None = Field(default=None, description="Owner info string")

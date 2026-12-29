@@ -16,6 +16,9 @@
 - **Push notifications: a refusal (`401` or `403`) no longer removes your devices.** It comes from the contact address, the server's clock or a firewall, not from the device. Devices stay registered and receive again once the cause is fixed.
 - **Unread badges follow your other devices.** A conversation read on another device loses its badge at once in an open Meshloom tab.
 - **A direct message the radio refused says so.** When it is certain that nothing was sent, Meshloom says it, instead of leaving a doubt.
+- **Passwords of repeaters and rooms stay out of the logs.** Setting or reading one from the console, or signing in at `DEBUG` level, wrote it in the logs and in the debug support snapshot. If you shared a log or a snapshot, change those passwords.
+- **Accepting another radio no longer hangs.** When the radio changed identity during a short connection loss, Meshloom stayed on "initializing" and had to be killed.
+- **A radio that does not answer a send says so clearly.** Meshloom shows that the message may or may not have left, instead of a technical error.
 
 ### Français
 
@@ -35,6 +38,9 @@
 - **Notifications push : un refus (`401` ou `403`) ne retire plus vos appareils.** Il vient de l’adresse de contact, de l’horloge du serveur ou d’un pare-feu, pas de l’appareil. Les appareils restent enregistrés et reçoivent de nouveau une fois la cause corrigée.
 - **Les pastilles de non-lus suivent vos autres appareils.** Une conversation lue sur un autre appareil perd aussitôt sa pastille dans un onglet Meshloom ouvert.
 - **Un message direct refusé par la radio est annoncé comme tel.** Quand il est certain que rien n’est parti, Meshloom le dit, au lieu de laisser un doute.
+- **Les mots de passe des répéteurs et des salons restent hors des logs.** En définir ou en lire un depuis la console, ou s’y connecter au niveau `DEBUG`, l’écrivait dans les logs et dans l’instantané de support. Si vous avez partagé un log ou un instantané, changez ces mots de passe.
+- **Accepter une autre radio ne bloque plus.** Quand la radio changeait d’identité pendant une courte coupure, Meshloom restait sur « initialisation » et il fallait le tuer.
+- **Une radio qui ne répond pas à un envoi est annoncée clairement.** Meshloom indique que le message est peut-être parti, ou non, au lieu d’une erreur technique.
 
 ---
 

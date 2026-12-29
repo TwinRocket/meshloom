@@ -58,6 +58,8 @@ NO_RADIO_RESPONSE_AFTER_SEND_DETAIL = {
     "code": "radio_no_response_after_send",
     "message": NO_RADIO_RESPONSE_AFTER_SEND_MESSAGE,
 }
+# What meshcore puts in the ERROR event it makes itself when the radio did not answer.
+_NO_ANSWER_REASONS = ("no_event_received", "timeout")
 # The radio refused a direct message and nothing left (``_nothing_was_sent``).
 RADIO_REFUSED_MESSAGE_DETAIL = {
     "code": "radio_refused_message",
@@ -89,6 +91,16 @@ _outgoing_timestamp_reservations_lock = LoopBoundLock()
 DM_SEND_MAX_ATTEMPTS = 3
 DEFAULT_DM_ACK_TIMEOUT_MS = 10000
 DM_RETRY_WAIT_MARGIN = 1.2
+
+
+def _radio_did_not_answer(result: Any) -> bool:
+    """Whether meshcore gave up waiting: the message may or may not be on air."""
+    payload = result.payload
+    return (
+        result.type == EventType.ERROR
+        and isinstance(payload, dict)
+        and payload.get("reason") in _NO_ANSWER_REASONS
+    )
 
 
 async def allocate_outgoing_sender_timestamp(
@@ -344,7 +356,9 @@ async def send_channel_message_with_effective_scope(
             msg=text,
             timestamp=timestamp_bytes,
         )
-        if send_result is None:
+        if send_result is None or _radio_did_not_answer(send_result):
+            if register_slot:
+                radio_manager.invalidate_cached_channel_slot(channel_key)
             logger.warning(
                 "No response from radio after %s for channel %s; send outcome is unknown",
                 action_label,
@@ -735,7 +749,7 @@ async def send_direct_message_to_contact(
             finally:
                 subscription.unsubscribe()
 
-        if result is None:
+        if result is None or _radio_did_not_answer(result):
             logger.warning(
                 "No response from radio after direct send to %s; send outcome is unknown",
                 contact.public_key[:12],
@@ -991,13 +1005,6 @@ async def send_channel_message_to_channel(
                 on_transmit=note_transmit,
             )
 
-            if result is None:
-                logger.warning(
-                    "No response from radio after channel send to %s; send outcome is unknown",
-                    channel.name,
-                )
-                raise HTTPException(status_code=422, detail=NO_RADIO_RESPONSE_AFTER_SEND_DETAIL)
-
             if result.type == EventType.ERROR:
                 raise HTTPException(
                     status_code=422, detail=f"Failed to send message: {result.payload}"
@@ -1145,12 +1152,6 @@ async def resend_channel_message_record(
                 error_broadcast_fn=error_broadcast_fn,
                 on_transmit=note_transmit,
             )
-            if result is None:
-                logger.warning(
-                    "No response from radio after channel resend to %s; send outcome is unknown",
-                    channel.name,
-                )
-                raise HTTPException(status_code=422, detail=NO_RADIO_RESPONSE_AFTER_SEND_DETAIL)
             if result.type == EventType.ERROR:
                 raise HTTPException(
                     status_code=422,

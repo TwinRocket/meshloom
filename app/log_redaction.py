@@ -5,8 +5,10 @@ command bytes (``Sending raw data``, ``sending pkt``), the incoming ones
 (``Received data``), the dispatched event payloads and, on a parse failure, the
 raw frame at ERROR. A companion CLI frame can carry a Wi-Fi password (``set
 wifi.pwd`` out, the ``get wifi.pwd`` reply in) and the private key travels in
-the export (on every connect) and import frames, and a channel secret travels in
-SET_CHANNEL and CHANNEL_INFO, so those records are redacted here before any handler
+the export (on every connect) and import frames, a channel secret travels in
+SET_CHANNEL and CHANNEL_INFO, and a repeater's or room's password in the login frame, in
+the text frame of a CLI command (``password ...``) and in its answer (``> <password>``), so
+those records are redacted here before any handler
 sees them. They exist only when someone sets the log level to DEBUG.
 
 Three layers, all always on:
@@ -15,7 +17,8 @@ Three layers, all always on:
   (before ``_RepeatSquelch`` in ``app.config``, which reads and may rewrite the
   message). Its structural rules key on the exact meshcore message prefixes and
   on the frame code, so a reply that arrives after its call timed out (logged by
-  the reader task, outside any call) is still redacted.
+  the reader task, outside any call) is still redacted. An answer to a CLI command
+  does not say which command it answers: every one is redacted.
 - ``RedactingFormatter`` wraps the formatters of the app's handlers. It runs the
   same rules on the fully formatted output, traceback included, and writes the
   redacted traceback back to ``record.exc_text`` so a handler that is not wrapped
@@ -81,6 +84,7 @@ SECRET_OUT: frozenset[int] = frozenset(
         0x42,  # CMD_RUN_CLI_COMMAND ("set wifi.pwd ...")
         0x18,  # CMD_IMPORT_PRIVATE_KEY
         0x20,  # CMD_SET_CHANNEL (the channel secret)
+        0x1A,  # CMD_SEND_LOGIN (a repeater's or room's password)
     }
 )
 SECRET_IN: frozenset[int] = frozenset(
@@ -90,6 +94,13 @@ SECRET_IN: frozenset[int] = frozenset(
         0x12,  # RESP_CODE_CHANNEL_INFO (the channel secret)
     }
 )
+
+# CMD_SEND_TXT_MSG carries a chat message or a CLI command for a repeater or a room, by its text
+# type (the second byte). RESP_CODE_CONTACT_MSG_RECV and its V3 form carry the answer: code ->
+# position of the text type. Only these types are plain messages; any other is hidden.
+_TEXT_OUT = 0x02
+_TEXT_IN_TYPE_OFFSET = {0x07: 8, 0x10: 11}
+_MESSAGE_TEXT_TYPES = frozenset({0, 2})  # TXT_TYPE_PLAIN, TXT_TYPE_SIGNED_PLAIN
 
 _SECRET_EVENT_TYPES = ("EventType.CLI_REPLY", "EventType.PRIVATE_KEY", "EventType.CHANNEL_INFO")
 
@@ -334,6 +345,68 @@ def _scrub_literals(text: str) -> str:
 
 
 # --------------------------------------------------------------------------
+# Repeater and room CLI commands
+# --------------------------------------------------------------------------
+
+# Every verb of the repeater, room and sensor firmware. Anything else may be a password typed in
+# the wrong place, so nothing of it is shown.
+_CLI_VERBS = frozenset(
+    "advert advert.zerohop board clear clkreboot clock discover.neighbors erase get gps io log "  # noqa: SIM905
+    "neighbor.remove neighbors password power poweroff powersaving reboot region sensor set "
+    "setperm shutdown start stats-core stats-flood stats-flows stats-packets stats-radio "
+    "tempradio time ver".split()
+)
+# The secret settings that may be named in a log line, matched as the firmware does: by prefix.
+_CLI_HIDDEN_KEYS = ("guest.password", "ro.password", "bridge.secret", "prv.key", "wifi.pwd")
+_CLI_HIDDEN_MARKERS = ("pas", "pw", "key", "secret", "pin", "psk", "token", "cred")
+
+
+def _split_cli_command(command: str) -> tuple[str, str, str]:
+    """``command`` without what the firmware skips (leading spaces and an ``XX|`` prefix), then
+    its verb in lower case and what follows it."""
+    body = command.lstrip()
+    if body[2:3] == "|":
+        body = body[3:].lstrip()
+    verb, *rest = body.split(None, 1) or [""]
+    return body, verb.lower(), rest[0] if rest else ""
+
+
+def _cli_command_is_harmless(body: str, verb: str) -> bool:
+    return verb in _CLI_VERBS and not any(marker in body.lower() for marker in _CLI_HIDDEN_MARKERS)
+
+
+def cli_command_for_log(command: str) -> str:
+    """What a log line may show of a CLI command.
+
+    A command that cannot carry a secret is shown whole. Any other shows its verb and, for a
+    known secret setting, its key: never the value. In doubt, hidden. The answer is
+    never logged by the callers: it may be the late answer of an earlier command.
+    """
+    body, verb, argument = _split_cli_command(command)
+    if _cli_command_is_harmless(body, verb):
+        return command
+    if verb not in _CLI_VERBS:
+        return REDACTED
+    if verb == "password":
+        return f"password {REDACTED}"
+    key = next((key for key in _CLI_HIDDEN_KEYS if argument.lower().startswith(key)), None)
+    if key is None or argument.strip().lower() == key:
+        return f"{verb} {key or REDACTED}"
+    return f"{verb} {key} {REDACTED}"
+
+
+def cli_command_hidden_values(command: str) -> tuple[str, ...]:
+    """What ``cli_command_for_log`` hides of a command, for ``secret_scope()``."""
+    body, verb, argument = _split_cli_command(command)
+    if _cli_command_is_harmless(body, verb) or verb == "get":
+        return ()
+    if verb == "password":
+        return argument, argument.strip()
+    value = argument.split(None, 1)[1:]
+    return body, *value, *(part.strip() for part in value)
+
+
+# --------------------------------------------------------------------------
 # Payload parsers (each one fails closed: None means "cannot tell")
 # --------------------------------------------------------------------------
 
@@ -370,6 +443,25 @@ def _parse_frame(payload: str) -> bytes | None:
     return _parse_hex(payload) or _parse_bytes_literal(payload)
 
 
+def _text_type_is_secret(frame: bytes, offset: int) -> bool:
+    return len(frame) <= offset or frame[offset] not in _MESSAGE_TEXT_TYPES
+
+
+def _is_secret_out(frame: bytes) -> bool:
+    """Whether a non-empty outgoing command frame may carry a secret."""
+    if frame[0] == _TEXT_OUT:
+        return _text_type_is_secret(frame, 1)
+    return frame[0] in SECRET_OUT
+
+
+def _is_secret_in(frame: bytes) -> bool:
+    """Whether a non-empty incoming frame may carry a secret."""
+    offset = _TEXT_IN_TYPE_OFFSET.get(frame[0])
+    if offset is not None:
+        return _text_type_is_secret(frame, offset)
+    return frame[0] in SECRET_IN
+
+
 # --------------------------------------------------------------------------
 # Structural rules
 # --------------------------------------------------------------------------
@@ -383,7 +475,7 @@ def _rule_raw_data(rest: str) -> str | None:
     frame = _parse_frame(rest)
     if frame is None or not frame:
         return REDACTED
-    if frame[0] in SECRET_OUT:
+    if _is_secret_out(frame):
         # Opcode only: the byte count would give away the password length.
         return f"{frame[0]:02x}...{REDACTED}"
     return None
@@ -393,7 +485,7 @@ def _rule_sending_pkt(rest: str) -> str | None:
     frame = _parse_bytes_literal(rest)
     if frame is None or len(frame) < 4:
         return REDACTED
-    if frame[3] in SECRET_OUT:
+    if _is_secret_out(frame[3:]):
         # The 2-byte length header is dropped too, for the same reason.
         return f"[redacted frame {frame[3]:02x}]"
     return None
@@ -401,7 +493,7 @@ def _rule_sending_pkt(rest: str) -> str | None:
 
 def _rule_received_hex(rest: str) -> str | None:
     frame = _parse_hex(rest)
-    if frame is None or frame[0] in SECRET_IN:
+    if frame is None or _is_secret_in(frame):
         return REDACTED
     return None
 
@@ -412,12 +504,22 @@ def _rule_received_private_key(rest: str) -> str | None:
 
 def _rule_unhandled(rest: str) -> str | None:
     frame = _parse_frame(rest)
-    if frame is None or not frame or frame[0] in SECRET_IN:
+    if frame is None or not frame or _is_secret_in(frame):
         return REDACTED
     return None
 
 
+_CONTACT_MESSAGE_EVENT = "EventType.CONTACT_MSG_RECV"
+# The payload's repr: ``text`` comes last, so the first ``txt_type`` is the frame's own.
+_CONTACT_MESSAGE_TYPE_RE = re.compile(r"[^,]*, \{[^{}]*?'txt_type': (\d+), ")
+
+
 def _rule_dispatch(rest: str) -> str | None:
+    if rest.startswith(_CONTACT_MESSAGE_EVENT + ","):
+        match = _CONTACT_MESSAGE_TYPE_RE.match(rest)
+        if match is None or int(match.group(1)) not in _MESSAGE_TEXT_TYPES:
+            return f"{_CONTACT_MESSAGE_EVENT}, {REDACTED}"
+        return None
     for event_type in _SECRET_EVENT_TYPES:
         if rest.startswith(event_type + ","):
             return f"{event_type}, {REDACTED}"
@@ -437,6 +539,9 @@ _LINE_RULES = (
     ("Dispatching event: ", _rule_dispatch),
 )
 
+# messaging.py ``send_cmd``: the command follows, line breaks included. The app's own line names
+# the contact ("Sending command to repeater ...") and does not match.
+_SEND_CMD_RE = re.compile(r"Sending command to [0-9a-f]+: ")
 _PARSE_ERROR_RE = re.compile(r"handle_rx parse error: (?P<type>[A-Za-z_][\w.]*): ")
 _PARSE_ERROR_RAW_RE = re.compile(r" \| raw=([0-9a-fA-F]*)(?=\n|$)")
 _HANDLER_ERROR_RE = re.compile(
@@ -449,10 +554,13 @@ def parse_error_frame_is_safe(raw_hex: object) -> bool:
     if not isinstance(raw_hex, str):
         return False
     frame = _parse_hex(raw_hex)
-    return frame is not None and frame[0] not in SECRET_IN
+    return frame is not None and not _is_secret_in(frame)
 
 
 def _apply_multiline_rules(text: str, *, unanchored: bool) -> str:
+    match = _SEND_CMD_RE.search(text) if unanchored else _SEND_CMD_RE.match(text)
+    if match:
+        text = text[: match.end()] + REDACTED
     match = _HANDLER_ERROR_RE.search(text) if unanchored else _HANDLER_ERROR_RE.match(text)
     if match:
         text = text[: match.end()] + REDACTED

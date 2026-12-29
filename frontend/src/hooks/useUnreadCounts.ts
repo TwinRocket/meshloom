@@ -204,8 +204,14 @@ export function useUnreadCounts(
   // Read marks announced by the server, refreshed together after a short delay.
   const pendingReadsRef = useRef<ConversationReadPayload[]>([]);
   const readTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // Counts the unread messages received live: a snapshot taken before one of them is stale.
-  const liveUnreadsRef = useRef(0);
+  // Counts what changes the badges outside a snapshot: a message received live, a badge cleared
+  // here, a read mark announced. A snapshot asked for before one of them is stale.
+  const localChangesRef = useRef(0);
+  // The badge of the conversation being opened is cleared during render (above); refs are not
+  // written there.
+  useLayoutEffect(() => {
+    localChangesRef.current += 1;
+  }, [activeConversation]);
 
   // The counts come from the server: the mark may cover only a part of the unread messages. Only
   // a conversation that still shows a badge needs it, so marking from this tab costs nothing. Never
@@ -229,9 +235,9 @@ export function useUnreadCounts(
       let data: UnreadCounts;
       let seen: number;
       do {
-        seen = liveUnreadsRef.current;
+        seen = localChangesRef.current;
         data = await api.getUnreads();
-      } while (seen !== liveUnreadsRef.current);
+      } while (seen !== localChangesRef.current);
       applyUnreads(data);
     } catch (err) {
       console.error('Failed to refresh unreads:', err);
@@ -240,6 +246,7 @@ export function useUnreadCounts(
 
   const noteConversationRead = useCallback(
     (read: ConversationReadPayload) => {
+      localChangesRef.current += 1;
       pendingReadsRef.current.push(read);
       readTimerRef.current ??= setTimeout(() => void refreshAfterReads(), READ_REFRESH_DELAY_MS);
     },
@@ -255,7 +262,7 @@ export function useUnreadCounts(
 
   const incrementUnread = useCallback(
     (stateKey: string, messageId: number, hasMention?: boolean) => {
-      liveUnreadsRef.current += 1;
+      localChangesRef.current += 1;
       setUnreadCounts((prev) => ({
         ...prev,
         [stateKey]: (prev[stateKey] || 0) + 1,
@@ -322,6 +329,7 @@ export function useUnreadCounts(
 
   const renameConversationState = useCallback((oldStateKey: string, newStateKey: string) => {
     if (oldStateKey === newStateKey) return;
+    localChangesRef.current += 1;
 
     setUnreadCounts((prev) => {
       if (!(oldStateKey in prev)) return prev;
@@ -366,6 +374,7 @@ export function useUnreadCounts(
   }, []);
 
   const removeConversationState = useCallback((stateKey: string) => {
+    localChangesRef.current += 1;
     setUnreadCounts((prev) => {
       if (!(stateKey in prev)) return prev;
       const next = { ...prev };
@@ -408,6 +417,7 @@ export function useUnreadCounts(
   // Calls single bulk API endpoint to persist read state
   const markAllRead = useCallback(() => {
     // Update local state immediately
+    localChangesRef.current += 1;
     setUnreadCounts({});
     setMentions({});
     setUnreadLastReadAts({});

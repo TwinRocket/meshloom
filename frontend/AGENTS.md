@@ -1035,6 +1035,8 @@ every new or edited string:
 - `conversation_read` (a read mark moved, on any device) refreshes the counts from the server
   (`useUnreadCounts.noteConversationRead`), grouped, and only for a conversation that still shows
   a badge. It must not call `fetchUnreads`: that marks the open conversation read, and loops.
+  A snapshot asked for before a badge changed here (`localChangesRef`: message received, badge
+  cleared, read mark announced) is dropped and asked again: bump it with any new local change.
 - State keys come from `getStateKey()` (`channel-{key}`, `contact-{full public
 key}`); they are not `Message.conversation_key`.
 

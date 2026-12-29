@@ -314,11 +314,8 @@ async def ingest_decrypted_direct_message(
     conversation_key = their_public_key.lower()
 
     if not outgoing and decrypted.txt_type == 1:
-        logger.debug(
-            "Skipping CLI response from %s (txt_type=1): %s",
-            conversation_key[:12],
-            (decrypted.message or "")[:50],
-        )
+        # Never its text: it may be a password.
+        logger.debug("Skipping CLI response from %s (txt_type=1)", conversation_key[:12])
         return None
 
     contact = await contact_repository.get_by_key(conversation_key)
@@ -329,9 +326,8 @@ async def ingest_decrypted_direct_message(
         conversation_key, skip_storage = await _prepare_resolved_contact(contact, log=logger)
         if skip_storage:
             logger.debug(
-                "Skipping message from repeater %s (CLI responses not stored): %s",
+                "Skipping message from repeater %s (CLI responses not stored)",
                 conversation_key[:12],
-                (decrypted.message or "")[:50],
             )
             return None
         if not outgoing:

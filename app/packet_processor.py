@@ -858,11 +858,13 @@ async def _process_direct_message(
                         existing_outgoing.id,
                     )
 
+            # A CLI command or its answer may carry a password: never its text.
+            is_cli = result.txt_type not in (0, 2) or contact.type == CONTACT_TYPE_REPEATER
             logger.debug(
                 "Decrypted DM %s contact %s: %s",
                 "to" if effective_outgoing else "from",
                 contact.name or contact.public_key[:12],
-                result.message[:50] if result.message else "",
+                "(command)" if is_cli else (result.message or "")[:50],
             )
 
             # Create message (or add path to existing if duplicate)
