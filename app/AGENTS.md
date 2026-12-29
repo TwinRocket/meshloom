@@ -1292,8 +1292,17 @@ run as root).
   `attempt`; time 0: this node's clock), so the recipient recognises a retry, and a retry finds
   the row of the first attempt (same text, same time) instead of storing another. Clients compute
   the acknowledgement they expect from that time and attempt. Every ACK goes to the client that
-  waits for it, even once the message is acknowledged (`dm_ack_apply.py`). Tests:
+  waits for it, even once the message is acknowledged (`dm_ack_apply.py`); the message itself is
+  acknowledged once (`mark_acknowledged`), whatever the ACKs of its attempts do. A channel retry
+  whose first answer was lost may find its own echo stored as received: that row becomes the sent
+  message (`claim_echo_as_outgoing`, `message` event with `realtime=False`). `sender_timestamp` is
+  thus not always this node's clock: measure the age of a sent message on `received_at`. Tests:
   `tests/test_radio_proxy_sends.py`.
+- **Reset path of a radio proxy client.** It concerns that client only: `ProxySession.path_reset`
+  makes its messages to the contact flood (`flood=True`), and shows it the contact without a
+  route, until the radio learns a route (`PATH_UPDATE`), the client writes one, or it
+  disconnects. The host's route is put back on the radio after each such send
+  (`_contact_on_radio`) and never changes in the database.
 - **Byte limit, one helper.** `app/message_limits.py` holds the limits (DM 156 bytes;
   channel `max(1, 156 - len(sender name) - 2)`, 10-byte name fallback when the radio
   name is unknown; UTF-8 bytes). The three services in `message_send.py`
@@ -1345,7 +1354,8 @@ run as root).
   clients, or the UI when it has not measured the clock skew) the 30 s window is
   measured on the server clock, as before. Expiry is a coded 400
   (`resend_window_expired` / `resend_window_expired_server`, `params.seconds`).
-  The echo watchdog (auto-resend) stays on the server clock.
+  The echo watchdog (auto-resend) stays on the server clock. The server age is counted from
+  `received_at`.
 - Repeater/room login (`prepare_authenticated_contact_connection`): one try on the
   effective route, then exactly one flood retry, only on timeout and only when the
   route was not already flood. Deliberate: the server relearns the return path on

@@ -18,6 +18,8 @@
 - **A cleared unread badge stays cleared.** A slow answer of the server could bring it back.
 - **A direct message the radio refused says so.** When it is certain that nothing was sent, Meshloom says it, instead of leaving a doubt.
 - **Radio proxy: one message, one row.** An app that tries a direct message again through the radio proxy no longer sends the recipient a second one, and Meshloom keeps one row. Direct messages of 26 bytes or more now go through: the proxy refused them. When nothing was sent (radio disconnected, unknown contact, text too long), the app is told so.
+- **Radio proxy: a channel message sent again is shown as sent.** It could stay shown as received. **Resend** also works when the app's clock is wrong.
+- **Radio proxy: "Reset path" works.** The app's next messages to that contact go through the whole mesh until a new route is found. The route Meshloom uses does not change.
 - **A command sent to a room stays out of its conversation.** Repeated by a repeater, it could be stored as a message you sent, password included. If you see one, delete it and change that password.
 - **Passwords of repeaters and rooms stay out of the logs.** Setting or reading one from the console, or signing in at `DEBUG` level, wrote it in the logs and in the debug support snapshot. If you shared a log or a snapshot, change those passwords.
 - **Accepting another radio no longer hangs.** When the radio changed identity during a short connection loss, Meshloom stayed on "initializing" and had to be killed.
@@ -43,6 +45,8 @@
 - **Une pastille de non-lus effacée le reste.** Une réponse lente du serveur pouvait la faire revenir.
 - **Un message direct refusé par la radio est annoncé comme tel.** Quand il est certain que rien n’est parti, Meshloom le dit, au lieu de laisser un doute.
 - **Proxy radio : un message, une seule ligne.** Une application qui retente un message direct à travers le proxy radio n’en envoie plus un second au destinataire, et Meshloom ne garde qu’une ligne. Les messages directs de 26 octets ou plus passent maintenant : le proxy les refusait. Quand rien n’est parti (radio déconnectée, contact inconnu, texte trop long), l’application en est prévenue.
+- **Proxy radio : un message de canal renvoyé s’affiche comme envoyé.** Il pouvait rester affiché comme reçu. **Renvoyer** marche aussi quand l’horloge de l’application est fausse.
+- **Proxy radio : « Réinitialiser le chemin » fonctionne.** Les messages suivants de l’application vers ce contact passent par tout le réseau jusqu’à ce qu’une nouvelle route soit trouvée. La route utilisée par Meshloom ne change pas.
 - **Une commande envoyée à un salon n’entre plus dans sa conversation.** Répétée par un répéteur, elle pouvait être enregistrée comme un message envoyé par vous, mot de passe compris. Si vous en voyez une, supprimez-la et changez ce mot de passe.
 - **Les mots de passe des répéteurs et des salons restent hors des logs.** En définir ou en lire un depuis la console, ou s’y connecter au niveau `DEBUG`, l’écrivait dans les logs et dans l’instantané de support. Si vous avez partagé un log ou un instantané, changez ces mots de passe.
 - **Accepter une autre radio ne bloque plus.** Quand la radio changeait d’identité pendant une courte coupure, Meshloom restait sur « initialisation » et il fallait le tuer.

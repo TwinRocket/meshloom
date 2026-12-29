@@ -239,6 +239,10 @@ async def on_path_update(event: "Event") -> None:
     if not contact:
         return
 
+    from app.radio_proxy.manager import radio_proxy_manager
+
+    radio_proxy_manager.notify_path_learned(contact.public_key)
+
     # PATH_UPDATE is a serial control push event from firmware (not an RF packet).
     # Current meshcore payloads only include public_key for this event.
     # RF route/path bytes are handled via RX_LOG_DATA -> process_raw_packet,

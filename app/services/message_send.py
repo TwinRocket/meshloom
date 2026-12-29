@@ -3,7 +3,8 @@
 import asyncio
 import logging
 import time as _time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any, NamedTuple
 
 from fastapi import HTTPException
@@ -27,11 +28,12 @@ from app.services.channel_slots import write_channel_slot
 from app.services.flood_scope import set_radio_flood_scope
 from app.services.messages import (
     BroadcastFn,
+    acknowledge_direct_message,
     broadcast_message,
     build_stored_outgoing_channel_message,
+    claim_echo_as_outgoing,
     create_outgoing_channel_message,
     create_outgoing_direct_message,
-    increment_ack_and_broadcast,
 )
 
 logger = logging.getLogger(__name__)
@@ -525,10 +527,8 @@ async def _apply_direct_message_ack_tracking(
     logger.debug("Tracking ACK %s for message %d", ack_code, message_id)
     if matched_immediately:
         dm_ack_tracker.clear_pending_acks_for_message(message_id)
-        return await increment_ack_and_broadcast(
-            message_id=message_id,
-            broadcast_fn=broadcast_fn,
-        )
+        await acknowledge_direct_message(message_id=message_id, broadcast_fn=broadcast_fn)
+        return 1
     return 0
 
 
@@ -685,6 +685,42 @@ class DirectSendResult(NamedTuple):
     message: Any
     expected_ack: str | None
     suggested_timeout_ms: int
+    # Whether the radio says it flooded the message.
+    flood: bool
+
+
+@asynccontextmanager
+async def _contact_on_radio(mc, contact, *, flood: bool) -> AsyncIterator[None]:
+    """Write the contact to the radio for one send, without its route when ``flood``.
+
+    The route is put back afterwards: it belongs to everyone who uses this radio, and a contact
+    sync would copy a missing one to the database. Runs under the radio lock.
+    """
+    contact_data = contact.to_radio_dict()
+    add_result = await mc.commands.add_contact(contact_data)
+    if add_result.type == EventType.ERROR:
+        logger.warning("Failed to add contact to radio: %s", add_result.payload)
+    if not flood or contact_data["out_path_len"] < 0:
+        yield
+        return
+    try:
+        reset_result = await mc.commands.reset_path(contact.public_key)
+        if reset_result is None or reset_result.type == EventType.ERROR:
+            logger.warning("Could not reset the path to %s", contact.public_key[:12])
+        yield
+    finally:
+        try:
+            restored = await mc.commands.add_contact(contact_data)
+            if restored.type == EventType.ERROR:
+                logger.warning(
+                    "Could not restore the path to %s: %s",
+                    contact.public_key[:12],
+                    restored.payload,
+                )
+        except Exception:
+            logger.warning(
+                "Could not restore the path to %s", contact.public_key[:12], exc_info=True
+            )
 
 
 async def send_direct_message_to_contact(
@@ -703,12 +739,15 @@ async def send_direct_message_to_contact(
     on_transmit: OnTransmitFn | None = None,
     client_timestamp: int = 0,
     attempt: int = 0,
+    flood: bool = False,
 ) -> DirectSendResult:
     """Send a direct message and persist/broadcast the outgoing row.
 
     ``client_timestamp`` and ``attempt`` come from a radio proxy client that numbers its own
     attempts: they go on air as they are, so the recipient recognises a retry, and the retry
     keeps the row of the first attempt. 0: this node's clock, never the time of a stored message.
+
+    ``flood``: this send ignores the contact's route, which stays as it is for the next ones.
     """
     ensure_direct_text_fits(text)
     if retry_task_scheduler is None:
@@ -723,12 +762,10 @@ async def send_direct_message_to_contact(
     result = None
     not_sent = False
     try:
-        async with radio_manager.radio_operation("send_direct_message") as mc:
-            logger.debug("Ensuring contact %s is on radio before sending", contact.public_key[:12])
-            add_result = await mc.commands.add_contact(contact_data)
-            if add_result.type == EventType.ERROR:
-                logger.warning("Failed to add contact to radio: %s", add_result.payload)
-
+        async with (
+            radio_manager.radio_operation("send_direct_message") as mc,
+            _contact_on_radio(mc, contact, flood=flood),
+        ):
             cached_contact = mc.get_contact_by_key_prefix(contact.public_key[:12])
             if not cached_contact:
                 cached_contact = contact_data
@@ -811,9 +848,12 @@ async def send_direct_message_to_contact(
 
     ack_code = _extract_expected_ack_code(result)
     retry_timeout_ms = _get_direct_message_retry_timeout_ms(result)
+    sent = DirectSendResult(
+        message, ack_code, retry_timeout_ms, flood=(result.payload or {}).get("type") == 1
+    )
     if message.acked:
-        # A retry of a message already acknowledged: counted once.
-        return DirectSendResult(message, ack_code, retry_timeout_ms)
+        # A retry of a message already acknowledged.
+        return sent
     ack_count = await _apply_direct_message_ack_tracking(
         result=result,
         message_id=message.id,
@@ -822,7 +862,7 @@ async def send_direct_message_to_contact(
     )
     if ack_count > 0:
         message.acked = ack_count
-        return DirectSendResult(message, ack_code, retry_timeout_ms)
+        return sent
 
     if arm_retries and DM_SEND_MAX_ATTEMPTS > 1 and ack_code:
         retry_task_scheduler(
@@ -840,7 +880,7 @@ async def send_direct_message_to_contact(
             )
         )
 
-    return DirectSendResult(message, ack_code, retry_timeout_ms)
+    return sent
 
 
 async def _channel_echo_watchdog(
@@ -942,7 +982,8 @@ async def send_channel_message_to_channel(
     """Send a channel message and persist/broadcast the outgoing row.
 
     ``client_timestamp``: as for ``send_direct_message_to_contact``. The same text with the same
-    time is the same packet: it is transmitted again, and its row is the one already stored.
+    time is the same packet: it is transmitted again, and its row is the one already stored, even
+    when an echo stored it as received (the answer to the first send was lost).
 
     ``flood_scope_override`` is forwarded to the scoped send: a region name
     scopes this send, an empty string forces unscoped flood, and ``SCOPE_UNSET``
@@ -984,12 +1025,6 @@ async def send_channel_message_to_channel(
             sent_at = int(now_fn())
             if client_timestamp:
                 sender_timestamp = client_timestamp
-                stored_before = await message_repository.get_by_content(
-                    msg_type="CHAN",
-                    conversation_key=channel_key_upper,
-                    text=text_with_sender,
-                    sender_timestamp=sender_timestamp,
-                )
             else:
                 sender_timestamp = await allocate_outgoing_sender_timestamp(
                     message_repository=message_repository,
@@ -999,24 +1034,38 @@ async def send_channel_message_to_channel(
                     requested_timestamp=sent_at,
                 )
             timestamp_bytes = sender_timestamp.to_bytes(4, "little")
-            if stored_before is None:
-                outgoing_message = await create_outgoing_channel_message(
+            outgoing_message = await create_outgoing_channel_message(
+                conversation_key=channel_key_upper,
+                text=text_with_sender,
+                sender_timestamp=sender_timestamp,
+                received_at=sent_at,
+                sender_name=radio_name or None,
+                sender_key=our_public_key,
+                channel_name=channel.name,
+                broadcast_fn=broadcast_fn,
+                broadcast=False,
+                message_repository=message_repository,
+            )
+            if outgoing_message is None and client_timestamp:
+                stored_before = await message_repository.get_by_content(
+                    msg_type="CHAN",
                     conversation_key=channel_key_upper,
                     text=text_with_sender,
                     sender_timestamp=sender_timestamp,
-                    received_at=sent_at,
-                    sender_name=radio_name or None,
-                    sender_key=our_public_key,
-                    channel_name=channel.name,
-                    broadcast_fn=broadcast_fn,
-                    broadcast=False,
-                    message_repository=message_repository,
                 )
-                if outgoing_message is None:
-                    raise HTTPException(
-                        status_code=422,
-                        detail="Failed to store outgoing message - unexpected duplicate",
+                if stored_before is not None and not stored_before.outgoing:
+                    stored_before = await claim_echo_as_outgoing(
+                        echo=stored_before,
+                        sender_key=our_public_key,
+                        channel_name=channel.name,
+                        broadcast_fn=broadcast_fn,
+                        message_repository=message_repository,
                     )
+            if outgoing_message is None and stored_before is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Failed to store outgoing message - unexpected duplicate",
+                )
 
             result = await send_channel_message_with_effective_scope(
                 mc=mc,

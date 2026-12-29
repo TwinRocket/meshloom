@@ -1,5 +1,18 @@
 import type { Message } from '../types';
 
+/**
+ * `messages` with `msg` in place of the row of the same id that was shown as received, when the
+ * server found out that we sent it (a radio proxy client tried it again). Else `messages` itself.
+ */
+export function replaceIfNowOutgoing(messages: Message[], msg: Message): Message[] {
+  if (!msg.outgoing) return messages;
+  const index = messages.findIndex((m) => m.id === msg.id && !m.outgoing);
+  if (index < 0) return messages;
+  const next = [...messages];
+  next[index] = msg;
+  return next;
+}
+
 // Content identity matches the backend's message-level dedup indexes.
 export function getMessageContentKey(msg: Message): string {
   // When sender_timestamp exists, dedup by content (catches radio-path duplicates with different IDs).

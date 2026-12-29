@@ -3,7 +3,7 @@ import { toast } from '../components/ui/sonner';
 import { api, formatApiError, isAbortError } from '../api';
 import i18n from '../i18n';
 import type { Conversation, Message, MessagePath } from '../types';
-import { getMessageContentKey } from '../utils/messageIdentity';
+import { getMessageContentKey, replaceIfNowOutgoing } from '../utils/messageIdentity';
 
 const MAX_PENDING_ACKS = 500;
 const MESSAGE_PAGE_SIZE = 200;
@@ -86,6 +86,7 @@ export class ConversationMessageCache {
       }
       return true;
     }
+    entry.messages = replaceIfNowOutgoing(entry.messages, msg);
     if (entry.contentKeys.has(contentKey)) return false;
     if (entry.messages.some((message) => message.id === msg.id)) return false;
     const nextEntry = this.normalizeEntry({
@@ -184,11 +185,18 @@ export function reconcileConversationMessages(
 ): Message[] | null {
   const currentById = new Map<
     number,
-    { acked: number; pathsLen: number; text: string; packetId: number | null | undefined }
+    {
+      acked: number;
+      outgoing: boolean;
+      pathsLen: number;
+      text: string;
+      packetId: number | null | undefined;
+    }
   >();
   for (const message of current) {
     currentById.set(message.id, {
       acked: message.acked,
+      outgoing: message.outgoing,
       pathsLen: message.paths?.length ?? 0,
       text: message.text,
       packetId: message.packet_id,
@@ -201,6 +209,7 @@ export function reconcileConversationMessages(
     if (
       !currentMessage ||
       currentMessage.acked !== message.acked ||
+      currentMessage.outgoing !== message.outgoing ||
       currentMessage.pathsLen !== (message.paths?.length ?? 0) ||
       currentMessage.text !== message.text ||
       currentMessage.packetId !== message.packet_id
@@ -870,6 +879,7 @@ export function useConversationMessages(
       const contentKey = getMessageContentKey(msgWithPendingAck);
       if (seenMessageContent.current.has(contentKey)) {
         console.debug('Duplicate message content ignored:', contentKey.slice(0, 50));
+        setMessages((prev) => replaceIfNowOutgoing(prev, msgWithPendingAck));
         return false;
       }
       seenMessageContent.current.add(contentKey);

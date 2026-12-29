@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { Message, MessagePath, RawPacket } from '../types';
 import { forgetControlDecode, isControlJournalPacket } from '../utils/controlJournal';
+import { replaceIfNowOutgoing } from '../utils/messageIdentity';
 import { getRawPacketObservationKey } from '../utils/rawPacketIdentity';
 import { resetFeedEvents, type FeedEvent } from '../utils/feedEvents';
 import { getRawPackets } from './rawPacketStore';
@@ -245,7 +246,14 @@ export function recordFeedMessage(msg: Message): { added: boolean; historical: b
   if (hasOlder && working.length > 0 && compare(msg, working[0]) < 0) {
     return { added: false, historical };
   }
-  if (!insert(msg)) return { added: false, historical };
+  if (!insert(msg)) {
+    const replaced = replaceIfNowOutgoing(working, msg);
+    if (replaced !== working) {
+      working = replaced;
+      scheduleEmit();
+    }
+    return { added: false, historical };
+  }
   enforceCap();
   scheduleEmit();
   return { added: true, historical };
