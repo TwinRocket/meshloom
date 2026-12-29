@@ -21,7 +21,7 @@ from typing import Any, cast
 import requests
 import urllib3.connection
 import urllib3.connectionpool
-from pywebpush import webpush
+from pywebpush import WebPushException, webpush
 from requests.adapters import HTTPAdapter
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ConnectTimeout as RequestsConnectTimeout
@@ -36,6 +36,23 @@ DEFAULT_TIMEOUT = object()
 DEFAULT_PUSH_CONNECT_TIMEOUT_SECONDS = 3
 IPV4_FALLBACK_CONNECT_TIMEOUT_SECONDS = 10
 DEFAULT_PUSH_READ_TIMEOUT_SECONDS = 10
+
+# The push service no longer knows the subscription (RFC 8030, 7.3: 404; the browser push
+# services also answer 410): delete it.
+SUBSCRIPTION_GONE_STATUSES = frozenset({404, 410})
+# The request was refused, not the subscription: bad VAPID credentials (RFC 8292, 2 and 4.2;
+# Apple's BadJwtToken), a firewall or a reverse proxy. It can hit every device at once and end
+# with a setting, so it never deletes a subscription.
+PUSH_FORBIDDEN_STATUS = 403
+
+
+def push_error_status(exc: WebPushException) -> int:
+    """HTTP status of the push service's answer, 0 without one.
+
+    Compare the response with None: a ``requests.Response`` is falsy for any 4xx or 5xx.
+    """
+    response = exc.response
+    return response.status_code if response is not None else 0
 
 
 def _create_pinned_connection(
@@ -236,7 +253,8 @@ async def send_push(
 
     Raises:
         EgressBlocked: the guard refused the endpoint; nothing was sent.
-        WebPushException: on push service error (caller handles 403/404/410 cleanup).
+        WebPushException: on push service error (the caller deletes the
+            subscription on ``SUBSCRIPTION_GONE_STATUSES``).
     """
     dest = await validate_destination(
         str(subscription_info.get("endpoint") or ""),

@@ -18,9 +18,10 @@ import logging
 import re
 import socket
 import time
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
+import requests
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from pywebpush import WebPushException
@@ -46,6 +47,14 @@ def _client_keys() -> tuple[str, str]:
     return _b64(pub.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)), _b64(
         b"0123456789abcdef"
     )
+
+
+def _push_error(status: int) -> WebPushException:
+    """What pywebpush raises, with a real Response (falsy for a 4xx, unlike a MagicMock)."""
+    response = requests.Response()
+    response.status_code = status
+    response._content = b"push service body marker"
+    return WebPushException(f"Push failed: {status} marker", response=response)
 
 
 def _closed_port() -> int:
@@ -206,14 +215,31 @@ class TestPushTestRoute:
         assert "Test push failed: SSLError" in caplog.text
 
     @pytest.mark.asyncio
-    async def test_stale_subscription_is_coded_and_removed(self, push_owner, client):
+    @pytest.mark.parametrize("status", [404, 410])
+    async def test_stale_subscription_is_coded_and_removed(self, push_owner, client, status):
         await ensure_vapid_keys()
         sub_id = await _subscription("https://93.184.215.14/push")
-        exc = WebPushException("Push failed: 410 Gone marker", response=MagicMock(status_code=410))
+        exc = _push_error(status)
         with patch("app.routers.push.send_push", new=AsyncMock(side_effect=exc)):
             response = await client.post(f"/api/push/subscriptions/{sub_id}/test")
         _assert_coded(response, 410, "push_stale")
         assert await PushSubscriptionRepository.get(sub_id) is None
+
+    @pytest.mark.asyncio
+    async def test_a_403_is_a_delivery_failure_and_keeps_the_subscription(
+        self, push_owner, client, caplog
+    ):
+        await ensure_vapid_keys()
+        sub_id = await _subscription("https://93.184.215.14/push")
+        with (
+            patch("app.routers.push.send_push", new=AsyncMock(side_effect=_push_error(403))),
+            caplog.at_level(logging.WARNING, logger="app.routers.push"),
+        ):
+            response = await client.post(f"/api/push/subscriptions/{sub_id}/test")
+        _assert_coded(response, 422, "push_delivery_failed")
+        assert await PushSubscriptionRepository.get(sub_id) is not None
+        assert "Test push failed: WebPushException (HTTP 403)" in caplog.text
+        assert "marker" not in caplog.text
 
     @pytest.mark.asyncio
     async def test_timeout_is_a_422_like_every_delivery_failure(self, push_owner, client):

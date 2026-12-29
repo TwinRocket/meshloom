@@ -45,7 +45,7 @@ A device receives notifications only while its account is enabled and may send m
 
 ## Service worker and cleanup
 
-`sw.js` shows incoming notifications and, when you click one, focuses or opens the right conversation. If a push service answers `403`, `404` or `410` for a subscription, Meshloom deletes it. After that, subscribe the browser again.
+`sw.js` shows incoming notifications and, when you click one, focuses or opens the right conversation. If a push service answers `404` or `410` for a subscription, the browser is no longer subscribed: Meshloom deletes it. After that, subscribe the browser again. A `403` refuses the request, not the device (a contact address Apple rejects, a firewall): the device stays registered and receives again once the cause is fixed.
 
 ## Endpoints
 
@@ -87,7 +87,7 @@ Restoring a backup taken before this check works the same way: if a restored dev
 1. Check that the page is served over HTTPS (or `localhost`).
 2. Check the notification permission in your browser and your system.
 3. Press **Test** on the device in the list: a failure says only what kind it was (unreachable, timed out, TLS failure, or a subscription the push service no longer accepts), never a host name or an address. The server's log records the kind of error as `Test push failed`.
-4. On Apple devices, check the VAPID subject (see above) and look for `403 BadJwtToken` in the server's log.
+4. On Apple devices, check the VAPID subject (see above) and look for `HTTP 403` in the server's log.
 5. Check that the server can reach the Internet.
 6. For the rules (is the event ticked, a mute, Do not disturb, a conversation exception), see [When nothing arrives](/en/docs/deep/notifications/#when-nothing-arrives) on the Notifications page.
 

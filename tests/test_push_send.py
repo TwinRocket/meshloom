@@ -1033,3 +1033,97 @@ async def test_guard_refused_sends_never_evict_a_subscription(test_db, monkeypat
     with patch("app.push.send.webpush", return_value=SimpleNamespace(status_code=201)):
         result = await push_manager._send_one(row, "{}", "private-key", allow_private=True)
     assert result.success and not result.refused
+
+
+def _answer(status: int) -> requests.Response:
+    """A real Response: falsy for any 4xx or 5xx, unlike a MagicMock."""
+    response = requests.Response()
+    response.status_code = status
+    response._content = b"push-service-body"
+    assert bool(response) is (status < 400)
+    return response
+
+
+async def _dispatch_answers(monkeypatch, statuses: dict[str, int | None], times: int = 1):
+    """Dispatch ``times`` events through a fresh manager; each endpoint gets its status
+    (None: pywebpush raised without a response). Returns the removal notices."""
+    from pywebpush import WebPushException
+
+    import app.push.manager as manager_module
+
+    async def send(*, subscription_info, **_kwargs):
+        status = statuses[subscription_info["endpoint"]]
+        if status is None:
+            raise WebPushException("no answer")
+        if status >= 400:
+            raise WebPushException("Push failed", response=_answer(status))
+        return status
+
+    announced: list[tuple[str, str, str]] = []
+
+    async def announce(removed, _now):
+        announced.extend(removed)
+
+    monkeypatch.setattr(manager_module, "send_push", send)
+    monkeypatch.setattr(manager_module, "get_vapid_private_key", lambda: "private-key")
+    monkeypatch.setattr("app.notifications.failures.announce_push_removed", announce)
+    manager = manager_module.PushManager()
+    for _ in range(times):
+        await manager.dispatch_event({"event": "oss_update", "title": "t", "body": "b"})
+    return announced
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [404, 410])
+async def test_a_gone_subscription_is_deleted_at_the_first_answer(push_owner, monkeypatch, status):
+    from app.notifications.failures import PUSH_UNSUBSCRIBED
+    from app.repository.push_subscriptions import PushSubscriptionRepository
+
+    gone, alive = "https://push.example/gone", "https://push.example/alive"
+    await PushSubscriptionRepository.create(gone, "k", "a")
+    await PushSubscriptionRepository.create(alive, "k", "a")
+
+    announced = await _dispatch_answers(monkeypatch, {gone: status, alive: 201})
+
+    assert [r["endpoint"] for r in await PushSubscriptionRepository.get_all()] == [alive]
+    assert [code for _id, _label, code in announced] == [PUSH_UNSUBSCRIBED]
+
+
+@pytest.mark.asyncio
+async def test_a_403_never_removes_a_subscription(push_owner, monkeypatch, caplog):
+    """Every device answers 403 (refused VAPID credentials, a firewall) for longer than
+    the eviction threshold: all are kept, none counts a failure, each is logged once."""
+    from app.repository.push_subscriptions import (
+        MAX_CONSECUTIVE_FAILURES,
+        PushSubscriptionRepository,
+    )
+
+    endpoints = [f"https://push.example/{i}" for i in range(3)]
+    for endpoint in endpoints:
+        await PushSubscriptionRepository.create(endpoint, "k", "a")
+
+    with caplog.at_level("WARNING", logger="app.push.manager"):
+        announced = await _dispatch_answers(
+            monkeypatch, dict.fromkeys(endpoints, 403), times=MAX_CONSECUTIVE_FAILURES + 5
+        )
+
+    rows = await PushSubscriptionRepository.get_all()
+    assert sorted(r["endpoint"] for r in rows) == endpoints
+    assert [r["failure_count"] for r in rows] == [0, 0, 0]
+    assert announced == []
+    assert caplog.text.count("HTTP 403") == len(endpoints)
+    assert "push-service-body" not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [None, 400, 429, 500])
+async def test_any_other_push_error_counts_one_failure(push_owner, monkeypatch, status):
+    from app.repository.push_subscriptions import PushSubscriptionRepository
+
+    endpoint = "https://push.example/a"
+    await PushSubscriptionRepository.create(endpoint, "k", "a")
+
+    assert await _dispatch_answers(monkeypatch, {endpoint: status}) == []
+
+    rows = await PushSubscriptionRepository.get_all()
+    assert [r["failure_count"] for r in rows] == [1]
