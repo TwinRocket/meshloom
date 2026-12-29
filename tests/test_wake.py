@@ -301,7 +301,7 @@ class TestWhoIsWoken:
             (["read"], "admin", _message("PRIV"), False),
             (["read", "read_private"], "member", _message("PRIV"), True),
             (["read_private"], "member", _message("PRIV"), False),
-            (["read", "read_private"], "viewer", _message("PRIV"), False),
+            (["read", "read_private"], "kiosk", _message("PRIV"), False),
             (["read"], "unknown", _message(), False),
             ([], "admin", _message(), False),
             (["read"], "admin", _message(keyword="fire"), True),

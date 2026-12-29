@@ -1436,7 +1436,8 @@ describe('SettingsModal', () => {
       externalSidebarNav: true,
       desktopSection: 'notifications',
       onSaveAppSettings,
-      appSettings: { ...baseSettings, wake_enabled: true },
+      // The review notice opens the block of the Web Push card.
+      appSettings: { ...baseSettings, push_private_endpoints_review: true, wake_enabled: true },
     });
 
     const box = await screen.findByLabelText(i18n.t('settings.notifications.wakeEnabled'));
