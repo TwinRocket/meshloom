@@ -21,7 +21,7 @@ from app.push import send, wake
 from app.services import instance_identity
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "wake_relay_vectors.json"
-VECTORS_SHA256 = "22963f99c9975c93ba80f72c090b0979703a2f11e6862626584db57a11a323a2"
+VECTORS_SHA256 = "10c1ecf9ad658860f81e4689d2641ba86b93241d0a59c10d36a33f99ac8a22bd"
 VECTORS = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 
 ENDPOINT = VECTORS["address"]["make"]["endpoint"]

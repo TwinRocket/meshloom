@@ -641,6 +641,7 @@
         "body": "{\"error\":{\"code\":404,\"message\":\"x\",\"status\":\"NOT_FOUND\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"UNREGISTERED\"}]}}",
         "registration": "wake_fid_rejected",
         "wake": "wake_gone",
+        "operator_told_at_registration": false,
         "operator_told_at_wake": false
       },
       {
@@ -650,6 +651,7 @@
         "body": "{\"error\":{\"code\":404,\"message\":\"x\",\"status\":\"NOT_FOUND\",\"details\":[]}}",
         "registration": "wake_misconfigured",
         "wake": "wake_misconfigured",
+        "operator_told_at_registration": true,
         "operator_told_at_wake": true
       },
       {
@@ -659,6 +661,7 @@
         "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.BadRequest\",\"fieldViolations\":[{\"field\":\"message.fid\",\"description\":\"x\"}]}]}}",
         "registration": "wake_fid_rejected",
         "wake": "wake_misconfigured",
+        "operator_told_at_registration": false,
         "operator_told_at_wake": true
       },
       {
@@ -668,6 +671,7 @@
         "body": "{\"error\":{\"code\":400,\"message\":\"The registration token is not a valid FCM registration token\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"INVALID_ARGUMENT\"}]}}",
         "registration": "wake_fid_rejected",
         "wake": "wake_misconfigured",
+        "operator_told_at_registration": false,
         "operator_told_at_wake": true
       },
       {
@@ -677,6 +681,7 @@
         "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"INVALID_ARGUMENT\"},{\"@type\":\"type.googleapis.com/google.rpc.BadRequest\",\"fieldViolations\":[{\"field\":\"message.android.ttl\",\"description\":\"x\"}]}]}}",
         "registration": "wake_misconfigured",
         "wake": "wake_misconfigured",
+        "operator_told_at_registration": true,
         "operator_told_at_wake": true
       },
       {
@@ -686,6 +691,7 @@
         "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[]}}",
         "registration": "wake_misconfigured",
         "wake": "wake_misconfigured",
+        "operator_told_at_registration": true,
         "operator_told_at_wake": true
       },
       {
@@ -695,6 +701,7 @@
         "body": "{\"error\":{\"code\":429,\"message\":\"Device quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"QUOTA_EXCEEDED\"}]}}",
         "registration": "wake_device_limited",
         "wake": "wake_device_limited",
+        "operator_told_at_registration": false,
         "operator_told_at_wake": false
       },
       {
@@ -704,6 +711,7 @@
         "body": "{\"error\":{\"code\":429,\"message\":\"Quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"QUOTA_EXCEEDED\"}]}}",
         "registration": "wake_unavailable",
         "wake": "wake_unavailable",
+        "operator_told_at_registration": true,
         "operator_told_at_wake": true
       },
       {
@@ -713,6 +721,7 @@
         "body": "{\"error\":{\"code\":429,\"message\":\"Device quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[]}}",
         "registration": "wake_unavailable",
         "wake": "wake_unavailable",
+        "operator_told_at_registration": true,
         "operator_told_at_wake": true
       },
       {
@@ -722,6 +731,7 @@
         "body": "{\"error\":{\"code\":503,\"message\":\"x\",\"status\":\"UNAVAILABLE\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"UNAVAILABLE\"}]}}",
         "registration": "wake_unavailable",
         "wake": "wake_unavailable",
+        "operator_told_at_registration": false,
         "operator_told_at_wake": false
       },
       {
@@ -731,15 +741,27 @@
         "body": "<html>",
         "registration": "wake_unavailable",
         "wake": "wake_unavailable",
+        "operator_told_at_registration": false,
         "operator_told_at_wake": false
       },
       {
         "id": "sender_mismatch",
-        "note": "credentials of another project",
+        "note": "the phone belongs to another Firebase project than the credentials",
         "status": 403,
         "body": "{\"error\":{\"code\":403,\"message\":\"x\",\"status\":\"PERMISSION_DENIED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"SENDER_ID_MISMATCH\"}]}}",
+        "registration": "wake_fid_rejected",
+        "wake": "wake_misconfigured",
+        "operator_told_at_registration": false,
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "permission_denied",
+        "note": "a 403 that is not SENDER_ID_MISMATCH: the relay's credentials",
+        "status": 403,
+        "body": "{\"error\":{\"code\":403,\"message\":\"x\",\"status\":\"PERMISSION_DENIED\",\"details\":[]}}",
         "registration": "wake_misconfigured",
         "wake": "wake_misconfigured",
+        "operator_told_at_registration": true,
         "operator_told_at_wake": true
       }
     ]
