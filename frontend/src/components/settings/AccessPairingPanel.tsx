@@ -68,8 +68,24 @@ function useSecondsLeft(deadline: number | null, onExpire: () => void): number {
 }
 
 type Shown = { pairing: AuthPairingCreated; deadline: number };
-/** A code that is gone (expired or used): only what the message needs, never the secret. */
-type Ended = { label: string; scopes: string[]; reason: 'expired' | 'used' };
+/** A code that is gone: only what the message needs, never the secret. `invalid`: no longer
+ * pending, and nothing says a device used it (revoked elsewhere, or a refused attempt). */
+type Ended = { label: string; scopes: string[]; reason: 'expired' | 'used' | 'invalid' };
+
+/** Whether a device was paired with this code: its audit row names the code. */
+async function wasUsed(pairingId: string): Promise<boolean> {
+  try {
+    const { entries } = await api.getAuthAudit();
+    return entries.some(
+      (row) =>
+        row.action === 'pairing.used' &&
+        row.outcome === 'success' &&
+        row.details.pairing === pairingId
+    );
+  } catch {
+    return false;
+  }
+}
 
 function PairingDialog({
   open,
@@ -103,21 +119,28 @@ function PairingDialog({
     if (shown) end(shown.pairing, 'expired');
   });
 
-  // A device that scanned the code spends it: the code then leaves the pending list.
+  // A code leaves the pending list when a device uses it, or when it is revoked elsewhere.
   const shownId = shown?.pairing.id;
   useEffect(() => {
     if (!shownId) return;
+    let missed = false;
     const id = window.setInterval(() => {
       api
         .listAuthPairings()
-        .then((list) => {
+        .then(async (list) => {
           if (list.some((row) => row.id === shownId)) return;
+          const used = await wasUsed(shownId);
+          // The audit row is written just after the code is spent: look once more.
+          if (!used && !missed) {
+            missed = true;
+            return;
+          }
           setShown((current) => {
             if (current?.pairing.id !== shownId) return current;
             setEnded({
               label: current.pairing.label,
               scopes: current.pairing.scopes,
-              reason: 'used',
+              reason: used ? 'used' : 'invalid',
             });
             return null;
           });
@@ -193,8 +216,8 @@ function PairingDialog({
         err instanceof ApiError &&
         getApiErrorCode(err.detail)?.code === 'auth_pairing_not_found'
       ) {
-        // Already used by the device (or revoked elsewhere): the QR is dead.
-        end(shown.pairing, 'used');
+        // Already used by the device, or revoked elsewhere: the QR is dead.
+        end(shown.pairing, (await wasUsed(shown.pairing.id)) ? 'used' : 'invalid');
       } else {
         setError(formatAccessError(err, t));
       }
@@ -229,11 +252,7 @@ function PairingDialog({
                 data-testid="pairing-expired"
                 className="rounded-md border border-border bg-muted/40 p-3 text-sm"
               >
-                {t(
-                  ended?.reason === 'used'
-                    ? 'settings.access.pairing.used'
-                    : 'settings.access.pairing.expired'
-                )}
+                {t(`settings.access.pairing.${ended?.reason ?? 'expired'}`)}
               </p>
             ) : (
               <>

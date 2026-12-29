@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, api } from '../api';
 import { SessionProvider } from '../auth/SessionProvider';
-import type { AuthPairingCreated, AuthPairingRow, AuthRole, AuthSessionInfo } from '../auth/types';
+import type {
+  AuthAuditPage,
+  AuthPairingCreated,
+  AuthPairingRow,
+  AuthRole,
+  AuthSessionInfo,
+} from '../auth/types';
 import { AccessPairingPanel, formatCountdown } from '../components/settings/AccessPairingPanel';
 import i18n from '../i18n';
 
@@ -38,6 +44,24 @@ const rowOf = (over: Partial<AuthPairingRow>): AuthPairingRow => ({
   created_by: 1,
   username: 'root',
   ...over,
+});
+
+const auditOf = (pairing: string, outcome = 'success'): AuthAuditPage => ({
+  entries: [
+    {
+      id: 1,
+      ts: 1_000,
+      actor_user_id: 1,
+      actor_token_id: 't1',
+      action: 'pairing.used',
+      target: 'token:t1',
+      ip: null,
+      via: 'lan',
+      outcome,
+      details: { pairing },
+    },
+  ],
+  next_cursor: null,
 });
 
 const createdOf = (ttl: number): AuthPairingCreated => ({
@@ -81,6 +105,7 @@ describe('formatCountdown', () => {
 describe('AccessPairingPanel', () => {
   beforeEach(() => {
     vi.spyOn(api, 'listAuthPairings').mockResolvedValue([rowOf({})]);
+    vi.spyOn(api, 'getAuthAudit').mockResolvedValue({ entries: [], next_cursor: null });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -207,7 +232,30 @@ describe('AccessPairingPanel', () => {
     expect(document.body.textContent).not.toContain('mlp_secret');
   });
 
+  it('does not call a code revoked elsewhere a finished pairing', async () => {
+    vi.spyOn(api, 'createAuthPairing').mockResolvedValue(createdOf(300));
+    // Another code was used, and an attempt with this one was refused.
+    vi.spyOn(api, 'getAuthAudit').mockResolvedValue({
+      entries: [...auditOf('p1').entries, ...auditOf('p2', 'failure').entries],
+      next_cursor: null,
+    });
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    await renderAs('admin');
+    await fillAndSubmit();
+    await screen.findByTestId('qr-value');
+    for (let i = 0; i < 2; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5500);
+      });
+    }
+    expect((await screen.findByTestId('pairing-expired')).textContent).toBe(
+      t('settings.access.pairing.invalid')
+    );
+    expect(screen.queryByTestId('qr-value')).toBeNull();
+  });
+
   it('shows the code as used when the device consumed it', async () => {
+    vi.spyOn(api, 'getAuthAudit').mockResolvedValue(auditOf('p2'));
     vi.spyOn(api, 'createAuthPairing').mockResolvedValue(createdOf(300));
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     await renderAs('admin');
@@ -215,15 +263,19 @@ describe('AccessPairingPanel', () => {
     await screen.findByTestId('qr-value');
     // The pending list no longer holds p2: the device spent it.
     await act(async () => {
-      vi.advanceTimersByTime(5500);
+      await vi.advanceTimersByTimeAsync(5500);
     });
-    expect(screen.queryByTestId('qr-value')).toBeNull();
-    expect(screen.getByTestId('pairing-expired').textContent).toBe(
+    expect((await screen.findByTestId('pairing-expired')).textContent).toBe(
       t('settings.access.pairing.used')
     );
+    expect(screen.queryByTestId('qr-value')).toBeNull();
   });
 
-  it('treats a not-found cancel as a used code', async () => {
+  it.each([
+    ['used', 'p2'],
+    ['invalid', 'p1'],
+  ])('a not-found cancel shows the code as %s', async (text, usedId) => {
+    vi.spyOn(api, 'getAuthAudit').mockResolvedValue(auditOf(usedId));
     vi.spyOn(api, 'createAuthPairing').mockResolvedValue(createdOf(300));
     vi.spyOn(api, 'revokeAuthPairing').mockRejectedValue(
       new ApiError('x', 404, { code: 'auth_pairing_not_found', message: 'x' })
@@ -233,7 +285,7 @@ describe('AccessPairingPanel', () => {
     await screen.findByTestId('qr-value');
     fireEvent.click(screen.getByRole('button', { name: t('settings.access.pairing.cancelCode') }));
     expect((await screen.findByTestId('pairing-expired')).textContent).toBe(
-      t('settings.access.pairing.used')
+      t(`settings.access.pairing.${text}`)
     );
     expect(screen.queryByTestId('qr-value')).toBeNull();
   });
