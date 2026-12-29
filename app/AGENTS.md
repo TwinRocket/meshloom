@@ -1275,7 +1275,12 @@ run as root).
   ERROR alone does not prove it: meshcore reports its own timeout as ERROR, a Meshloom radio proxy
   answers code 1 whatever happened, and an ERROR frame may answer an earlier command.
   `_nothing_was_sent()` wants code 2 or 3, then the answer to one more command without a MSG_SENT
-  before it. Otherwise the plain "Failed to send message" stays.
+  before it. It assumes that this answer, the clock (`get_time`), is its own: a late clock answer
+  of an earlier command looks the same, and could come before the MSG_SENT of a message that left.
+  Otherwise the plain "Failed to send message" stays.
+- **A silent radio.** meshcore answers its own timeout as an ERROR event with a `reason`
+  (`no_event_received`), rarely None: with either, every send
+  gives 422 `radio_no_response_after_send` (`_radio_did_not_answer()`; the message may be on air).
 - **Byte limit, one helper.** `app/message_limits.py` holds the limits (DM 156 bytes;
   channel `max(1, 156 - len(sender name) - 2)`, 10-byte name fallback when the radio
   name is unknown; UTF-8 bytes). The three services in `message_send.py`
@@ -1358,7 +1363,9 @@ run as root).
   pane with no answer at all is an error, never empty values in the pane cache
   (`require_cli_answer`: 403 `repeater_admin_required` with `params.role`, 422
   `repeater_cli_no_reply`). Owner info and regions stay successful without their CLI
-  part, so they report neither silence nor the role learnt: the next CLI pane does. The single console command (`send_contact_cli_command`)
+  part, so they report neither silence nor the role learnt: the next CLI pane does. Owner info with
+  `guest_password=false` sends no command at all (`owner_info_without_password`, for paired
+  devices). The single console command (`send_contact_cli_command`)
   is not gated server side: the UI does it.
 
 ## Companion CLI and secrets in logs
@@ -1412,6 +1419,16 @@ run as root).
   and CHANNEL_INFO frames meshcore logs at DEBUG are redacted like the other secret frames.
   A few debug and audit lines in `radio_sync.py` and `message_send.py` carry `key[:8]`: 4 bytes
   of the secret, which identify a channel across logs.
+- **Never log a repeater's or a room's password**, typed, set or read back. The login and the
+  commands run under `secret_scope()`, but it ignores values under 4 bytes and cannot know what a
+  `get` will answer. So the structural rules of `app/log_redaction.py` also hide the login frame
+  (0x1A), a text frame out (0x02) or in (0x07, 0x10) and its `CONTACT_MSG_RECV` event unless its
+  text type is a chat message, and meshcore's own line with the command. App lines show a command
+  through `cli_command_for_log()` (verb and key; nothing at all for an unknown verb, which may be a
+  password typed in the wrong place) and **never an answer**: nothing says which command it
+  answers, so it may be the late one of `get guest.password`. The lines on decrypted direct
+  messages (`packet_processor.py`, `dm_ingest.py`) follow the same rule. Announced to paired
+  devices as `cli_secret_redaction`. Tests: `tests/test_repeater_cli_secrets.py`.
 - **Never log a Wi-Fi password or a private key, at any level.**
   `app/log_redaction.py` enforces it for what meshcore logs: a filter at index 0
   of the `meshcore` logger (structural rules on the frame codes 0x42/0x18 out,
