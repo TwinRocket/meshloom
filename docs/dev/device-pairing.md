@@ -219,8 +219,9 @@ treat it as not available.
   Settings → Remote access, revoking every device or replacing the Remote key
   leaves the token working on the other addresses, but it cannot get a pass
   again. The last two cover every device paired by then, even one that never
-  asked for a pass. Otherwise a stolen phone could undo it. A pairing code
-  still waiting is not a device yet: cancel it apart.
+  asked for a pass. Otherwise a stolen phone could undo it. They also
+  revoke, in the same transaction, every pairing code still waiting: redeeming one
+  answers 410 `auth_pairing_expired`, and the administrator shows a new code.
 - **The pass is a secret like the token.** It is in one answer, never in a log,
   an audit row or a URL. Someone who steals a token on a plain `http` network
   can also ask for its pass: prefer `https`, and revoke the token of a lost
@@ -232,7 +233,9 @@ treat it as not available.
   login delay). A successful `pairing.used` row is written as the new token
   (`actor_token_id`) and names the device (`details.device`). Each Remote pass
   is a `remote.device_enrolled` row (`details.origin` `pairing`; `refused` with
-  `details.reason` for a revoked device), its end a `remote.device_revoked` row.
+  `details.reason` for a revoked device), its end a `remote.device_revoked` row. The
+  codes revoked with every Remote device or by a new Remote key have no `pairing.revoked`
+  row of their own: the `remote.devices_revoked` or `remote.rotated` row stands for them.
 - **Backups.** Pairing codes are never in the JSON backup and are emptied in
   the database download; the device tokens travel in the `api_tokens` section.
   Remote passes never do: a restore gives the instance a new Remote key and turns
