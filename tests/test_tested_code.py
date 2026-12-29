@@ -126,7 +126,13 @@ def _wait(answers: list[Any]) -> tuple[str | None, float]:
 
 
 def _run(status: str, conclusion: str | None = None, **over: Any) -> dict[str, Any]:
-    base = {"id": 1, "head_sha": SHA, "head_branch": "main", "html_url": "https://run"}
+    base = {
+        "id": 1,
+        "head_sha": SHA,
+        "head_branch": "main",
+        "event": "push",
+        "html_url": "https://run",
+    }
     return {**base, "status": status, "conclusion": conclusion, **over}
 
 
@@ -144,6 +150,26 @@ def test_a_release_stops_when_main_is_not_green(conclusion) -> None:
     assert waited == 0
 
 
+@pytest.mark.parametrize("blip", [OSError("HTTP 502"), None])
+def test_a_late_bad_answer_does_not_stop_a_release(blip) -> None:
+    """After APPEAR_S, with the run already seen."""
+    late = tested_code.APPEAR_S // tested_code.POLL_S + 5
+    problem, waited = _wait(
+        [*[_run("in_progress")] * late, blip, _run("in_progress"), _run("completed", "success")]
+    )
+    assert problem is None
+    assert waited > tested_code.APPEAR_S
+
+
+def test_an_api_that_fails_from_the_start_is_given_time() -> None:
+    late = tested_code.APPEAR_S // tested_code.POLL_S + 5
+    problem, _ = _wait([*[OSError("down")] * late, _run("completed", "success")])
+    assert problem is None
+    problem, waited = _wait([OSError("down")])
+    assert problem and "cannot read" in problem
+    assert waited == tested_code.FINISH_S
+
+
 def test_a_release_does_not_wait_forever() -> None:
     problem, waited = _wait([None])
     assert problem and "is this commit on main?" in problem
@@ -154,7 +180,7 @@ def test_a_release_does_not_wait_forever() -> None:
 
 
 def test_a_run_of_another_commit_or_branch_does_not_count() -> None:
-    for other in ({"head_sha": "c" * 40}, {"head_branch": "feature"}):
+    for other in ({"head_sha": "c" * 40}, {"head_branch": "feature"}, {"event": "schedule"}):
         problem, _ = _wait([_run("completed", "success", **other)])
         assert problem
 

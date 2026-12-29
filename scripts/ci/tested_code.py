@@ -101,7 +101,8 @@ def seen(env: Mapping[str, str], read: Reader, tree: str) -> bool:
 def main_run(read: Reader, repo: str, sha: str) -> dict[str, Any] | None:
     query = urllib.parse.urlencode({"head_sha": sha, "event": "push", "branch": "main"})
     runs = read(f"/repos/{repo}/actions/workflows/{WORKFLOW}/runs?{query}")["workflow_runs"]
-    runs = [r for r in runs if r.get("head_sha") == sha and r.get("head_branch") == "main"]
+    expected = {"head_sha": sha, "head_branch": "main", "event": "push"}
+    runs = [r for r in runs if all(r.get(key) == value for key, value in expected.items())]
     return max(runs, key=lambda r: r["id"], default=None)
 
 
@@ -115,6 +116,9 @@ def wait_main(
 ) -> str | None:
     """None once green, otherwise why not."""
     start = clock()
+    # Only GitHub answering that there is no run, ever, ends the wait early: once a run
+    # was seen, or while the API fails, one bad answer must not stop a release.
+    patient = False
     while True:
         run: dict[str, Any] | None = None
         try:
@@ -122,7 +126,11 @@ def wait_main(
             problem = f"no All Quality run of main on {sha}: is this commit on main?"
         except Exception as error:  # a passing API error: try again
             problem = f"cannot read the All Quality runs: {error!r}"
+            failed = True
+        else:
+            failed = False
         if run is not None:
+            patient = True
             if run["status"] == "completed":
                 if run["conclusion"] == "success":
                     print(f"All Quality is green on {sha}: {run.get('html_url')}")
@@ -132,7 +140,7 @@ def wait_main(
                     f"({run.get('html_url')}), then the failed jobs of this workflow"
                 )
             problem = f"All Quality is still running on {sha}: {run.get('html_url')}"
-        if clock() - start >= (FINISH_S if run is not None else APPEAR_S):
+        if clock() - start >= (FINISH_S if patient or failed else APPEAR_S):
             return problem
         print(problem, flush=True)
         sleep(POLL_S)

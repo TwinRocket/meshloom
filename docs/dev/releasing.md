@@ -141,7 +141,9 @@ machine and hands over two files, `meshloom-X.Y.Z-windows-x64.zip` and `Meshloom
 ## When a job fails
 
 - **All Quality is red on `main` for the release commit**: Release and Docker stop at "All Quality
-  on main". Re-run the failed jobs of All Quality, then, once green, repair as below.
+  on main". Re-run the failed jobs of All Quality, then, once green, repair as below. GitHub
+  re-runs a run for 30 days only: past that, a red one means a new version. Publishing an old
+  tag again needs that green run too.
 
 - **Before `publish`** (tests, `preflight`, packages, Windows): no GitHub release, no
   package, no image. For a final, one thing is public all the same: the add-on, below. A
