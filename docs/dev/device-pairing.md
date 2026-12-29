@@ -29,6 +29,7 @@ contract version it implements.
 |---|---|
 | 1 | First version. Pairing codes are created by an `admin`; the LAN address in `urls` is only a private, link-local or ULA address or a local-only name; the redemption delays are per client. |
 | 1, added | `POST /api/auth/pair/remote-pass`: a paired device gets its Meshloom Remote pass. Nothing else changes: the pairing answer is the same, and a client that never calls it works as before. |
+| 1, added | The `/api/push/wake` routes: a paired phone can ask to be woken while its app is closed. Nothing else changes. |
 
 ## Flow
 
@@ -287,3 +288,19 @@ Authorization: Bearer mlt_…
 
 The pass itself, the edge lock and its checks: `docs/dev/remote.md`, "Device
 passes".
+
+## Wakes
+
+A paired phone can ask to be woken, without any content, while its app is closed. It needs
+the `read` scope, Meshloom Community on the instance, and wakes turned on there (the default).
+
+1. `GET /api/push/wake/subscription` tells whether wakes are on (`enabled`) and which address the
+   instance holds, as a SHA-256.
+2. `POST /api/push/wake/credential` gives what the wake relay asks for. The phone registers at the
+   relay itself.
+3. `PUT /api/push/wake/subscription` gives the instance the address the relay answered.
+4. `DELETE /api/push/wake/subscription` stops it.
+
+Routes, codes and limits: `docs/dev/wake.md`. The relay side is the wake relay part of the Community
+API contract. An instance older than these routes answers 404 or 405 without a coded `detail`: treat
+wakes as not available.
