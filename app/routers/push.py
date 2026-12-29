@@ -21,7 +21,7 @@ from pywebpush import WebPushException
 from app.auth.permissions import forbidden, has_permission, require
 from app.auth.principal import Principal, get_principal
 from app.net.egress_guard import EgressBlocked, egress_detail, validate_destination
-from app.push.send import send_push
+from app.push.send import SUBSCRIPTION_GONE_STATUSES, push_error_status, send_push
 from app.push.vapid import (
     VapidSubjectSource,
     get_cached_remote_vapid_subject,
@@ -281,11 +281,12 @@ async def unsubscribe(subscription_id: str, request: Request) -> dict:
 # The egress guard refuses a private endpoint before any connection (unless
 # push_allow_private_endpoints), so neither the status code nor the answer time
 # says anything about the LAN: every delivery failure, timeout included, is a
-# 422, and push_stale (410) only follows an answer from a guarded endpoint.
+# 422, and push_stale (410) only follows a 404 or 410 from a guarded endpoint. A 401 or 403
+# is a delivery failure: it refuses the request, so the subscription is kept.
 # The cause goes to the server log only. Translated by the UI under errors.<code>.
 _TEST_PUSH_MESSAGES = {
     "push_timeout": "Push delivery timed out",
-    "push_stale": "Subscription is stale (VAPID key mismatch or expired). "
+    "push_stale": "Subscription is stale (expired or unsubscribed). "
     "Re-enable push from a conversation header.",
     "push_delivery_failed": "Push delivery failed",
 }
@@ -339,8 +340,8 @@ async def test_push(subscription_id: str, request: Request) -> dict:
     except TimeoutError:
         raise HTTPException(status_code=422, detail=_coded("push_timeout")) from None
     except WebPushException as e:
-        status_code = getattr(getattr(e, "response", None), "status_code", 0)
-        if status_code in (403, 404, 410):
+        status_code = push_error_status(e)
+        if status_code in SUBSCRIPTION_GONE_STATUSES:
             logger.info(
                 "Test push: subscription stale (HTTP %d), removing %s",
                 status_code,
@@ -348,8 +349,8 @@ async def test_push(subscription_id: str, request: Request) -> dict:
             )
             await PushSubscriptionRepository.delete(subscription_id)
             raise HTTPException(status_code=410, detail=_coded("push_stale")) from None
-        # The type only: a WebPushException carries the push service's body.
-        logger.warning("Test push failed: %s", type(e).__name__)
+        # Type and status only: a WebPushException carries the push service's body.
+        logger.warning("Test push failed: %s (HTTP %d)", type(e).__name__, status_code)
         raise HTTPException(status_code=422, detail=_coded("push_delivery_failed")) from None
     except Exception as e:
         logger.warning("Test push failed: %s", type(e).__name__)

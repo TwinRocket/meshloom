@@ -5,10 +5,12 @@ A subscription is deliverable while its owner is enabled and holds ``send``
 
 Which events reach Web Push is decided by the notification rules and the dispatcher
 (``app/notifications``); this manager only sends (``dispatch_event``) and keeps the
-subscriptions healthy. A subscription its push service drops (403/404/410), whose endpoint the
+subscriptions healthy. A subscription its push service drops (404/410), whose endpoint the
 egress guard refuses for good, or that failed ``MAX_CONSECUTIVE_FAILURES`` times in a row is
 removed and announced to the administrators with ``notify.channel_failed``
-(``app/notifications/failures.py``).
+(``app/notifications/failures.py``). A 401 or 403 refuses the request, not the subscription:
+the subscription is kept and no failure is counted (``REQUEST_REFUSED_STATUSES``,
+``app/push/send.py``).
 """
 
 from __future__ import annotations
@@ -43,7 +45,12 @@ from app.notifications.user_rules import (
     may_read_message,
     redact_message,
 )
-from app.push.send import send_push
+from app.push.send import (
+    REQUEST_REFUSED_STATUSES,
+    SUBSCRIPTION_GONE_STATUSES,
+    push_error_status,
+    send_push,
+)
 from app.push.vapid import get_vapid_claims, get_vapid_private_key
 from app.repository.push_subscriptions import PushSubscriptionRepository
 from app.repository.settings import AppSettingsRepository
@@ -79,7 +86,7 @@ class _SendResult:
     sub_id: str
     success: bool = False
     expired: bool = False
-    # Refused by the egress guard: a configuration state, not a delivery failure.
+    # Refused by the egress guard, or a 401/403: a configuration state, not a failure.
     refused: bool = False
     # Refused for good (``EgressBlocked.permanent``): no setting can lift it.
     invalid: bool = False
@@ -96,7 +103,7 @@ class PushOutcome:
 class PushManager:
     def __init__(self) -> None:
         # (subscription id, code) already logged at WARNING: a liftable refusal
-        # repeats on every dispatch until the setting or DNS changes.
+        # repeats on every dispatch until the setting, DNS, VAPID contact or clock changes.
         self._refusals_logged: OrderedDict[tuple[str, str], None] = OrderedDict()
         # Subscription id -> monotonic time a DNS answer first held a forbidden address.
         self._forbidden_since: OrderedDict[str, float] = OrderedDict()
@@ -230,7 +237,7 @@ class PushManager:
                 evicted = []
             removed += [(sub_id, PUSH_EVICTED) for sub_id in evicted or ()]
         if removed:
-            # A push service dropped the browser (403/404/410), the egress guard refused its
+            # A push service dropped the browser (404/410), the egress guard refused its
             # endpoint for good, or it failed MAX_CONSECUTIVE_FAILURES times in a row: tell the
             # admins once a day per browser (``notify.channel_failed``).
             from app.notifications.failures import announce_push_removed
@@ -277,15 +284,27 @@ class PushManager:
                 logger.warning("Push send refused by the egress guard for %s: %s", sub_id, e.code)
         except WebPushException as e:
             self._forbidden_since.pop(sub_id, None)
-            status = getattr(e, "response", None)
-            status_code = getattr(status, "status_code", 0) if status else 0
-            if status_code in (403, 404, 410):
+            status_code = push_error_status(e)
+            if status_code in SUBSCRIPTION_GONE_STATUSES:
                 logger.info("Push subscription expired (HTTP %d), removing %s", status_code, sub_id)
                 result.expired = True
                 self._forget(sub_id)
+            elif status_code in REQUEST_REFUSED_STATUSES:
+                # Kept and not counted as a failure, or a bad VAPID contact, a wrong clock or
+                # a firewall would remove every device after a few messages. Logged once.
+                result.refused = True
+                if self._first_refusal(sub_id, f"http_{status_code}"):
+                    logger.warning(
+                        "Push refused (HTTP %d) for %s, subscription kept: check the VAPID "
+                        "contact address, the server clock and the firewall",
+                        status_code,
+                        sub_id,
+                    )
             else:
-                # The type only: a WebPushException carries the push service's body.
-                logger.warning("Push send failed for %s: %s", sub_id, type(e).__name__)
+                # Type and status only: a WebPushException carries the push service's body.
+                logger.warning(
+                    "Push send failed for %s: %s (HTTP %d)", sub_id, type(e).__name__, status_code
+                )
         except TimeoutError:
             self._forbidden_since.pop(sub_id, None)
             logger.warning("Push send timed out for %s", sub_id)

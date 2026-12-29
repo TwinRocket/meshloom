@@ -1202,7 +1202,9 @@ request is refused, and as soon as another version than the one it left runs.
 ### Web Push
 
 `public/sw.js` displays notifications and handles clicks. There is no in-tab desktop
-notification.
+notification. When a device's test answers `push_stale` (the server deleted it),
+`usePushSubscription` refreshes the list and, for this browser's own subscription,
+unsubscribes it locally too: otherwise "Subscribe" would register the dead one again.
 
 `utils/notificationPolicy.ts` (`conversationChannelEnabled`; `utils/pushPolicy.ts` only
 re-exports it for one release) mirrors `rules.conversation_channel_enabled`

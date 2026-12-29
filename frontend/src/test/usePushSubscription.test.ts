@@ -318,4 +318,45 @@ describe('usePushSubscription', () => {
       description: i18n.t('errors.push_delivery_failed'),
     });
   });
+
+  it.each([
+    ['sub-1', 1],
+    ['sub-other', 0],
+  ])(
+    'after a stale test of %s, refreshes and unsubscribes only this browser',
+    async (id, times) => {
+      const browserSubscription = activeSubscription;
+      const { result } = renderHook(() => usePushSubscription());
+      await waitFor(() => expect(result.current.currentSubscriptionId).toBe('sub-1'));
+      mocks.api.testPushSubscription.mockRejectedValue(
+        new ApiError('Subscription is stale', 410, { code: 'push_stale', message: 'stale' })
+      );
+      const loads = mocks.api.getPushSubscriptions.mock.calls.length;
+
+      await act(async () => {
+        await result.current.testPush(id);
+      });
+
+      expect(browserSubscription?.unsubscribe).toHaveBeenCalledTimes(times);
+      expect(result.current.isSubscribed).toBe(times === 0);
+      expect(mocks.api.getPushSubscriptions).toHaveBeenCalledTimes(loads + 1);
+      expect(mocks.api.deletePushSubscription).not.toHaveBeenCalled();
+    }
+  );
+
+  it('keeps the browser subscription when a test push fails for another reason', async () => {
+    const browserSubscription = activeSubscription;
+    const { result } = renderHook(() => usePushSubscription());
+    await waitFor(() => expect(result.current.currentSubscriptionId).toBe('sub-1'));
+    mocks.api.testPushSubscription.mockRejectedValue(
+      new ApiError('Push delivery failed', 422, { code: 'push_delivery_failed', message: 'x' })
+    );
+
+    await act(async () => {
+      await result.current.testPush('sub-1');
+    });
+
+    expect(browserSubscription?.unsubscribe).not.toHaveBeenCalled();
+    expect(result.current.isSubscribed).toBe(true);
+  });
 });

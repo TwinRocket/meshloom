@@ -300,7 +300,7 @@ A preset is an Apprise service described as data, no code per service: a `Preset
   3rd consecutive failure of a channel (and every later one, but `failures.announce` claims
   `notification_state` key `channel_failed:<id>` with a 1-day TTL through `state_claim`, so at
   most once a day per channel, across restarts), and when `PushManager._record_outcomes` drops
-  a subscription its push service expired (403/404/410; key `channel_failed:push:<sub id>`,
+  a subscription its push service expired (404/410; key `channel_failed:push:<sub id>`,
   `name` = the device label, error `push_unsubscribed`), the 15-failure eviction
   (`batch_record_outcomes` returns the evicted ids, error `push_evicted`) and the egress-guard
   removals (`_SendResult.invalid`, error `push_refused`), same key. Emitted with `targets` =

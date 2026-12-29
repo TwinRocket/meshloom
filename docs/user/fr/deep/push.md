@@ -45,7 +45,7 @@ Un appareil ne reçoit des notifications que tant que son compte est actif et pe
 
 ## Service worker et nettoyage
 
-`sw.js` affiche les notifications reçues et, au clic, met au premier plan ou ouvre la bonne conversation. Si un service de push répond `403`, `404` ou `410` pour un abonnement, Meshloom le supprime. Il faut alors réabonner le navigateur.
+`sw.js` affiche les notifications reçues et, au clic, met au premier plan ou ouvre la bonne conversation. Si un service de push répond `404` ou `410` pour un abonnement, le navigateur n’est plus abonné : Meshloom supprime l’abonnement. Il faut alors réabonner le navigateur. Un `401` ou un `403` refuse la requête, pas l’appareil (une adresse de contact qu’Apple rejette, une horloge du serveur déréglée, un pare-feu) : l’appareil reste enregistré et reçoit de nouveau une fois la cause corrigée. Après la correction, l’envoi peut rester en pause jusqu’à 6 heures, sauf si un administrateur appuie sur **Relancer** dans **Réglages → Notifications → Canaux**.
 
 ## Points d’accès
 
@@ -87,7 +87,7 @@ Restaurer une sauvegarde d’avant cette vérification suit la même règle : si
 1. Vérifiez que la page est servie en HTTPS (ou depuis `localhost`).
 2. Vérifiez l’autorisation de notifications dans votre navigateur et votre système.
 3. Appuyez sur **Test** sur l’appareil dans la liste : un échec dit seulement de quel type il est (injoignable, pas de réponse à temps, échec TLS, ou abonnement que le service push n’accepte plus), jamais un nom d’hôte ni une adresse. Le journal du serveur indique le type d’erreur sous `Test push failed`.
-4. Sur Apple, vérifiez le sujet VAPID (voir plus haut) et cherchez `403 BadJwtToken` dans le journal du serveur.
+4. Cherchez `HTTP 401` ou `HTTP 403` dans le journal du serveur. Si vous en trouvez un, vérifiez le sujet VAPID (voir plus haut, surtout pour Apple), l’horloge du serveur et le pare-feu.
 5. Vérifiez que le serveur peut joindre Internet.
 6. Pour les règles (l’événement est-il coché, une sourdine, Ne pas déranger, une exception de conversation), voir [Quand rien n’arrive](/docs/deep/notifications/#quand-rien-narrive) sur la page Notifications.
 

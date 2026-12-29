@@ -1985,7 +1985,14 @@ so the cascade keeps them, then gives each back to the account of the same `user
 (`BackupPushSubscription.owner`, never the id); `_restore_push` and, after the
 sections, `restore_push_owners` match it to an account here; no match, or an older file
 without it, keeps the first-admin fallback. A push service
-answering 403, 404 or 410 deletes the subscription. Every endpoint passes the
+answering 404 or 410 deletes the subscription (`SUBSCRIPTION_GONE_STATUSES`). A 401 or 403
+refuses the request, not the subscription (VAPID credentials, RFC 8292: contact address, server
+clock; a firewall or a proxy), and
+can hit every device at once: the subscription is kept, no failure is counted, and it is
+logged at WARNING once per subscription and status until a push is delivered (`REQUEST_REFUSED_STATUSES`,
+`_SendResult.refused`); the test route answers `push_delivery_failed`. Read the status with
+`push_error_status` (`app/push/send.py`): a `requests.Response` is falsy for any 4xx or 5xx,
+so never test its truth value. Every endpoint passes the
 egress guard, at subscribe (400 coded) and at each send (`send_push`, pinned
 urllib3 connections); a private endpoint needs the instance setting
 `push_allow_private_endpoints`. The send connects to the validated IPs only
@@ -2005,7 +2012,7 @@ Any other refusal (private address while the setting is off,
 `egress_unresolvable`) keeps the subscription, is logged at WARNING once per
 subscription and code, and does not count toward `MAX_CONSECUTIVE_FAILURES`
 (`_SendResult.refused`): it is a configuration state. A send error is logged
-with its type only (a requests error names the endpoint URL, whose path is a
+with its type, and the HTTP status if any, only (a requests error names the endpoint URL, whose path is a
 secret). The
 migration that adds it turns it on, with `push_private_endpoints_grandfathered`
 (one-time notice, cleared by a PATCH of either field), when a stored
@@ -2033,9 +2040,9 @@ the client chose: they answer coded details only (`push_delivery_failed`,
 the exception text, which would be a LAN-scanning oracle. The guard refuses a
 private destination before any connection, so neither the answer time nor the
 status says anything about the LAN: every push delivery failure, timeout
-included, is a 422, and `push_stale` (410) only follows an answer from a
+included, is a 422, and `push_stale` (410) only follows a 404 or 410 from a
 guarded endpoint. The log gets the exception type only (plus the
-webhook's host and HTTP status), never its text: an `httpx.HTTPStatusError`
+HTTP status and, for a webhook, its host), never its text: an `httpx.HTTPStatusError`
 carries the full webhook URL and its token, a `WebPushException` the push
 service's body (`tests/test_test_route_error_oracles.py`).
 

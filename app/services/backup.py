@@ -1180,8 +1180,8 @@ async def push_restore_applies(extra: MeshloomExtra) -> bool | None:
         return None
     existing = await PushSubscriptionRepository.get_all()
     _private, current_public = await AppSettingsRepository.get_vapid_keys()
-    # Its subscriptions were made with its own key: the backup's would fail
-    # (403/410) and be deleted on the first push.
+    # Its subscriptions were made with its own key: the push services
+    # would refuse every push signed with the backup's.
     return not (existing and current_public != extra.vapid.public_key)
 
 

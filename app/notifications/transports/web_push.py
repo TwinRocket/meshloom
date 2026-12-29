@@ -2,8 +2,8 @@
 
 Wraps ``PushManager.dispatch_event`` (``_send_to_all_subscriptions``), which keeps
 its per-subscription work: the payload is built in the subscription's language,
-a push service answering 403, 404 or 410 deletes the subscription, the egress
-guard's refusals and the failure counts stay as they are (``app/AGENTS.md``,
+a push service answering 404 or 410 deletes the subscription, a 401 or 403, the
+egress guard's refusals and the failure counts stay as they are (``app/AGENTS.md``,
 "Web Push"). A push is never retried by the dispatcher: a second attempt would
 reach again the subscriptions that already took it.
 

@@ -8,6 +8,11 @@
 
 - **Joining Meshloom Community takes one button.** Your region is worked out from your radio's position, and follows it. You can still choose an airport code. If you already joined, your code stays, and the settings offer to switch to automatic.
 
+### Fixed
+
+- **Push notifications: a browser that unsubscribed is removed at once.** Meshloom kept trying it until 15 pushes in a row had failed.
+- **Push notifications: a refusal (`401` or `403`) no longer removes your devices.** It comes from the contact address, the server's clock or a firewall, not from the device. Devices stay registered and receive again once the cause is fixed.
+
 ### Français
 
 #### Ajouts
@@ -17,6 +22,11 @@
 #### Modifications
 
 - **Rejoindre Meshloom Community tient en un bouton.** Votre région est déduite de la position de votre radio, et la suit. Vous pouvez toujours choisir un code d’aéroport. Si vous avez déjà rejoint, votre code reste, et les réglages proposent de passer en automatique.
+
+#### Corrections
+
+- **Notifications push : un navigateur désabonné est retiré aussitôt.** Meshloom continuait d’essayer jusqu’à 15 échecs de suite.
+- **Notifications push : un refus (`401` ou `403`) ne retire plus vos appareils.** Il vient de l’adresse de contact, de l’horloge du serveur ou d’un pare-feu, pas de l’appareil. Les appareils restent enregistrés et reçoivent de nouveau une fois la cause corrigée.
 
 ---
 
