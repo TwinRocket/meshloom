@@ -866,6 +866,8 @@ run as root).
 - Migration 149 adds `remote_devices.token_id` (NULL for every existing row) and its unique
   partial index `idx_remote_devices_token`, and `api_tokens.remote_revoked_at` (NULL; carried by
   the `api_tokens` backup section); no `SCHEMA_TABLES` change.
+- Migration 148 adds `app_settings.community_region_automatic` (0: an existing region stays chosen);
+  excluded from backups.
 - Migration 147 adds `app_settings.radio_scheduled_reboot_enabled` (0) and
   `radio_scheduled_reboot_time` (`'04:00'`), both in `V1_SETTING_COLUMNS`.
 - Migration 146 drops `auth_settings.setup_code_hash`: there is no installation code any more

@@ -1,10 +1,18 @@
 ## [Unreleased]
 
+### Added
+
+- **A paired phone app can use Meshloom Remote.** An app paired by QR code can now ask for its own remote access, with nothing more to scan. Revoking its token cuts it everywhere; **Revoke every device** and **Replace the key** also cut every paired app's remote access and cancel the pairing codes still waiting. The app has to support it.
+
 ### Changed
 
 - **Joining Meshloom Community takes one button.** Your region is worked out from your radio's position, and follows it. You can still choose an airport code. If you already joined, your code stays, and the settings offer to switch to automatic.
 
 ### Français
+
+#### Ajouts
+
+- **Une application mobile appairée peut utiliser Meshloom Remote.** Une application appairée par QR code peut maintenant demander son propre accès à distance, sans rien scanner de plus. Révoquer son jeton la coupe partout ; **Révoquer tous les appareils** et **Remplacer la clé** coupent aussi l’accès à distance de chaque application appairée et annulent les codes d’appairage encore en attente. L’application doit le prendre en charge.
 
 #### Modifications
 
