@@ -667,20 +667,27 @@ async def create_outgoing_channel_message(
     if msg_id is None:
         return None
 
-    stored = await message_repository.get_by_id(msg_id)
-    message = await build_stored_outgoing_channel_message(
-        message_id=msg_id,
-        conversation_key=conversation_key,
-        text=text,
-        sender_timestamp=sender_timestamp,
-        received_at=received_at,
-        sender_name=sender_name,
-        sender_key=sender_key,
-        channel_name=channel_name,
-        message_repository=message_repository,
-        packet_hash=stored.packet_hash if stored is not None else packet_hash,
-        observer_reach_eligible=(stored.observer_reach_eligible if stored is not None else True),
-    )
+    try:
+        stored = await message_repository.get_by_id(msg_id)
+        message = await build_stored_outgoing_channel_message(
+            message_id=msg_id,
+            conversation_key=conversation_key,
+            text=text,
+            sender_timestamp=sender_timestamp,
+            received_at=received_at,
+            sender_name=sender_name,
+            sender_key=sender_key,
+            channel_name=channel_name,
+            message_repository=message_repository,
+            packet_hash=stored.packet_hash if stored is not None else packet_hash,
+            observer_reach_eligible=(
+                stored.observer_reach_eligible if stored is not None else True
+            ),
+        )
+    except BaseException:
+        # Cut short before the caller knows the row: nothing was transmitted, so drop it.
+        await message_repository.delete_by_id(msg_id)
+        raise
     if broadcast:
         broadcast_message(message=message, broadcast_fn=broadcast_fn)
     return message

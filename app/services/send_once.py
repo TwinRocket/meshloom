@@ -17,7 +17,7 @@ request with the same key (optional header, ``KEY_PATTERN``) and gets the first 
   again. A send cut short (a crash, a stop, an unexpected error) has no known outcome: 409
   ``send_outcome_unknown``, never a transmission.
 - **Window.** ``WINDOW_S`` by the server's clock, then the key is forgotten and the same request
-  sends again. At most ``MAX_KEYS`` per account; past it a new key is refused (429
+  sends again (also after a clock jump: ``app/repository/send_keys.py``). At most ``MAX_KEYS`` per account; past it a new key is refused (429
   ``idempotency_limit``) rather than an older one forgotten early.
 - **No text is kept**: the hash of the request and the id of the message. The answer of a repeat
   is that message as it is now (its acknowledgements may have grown); 410
@@ -85,6 +85,9 @@ class _Outcome:
     message: Message | None = None
     error: Exception | None = None
     replayed: bool = False
+    # The key holds this result. False when the key was freed: the requests that waited for the
+    # attempt then get its error, but no first result is being given again.
+    kept: bool = False
 
 
 @dataclass(frozen=True)
@@ -98,7 +101,10 @@ _running: dict[Slot, _Running] = {}
 
 
 def _digest(route: str, key: str, body: BaseModel) -> str:
-    text = json.dumps([route, key, body.model_dump(mode="json")], sort_keys=True)
+    # Without the fields left at their default: a later version that adds an optional field still
+    # recognises the requests hashed before it.
+    request = body.model_dump(mode="json", exclude_defaults=True)
+    text = json.dumps([route, key, request], sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -156,10 +162,10 @@ async def _first(slot: Slot, digest: str, send: Send) -> _Outcome:
             refusal = json.dumps({"status": exc.status_code, "detail": exc.detail})
             await _quietly(SendKeyRepository.settle(*slot, error=refusal))
         if isinstance(exc, Exception):
-            return _Outcome(error=exc)
+            return _Outcome(error=exc, kept=transmitting)
         raise
     await _quietly(SendKeyRepository.settle(*slot, message_id=message.id))
-    return _Outcome(message=message)
+    return _Outcome(message=message, kept=True)
 
 
 class SendOnce:
@@ -184,7 +190,7 @@ class SendOnce:
             raise _error(409, "idempotency_key_reused")
         # Shielded: a client that hangs up never stops a send, nor the others waiting for it.
         outcome = await asyncio.shield(running.task)
-        replayed = repeated or outcome.replayed
+        replayed = outcome.replayed or (repeated and outcome.kept)
         if outcome.error is not None:
             if replayed and isinstance(outcome.error, HTTPException):
                 raise HTTPException(

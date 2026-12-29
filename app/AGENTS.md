@@ -1267,7 +1267,8 @@ run as root).
   `/channel`: one transmission per key and account for 24 hours, restarts included
   (`send_keys`, written before the radio is asked). `on_transmit`, called right before
   `send_msg`/`send_chan_msg`, separates the errors that free the key from those that keep it: call
-  it in any new path that transmits for these routes. Contract: `docs/dev/device-pairing.md`,
+  it in any new path that transmits for these routes. A channel message is stored before it is
+  sent: a stop before `on_transmit` deletes the row, a stop after it keeps it. Contract: `docs/dev/device-pairing.md`,
   "Sending once".
 - **Byte limit, one helper.** `app/message_limits.py` holds the limits (DM 156 bytes;
   channel `max(1, 156 - len(sender name) - 2)`, 10-byte name fallback when the radio

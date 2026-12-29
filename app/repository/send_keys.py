@@ -2,6 +2,13 @@
 
 Rules: ``app/services/send_once.py``. A row holds no text: the hash of the request, then the
 id of the message it stored or the error it ended with. Neither: the outcome is not known.
+
+**The clock.** ``created_at`` is the wall clock, the only one that survives a restart. On a machine
+without a battery-backed clock (a Raspberry Pi), a boot may start with a wrong time, corrected once
+NTP answers. A jump of more than the window, either way, forgets the keys written before it, and a
+repeat of one of those sends transmits again. Accepted: it takes a lost answer, a restart and a
+jump of a day between the two attempts, while keeping rows dated in the future would fill the
+account's limit until that date comes.
 """
 
 from __future__ import annotations

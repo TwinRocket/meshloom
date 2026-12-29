@@ -12,6 +12,7 @@ from meshcore import EventType
 
 import app.services.message_send as message_send_service
 from app.background_tasks import drain_background_tasks
+from app.models import SendChannelMessageRequest
 from app.radio import radio_manager
 from app.repository import ChannelRepository, MessageRepository
 from app.repository.send_keys import SendKeyRepository
@@ -249,6 +250,103 @@ async def test_a_stop_before_the_transmission_frees_the_key(test_db):
         await drain_background_tasks()
         await asyncio.gather(first, return_exceptions=True)
     assert await _held(test_db) == 0
+
+
+@pytest.mark.parametrize("where", ["slot", "store", "air"])
+async def test_a_stop_during_a_channel_send_leaves_a_row_only_if_it_may_be_on_air(
+    test_db, monkeypatch, where
+):
+    await ChannelRepository.upsert(key=CHANNEL, name="#test", is_hashtag=True, on_radio=False)
+    client = await _signed_in()
+    waiting = asyncio.Event()
+
+    async def forever(*_args, **_kwargs):
+        waiting.set()
+        await asyncio.Event().wait()
+
+    async def send():
+        return await client.post(
+            "/api/messages/channel",
+            json={"channel_key": CHANNEL, "text": "hello"},
+            headers={"Idempotency-Key": KEY},
+        )
+
+    mc = _make_mc()
+    with _radio(mc), monkeypatch.context() as patched:
+        if where == "slot":
+            mc.commands.send = AsyncMock(side_effect=forever)
+        elif where == "store":
+            patched.setattr(MessageRepository, "get_by_id", forever)
+        else:
+            mc.commands.send_chan_msg = AsyncMock(side_effect=forever)
+        first = asyncio.create_task(send())
+        await waiting.wait()
+        await drain_background_tasks()  # Meshloom stops
+        await asyncio.gather(first, return_exceptions=True)
+    rows = await MessageRepository.get_all(msg_type="CHAN", conversation_key=CHANNEL)
+    assert len(rows) == (1 if where == "air" else 0)
+    with _radio() as mc:
+        again = await send()
+    if where == "air":
+        assert again.status_code == 409 and _code(again) == "send_outcome_unknown"
+    else:
+        assert again.status_code == 200 and "idempotency-replayed" not in again.headers
+        assert mc.commands.send_chan_msg.await_count == 1
+    assert len(await MessageRepository.get_all(msg_type="CHAN", conversation_key=CHANNEL)) == 1
+
+
+async def test_a_repeat_waiting_for_an_attempt_that_freed_the_key_is_no_replay(test_db):
+    await ChannelRepository.upsert(key=CHANNEL, name="#test", is_hashtag=True, on_radio=False)
+    client = await _signed_in()
+    waiting, answer = asyncio.Event(), asyncio.Event()
+
+    async def refused(*_args, **_kwargs):
+        waiting.set()
+        await answer.wait()
+        result = _make_radio_result({"reason": "refused"})
+        result.type = EventType.ERROR
+        return result
+
+    async def send():
+        return await client.post(
+            "/api/messages/channel",
+            json={"channel_key": CHANNEL, "text": "hello"},
+            headers={"Idempotency-Key": KEY},
+        )
+
+    mc = _make_mc()
+    mc.commands.send = AsyncMock(side_effect=refused)
+    with _radio(mc):
+        first = asyncio.create_task(send())
+        await waiting.wait()
+        joined = asyncio.Event()
+        shield = asyncio.shield
+
+        def noted(task):
+            joined.set()
+            return shield(task)
+
+        with patch.object(send_once.asyncio, "shield", noted):
+            again = asyncio.create_task(send())
+            await joined.wait()
+        answer.set()
+        for response in await asyncio.gather(first, again):
+            assert response.status_code == 422
+            assert "idempotency-replayed" not in response.headers
+    assert mc.commands.send_chan_msg.await_count == 0
+    assert await _held(test_db) == 0
+
+
+def test_a_later_optional_field_does_not_change_the_digest():
+    class Later(SendChannelMessageRequest):
+        added: bool = False
+
+    body = {"channel_key": CHANNEL, "text": "hello"}
+    digest = send_once._digest("channel", KEY, SendChannelMessageRequest(**body))
+    assert send_once._digest("channel", KEY, Later(**body)) == digest
+    assert send_once._digest("channel", KEY, Later(**body, added=True)) != digest
+    scoped = SendChannelMessageRequest(**body, flood_scope_override="")
+    assert send_once._digest("channel", KEY, scoped) != digest
 
 
 async def test_a_deleted_message_is_not_sent_again(test_db):
