@@ -32,7 +32,7 @@ Rules (``docs/dev/backup.md``, "Accounts"):
   The ``accounts`` restore hook reloads the trusted network rules.
 - **Never log** a hash, a TOTP secret or a row: log lines carry counts only.
 - **API tokens** (``api_tokens``): every live token (not revoked,
-  not expired) with its SHA-256 hash, scopes, expiry and origin, never a
+  not expired) with its SHA-256 hash, scopes, expiry, origin and Remote refusal, never a
   secret (the database has none). ``sensitive``, ``restore_with="users"`` (same
   transaction, right after the accounts, only when they were written) and in
   ``ACCOUNT_SECTIONS``, so the same box leaves it out and a file without
@@ -566,6 +566,7 @@ _TOKEN_COLUMNS = (
     "last_used_at",
     "expires_at",
     "origin",
+    "remote_revoked_at",
 )
 
 
@@ -583,6 +584,7 @@ class BackupApiToken(BaseModel):
     last_used_at: int | None = None
     expires_at: int | None = None
     origin: TokenOrigin = "ui"
+    remote_revoked_at: int | None = None
 
     @field_validator("token_hash")
     @classmethod
@@ -648,6 +650,7 @@ async def restore_api_tokens(section: BackupSection, conn: aiosqlite.Connection)
                 token.last_used_at,
                 token.expires_at,
                 token.origin,
+                token.remote_revoked_at,
             ),
         )
         restored += 1

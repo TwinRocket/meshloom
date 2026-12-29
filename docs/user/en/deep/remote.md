@@ -28,7 +28,7 @@ Then sign in on the device as usual (a paired app already is). Through the relay
 
 **Allowed devices** lists your devices (an administrator sees every account's). Revoke a lost or unused device; **Revoke every device** cuts them all at once. A browser keeps its access as long as you sign in and use it at least once every 90 days; after that it must be allowed again. An app or script keeps its access 365 days; a paired app renews it by itself.
 
-Revoking the token of a paired app (**Settings → Users & Access**) cuts it everywhere. Revoking it only in **Allowed devices** cuts its remote access, and it still works at home; to give the access back, pair it again.
+Revoking the token of a paired app (**Settings → Users & Access**) cuts it everywhere. Revoking it only in **Allowed devices** cuts its remote access, and it still works at home; to give the access back, pair it again. **Revoke every device** and **Replace the key** do the same to every paired app, even one that never used its remote access.
 
 A device belongs to the account that allowed it. Deleting an account cuts all its devices, those it approved for someone else included: that person asks for access again.
 
@@ -78,7 +78,7 @@ The badge under **Status** says where the link stands:
 | Unknown to the relay | The relay forgot the instance and registering again failed. Turn Remote off and on again; if that is not enough, replace the key. |
 | Monthly quota reached | The instance went over its [monthly quota](#limits). Remote comes back on the 1st of the next month (UTC): Meshloom tries again by itself every 15 to 20 minutes. The local network is not affected: Meshloom keeps working at home. |
 | Paused | TwinRocket paused the instance. Meshloom tries again by itself after 15 to 20 minutes. The local network is not affected. |
-| Replaced | Another install uses this instance's key, often a [copy of the data folder](#backups-and-the-remote-key). A key serves one install only: replace the key here, then allow every device again. |
+| Replaced | Another install uses this instance's key, often a [copy of the data folder](#backups-and-the-remote-key). A key serves one install only: replace the key here, then allow (or pair) every device again. |
 | Banned | TwinRocket banned the instance; Meshloom stops trying. [Write to TwinRocket](#help-and-reports) if you think it is a mistake. |
 | Update required | The relay no longer accepts this version: update Meshloom, Remote then reconnects. |
 | Relay paused | The service is paused for every instance (maintenance or capacity). Meshloom tries again after 5 to 15 minutes. |
@@ -117,7 +117,7 @@ Without a confirmed address the pause happens all the same, without a mail. No m
 
 - **Turn off**: nothing more is sent to the relay and your devices can no longer open the instance from outside. The address and the allowed devices are kept for when you turn it on again.
 - **Leave Meshloom Remote** (administrators): the relay deletes the instance's registration and Remote turns off. The key stays on this machine and the address stays reserved for 30 days: turn Remote on again within that time to get the same address back, after it a new one is given. Remote and Community must be on, since Meshloom has to reach the relay. The relay refuses it while the instance is paused (monthly quota included), frozen or banned: turn Remote off instead, and leave once a pause is over.
-- **Replace the key**: a new key and a new address; every allowed device and pending request is forgotten, so each device must be allowed again.
+- **Replace the key**: a new key and a new address; every allowed device and pending request is forgotten, so each device must be allowed again, and each paired app paired again.
 
 To make your own domain lead to the address, set a URL redirect on your side to `https://<name>.meshloom.link`: a real `CNAME` cannot work (error 1014). See [Your own domain for Meshloom Remote](/en/docs/deep/remote-domain/). To reach Meshloom with your own tools instead, see [Remote access on your own](/en/docs/deep/remote-self-hosted/).
 
@@ -125,7 +125,7 @@ To make your own domain lead to the address, set a URL redirect on your side to 
 
 The Remote key is kept in the instance's database.
 
-- **Meshloom's own backups** (the full backup, **Download meshcore.db**) leave it out. After restoring one, the instance has a new key and Remote is off, with no address and no device: turn it on and allow each device again.
+- **Meshloom's own backups** (the full backup, **Download meshcore.db**) leave it out. After restoring one, the instance has a new key and Remote is off, with no address and no device: turn it on and allow each device again. A paired app gets its access back by itself, unless you had revoked it.
 - **Any other copy of the data folder** (a Home Assistant backup, a volume or disk backup, a file copied by hand) holds the key, so keep it as private as the instance. Restoring it brings back the same key and address. If two copies run at once, they push each other off the relay and Meshloom shows **Replaced**. If such a copy may have got out, press **Replace the key**.
 - **Restore from the local network.** Restoring a backup normally turns Remote off, which ends the connection you would be using. A full backup is limited to 64 MiB and the relay refuses any upload above 100 MiB. A database copy, which can be larger, goes back on the machine itself ([Database and updates](/en/docs/deep/install-paths/#database-and-updates)). Downloading one through the relay counts towards the monthly traffic.
 

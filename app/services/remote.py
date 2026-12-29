@@ -33,7 +33,8 @@ passes this instance signs (``app/services/remote_passes.py``).
   unregisters and keeps the key (the registry holds the slug 30 days for it).
 - **Rotation and restore.** ``rotate()`` replaces the key: the old registration is
   deleted while the old key still signs, then every device, enrolment token and access
-  request is forgotten and the instance registers again (a new slug). Any restore
+  request is forgotten, every paired device is refused, and the instance registers again
+  (a new slug). Any restore
   (JSON or SQLite) runs the ``remote`` on_restore hook: registration, devices and
   tokens are forgotten and Remote is off (the ``instance_identity`` hook replaced the key).
 - **Devices and the gate.** A device holds a ``browser`` pass (QR enrolment or an
@@ -41,7 +42,8 @@ passes this instance signs (``app/services/remote_passes.py``).
   ``client`` pass (365 days: a script, or a paired device through
   ``issue_paired_pass``, whose pass dies with its device token). Revoking one adds
   its id to the revoked list of the current generation; revoking every device bumps
-  ``gate_gen``. ``gate_state()`` is ``{gen, revoked}`` (the HELLO's ``gate`` and the
+  ``gate_gen``. A paired device revoked in any of these ways, a rotation included, gets no
+  pass again with that token (``api_tokens.remote_revoked_at``). ``gate_state()`` is ``{gen, revoked}`` (the HELLO's ``gate`` and the
   CONTROL ``gate`` op), pushed at once to the relay link when there is one.
 - **Relay link.** The relay client (``app/services/remote_relay.py``) installs a sender with
   ``set_relay_link`` and forwards relay CONTROL ops to ``handle_control``; it reads
@@ -69,6 +71,7 @@ import asyncio
 import inspect
 import json
 import logging
+import math
 import re
 import time
 from collections import OrderedDict
@@ -597,7 +600,7 @@ async def unregister(actor: AuditActor) -> RemoteState:
 
 
 async def rotate(actor: AuditActor) -> RemoteState:
-    """A new Remote key: every device enrols again, and a new slug when Remote is on."""
+    """A new Remote key: every device enrols (or pairs) again, and a new slug when Remote is on."""
     async with _lock():
         state = await RemoteRepository.get_state()
         if state.enabled and state.slug:
@@ -615,7 +618,7 @@ async def rotate(actor: AuditActor) -> RemoteState:
             except RemoteError:
                 logger.warning("Remote: the old registration could not be deleted")
         await regenerate(REMOTE_SERVICE)
-        await RemoteRepository.reset_all(keep_enabled=True)
+        await RemoteRepository.reset_all(keep_enabled=True, refuse_paired_at=_now())
         _rt.access = {}
         await record("remote.rotated", "success", actor=actor)
         state = await RemoteRepository.get_state()
@@ -844,6 +847,11 @@ def _take_device_slot(slots: OrderedDict[str, float], device_id: str, period: fl
     return True
 
 
+def _slot_wait(slots: OrderedDict[str, float], device_id: str, period: float) -> int:
+    """Whole seconds before ``_take_device_slot`` gives this device its next slot (1 or more)."""
+    return max(1, math.ceil(slots.get(device_id, 0.0) + period - time.monotonic()))
+
+
 def _renewal_due(token: str) -> bool:
     """Whether to try renewing this already accepted pass, and record the attempt. Nothing
     here reads the database or signs, so a pass that is not due costs next to nothing."""
@@ -1001,6 +1009,10 @@ class PairedPass:
 
 
 async def _paired_pass_locked(user: User, token: ApiToken, state: RemoteState) -> PairedPass:
+    # Read again under the lock: a revocation may have run since the request signed in.
+    current = await ApiTokenRepository.get(token.id)
+    if current is None or current.remote_revoked_at is not None:
+        raise RemoteError("remote_device_revoked")
     device = await RemoteRepository.get_token_device(token.id)
     if device is None:
         device, client_pass = await _new_device(
@@ -1036,15 +1048,17 @@ async def issue_paired_pass(user: User, token: ApiToken, actor: AuditActor) -> P
     One Remote device per token. Asking again signs a fresh pass for the same device id,
     never a second device, and leaves the previous pass valid until its own expiry:
     revoking it would make the relay cut the very request that asks. Once that device is
-    revoked, alone or with every other, the token gets no pass any more: a revocation
-    the device could undo by itself would be none. Under ``_lock``: a rotation or a
+    revoked, or every device is, or the Remote key is replaced, the token gets no pass any
+    more, even if it never asked for one: a revocation the device could undo by itself
+    would be none. Under ``_lock``: a rotation or a
     revocation runs wholly before or after."""
     async with _lock():
         state = await _require_registered()
         if not await community_on():
             raise RemoteError("remote_community_off")
         if not _take_device_slot(_rt.paired_passes, token.id, PAIRED_PASS_INTERVAL_S):
-            raise RemoteError("remote_rate_limited", retry_after=PAIRED_PASS_INTERVAL_S)
+            wait = _slot_wait(_rt.paired_passes, token.id, PAIRED_PASS_INTERVAL_S)
+            raise RemoteError("remote_rate_limited", retry_after=wait)
         try:
             issued = await _paired_pass_locked(user, token, state)
         except RemoteError as exc:
@@ -1209,20 +1223,35 @@ async def revoke_device(device_id: str, actor: AuditActor, *, owner_id: int | No
 async def revoke_token_device(token_id: str, actor: AuditActor) -> bool:
     """Revoke the Remote device of a device token that was just revoked. Returns whether
     the relay was told; False with nothing to revoke. ``verify_device_pass`` already
-    refuses it either way."""
+    refuses it either way. Never waits for ``_lock``, which registry requests hold: the
+    writes that issue a pass check the token and the device themselves."""
     device = await RemoteRepository.get_token_device(token_id)
-    if device is None or device.revoked_at is not None:
+    if device is None or not await RemoteRepository.revoke_device(device.id, _now()):
         return False
-    return await revoke_device(device.id, actor, owner_id=None)
+    await record("remote.device_revoked", "success", actor=actor, target=f"device:{device.id}")
+    if await _revoked_list_over_limit():
+        spawn(_trim_revoked_list(), name="remote-trim-revoked")
+        return False
+    return await push_gate()
 
 
-async def _keep_revoked_list_in_limit() -> None:
-    """Under ``_lock``. The relay keeps at most 1024 ids: past that, every device enrols again."""
+async def _trim_revoked_list() -> None:
+    async with _lock():
+        await _keep_revoked_list_in_limit()
+    await push_gate()
+
+
+async def _revoked_list_over_limit() -> bool:
     state = await RemoteRepository.get_state()
     revoked = await RemoteRepository.revoked_ids(
         state.gate_gen, _now(), grace=remote_passes.CLOCK_SKEW_S
     )
-    if len(revoked) > REVOKED_MAX:
+    return len(revoked) > REVOKED_MAX
+
+
+async def _keep_revoked_list_in_limit() -> None:
+    """Under ``_lock``. The relay keeps at most 1024 ids: past that, every device enrols again."""
+    if await _revoked_list_over_limit():
         logger.warning("Remote: more than %d revoked devices, new pass generation", REVOKED_MAX)
         await RemoteRepository.bump_generation(_now())
 

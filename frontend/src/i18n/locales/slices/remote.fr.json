@@ -92,7 +92,7 @@
         },
         "rotate": {
           "title": "Remplacer la clé Remote ?",
-          "help": "L’instance reçoit une nouvelle adresse, et il faudra autoriser de nouveau chaque appareil.",
+          "help": "L’instance reçoit une nouvelle adresse, et il faudra autoriser ou appairer de nouveau chaque appareil.",
           "confirm": "Remplacer la clé"
         }
       },

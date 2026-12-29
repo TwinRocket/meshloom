@@ -92,7 +92,7 @@
         },
         "rotate": {
           "title": "Replace the Remote key?",
-          "help": "The instance gets a new address, and every device must be allowed again.",
+          "help": "The instance gets a new address, and every device must be allowed or paired again.",
           "confirm": "Replace the key"
         }
       },

@@ -94,6 +94,8 @@ class ApiToken(BaseModel):
     expires_at: int | None = None
     revoked_at: int | None = None
     origin: TokenOrigin = "ui"
+    # Meshloom Remote gives this token's device no pass any more (docs/dev/remote.md).
+    remote_revoked_at: int | None = None
 
 
 class PairingCode(BaseModel):

@@ -220,7 +220,10 @@ class TestRenewal:
         assert (await _ask(paired["token"])).status_code == 201
         response = await _ask(paired["token"], wait=False)
         assert _refusal(response) == (429, "remote_rate_limited")
-        assert response.headers["retry-after"] == str(remote.PAIRED_PASS_INTERVAL_S)
+        assert 1 <= int(response.headers["retry-after"]) <= remote.PAIRED_PASS_INTERVAL_S
+        remote._rt.paired_passes[paired["token_id"]] -= 20  # the time left, not the interval
+        response = await _ask(paired["token"], wait=False)
+        assert 1 <= int(response.headers["retry-after"]) <= remote.PAIRED_PASS_INTERVAL_S - 20
 
     async def test_concurrent_requests_make_one_device(self, owner):
         paired = await _pair()
@@ -289,15 +292,78 @@ class TestRevocation:
         assert answer.status_code == 200
         assert (await _ask((await _pair())["token"])).status_code == 201
 
-    async def test_a_new_key_forgets_the_others(self, owner):
+    @pytest.mark.parametrize("asked", [False, True])
+    @pytest.mark.parametrize("cut_off", ["revoke_all", "rotate"])
+    async def test_a_cut_off_covers_every_paired_device(self, owner, monkeypatch, cut_off, asked):
+        """Revoke-all and a new key, for a phone with a pass and one that never asked."""
         paired = await _pair()
-        first = (await _ask(paired["token"])).json()
-        await RemoteRepository.reset_all(keep_enabled=True)
+        first = (await _ask(paired["token"])).json() if asked else None
+        if cut_off == "revoke_all":
+            await remote.revoke_all_devices(SYSTEM_ACTOR)
+        else:
+
+            async def offline(*args: Any, **kwargs: Any):
+                raise remote.RemoteError("remote_offline")
+
+            monkeypatch.setattr(remote, "_registry", offline)
+            monkeypatch.setattr(remote, "_register_locked", offline)
+            await remote.rotate(SYSTEM_ACTOR)
+            assert await RemoteRepository.list_devices() == []
+            await _link()
+        assert _refusal(await _ask(paired["token"])) == (403, "remote_device_revoked")
+        if first is not None:
+            assert await _verdict(first["client_pass"]) != "accept"
+        assert (await _ask((await _pair())["token"])).status_code == 201  # paired since
+
+    async def test_after_a_restore_only_a_revoked_device_is_refused(self, owner):
+        """A database copy empties ``remote_devices`` and keeps the tokens."""
+        lost, kept = await _pair(), await _pair()
+        issued = (await _ask(lost["token"])).json()
+        first = (await _ask(kept["token"])).json()
+        await remote.revoke_device(issued["device_id"], SYSTEM_ACTOR, owner_id=None)
+        await remote._reset_after_restore("sqlite")
         assert await RemoteRepository.list_devices() == []
         await _link()
-        second = (await _ask(paired["token"])).json()
+        assert _refusal(await _ask(lost["token"])) == (403, "remote_device_revoked")
+        second = (await _ask(kept["token"])).json()
         assert second["device_id"] != first["device_id"]
         assert await _verdict(first["client_pass"]) == "pass_revoked"
+
+    async def test_revoking_a_token_never_waits_for_the_registry(self, owner):
+        paired = await _pair()
+        issued = (await _ask(paired["token"])).json()
+        async with remote._lock():  # as a registration in progress
+            await asyncio.wait_for(_revoke_token(paired["token_id"]), 10)
+        assert await _verdict(issued["client_pass"]) == "pass_revoked"
+        assert len(await _audit("token.revoked")) == 1
+
+    async def test_a_device_gone_meanwhile_does_not_fail_the_token_revocation(
+        self, owner, monkeypatch
+    ):
+        paired = await _pair()
+        issued = (await _ask(paired["token"])).json()
+        device = await RemoteRepository.get_device(issued["device_id"])
+        await RemoteRepository.delete_device(issued["device_id"])
+
+        async def stale(token_id: str):
+            return device
+
+        monkeypatch.setattr(RemoteRepository, "get_token_device", stale)
+        await _revoke_token(paired["token_id"])
+        assert len(await _audit("token.revoked")) == 1
+        assert await _audit("remote.device_revoked") == []
+
+    async def test_past_the_relay_limit_a_new_generation(self, owner, monkeypatch):
+        monkeypatch.setattr(remote, "REVOKED_MAX", 0)
+        paired = await _pair()
+        await _ask(paired["token"])
+        gen = (await RemoteRepository.get_state()).gate_gen
+        await _revoke_token(paired["token_id"])
+        for _ in range(200):
+            if (await RemoteRepository.get_state()).gate_gen > gen:
+                break
+            await asyncio.sleep(0.01)
+        assert (await RemoteRepository.get_state()).gate_gen == gen + 1
 
     async def test_deleting_the_owner(self, owner):
         paired = await _pair()

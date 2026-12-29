@@ -373,7 +373,8 @@ Design and flows: `docs/dev/remote.md`.
   its devices (`remote.revoke_account_devices`). A paired device gets its own client pass with
   its device token (`remote.issue_paired_pass`): one device per token (`remote_devices.token_id`),
   revoked with it (`remote.revoke_token_device`, called by `providers/token.revoke_token`), and
-  never given again once revoked (`docs/dev/remote.md`, "Paired devices"). `remote.renew_browser_pass` renews a browser pass
+  never given again once it, or every device, was revoked or the key replaced
+  (`api_tokens.remote_revoked_at`; `docs/dev/remote.md`, "Paired devices"). `remote.renew_browser_pass` renews a browser pass
   through `x-meshloom-set-pass`, which only `HttpStream` adds (`docs/dev/remote.md`, "Renewal
   of a browser pass"). Never log a pass, a token, an enrolment URL or an access code.
 - **Relay link.** The relay client (`services/remote_relay.py`, codec
@@ -863,7 +864,8 @@ run as root).
   (`tests/test_migrations/test_migration_101.py` compares the results).
   Model, repository and rules: `docs/dev/auth.md`.
 - Migration 148 adds `remote_devices.token_id` (NULL for every existing row) and its unique
-  partial index `idx_remote_devices_token`; no `SCHEMA_TABLES` change.
+  partial index `idx_remote_devices_token`, and `api_tokens.remote_revoked_at` (NULL; carried by
+  the `api_tokens` backup section); no `SCHEMA_TABLES` change.
 - Migration 147 adds `app_settings.radio_scheduled_reboot_enabled` (0) and
   `radio_scheduled_reboot_time` (`'04:00'`), both in `V1_SETTING_COLUMNS`.
 - Migration 146 drops `auth_settings.setup_code_hash`: there is no installation code any more

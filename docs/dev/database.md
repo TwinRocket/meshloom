@@ -350,7 +350,8 @@ the `actor_token_id` of audit rows), `user_id` (FK `users(id)`, cascade), `name`
 `token_hash` (unique, SHA-256 hex of the `mlt_…` secret; the secret is never
 stored), `scopes` (JSON list of permissions, within the owner's role),
 `created_at`, `last_used_at` (written at most once a minute), `expires_at`
-(NULL: never), `revoked_at`, `origin` (`ui`/`pairing`, CHECK). At most 100 live
+(NULL: never), `revoked_at`, `origin` (`ui`/`pairing`, CHECK), `remote_revoked_at` (migration 148: since when
+the token of a paired device gets no Remote pass any more, `docs/dev/remote.md`, "Paired devices"). At most 100 live
 per user. Revoked and expired rows stay, so a later use is audited.
 `ApiTokenRepository` (`auth.py`).
 
@@ -495,13 +496,13 @@ device"), `last_error` (the last registry error code). `RemoteRepository`
 Devices holding a Remote pass (migration 138): PK `id` (the pass `sub`, 22 base64url
 characters), `user_id` (the account the device belongs to, the pass `uid`), `kind`
 (`browser` or `client`), `label`, `origin` (`qr`, `approval`, `client`, `pairing`), `gen` (the
-generation its pass was signed in; -1 for a refusal kept across a new key), `created_at`, `pass_expires_at` (of its latest pass, moved
+generation its pass was signed in), `created_at`, `pass_expires_at` (of its latest pass, moved
 by a renewal), `last_seen_at` (the last relayed use, written at most once per 5 minutes; for
 display only, `docs/dev/remote.md`, "Last seen"), `revoked_at`, `token_id` (migration 148: the
 device token of a paired device, unique, NULL for the others; `docs/dev/remote.md`, "Paired devices"). A revoked row of the current generation is in the relay's revoked list
 while its pass may still be presented. `RemoteRepository` (`remote.py`). Excluded from
-backups, emptied in a database copy and by every restore (a JSON restore and a rotation keep the
-revoked row of a paired device whose token is live).
+backups, emptied in a database copy and by every restore. That a paired device
+was revoked is also on its token (`api_tokens.remote_revoked_at`), which stays.
 
 ### `remote_enroll_tokens`
 

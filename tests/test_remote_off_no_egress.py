@@ -71,6 +71,8 @@ _LOCAL = {
     "_paired_pass_locked",
     "issue_paired_pass",
     "revoke_token_device",
+    "_trim_revoked_list",
+    "_revoked_list_over_limit",
     "_answer_enroll",
     "answer_enroll",
     "approve_access",

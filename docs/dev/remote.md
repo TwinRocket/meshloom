@@ -38,7 +38,7 @@ both.
   `GET /api/remote`.
 - The instance JWT is the Community wire format with `aud` `relay.meshloom.link`, a
   300 s lifetime and a required `jti`: one per registry request, one per relay connect.
-- The slug belongs to the key: a new key means a new slug and every device enrols again.
+- The slug belongs to the key: a new key means a new slug and every device enrols (or pairs) again.
 
 ## Opt-in and egress
 
@@ -99,7 +99,7 @@ socket carry it. Without the radio key (`community-client.md`, "HTTP") the refus
 | `register` | (relay client) | The same registration, idempotent: after a close `4003` |
 | `disable` | `POST /api/remote/disable` | Turns Remote off and withdraws the hostname; registration and devices are kept |
 | `unregister` | `DELETE /api/remote` | `DELETE /v1/instances/self` (a 404 `instance_unknown` counts as done), forgets slug and hostname, turns Remote off, **keeps the key** (the registry holds the slug 30 days for it). 409 `remote_disabled` while off |
-| `rotate` | `POST /api/remote/rotate` | Removes the alert e-mail, then deletes the old registration, while the old key still signs (best effort: a refusal such as a pause leaves the registration on the relay), replaces the key, forgets every device (but the refusal of a revoked paired one, "Paired devices"), enrolment token and access request, resets the generation, and registers again when Remote is on (a new slug) |
+| `rotate` | `POST /api/remote/rotate` | Removes the alert e-mail, then deletes the old registration, while the old key still signs (best effort: a refusal such as a pause leaves the registration on the relay), replaces the key, forgets every device, enrolment token and access request, refuses every paired device ("Paired devices"), resets the generation, and registers again when Remote is on (a new slug) |
 | on_restore `remote` | any restore | The `instance_identity` hook replaced the key; this one forgets registration, devices and tokens and turns Remote off. A database copy also empties the three tables (`SNAPSHOT_EMPTIED_TABLES`) |
 
 `GET /api/remote` returns `state`: `disabled`, `unregistered` (on, no slug) or
@@ -142,13 +142,16 @@ pass: nothing changes on its side.
   revokes the previous pass: the relay would then cut the request that asks, when it comes
   through Remote.
 - **Dies with the token.** `providers/token.revoke_token` calls `revoke_token_device`, which
-  revokes the device and pushes the gate. `verify_device_pass` refuses it anyway, which covers a
+  revokes the device and pushes the gate, without waiting for the registry requests that hold
+  the service lock. `verify_device_pass` refuses it anyway, which covers a
   disabled owner and any other path.
-- **Revoked stays revoked.** Once its Remote device is revoked, alone, with every device or by
-  the 1024 limit, the token gets 403 `remote_device_revoked` for good: the device pairs again.
-  `RemoteRepository.reset_all` (a rotation, a restore) keeps that row while the token is live,
-  with `gen` -1, so it is in no revoked list; a paired device that was not revoked may ask
-  again and gets the new address.
+- **Revoked stays revoked.** Revoking its Remote device, revoking every device (or passing
+  the 1024 limit) and replacing the key set `api_tokens.remote_revoked_at`: the token gets 403
+  `remote_device_revoked` for good and the device pairs again. The last three do it for every
+  token of a pairing, so also for one that never asked for a pass. The refusal is on the token,
+  not on the device row, so it is in a backup and in a database copy; a file older than the
+  revocation does not know it, as for a revoked token. A restore alone
+  refuses nobody: a device that was not revoked asks again and gets the new address.
 
 ### Last seen
 

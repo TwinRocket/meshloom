@@ -63,6 +63,12 @@ _DEVICE_COLUMNS = (
     " revoked_at, token_id"
 )
 
+# Every device token of a pairing, whether or not it ever asked for a pass.
+_REFUSE_PAIRED = (
+    "UPDATE api_tokens SET remote_revoked_at = ?"
+    " WHERE origin = 'pairing' AND remote_revoked_at IS NULL"
+)
+
 
 def _device(row: Any) -> RemoteDevice:
     return RemoteDevice(**dict(row))
@@ -99,18 +105,14 @@ class RemoteRepository:
             )
 
     @staticmethod
-    async def reset_all(*, keep_enabled: bool = False) -> None:
-        """Forget the registration, every device and every enrolment token.
-
-        One trace stays: a paired device whose pass was revoked while its device token
-        still works. A new key must not give it remote access back, so its row is kept,
-        in no generation (``gen`` -1, so never in the relay's revoked list)."""
+    async def reset_all(*, keep_enabled: bool = False, refuse_paired_at: int | None = None) -> None:
+        """Forget the registration, every device and every enrolment token. The refusals of
+        paired devices stay: they are on their tokens (``api_tokens.remote_revoked_at``).
+        ``refuse_paired_at`` (a rotation) refuses every other paired device too."""
         async with db.tx() as conn:
-            await conn.execute(
-                "DELETE FROM remote_devices WHERE token_id IS NULL OR revoked_at IS NULL"
-                " OR token_id NOT IN (SELECT id FROM api_tokens WHERE revoked_at IS NULL)"
-            )
-            await conn.execute("UPDATE remote_devices SET gen = -1")
+            if refuse_paired_at is not None:
+                await conn.execute(_REFUSE_PAIRED, (refuse_paired_at,))
+            await conn.execute("DELETE FROM remote_devices")
             await conn.execute("DELETE FROM remote_enroll_tokens")
             if keep_enabled:
                 await conn.execute("INSERT OR IGNORE INTO remote_state (id) VALUES (1)")
@@ -127,14 +129,15 @@ class RemoteRepository:
     @staticmethod
     async def add_device(device: RemoteDevice) -> bool:
         """Store a device. False, nothing written, when it belongs to a device token
-        that is gone or revoked: checked in the insert itself, so a pass never
-        outlives a revocation that ran at the same time."""
+        that is gone, revoked or refused remote access: checked in the insert itself, so a
+        pass never outlives a revocation that ran at the same time."""
         async with db.tx() as conn:
             async with conn.execute(
                 f"INSERT INTO remote_devices ({_DEVICE_COLUMNS})"
                 " SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
                 " WHERE ? IS NULL OR EXISTS"
-                " (SELECT 1 FROM api_tokens WHERE id = ? AND revoked_at IS NULL)",
+                " (SELECT 1 FROM api_tokens WHERE id = ? AND revoked_at IS NULL"
+                " AND remote_revoked_at IS NULL)",
                 (
                     device.id,
                     device.user_id,
@@ -192,7 +195,13 @@ class RemoteRepository:
 
     @staticmethod
     async def revoke_device(device_id: str, now: int) -> bool:
+        """Revoke a device, and refuse its device token any later pass."""
         async with db.tx() as conn:
+            await conn.execute(
+                "UPDATE api_tokens SET remote_revoked_at = ? WHERE remote_revoked_at IS NULL"
+                " AND id = (SELECT token_id FROM remote_devices WHERE id = ?)",
+                (now, device_id),
+            )
             async with conn.execute(
                 "UPDATE remote_devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
                 (now, device_id),
@@ -212,9 +221,11 @@ class RemoteRepository:
 
     @staticmethod
     async def bump_generation(now: int) -> int:
-        """Revoke every device: the next generation, every device marked revoked and
-        every pending enrolment token dropped. Returns the new generation."""
+        """Revoke every device: the next generation, every device marked revoked, every
+        paired device refused (with a pass or not) and every pending enrolment token
+        dropped. Returns the new generation."""
         async with db.tx() as conn:
+            await conn.execute(_REFUSE_PAIRED, (now,))
             await conn.execute("INSERT OR IGNORE INTO remote_state (id) VALUES (1)")
             await conn.execute("UPDATE remote_state SET gate_gen = gate_gen + 1 WHERE id = 1")
             await conn.execute(
