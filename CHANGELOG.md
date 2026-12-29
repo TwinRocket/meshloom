@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Changed
+
+- **Joining Meshloom Community takes one button.** Your region is worked out from your radio's position, and follows it. You can still choose an airport code. If you already joined, your code stays, and the settings offer to switch to automatic.
+
+### Français
+
+#### Modifications
+
+- **Rejoindre Meshloom Community tient en un bouton.** Votre région est déduite de la position de votre radio, et la suit. Vous pouvez toujours choisir un code d’aéroport. Si vous avez déjà rejoint, votre code reste, et les réglages proposent de passer en automatique.
+
 ---
 
 ## [5.2.2] - 2026-12-29
