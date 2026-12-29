@@ -102,6 +102,7 @@ function createRealtimeArgs(overrides: Partial<Parameters<typeof useRealtimeAppS
       recordMessageEvent: vi.fn(),
       renameConversationState: vi.fn(),
       removeConversationState: vi.fn(),
+      noteConversationRead: vi.fn(),
       checkMention: vi.fn(() => false),
       pendingDeleteFallbackRef: { current: false },
       setActiveConversation: vi.fn(),

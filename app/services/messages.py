@@ -652,18 +652,29 @@ async def create_outgoing_channel_message(
     from app.decoder import outgoing_group_text_packet_hash
 
     packet_hash = outgoing_group_text_packet_hash(conversation_key, sender_timestamp, text)
-    msg_id = await message_repository.create(
-        msg_type="CHAN",
-        text=text,
-        conversation_key=conversation_key,
-        sender_timestamp=sender_timestamp,
-        received_at=received_at,
-        outgoing=True,
-        sender_name=sender_name,
-        sender_key=sender_key,
-        packet_hash=packet_hash,
-        observer_reach_eligible=True,
+    storing = asyncio.ensure_future(
+        message_repository.create(
+            msg_type="CHAN",
+            text=text,
+            conversation_key=conversation_key,
+            sender_timestamp=sender_timestamp,
+            received_at=received_at,
+            outgoing=True,
+            sender_name=sender_name,
+            sender_key=sender_key,
+            packet_hash=packet_hash,
+            observer_reach_eligible=True,
+        )
     )
+    try:
+        msg_id = await asyncio.shield(storing)
+    except asyncio.CancelledError:
+        # A commit that started goes through even when its caller stops: let the insert end, to
+        # know the row and drop it. Nothing was transmitted.
+        msg_id = await storing
+        if msg_id is not None:
+            await message_repository.delete_by_id(msg_id)
+        raise
     if msg_id is None:
         return None
 

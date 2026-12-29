@@ -610,35 +610,38 @@ class ContactRepository:
                 pass
 
     @staticmethod
-    async def update_last_read_at(public_key: str, timestamp: int | None = None) -> bool:
-        """Update the last_read_at timestamp for a contact.
+    async def update_last_read_at(public_key: str, timestamp: int | None = None) -> int | None:
+        """Set the read mark of a contact: ``timestamp``, or now.
 
-        Returns True if a row was updated, False if contact not found.
+        Returns the mark, None if the contact is not found. The clock is read inside the
+        transaction: a call that waited for the lock never puts back an older mark.
         """
-        ts = timestamp if timestamp is not None else int(time.time())
         async with db.tx() as conn:
+            mark = timestamp if timestamp is not None else int(time.time())
             async with conn.execute(
                 "UPDATE contacts SET last_read_at = ? WHERE public_key = ?",
-                (ts, public_key.lower()),
+                (mark, public_key.lower()),
             ) as cursor:
-                rowcount = cursor.rowcount
-        return rowcount > 0
+                return mark if cursor.rowcount > 0 else None
 
     @staticmethod
-    async def advance_last_read_at(public_key: str, timestamp: int, *, now: int) -> bool:
-        """Move the read mark forward to ``timestamp``; False when it is already there or later.
+    async def advance_last_read_at(public_key: str, up_to: int) -> int | None:
+        """Move the read mark forward to ``up_to``, now at the latest.
 
-        A mark later than ``now`` (left by a clock that was ahead) is replaced: it would hide
-        every new message until that date.
+        Returns the mark, None when it was already there or later. A mark later than now (left
+        by a clock that was ahead) is replaced: it would hide every new message until that date.
+        The clock is read inside the transaction, so a mark set while this call waited for the
+        lock is not taken for one of those.
         """
         async with db.tx() as conn:
+            now = int(time.time())
+            mark = min(up_to, now)
             async with conn.execute(
                 "UPDATE contacts SET last_read_at = ? WHERE public_key = ?"
                 " AND (last_read_at IS NULL OR last_read_at < ? OR last_read_at > ?)",
-                (timestamp, public_key.lower(), timestamp, now),
+                (mark, public_key.lower(), mark, now),
             ) as cursor:
-                rowcount = cursor.rowcount
-        return rowcount > 0
+                return mark if cursor.rowcount > 0 else None
 
     @staticmethod
     async def list_prefix_placeholder_keys(full_key: str) -> list[str]:
@@ -815,11 +818,12 @@ class ContactRepository:
         return promoted_keys
 
     @staticmethod
-    async def mark_all_read(timestamp: int) -> None:
-        """Mark all contacts as read at the given timestamp."""
+    async def mark_all_read() -> int:
+        """Mark all contacts as read now. Returns the mark."""
         async with db.tx() as conn:
-            async with conn.execute("UPDATE contacts SET last_read_at = ?", (timestamp,)):
-                pass
+            now = int(time.time())
+            async with conn.execute("UPDATE contacts SET last_read_at = ?", (now,)):
+                return now
 
     @staticmethod
     async def get_by_pubkey_first_byte(hex_byte: str) -> list[Contact]:

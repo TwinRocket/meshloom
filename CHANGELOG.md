@@ -14,6 +14,8 @@
 
 - **Push notifications: a browser that unsubscribed is removed at once.** Meshloom kept trying it until 15 pushes in a row had failed.
 - **Push notifications: a refusal (`401` or `403`) no longer removes your devices.** It comes from the contact address, the server's clock or a firewall, not from the device. Devices stay registered and receive again once the cause is fixed.
+- **Unread badges follow your other devices.** A conversation read on another device loses its badge at once in an open Meshloom tab.
+- **A direct message the radio refused says so.** When it is certain that nothing was sent, Meshloom says it, instead of leaving a doubt.
 
 ### Français
 
@@ -31,6 +33,8 @@
 
 - **Notifications push : un navigateur désabonné est retiré aussitôt.** Meshloom continuait d’essayer jusqu’à 15 échecs de suite.
 - **Notifications push : un refus (`401` ou `403`) ne retire plus vos appareils.** Il vient de l’adresse de contact, de l’horloge du serveur ou d’un pare-feu, pas de l’appareil. Les appareils restent enregistrés et reçoivent de nouveau une fois la cause corrigée.
+- **Les pastilles de non-lus suivent vos autres appareils.** Une conversation lue sur un autre appareil perd aussitôt sa pastille dans un onglet Meshloom ouvert.
+- **Un message direct refusé par la radio est annoncé comme tel.** Quand il est certain que rien n’est parti, Meshloom le dit, au lieu de laisser un doute.
 
 ---
 

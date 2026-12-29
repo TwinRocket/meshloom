@@ -91,6 +91,7 @@ vi.mock('../hooks', async (importOriginal) => {
       recordMessageEvent: vi.fn(),
       renameConversationState: vi.fn(),
       removeConversationState: vi.fn(),
+      noteConversationRead: vi.fn(),
       markAllRead: vi.fn(),
       refreshUnreads: vi.fn(async () => {}),
     }),

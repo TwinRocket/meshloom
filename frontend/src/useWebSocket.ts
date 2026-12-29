@@ -13,7 +13,7 @@ import type {
 } from './types';
 import { invalidateConversationNotifications } from './hooks/useConversationNotifications';
 import { isDispatchableWsEvent, parseWsEvent } from './wsEvents';
-import type { NotificationEventFrame } from './wsEvents';
+import type { ConversationReadPayload, NotificationEventFrame } from './wsEvents';
 
 interface ErrorEvent {
   message: string;
@@ -48,6 +48,7 @@ export interface UseWebSocketOptions {
     extras?: { packet_hash?: string | null; observer_reach_eligible?: boolean | null }
   ) => void;
   onMessageDeleted?: (messageId: number) => void;
+  onConversationRead?: (read: ConversationReadPayload) => void;
   onRadioWifi?: (state: RadioWifiState) => void;
   /** A notification catalogue event, already filtered per session role by the server. */
   onNotificationEvent?: (frame: NotificationEventFrame) => void;
@@ -247,7 +248,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
             handlers.onMessageDeleted?.((msg.data as { message_id: number }).message_id);
             break;
           case 'conversation_read':
-            // For paired apps: this interface reads the unread counts itself (`useUnreadCounts`).
+            handlers.onConversationRead?.(msg.data as ConversationReadPayload);
             break;
           case 'radio_wifi':
             handlers.onRadioWifi?.(msg.data as RadioWifiState);

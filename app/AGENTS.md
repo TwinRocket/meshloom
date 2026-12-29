@@ -1268,8 +1268,14 @@ run as root).
   (`send_keys`, written before the radio is asked). `on_transmit`, called right before
   `send_msg`/`send_chan_msg`, separates the errors that free the key from those that keep it: call
   it in any new path that transmits for these routes. A channel message is stored before it is
-  sent: a stop before `on_transmit` deletes the row, a stop after it keeps it. Contract: `docs/dev/device-pairing.md`,
+  sent, "Resend as new" included: a stop before `on_transmit` deletes the row, even one during the
+  commit, a stop after it keeps it. Contract: `docs/dev/device-pairing.md`,
   "Sending once".
+- **A refused direct message.** 422 `radio_refused_message` means that nothing was transmitted. An
+  ERROR alone does not prove it: meshcore reports its own timeout as ERROR, a Meshloom radio proxy
+  answers code 1 whatever happened, and an ERROR frame may answer an earlier command.
+  `_nothing_was_sent()` wants code 2 or 3, then the answer to one more command without a MSG_SENT
+  before it. Otherwise the plain "Failed to send message" stays.
 - **Byte limit, one helper.** `app/message_limits.py` holds the limits (DM 156 bytes;
   channel `max(1, 156 - len(sender name) - 2)`, 10-byte name fallback when the radio
   name is unknown; UTF-8 bytes). The three services in `message_send.py`
@@ -1441,8 +1447,11 @@ run as root).
 `services/read_state.py` marks a conversation read (`last_read_at`, whole seconds) and sends
 `conversation_read`, the "mark all" route one event per type with a null key. Without `up_to` the
 mark is now, as before; with it (`received_at` of the last message a paired phone showed) the mark
-only moves forward, and nothing is sent when it does not move. The web interface ignores the event.
-`health.radio_public_key` is the bound identity (`radio_bound_public_key`), not the live radio's.
+only moves forward, and nothing is sent when it does not move. The clock is read inside the
+transaction (the repositories do it): read before, a call that waited for the lock would move the
+mark back. The web interface refreshes its badges on the event.
+`health.radio_public_key` is the bound identity (`radio_bound_public_key`), not the live radio's:
+null before the first bind and in `identity_unbound_legacy`.
 Contract: `docs/dev/device-pairing.md`, "Read state and radio".
 
 `GET /read-state/unreads` never windows the whole `messages` table: it enumerates

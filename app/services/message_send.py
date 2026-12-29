@@ -58,6 +58,14 @@ NO_RADIO_RESPONSE_AFTER_SEND_DETAIL = {
     "code": "radio_no_response_after_send",
     "message": NO_RADIO_RESPONSE_AFTER_SEND_MESSAGE,
 }
+# The radio refused a direct message and nothing left (``_nothing_was_sent``).
+RADIO_REFUSED_MESSAGE_DETAIL = {
+    "code": "radio_refused_message",
+    "message": "The radio refused this message. It was not sent.",
+}
+# How the firmware refuses CMD_SEND_TXT_MSG: unknown contact (2), no packet could be made (3). Not
+# code 1: a Meshloom radio proxy answers it whatever happened to the message.
+_SEND_REFUSED_CODES = (2, 3)
 TrackAckFn = Callable[[str, int, int], bool]
 NowFn = Callable[[], float]
 OutgoingReservationKey = tuple[str, str, str]
@@ -639,6 +647,25 @@ async def _retry_direct_message_until_acked(
         attempt += 1
 
 
+async def _nothing_was_sent(mc, result: Any, accepted: list[Any]) -> bool:
+    """Whether the radio's ERROR to ``send_msg`` proves that nothing was transmitted.
+
+    An ERROR frame does not name its command: it may be the late answer of an earlier one, with
+    the message accepted right after. The radio answers in order, so once it has answered one more
+    command, an acceptance would have been seen (``accepted``, filled by the caller's MSG_SENT
+    subscription). In any doubt, a timeout included: False. Runs under the radio lock.
+    """
+    payload = result.payload
+    if not isinstance(payload, dict) or payload.get("error_code") not in _SEND_REFUSED_CODES:
+        return False
+    try:
+        answer = await mc.commands.get_time()
+    except Exception:
+        logger.debug("Could not confirm that a direct message was refused", exc_info=True)
+        return False
+    return answer is not None and answer.type == EventType.CURRENT_TIME and not accepted
+
+
 class DirectSendResult(NamedTuple):
     message: Any
     expected_ack: str | None
@@ -672,6 +699,7 @@ async def send_direct_message_to_contact(
     sender_timestamp: int | None = None
     message = None
     result = None
+    not_sent = False
     try:
         async with radio_manager.radio_operation("send_direct_message") as mc:
             logger.debug("Ensuring contact %s is on radio before sending", contact.public_key[:12])
@@ -694,11 +722,18 @@ async def send_direct_message_to_contact(
             )
             if on_transmit is not None:
                 on_transmit()
-            result = await mc.commands.send_msg(
-                dst=cached_contact,
-                msg=text,
-                timestamp=sender_timestamp,
-            )
+            accepted: list[Any] = []
+            subscription = mc.subscribe(EventType.MSG_SENT, accepted.append)
+            try:
+                result = await mc.commands.send_msg(
+                    dst=cached_contact,
+                    msg=text,
+                    timestamp=sender_timestamp,
+                )
+                if result is not None and result.type == EventType.ERROR:
+                    not_sent = await _nothing_was_sent(mc, result, accepted)
+            finally:
+                subscription.unsubscribe()
 
         if result is None:
             logger.warning(
@@ -706,6 +741,14 @@ async def send_direct_message_to_contact(
                 contact.public_key[:12],
             )
             raise HTTPException(status_code=422, detail=NO_RADIO_RESPONSE_AFTER_SEND_DETAIL)
+
+        if not_sent:
+            logger.warning(
+                "The radio refused the direct message to %s: %s",
+                contact.public_key[:12],
+                result.payload,
+            )
+            raise HTTPException(status_code=422, detail=RADIO_REFUSED_MESSAGE_DETAIL)
 
         if result.type == EventType.ERROR:
             raise HTTPException(status_code=422, detail=f"Failed to send message: {result.payload}")
@@ -1045,6 +1088,11 @@ async def resend_channel_message_record(
     radio_name = ""
     new_message = None
     stored_text = message.text
+    transmitting = False
+
+    def note_transmit() -> None:
+        nonlocal transmitting
+        transmitting = True
 
     try:
         async with radio_manager.radio_operation("resend_channel_message") as mc:
@@ -1095,6 +1143,7 @@ async def resend_channel_message_record(
                 radio_manager=radio_manager,
                 temp_radio_slot=temp_radio_slot,
                 error_broadcast_fn=error_broadcast_fn,
+                on_transmit=note_transmit,
             )
             if result is None:
                 logger.warning(
@@ -1107,8 +1156,9 @@ async def resend_channel_message_record(
                     status_code=422,
                     detail=f"Failed to resend message: {result.payload}",
                 )
-    except Exception:
-        if new_message is not None:
+    except BaseException as exc:
+        # As in ``send_channel_message_to_channel``: a stop after the send command keeps the row.
+        if new_message is not None and (isinstance(exc, Exception) or not transmitting):
             await message_repository.delete_by_id(new_message.id)
             new_message = None
         raise

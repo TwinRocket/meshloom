@@ -9,6 +9,7 @@
     "radio_initializing": "Radio is initializing",
     "radio_startup_stuck": "Radio startup appears stuck",
     "reconnection_failed": "Reconnection failed",
+    "radio_refused_message": "The radio refused the message. It was not sent.",
     "radio_no_response_after_send": "Send command was issued to the radio, but no response was heard back. The message may or may not have sent successfully.",
     "cannot_decrypt_historical_dms": "Cannot decrypt historical DMs",
     "historical_decrypt_complete": "Historical decrypt complete for {{name}}",

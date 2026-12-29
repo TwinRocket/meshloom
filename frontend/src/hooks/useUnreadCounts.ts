@@ -9,9 +9,13 @@ import {
   type ConversationTimes,
 } from '../utils/conversationState';
 import type { Channel, Contact, Conversation, Message, UnreadCounts } from '../types';
+import type { ConversationReadPayload } from '../wsEvents';
 import { takePrefetchOrFetch } from '../prefetch';
 
 const PREVIEW_MAX_LEN = 120;
+
+/** Read marks moved elsewhere within this delay share one refresh of the counts. */
+const READ_REFRESH_DELAY_MS = 300;
 
 type UnreadTrackedConversation = Conversation & { type: 'channel' | 'contact' };
 
@@ -41,6 +45,8 @@ interface UseUnreadCountsResult {
   }) => void;
   renameConversationState: (oldStateKey: string, newStateKey: string) => void;
   removeConversationState: (stateKey: string) => void;
+  /** A read mark moved, here or on another device (`conversation_read`). */
+  noteConversationRead: (read: ConversationReadPayload) => void;
   markAllRead: () => void;
   refreshUnreads: () => Promise<void>;
 }
@@ -66,8 +72,10 @@ export function useUnreadCounts(
   const activeConvRef = useRef(activeConversation);
   // Layout effect, not render: refs must not be written during render, and this
   // runs before any passive effect that reads it.
+  const unreadCountsRef = useRef(unreadCounts);
   useLayoutEffect(() => {
     activeConvRef.current = activeConversation;
+    unreadCountsRef.current = unreadCounts;
   });
 
   // Apply unreads data to state, filtering out the active conversation
@@ -193,8 +201,61 @@ export function useUnreadCounts(
     }
   }, [activeConversation, canReadPrivate]);
 
+  // Read marks announced by the server, refreshed together after a short delay.
+  const pendingReadsRef = useRef<ConversationReadPayload[]>([]);
+  const readTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Counts the unread messages received live: a snapshot taken before one of them is stale.
+  const liveUnreadsRef = useRef(0);
+
+  // The counts come from the server: the mark may cover only a part of the unread messages. Only
+  // a conversation that still shows a badge needs it, so marking from this tab costs nothing. Never
+  // `fetchUnreads` here: it marks the open conversation read, which would announce it again.
+  const refreshAfterReads = useCallback(async () => {
+    readTimerRef.current = undefined;
+    const reads = pendingReadsRef.current;
+    pendingReadsRef.current = [];
+    const stale = Object.entries(unreadCountsRef.current).some(
+      ([stateKey, count]) =>
+        count > 0 &&
+        reads.some((read) => {
+          const type = read.conversation_type === 'CHAN' ? 'channel' : 'contact';
+          return read.conversation_key === null
+            ? stateKey.startsWith(getStateKey(type, ''))
+            : stateKey === getStateKey(type, read.conversation_key);
+        })
+    );
+    if (!stale) return;
+    try {
+      let data: UnreadCounts;
+      let seen: number;
+      do {
+        seen = liveUnreadsRef.current;
+        data = await api.getUnreads();
+      } while (seen !== liveUnreadsRef.current);
+      applyUnreads(data);
+    } catch (err) {
+      console.error('Failed to refresh unreads:', err);
+    }
+  }, [applyUnreads]);
+
+  const noteConversationRead = useCallback(
+    (read: ConversationReadPayload) => {
+      pendingReadsRef.current.push(read);
+      readTimerRef.current ??= setTimeout(() => void refreshAfterReads(), READ_REFRESH_DELAY_MS);
+    },
+    [refreshAfterReads]
+  );
+  useEffect(
+    () => () => {
+      clearTimeout(readTimerRef.current);
+      readTimerRef.current = undefined;
+    },
+    []
+  );
+
   const incrementUnread = useCallback(
     (stateKey: string, messageId: number, hasMention?: boolean) => {
+      liveUnreadsRef.current += 1;
       setUnreadCounts((prev) => ({
         ...prev,
         [stateKey]: (prev[stateKey] || 0) + 1,
@@ -369,6 +430,7 @@ export function useUnreadCounts(
     recordMessageEvent,
     renameConversationState,
     removeConversationState,
+    noteConversationRead,
     markAllRead,
     refreshUnreads: fetchUnreads,
   };
