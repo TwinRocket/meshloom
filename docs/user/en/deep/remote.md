@@ -22,9 +22,13 @@ Each device is allowed once, for your own account:
 - **By QR code**, on the local network: press **Show the QR code** and scan it with the device. The code works once and expires after 15 minutes. It gives access to your account: do not share it or post a screenshot of it. Through the relay the QR code is never shown.
 - **By access request**, for a device without a camera or away from home: open the instance's address on that device and press **Request access**. It shows a code; type it in **Access requests** on a device you already use. Only approve a device you hold whose screen shows that code, never a code someone sends you, reads to you or asks you to approve.
 
-Then sign in on the device as usual. Through the relay you must **always sign in**: login-free on the local network and trusted networks never apply ([Accounts and access](/en/docs/deep/access/#trusted-networks)). After several failed sign-ins from one network the relay shows a short check page first ([Sign-in delays](/en/docs/deep/access/#sign-in-delays)).
+- **By pairing**, for a phone app that supports it: an app [paired by QR code](/en/docs/deep/access/#pairing-a-device) asks for its remote access itself, with nothing more to scan. Pair it on the local network or through a public address of yours.
 
-**Allowed devices** lists your devices (an administrator sees every account's). Revoke a lost or unused device; **Revoke every device** cuts them all at once. A browser keeps its access as long as you sign in and use it at least once every 90 days; after that it must be allowed again. An app or script keeps its access 365 days.
+Then sign in on the device as usual (a paired app already is). Through the relay you must **always sign in**: login-free on the local network and trusted networks never apply ([Accounts and access](/en/docs/deep/access/#trusted-networks)). After several failed sign-ins from one network the relay shows a short check page first ([Sign-in delays](/en/docs/deep/access/#sign-in-delays)).
+
+**Allowed devices** lists your devices (an administrator sees every account's). Revoke a lost or unused device; **Revoke every device** cuts them all at once. A browser keeps its access as long as you sign in and use it at least once every 90 days; after that it must be allowed again. An app or script keeps its access 365 days; a paired app renews it by itself.
+
+Revoking the token of a paired app (**Settings → Users & Access**) cuts it everywhere. Revoking it only in **Allowed devices** cuts its remote access, and it still works at home; to give the access back, pair it again.
 
 A device belongs to the account that allowed it. Deleting an account cuts all its devices, those it approved for someone else included: that person asks for access again.
 
