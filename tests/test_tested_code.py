@@ -4,6 +4,7 @@ import importlib.util
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -182,7 +183,10 @@ def test_a_tag_waits_for_main_before_anything_is_built() -> None:
     assert {"quality", "main-quality"} == set(docker["matrix"]["needs"])
 
 
-@pytest.mark.skipif(not (shutil.which("jq") and shutil.which("bash")), reason="needs jq and bash")
+@pytest.mark.skipif(
+    sys.platform == "win32" or not shutil.which("jq"),
+    reason="needs jq and a real bash (on Windows, bash is the WSL launcher)",
+)
 @pytest.mark.parametrize(
     ("seen", "tested", "others", "passes"),
     [
