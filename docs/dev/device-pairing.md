@@ -169,7 +169,7 @@ scope. No body. Called on any address that already works for the device.
 ```
 
 `url` is the instance's Remote address now: it replaces any Remote address the
-device knew, since a new Remote key gives a new one. `client_pass` is shown in
+device knew, since it can change (after a restore for example). `client_pass` is shown in
 this answer only and is valid 365 days (`expires_at`, Unix seconds); store it
 like the token. `device_id` is the device's entry in Settings → Remote access.
 
@@ -179,7 +179,7 @@ Errors:
 |---|---|---|
 | 401 | `auth_invalid_credentials` | The token no longer works: pair again. |
 | 403 | `auth_forbidden` | No `read` scope (`params.permission` `read`), or not the token of a pairing (a session, a token created by hand). |
-| 403 | `remote_device_revoked` | Remote access was revoked for this device. It never comes back for this token: drop the pass, keep using the other addresses, and pair again for a new one. |
+| 403 | `remote_device_revoked` | Remote access was revoked for this device, or for every device, or the Remote key was replaced. It never comes back for this token: drop the pass, keep using the other addresses, and pair again for a new one. |
 | 409 | `remote_disabled`, `remote_not_registered`, `remote_community_off` | The instance is not linked to Remote for now. Ask again later. |
 | 429 | `remote_rate_limited` | More than one request per 30 s for this token (`params.retry_after`, `Retry-After`). |
 
@@ -216,9 +216,11 @@ treat it as not available.
   token (revoked, its owner disabled or deleted): the instance checks the token
   for every relayed request, and tells the relay on a revocation.
 - **A Remote revocation is final for the token.** Revoking the device in
-  Settings → Remote access, or every device, leaves the token working on the
-  other addresses, but it cannot get a pass again, not even after a new Remote
-  key. Otherwise a stolen phone could undo it.
+  Settings → Remote access, revoking every device or replacing the Remote key
+  leaves the token working on the other addresses, but it cannot get a pass
+  again. The last two cover every device paired by then, even one that never
+  asked for a pass. Otherwise a stolen phone could undo it. A pairing code
+  still waiting is not a device yet: cancel it apart.
 - **The pass is a secret like the token.** It is in one answer, never in a log,
   an audit row or a URL. Someone who steals a token on a plain `http` network
   can also ask for its pass: prefer `https`, and revoke the token of a lost
@@ -234,7 +236,9 @@ treat it as not available.
 - **Backups.** Pairing codes are never in the JSON backup and are emptied in
   the database download; the device tokens travel in the `api_tokens` section.
   Remote passes never do: a restore gives the instance a new Remote key and turns
-  Remote off, so the device asks for a new pass once it is on again.
+  Remote off, so the device asks for a new pass once it is on again. A Remote
+  revocation travels with the token: it holds after the restore, unless the
+  backup is older than it (a revoked token comes back the same way).
   The hourly housekeeping deletes the codes that hold no token and can no
   longer give one.
 
@@ -270,7 +274,7 @@ Authorization: Bearer mlt_…
   from another address after a 401 below.
 - **401 `relay_pass_required`** (from the relay) or **401 `remote_pass_required`**
   (from the instance): the pass no longer works (expired, revoked, a new Remote
-  key). Ask for a new one on a public or LAN address; `remote_device_revoked`
+  key, a restore). Ask for a new one on a public or LAN address; `remote_device_revoked`
   there means pairing again. Another 401 is about the token, as above.
 - Other `relay_*` errors are the relay's: the instance is offline, paused or over
   a limit. The device keeps its pass and tries again later.
