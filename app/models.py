@@ -3332,6 +3332,15 @@ class CommunityStatus(BaseModel):
     # writes, Live and the Stats publisher are stopped until a restart, a settings
     # change, or 12 h.
     banned: bool = False
+    # ``automatic``: Community derives ``iata`` from the radio's position.
+    # ``chosen``: the user picked ``iata``.
+    region_mode: Literal["automatic", "chosen"] = "chosen"
+    # Whether the connected radio has a position to join with an automatic
+    # region (None: no radio connected, so not known).
+    position_available: bool | None = None
+    # Community last answered that it cannot derive a region (an older server):
+    # the user can choose a code meanwhile.
+    automatic_region_unavailable: bool = False
     # Set after an opt-out whose ``POST /v1/me/opt-out`` failed, until a retry
     # succeeds or Community is joined again.
     opt_out_pending: CommunityOptOutPending | None = None
@@ -3351,7 +3360,8 @@ class CommunityIataBindRequest(BaseModel):
     broadcasts it (``app/services/observer_position.py``). Extra fields such as
     ``lat``/``lon`` are ignored."""
 
-    iata: str = Field(pattern=r"^[A-Za-z]{3}$")
+    # None (or absent): automatic, Community derives the region from the position.
+    iata: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
     # Join: bind with Community first, then turn Community on (only if the bind succeeds).
     enable: bool = False
 
@@ -3364,11 +3374,18 @@ class CommunityIataBindResult(BaseModel):
     # Echo of the stored bind position's precision (None: none, an older
     # Community, or a value this version does not know).
     position_precision: Literal["exact", "rounded"] | None = None
+    # None: an older Community, or a value this version does not know.
+    region_source: Literal["declared", "derived"] | None = None
 
     @field_validator("position_precision", mode="before")
     @classmethod
     def _unknown_precision_is_none(cls, value: object) -> object:
         return _known_position_precision(value)
+
+    @field_validator("region_source", mode="before")
+    @classmethod
+    def _unknown_source_is_none(cls, value: object) -> object:
+        return value if value in ("declared", "derived") else None
 
 
 class CommunityMeStats(BaseModel):

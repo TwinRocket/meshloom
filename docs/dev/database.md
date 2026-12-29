@@ -55,7 +55,7 @@ source installs keep the umask they run with: `data/` belongs to whoever runs th
 - One file per version: `app/migrations/_NNN_description.py`, exposing
   `async def migrate(conn)`. The runner (`app/migrations/__init__.py`) discovers
   them by numeric prefix and runs those above `PRAGMA user_version`, in order.
-- Numbering is contiguous from 001. The current head is 147 (the value of
+- Numbering is contiguous from 001. The current head is 148 (the value of
   `LATEST_SCHEMA_VERSION` in `tests/test_migrations/conftest.py`).
 - Each migration runs in one transaction together with the `user_version` bump; a
   failure rolls both back. `await conn.commit()` inside a migration is a no-op
@@ -114,6 +114,8 @@ that was notified, NULL when none, written by `notifications/radio_watch.py`, ou
 `AppSettings`; `radio_offline_grace_s`: the delay before `radio_offline`;
 `radio_scheduled_reboot_enabled` / `radio_scheduled_reboot_time`: the optional daily radio
 reboot, host local `HH:MM` (migration 147);
+`community_region_automatic`: 1 when Community derives `community_iata` from the position, 0
+(every existing row) when the user chose it (migration 148, outside `AppSettings`, excluded from backups);
 `notification_language`: `auto`, `fr` or `en`, the language of e-mail and Apprise
 notifications (migration 111, `app/notifications/AGENTS.md`);
 `notification_rules`: the JSON rules of the notification channels (migration 113, written by
