@@ -17,6 +17,9 @@ const PREVIEW_MAX_LEN = 120;
 /** Read marks moved elsewhere within this delay share one refresh of the counts. */
 const READ_REFRESH_DELAY_MS = 300;
 
+/** How many snapshots are asked for before one is applied although the badges moved meanwhile. */
+const MAX_SNAPSHOTS = 5;
+
 type UnreadTrackedConversation = Conversation & { type: 'channel' | 'contact' };
 
 function isUnreadTrackedConversation(
@@ -116,12 +119,33 @@ export function useUnreadCounts(
     }
   }, []);
 
+  // Counts what changes the badges outside a snapshot: a message received live, a badge cleared
+  // here, a read mark announced. A snapshot asked for before one of them is stale.
+  const localChangesRef = useRef(0);
+  // The badge of the conversation being opened is cleared during render (below); refs are not
+  // written there.
+  useLayoutEffect(() => {
+    localChangesRef.current += 1;
+  }, [activeConversation]);
+
+  /** A snapshot no local change made stale: it is asked for again until nothing moved meanwhile. */
+  const getSettledUnreads = useCallback(
+    async (first: () => Promise<UnreadCounts> = api.getUnreads): Promise<UnreadCounts> => {
+      for (let asked = 1; ; asked += 1) {
+        const seen = localChangesRef.current;
+        const data = await (asked === 1 ? first() : api.getUnreads());
+        if (seen === localChangesRef.current || asked === MAX_SNAPSHOTS) return data;
+      }
+    },
+    []
+  );
+
   // Fetch unreads from the server-side endpoint.
   // Also re-marks the active conversation as read so the server's last_read_at
   // stays current (otherwise subsequent fetches would re-report the same unreads).
   const fetchUnreads = useCallback(async () => {
     try {
-      applyUnreads(await api.getUnreads());
+      applyUnreads(await getSettledUnreads());
     } catch (err) {
       console.error('Failed to fetch unreads:', err);
     }
@@ -132,7 +156,7 @@ export function useUnreadCounts(
     } else if (ac?.type === 'contact') {
       api.markContactRead(ac.id).catch(() => {});
     }
-  }, [applyUnreads, canReadPrivate]);
+  }, [applyUnreads, canReadPrivate, getSettledUnreads]);
 
   // On mount, consume the prefetched promise (started in index.html before
   // React loaded) or fall back to a fresh fetch.
@@ -144,12 +168,12 @@ export function useUnreadCounts(
   const contactsLen = contacts.length;
   const hasObservedCountsRef = useRef(false);
   useEffect(() => {
-    takePrefetchOrFetch('unreads', api.getUnreads)
+    getSettledUnreads(() => takePrefetchOrFetch('unreads', api.getUnreads))
       .then(applyUnreads)
       .catch((err) => {
         console.error('Failed to fetch unreads:', err);
       });
-  }, [applyUnreads]);
+  }, [applyUnreads, getSettledUnreads]);
   useEffect(() => {
     if (!hasObservedCountsRef.current) {
       hasObservedCountsRef.current = true;
@@ -204,14 +228,6 @@ export function useUnreadCounts(
   // Read marks announced by the server, refreshed together after a short delay.
   const pendingReadsRef = useRef<ConversationReadPayload[]>([]);
   const readTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // Counts what changes the badges outside a snapshot: a message received live, a badge cleared
-  // here, a read mark announced. A snapshot asked for before one of them is stale.
-  const localChangesRef = useRef(0);
-  // The badge of the conversation being opened is cleared during render (above); refs are not
-  // written there.
-  useLayoutEffect(() => {
-    localChangesRef.current += 1;
-  }, [activeConversation]);
 
   // The counts come from the server: the mark may cover only a part of the unread messages. Only
   // a conversation that still shows a badge needs it, so marking from this tab costs nothing. Never
@@ -232,17 +248,11 @@ export function useUnreadCounts(
     );
     if (!stale) return;
     try {
-      let data: UnreadCounts;
-      let seen: number;
-      do {
-        seen = localChangesRef.current;
-        data = await api.getUnreads();
-      } while (seen !== localChangesRef.current);
-      applyUnreads(data);
+      applyUnreads(await getSettledUnreads());
     } catch (err) {
       console.error('Failed to refresh unreads:', err);
     }
-  }, [applyUnreads]);
+  }, [applyUnreads, getSettledUnreads]);
 
   const noteConversationRead = useCallback(
     (read: ConversationReadPayload) => {

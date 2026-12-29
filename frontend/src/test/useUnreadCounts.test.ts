@@ -758,5 +758,52 @@ describe('useUnreadCounts', () => {
         expect(result.current.unreadCounts).toEqual({});
       }
     );
+
+    it.each(['the first load', 'a refresh'])(
+      '%s does not put back a badge cleared meanwhile',
+      async (what) => {
+        const mocks = await getMockedApi();
+        let answer: (value: ReturnType<typeof unreads>) => void = () => {};
+        const slow = () =>
+          mocks.getUnreads.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        if (what === 'the first load') slow();
+        const { result } = renderWith();
+        if (what === 'a refresh') {
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(0);
+          });
+          slow();
+          act(() => void result.current.refreshUnreads());
+        }
+        act(() => result.current.markAllRead());
+        await act(async () => {
+          answer(unreads({ [CHANNEL_STATE]: 3 }));
+          await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(result.current.unreadCounts).toEqual({});
+      }
+    );
+
+    it('applies a snapshot in the end when messages never stop', async () => {
+      const mocks = await getMockedApi();
+      const { result } = renderWith();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      mocks.getUnreads.mockClear();
+      mocks.getUnreads.mockImplementation(async () => {
+        result.current.recordMessageEvent({
+          msg: makeMessage(),
+          activeConversation: false,
+          isNewMessage: true,
+        });
+        return unreads({ [CHANNEL_STATE]: 3 });
+      });
+      await act(async () => {
+        await result.current.refreshUnreads();
+      });
+      expect(mocks.getUnreads).toHaveBeenCalledTimes(5);
+      expect(result.current.unreadCounts).toEqual({ [CHANNEL_STATE]: 3 });
+    });
   });
 });

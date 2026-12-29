@@ -1037,6 +1037,8 @@ every new or edited string:
   a badge. It must not call `fetchUnreads`: that marks the open conversation read, and loops.
   A snapshot asked for before a badge changed here (`localChangesRef`: message received, badge
   cleared, read mark announced) is dropped and asked again: bump it with any new local change.
+  Every snapshot, the first load included, goes through `getSettledUnreads` (at most 5 requests,
+  then the last answer is applied).
 - State keys come from `getStateKey()` (`channel-{key}`, `contact-{full public
 key}`); they are not `Message.conversation_key`.
 
