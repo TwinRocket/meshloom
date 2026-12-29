@@ -427,7 +427,8 @@ async def resend_channel_message(
     # Byte-perfect resend enforces the 30s window; new-timestamp resend does not.
     # The caller's own age, when given, is authoritative (see client_age_seconds).
     if not new_timestamp:
-        elapsed = int(time.time()) - msg.sender_timestamp
+        # received_at is this node's clock; sender_timestamp may be the one of a proxy client.
+        elapsed = int(time.time()) - msg.received_at
         age = elapsed if client_age_seconds is None else client_age_seconds
         if age > RESEND_WINDOW_SECONDS:
             raise HTTPException(status_code=400, detail=_resend_window_expired_detail())

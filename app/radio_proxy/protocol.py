@@ -290,6 +290,7 @@ class AddContactCommand:
     public_key: bytes
     contact_type: int
     name: str
+    has_route: bool
 
 
 class NotAFrameStart(ValueError):
@@ -388,6 +389,7 @@ def parse_add_contact(payload: bytes) -> AddContactCommand:
         public_key=payload[1:33],
         contact_type=payload[33],
         name=name,
+        has_route=len(payload) > 35 and payload[35] != PATH_LEN_FLOOD,
     )
 
 
@@ -397,9 +399,10 @@ def parse_get_channel_idx(payload: bytes) -> int:
     return payload[1]
 
 
-def parse_remove_contact_key(payload: bytes) -> bytes:
+def parse_contact_key(payload: bytes) -> bytes:
+    """The key of a command that names one contact (REMOVE_CONTACT, RESET_PATH)."""
     if len(payload) < 33:
-        raise ValueError("REMOVE_CONTACT missing key")
+        raise ValueError("missing contact key")
     return payload[1:33]
 
 

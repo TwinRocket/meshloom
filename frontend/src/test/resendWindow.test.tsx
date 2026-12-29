@@ -34,14 +34,15 @@ vi.mock('../api', () => ({
 const NOW_MS = 1_800_000_000_000;
 const NOW_SEC = NOW_MS / 1000;
 
-function outgoingChan(senderTimestamp: number, id = 7): Message {
+// The clock of the sender is never used: through the radio proxy it can be hours off.
+function outgoingChan(receivedAt: number, id = 7): Message {
   return {
     id,
     type: 'CHAN',
     conversation_key: 'C3B889530D4F02DB5662EA13C417F530',
     text: 'Me: hello',
-    sender_timestamp: senderTimestamp,
-    received_at: senderTimestamp,
+    sender_timestamp: receivedAt - 7200,
+    received_at: receivedAt,
     paths: null,
     txt_type: 0,
     signature: null,
@@ -132,12 +133,8 @@ describe('resendAge (browser clock)', () => {
   it('ignores incoming and direct messages', () => {
     noteLiveOutgoingChannelMessage({ id: 1, type: 'CHAN', outgoing: false }, NOW_MS);
     noteLiveOutgoingChannelMessage({ id: 2, type: 'PRIV', outgoing: true }, NOW_MS);
-    expect(resendAge({ id: 1, sender_timestamp: NOW_SEC - 100 }, NOW_MS, 0)?.ageSec).toBe(100);
-    expect(resendAge({ id: 2, sender_timestamp: NOW_SEC - 100 }, NOW_MS, 0)?.ageSec).toBe(100);
-  });
-
-  it('returns null without any anchor', () => {
-    expect(resendAge({ id: 3, sender_timestamp: null }, NOW_MS, 0)).toBeNull();
+    expect(resendAge({ id: 1, received_at: NOW_SEC - 100 }, NOW_MS, 0)?.ageSec).toBe(100);
+    expect(resendAge({ id: 2, received_at: NOW_SEC - 100 }, NOW_MS, 0)?.ageSec).toBe(100);
   });
 });
 

@@ -45,9 +45,9 @@ from app.radio_proxy.protocol import (
     is_empty_channel_secret,
     make_instance_id,
     parse_add_contact,
+    parse_contact_key,
     parse_get_channel_idx,
     parse_get_contacts_since,
-    parse_remove_contact_key,
     parse_send_chan,
     parse_send_txt,
     parse_set_channel,
@@ -183,6 +183,9 @@ class ProxySession:
         self.cleared: set[int] = set()
         self.added: dict[str, OverlayContact] = {}
         self.hidden: set[str] = set()
+        # Contacts whose path this client reset: its messages to them are flooded until the
+        # radio learns a new route. The route of the host and of the other clients stays.
+        self.path_reset: set[str] = set()
         self.message_queue: asyncio.Queue[QueuedMessage] = asyncio.Queue(maxsize=MESSAGE_QUEUE_MAX)
         self.log_queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=LOG_QUEUE_MAX)
         self.dropped_messages = 0
@@ -480,6 +483,11 @@ class RadioProxyManager:
                 await session.write_response(encode_error())
             return
         if code == CommandType.RESET_PATH.value:
+            dest = await self._resolve_dest(session, parse_contact_key(payload))
+            if dest is None:
+                await session.write_response(encode_error(ERR_NOT_FOUND))
+                return
+            session.path_reset.add(dest.public_key.lower())
             await session.write_response(encode_ok())
             return
         if code == CommandType.GET_CONTACTS.value:
@@ -493,6 +501,8 @@ class RadioProxyManager:
             parsed = parse_add_contact(payload)
             key = _hex_key(parsed.public_key)
             session.hidden.discard(key)
+            if parsed.has_route:
+                session.path_reset.discard(key)
             session.added[key] = OverlayContact(
                 public_key=key,
                 name=parsed.name,
@@ -501,8 +511,9 @@ class RadioProxyManager:
             await session.write_response(encode_ok())
             return
         if code == CommandType.REMOVE_CONTACT.value:
-            key = _hex_key(parse_remove_contact_key(payload))
+            key = _hex_key(parse_contact_key(payload))
             session.added.pop(key, None)
+            session.path_reset.discard(key)
             session.hidden.add(key)
             await session.write_response(encode_ok())
             return
@@ -633,6 +644,24 @@ class RadioProxyManager:
                 extras.append(overlay)
         return [*visible.values(), *extras]
 
+    @staticmethod
+    def _contact_frame(session: ProxySession, contact: Any) -> bytes:
+        """A contact of the host, without its route when this client reset it."""
+        routed = contact.public_key.lower() not in session.path_reset
+        return encode_contact(
+            public_key=_key_bytes(contact.public_key),
+            contact_type=contact.type,
+            flags=contact.flags,
+            out_path=bytes.fromhex(contact.direct_path or "") if routed else b"",
+            out_path_len=contact.direct_path_len if routed else -1,
+            out_path_hash_mode=max(contact.direct_path_hash_mode, 0),
+            name=contact.name or "",
+            last_advert=int(contact.last_advert or 0),
+            lat=float(contact.lat or 0.0),
+            lon=float(contact.lon or 0.0),
+            lastmod=int(contact.last_seen or contact.last_advert or 0),
+        )
+
     async def _write_contacts(self, session: ProxySession, *, since: int) -> None:
         contacts = await self._visible_contacts(session)
         encoded: list[bytes] = []
@@ -654,22 +683,7 @@ class RadioProxyManager:
             if since and lastmod < since:
                 continue
             latest = max(latest, lastmod)
-            path = bytes.fromhex(contact.direct_path or "") if contact.direct_path else b""
-            encoded.append(
-                encode_contact(
-                    public_key=_key_bytes(contact.public_key),
-                    contact_type=contact.type,
-                    flags=contact.flags,
-                    out_path=path,
-                    out_path_len=contact.direct_path_len,
-                    out_path_hash_mode=max(contact.direct_path_hash_mode, 0),
-                    name=contact.name or "",
-                    last_advert=int(contact.last_advert or 0),
-                    lat=float(contact.lat or 0.0),
-                    lon=float(contact.lon or 0.0),
-                    lastmod=lastmod,
-                )
-            )
+            encoded.append(self._contact_frame(session, contact))
         await session.write_response(encode_contact_start(len(encoded)))
         for frame in encoded:
             await session.write_response(frame)
@@ -698,22 +712,7 @@ class RadioProxyManager:
                     )
                 )
                 return
-            path = bytes.fromhex(contact.direct_path or "") if contact.direct_path else b""
-            await session.write_response(
-                encode_contact(
-                    public_key=_key_bytes(contact.public_key),
-                    contact_type=contact.type,
-                    flags=contact.flags,
-                    out_path=path,
-                    out_path_len=contact.direct_path_len,
-                    out_path_hash_mode=max(contact.direct_path_hash_mode, 0),
-                    name=contact.name or "",
-                    last_advert=int(contact.last_advert or 0),
-                    lat=float(contact.lat or 0.0),
-                    lon=float(contact.lon or 0.0),
-                    lastmod=int(contact.last_seen or contact.last_advert or 0),
-                )
-            )
+            await session.write_response(self._contact_frame(session, contact))
             return
         await session.write_response(encode_error())
 
@@ -850,6 +849,7 @@ class RadioProxyManager:
                 on_transmit=on_transmit,
                 client_timestamp=parsed.timestamp,
                 attempt=parsed.attempt,
+                flood=dest.public_key.lower() in session.path_reset,
             ),
         )
         if result is None:
@@ -864,7 +864,7 @@ class RadioProxyManager:
                 self.notify_ack(result.expected_ack)
         await session.write_response(
             encode_msg_sent(
-                msg_type=0,
+                msg_type=int(result.flood),
                 expected_ack=ack,
                 suggested_timeout_ms=result.suggested_timeout_ms,
             )
@@ -925,6 +925,11 @@ class RadioProxyManager:
             session.push_log(encode_ack(ack_code=bytes.fromhex(ack_code)))
         except ValueError:
             return
+
+    def notify_path_learned(self, public_key: str) -> None:
+        """The radio has a new route to this contact: a reset asked before it is over."""
+        for session in self._sessions:
+            session.path_reset.discard(public_key.lower())
 
     def notify_broadcast(self, event_type: str, data: dict[str, Any]) -> None:
         if event_type == "message":

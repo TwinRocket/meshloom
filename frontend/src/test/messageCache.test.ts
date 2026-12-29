@@ -41,6 +41,16 @@ describe('messageCache', () => {
     messageCache = new ConversationMessageCache();
   });
 
+  it('shows a received row as sent once the server says it is ours, never the reverse', () => {
+    messageCache.addMessage('conv1', createMessage());
+    expect(messageCache.addMessage('conv1', createMessage({ outgoing: true, acked: 2 }))).toBe(
+      false
+    );
+    messageCache.addMessage('conv1', createMessage());
+    const { messages } = messageCache.get('conv1')!;
+    expect(messages.map(({ outgoing, acked }) => [outgoing, acked])).toEqual([[true, 2]]);
+  });
+
   describe('get/set', () => {
     it('returns undefined for missing entries', () => {
       expect(messageCache.get('nonexistent')).toBeUndefined();
@@ -497,6 +507,14 @@ describe('messageCache', () => {
       const merged = reconcileConversationMessages(current, fetched);
       expect(merged).not.toBeNull();
       expect(merged![0].text).toBe('Hello world');
+    });
+
+    it('detects a message that turned out to be ours', () => {
+      const merged = reconcileConversationMessages(
+        [createMessage()],
+        [createMessage({ outgoing: true })]
+      );
+      expect(merged?.[0].outgoing).toBe(true);
     });
 
     it('returns null when acked, paths length, and text all match', () => {

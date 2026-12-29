@@ -741,7 +741,7 @@ class TestWebSocketDelivery:
             await manager.disconnect(ws)
 
     async def test_a_dm_ack_never_reaches_a_kiosk(self):
-        from app.services.messages import broadcast_message_acked, increment_ack_and_broadcast
+        from app.services.messages import acknowledge_direct_message, broadcast_message_acked
 
         manager = WebSocketManager()
         kiosk, viewer = await self._connect(manager, "kiosk", "viewer")
@@ -768,7 +768,7 @@ class TestWebSocketDelivery:
             outgoing=True,
         )
         assert message is not None
-        await increment_ack_and_broadcast(message_id=message, broadcast_fn=broadcast_fn)
+        await acknowledge_direct_message(message_id=message, broadcast_fn=broadcast_fn)
         await self._drain(manager)
         assert [f["data"]["message_id"] for f in _sent(kiosk)] == [2]
         assert [f["data"]["message_id"] for f in _sent(viewer)] == [1, 2, 3, message]

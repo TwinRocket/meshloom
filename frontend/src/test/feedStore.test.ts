@@ -71,6 +71,14 @@ describe('feedStore', () => {
     expect(getFeedSnapshot().rows[0].text).toBe('m1');
   });
 
+  it('shows a received row as sent once the server says it is ours', async () => {
+    recordFeedMessage(msg(1, 100));
+    await flush();
+    expect(recordFeedMessage(msg(1, 100, { outgoing: true })).added).toBe(false);
+    await flush();
+    expect(getFeedSnapshot().rows.map((m) => m.outgoing)).toEqual([true]);
+  });
+
   it('inserts a historical message in the middle and flags it', async () => {
     recordFeedMessage(msg(1, 100));
     recordFeedMessage(msg(3, 300));

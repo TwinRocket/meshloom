@@ -181,16 +181,35 @@ def broadcast_message_acked(
         broadcast_fn(WsEvent.MESSAGE_ACKED, payload)
 
 
-async def increment_ack_and_broadcast(
+async def acknowledge_direct_message(*, message_id: int, broadcast_fn: BroadcastFn) -> None:
+    """Mark a direct message acknowledged and broadcast it once
+    (``read_private``: the default audience of ``message_acked``).
+
+    Each attempt has its own ACK code, and the ACKs of two attempts can cross: the database
+    decides which one is the first.
+    """
+    if await MessageRepository.mark_acknowledged(message_id):
+        broadcast_fn(WsEvent.MESSAGE_ACKED, {"message_id": message_id, "ack_count": 1})
+
+
+async def claim_echo_as_outgoing(
     *,
-    message_id: int,
+    echo: Message,
+    sender_key: str | None,
+    channel_name: str | None,
     broadcast_fn: BroadcastFn,
-) -> int:
-    """Increment a direct message's ACK count and broadcast the update
-    (``read_private``: the default audience of ``message_acked``)."""
-    ack_count = await MessageRepository.increment_ack_count(message_id)
-    broadcast_fn(WsEvent.MESSAGE_ACKED, {"message_id": message_id, "ack_count": ack_count})
-    return ack_count
+    message_repository=MessageRepository,
+) -> Message:
+    """Our own channel message, stored as received from its echo, becomes a sent message.
+
+    ``realtime=False``: bots, integrations and notifications already had it.
+    """
+    if not await message_repository.claim_as_outgoing(echo.id, sender_key):
+        return echo
+    message = await message_repository.get_by_id(echo.id) or echo
+    message.channel_name = channel_name
+    broadcast_message(message=message, broadcast_fn=broadcast_fn, realtime=False)
+    return message
 
 
 async def reconcile_duplicate_message(

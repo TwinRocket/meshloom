@@ -4,18 +4,24 @@ The client is the pinned ``meshcore`` library over TCP; only the host radio is a
 """
 
 import asyncio
+import time
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from fastapi import HTTPException
 from meshcore import EventType
 
 from app.channel_constants import PUBLIC_CHANNEL_KEY, PUBLIC_CHANNEL_NAME
+from app.event_handlers import on_path_update
 from app.models import ContactUpsert
 from app.radio import radio_manager
+from app.radio_proxy import manager as radio_proxy
 from app.repository import ChannelRepository, ContactRepository, MessageRepository
-from app.services import dm_ack_tracker
+from app.routers.messages import resend_channel_message
+from app.services import dm_ack_tracker, message_send
 from app.services.dm_ack_apply import apply_dm_ack_code
+from app.services.messages import create_message_from_decrypted
 from tests.test_radio_proxy import _connect_client, _make_host_radio, _started_proxy
 
 ALICE = "ab" * 32
@@ -170,3 +176,157 @@ async def test_a_client_without_a_clock_gets_the_time_of_this_node(test_db):
             assert (await mc.commands.send_msg(ALICE, "hi", 0)).type == EventType.MSG_SENT
     times = {row.sender_timestamp for row in await _stored("PRIV")}
     assert len(times) == 2 and min(times) > CLIENT_TIME
+
+
+async def test_an_echo_stored_as_received_becomes_the_sent_message(test_db):
+    host = _make_host_radio()
+    silence = _event(EventType.ERROR, {"reason": "no_event_received"})
+    host.commands.send_chan_msg = AsyncMock(side_effect=[silence, _event(EventType.OK)])
+    broadcast = MagicMock()
+
+    async def hear_echo(path: str) -> None:
+        await create_message_from_decrypted(
+            packet_id=1,
+            channel_key=PUBLIC_CHANNEL_KEY,
+            sender="HostRadio",
+            message_text="hi",
+            timestamp=CLIENT_TIME,
+            path=path,
+            broadcast_fn=MagicMock(),
+        )
+
+    async with _client(test_db, host) as mc:
+        with patch("app.websocket.broadcast_event", broadcast):
+            assert await _error_of(mc.commands.send_chan_msg(0, "hi", CLIENT_TIME)) == UNSUPPORTED
+            await hear_echo("aa")
+            await hear_echo("bb")
+            [received] = await _stored("CHAN")
+            assert (received.outgoing, received.acked) == (False, 0)
+            assert (await mc.commands.send_chan_msg(0, "hi", CLIENT_TIME)).type == EventType.OK
+    [row] = await _stored("CHAN")
+    assert (row.id, row.outgoing, row.acked) == (received.id, True, 2)
+    assert row.sender_key == "aa" * 32
+    # Open tabs correct the row; bots and notifications already had it.
+    [shown] = [call for call in broadcast.call_args_list if call.args[0] == "message"]
+    assert (shown.args[1]["id"], shown.args[1]["outgoing"]) == (row.id, True)
+    assert shown.kwargs == {"realtime": False}
+    await hear_echo("cc")
+    assert (await _stored("CHAN"))[0].acked == 3
+
+
+async def test_the_resend_window_is_on_the_clock_of_this_node(test_db, monkeypatch):
+    monkeypatch.setattr(message_send, "ECHO_WATCHDOG_DELAY_SECONDS", 0)
+    host = _make_host_radio()
+    async with _client(test_db, host) as mc:
+        assert (await mc.commands.send_chan_msg(0, "hi", CLIENT_TIME)).type == EventType.OK
+        [row] = await _stored("CHAN")
+        await message_send._channel_echo_watchdog(row.id, radio_manager, MagicMock(), MagicMock())
+        await resend_channel_message(row.id, new_timestamp=False)
+        # A client ahead of this node gets no longer window either.
+        old = await MessageRepository.create(
+            msg_type="CHAN",
+            text="HostRadio: old",
+            conversation_key=PUBLIC_CHANNEL_KEY,
+            sender_timestamp=int(time.time()) + 3600,
+            received_at=int(time.time()) - 60,
+            outgoing=True,
+        )
+        assert old is not None
+        with pytest.raises(HTTPException) as refused:
+            await resend_channel_message(old, new_timestamp=False)
+        assert refused.value.detail["code"] == "resend_window_expired"
+    times = [call.kwargs["timestamp"] for call in host.commands.send_chan_msg.await_args_list]
+    assert times == [CLIENT_TIME.to_bytes(4, "little")] * 3
+
+
+async def test_acks_of_two_attempts_that_cross_count_once(test_db):
+    host = _make_host_radio()
+    first, second = b"\x01" * 4, b"\x02" * 4
+    host.commands.send_msg = AsyncMock(side_effect=[_sent(first), _sent(second)])
+    broadcast = MagicMock()
+    update_last_contacted = ContactRepository.update_last_contacted
+
+    async with _client(test_db, host) as mc:
+        await mc.commands.send_msg(ALICE, "hi", CLIENT_TIME, 0)
+
+        async def late_ack(*args, **kwargs):
+            await apply_dm_ack_code(first.hex(), broadcast_fn=broadcast)
+            await update_last_contacted(*args, **kwargs)
+
+        with patch.object(ContactRepository, "update_last_contacted", late_ack):
+            await mc.commands.send_msg(ALICE, "hi", CLIENT_TIME, 1)
+        await apply_dm_ack_code(second.hex(), broadcast_fn=broadcast)
+    [row] = await _stored("PRIV")
+    assert row.acked == 1
+    broadcast.assert_called_once_with("message_acked", {"message_id": row.id, "ack_count": 1})
+
+
+async def test_a_reset_path_floods_for_that_client_until_a_route_is_learned(test_db):
+    """The host radio is a small model of the firmware: a route per contact, used by each send."""
+    host = _make_host_radio()
+    route: dict[str, int] = {}
+    routes_used: list[int] = []
+
+    async def add_contact(contact):
+        route[contact["public_key"]] = contact["out_path_len"]
+        return _event(EventType.OK)
+
+    async def reset_path(key):
+        route[key] = -1
+        return _event(EventType.OK)
+
+    async def send_msg(**_kwargs):
+        routes_used.append(route[ALICE])
+        answer = _sent(len(routes_used).to_bytes(4, "little"))
+        answer.payload["type"] = int(route[ALICE] < 0)
+        return answer
+
+    host.commands.add_contact = add_contact
+    host.commands.reset_path = reset_path
+    host.commands.send_msg = send_msg
+
+    async def send(client) -> int:
+        sent = await client.commands.send_msg(ALICE, f"m{len(routes_used)}", CLIENT_TIME)
+        assert route[ALICE] == 2, "the route is back on the radio after each send"
+        return sent.payload["type"]
+
+    async def shown_route(client) -> int:
+        contacts = (await client.commands.get_contacts()).payload
+        return contacts[ALICE]["out_path_len"]
+
+    async with _client(test_db, host) as mc:
+        await ContactRepository.update_direct_path(ALICE, "aabb", 2, 0)
+        other = await _connect_client(radio_proxy.radio_proxy_manager.listen_port)
+        try:
+            assert await _error_of(mc.commands.reset_path("cd" * 32)) == NOT_FOUND
+            assert await send(mc) == 0
+            assert (await mc.commands.reset_path(ALICE)).type == EventType.OK
+            assert [await send(mc), await send(other)] == [1, 0]
+            assert [await shown_route(mc), await shown_route(other)] == [-1, 2]
+
+            await on_path_update(_event(EventType.PATH_UPDATE, {"public_key": ALICE}))
+            assert await send(mc) == 0
+
+            # A client that gives the contact a route ends its own reset, as on a radio.
+            await mc.commands.reset_path(ALICE)
+            contact = (await ContactRepository.get_by_key(ALICE)).to_radio_dict()
+            await mc.commands.add_contact(contact)
+            assert await send(mc) == 0
+        finally:
+            await other.disconnect()
+    assert routes_used == [2, -1, 2, 2, 2]
+    contact = await ContactRepository.get_by_key(ALICE)
+    assert (contact.direct_path, contact.direct_path_len) == ("aabb", 2)
+
+
+async def test_the_route_comes_back_even_when_the_flooded_send_fails(test_db):
+    host = _make_host_radio()
+    host.commands.reset_path = AsyncMock(return_value=_event(EventType.OK))
+    host.commands.send_msg = AsyncMock(side_effect=OSError("link lost"))
+    async with _client(test_db, host) as mc:
+        await ContactRepository.update_direct_path(ALICE, "aabb", 2, 0)
+        await mc.commands.reset_path(ALICE)
+        assert await _error_of(mc.commands.send_msg(ALICE, "hi")) == UNSUPPORTED
+    host.commands.reset_path.assert_awaited_once_with(ALICE)
+    written = [call.args[0]["out_path_len"] for call in host.commands.add_contact.await_args_list]
+    assert written == [2, 2]

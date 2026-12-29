@@ -770,6 +770,31 @@ class MessageRepository:
         return row["acked"] if row else 1
 
     @staticmethod
+    async def mark_acknowledged(message_id: int) -> bool:
+        """Mark a direct message acknowledged; False when it already was (or is gone)."""
+        async with db.tx() as conn:
+            async with conn.execute(
+                "UPDATE messages SET acked = 1 WHERE id = ? AND acked = 0", (message_id,)
+            ) as cursor:
+                return cursor.rowcount > 0
+
+    @staticmethod
+    async def claim_as_outgoing(message_id: int, sender_key: str | None) -> bool:
+        """Turn an incoming channel row, an echo of our own message, into that message.
+
+        The echoes heard so far (its paths) become its echo count. False when it was outgoing.
+        """
+        async with db.tx() as conn:
+            async with conn.execute(
+                """UPDATE messages
+                   SET outgoing = 1, sender_key = COALESCE(?, sender_key),
+                       acked = MAX(1, json_array_length(COALESCE(paths, '[]')))
+                   WHERE id = ? AND type = 'CHAN' AND outgoing = 0""",
+                (sender_key.lower() if sender_key else None, message_id),
+            ) as cursor:
+                return cursor.rowcount > 0
+
+    @staticmethod
     async def get_ack_and_paths(message_id: int) -> tuple[int, list[MessagePath] | None]:
         """Get the current ack count and paths for a message."""
         async with db.readonly() as conn:
