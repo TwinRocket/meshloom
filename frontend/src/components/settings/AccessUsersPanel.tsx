@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '../../api';
@@ -20,6 +20,7 @@ import {
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { toast } from '../ui/sonner';
+import { keepScrolledTo } from '../../utils/keepScrolledTo';
 import { takeSettingsAnchor } from '../../utils/urlHash';
 import { AccessConfirmDialog } from './AccessConfirmDialog';
 import { ACCESS_ROLES, SELECT_CLASS } from './accessShared';
@@ -429,13 +430,16 @@ export function AccessUsersPanel() {
     };
   }, [version, t]);
 
-  // #settings/access/users: open at the users, once the list has its height.
-  const loaded = users !== null;
+  // #settings/access/users: open at the users. The anchor is taken on mount, so it
+  // never waits for a later visit; the ref keeps it across a StrictMode remount.
+  const openedAtUsers = useRef(false);
   useEffect(() => {
-    if (loaded && takeSettingsAnchor('access') === 'users') {
-      document.getElementById('access-users')?.scrollIntoView?.({ block: 'start' });
-    }
-  }, [loaded]);
+    if (takeSettingsAnchor('access') === 'users') openedAtUsers.current = true;
+    const heading = document.getElementById('access-users');
+    if (!openedAtUsers.current || !heading) return;
+    // The panels above load on their own and push this one down.
+    return keepScrolledTo(heading, heading.closest('section')?.parentElement ?? document.body);
+  }, []);
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     setBusy(true);

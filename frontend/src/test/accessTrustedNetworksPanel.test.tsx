@@ -143,22 +143,34 @@ describe('AccessTrustedNetworksPanel', () => {
     ]);
     render(<AccessTrustedNetworksPanel />);
     const note = await screen.findByTestId('trusted-networks-no-account');
-    expect(note).toHaveTextContent(t('settings.access.trustedNetworks.noAccount'));
+    expect(note).toHaveTextContent(
+      t('settings.access.trustedNetworks.noAccount', {
+        option: t('settings.access.users.mustChange'),
+      })
+    );
     expect(
       screen.getByRole('link', { name: t('settings.access.trustedNetworks.noAccountLink') })
     ).toHaveAttribute('href', '#settings/access/users');
   });
 
-  it('opens the user list at its heading when the link was followed', async () => {
+  it('opens at the user list for the users anchor, even when the list cannot load', async () => {
     const scrolled: string[] = [];
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this.id);
     };
     try {
+      vi.spyOn(api, 'listAuthUsers').mockRejectedValue(new Error('offline'));
       requestSettingsAnchor('access', 'users');
+      const first = render(<AccessUsersPanel />);
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(scrolled).toEqual(['access-users']);
+
+      // The anchor is spent: the next ordinary visit does not jump.
+      first.unmount();
       render(<AccessUsersPanel />);
-      await waitFor(() => expect(scrolled).toEqual(['access-users']));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(scrolled).toEqual(['access-users']);
     } finally {
       Element.prototype.scrollIntoView = original;
     }

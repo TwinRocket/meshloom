@@ -206,7 +206,9 @@ export function AccessTrustedNetworksPanel({
           data-testid="trusted-networks-no-account"
           className="rounded-md border border-border bg-muted/50 p-2 text-[0.8125rem]"
         >
-          {t('settings.access.trustedNetworks.noAccount')}{' '}
+          {t('settings.access.trustedNetworks.noAccount', {
+            option: t('settings.access.users.mustChange'),
+          })}{' '}
           <a
             href="#settings/access/users"
             className="underline underline-offset-2 hover:text-primary"
