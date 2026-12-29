@@ -34,6 +34,7 @@ contract version it implements.
 | 1, added | The `/api/push/wake` routes: a paired phone can ask to be woken while its app is closed. Nothing else changes. |
 | 1, added | `instance_id` and `features` in the pairing answer; `POST /api/auth/pair/proof`, `GET` and `DELETE /api/auth/pair/device`; the optional `Idempotency-Key` of the two send routes; 503 `auth_unavailable` where a database failure used to answer 401. A client that knows none of it works as before. |
 | 1, added | `up_to` on the two `mark-read` routes, `radio_public_key` in `GET /api/health` and the `health` event, the `conversation_read` event ("Read state and radio"). `Idempotency-Replayed` is no longer sent with the error of a first attempt that freed its key. A client that knows none of it works as before. |
+| 1, added | 422 `radio_refused_message` on a direct message: it was certainly not sent ("Sending once"). Any other 422 of the radio keeps its meaning: the message may have left. |
 
 ### What this instance can do
 
@@ -335,6 +336,12 @@ header, so that a lost answer never puts a message on air twice.
   error, without `Idempotency-Replayed`. **An error after it** (422, the radio refused or did not
   answer) is the result and is given again. To send anyway, the user decides and the app takes a
   new key.
+- **422 `radio_refused_message`**, on `POST /api/messages/direct` only, with or without a key: the
+  radio refused the message and nothing was transmitted. The app can say "not sent" and offer to
+  send again (with a new key: this one gives the refusal again). Meshloom gives this code only when
+  the radio's answers prove it. After any other 422 of the radio, with a code
+  (`radio_no_response_after_send`) or a plain text `detail`, the message may have left. An older
+  instance never gives the code.
 - The key belongs to the account, for both routes: it still works after the same account pairs the
   device again. A restored database or backup of the accounts forgets the keys.
 
@@ -367,7 +374,9 @@ An instance that does not list `mark_read_up_to` ignores the parameter and marks
 
 **Which radio the instance uses.** `radio_public_key` in `GET /api/health` and in the `health`
 event (`read`): the public key (64 lowercase hex characters) of the radio the instance's contacts
-and messages belong to, also while the radio is away; `null` before the first connection. It
+and messages belong to, also while the radio is away; `null` before the first connection, and
+while a history kept from an older version, not tied to a radio yet, waits for an administrator to
+say whose it is (`radio_state` `identity_unbound_legacy`). It
 changes when an administrator accepts another radio (which normally erases the contacts and messages
 of the old one) or restores the backup of another radio. While another radio waits for that decision
 (`radio_state` `identity_mismatch`), it is still the old one.
