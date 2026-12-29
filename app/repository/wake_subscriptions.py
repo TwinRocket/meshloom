@@ -53,7 +53,7 @@ def _subscription(row: Any) -> WakeSubscription:
 class WakeSubscriptionRepository:
     @staticmethod
     async def put(
-        token_id: str, endpoint: str, expires_at: int, *, label: str, language: str, now: int
+        token_id: str, endpoint: str, expires_at: int, *, now: int
     ) -> tuple[bool, str | None]:
         """Store the address of a token, replacing the one it had.
 
@@ -80,12 +80,10 @@ class WakeSubscriptionRepository:
             )
             await conn.execute(
                 "INSERT INTO wake_subscriptions"
-                " (token_id, endpoint, expires_at, label, language, created_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)"
+                " (token_id, endpoint, expires_at, created_at) VALUES (?, ?, ?, ?)"
                 " ON CONFLICT(token_id) DO UPDATE SET endpoint = excluded.endpoint,"
-                " expires_at = excluded.expires_at, label = excluded.label,"
-                " language = excluded.language, created_at = excluded.created_at",
-                (token_id, endpoint, expires_at, label, language, now),
+                " expires_at = excluded.expires_at, created_at = excluded.created_at",
+                (token_id, endpoint, expires_at, now),
             )
         return True, previous if previous != endpoint else None
 

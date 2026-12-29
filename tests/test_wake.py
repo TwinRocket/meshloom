@@ -107,8 +107,6 @@ async def _register(token: str, endpoint: str | None = None, **extra: Any):
     body = {
         "endpoint": endpoint or _address(),
         "expires_at": int(time.time()) + 86400,
-        "label": "Pixel",
-        "language": "fr",
     } | extra
     return await _call(token, "PUT", json=body)
 
@@ -188,7 +186,8 @@ class TestSubscription:
         token = (await _pair())["token"]
         assert (await _call(token, "GET")).json() == {"enabled": True, "subscription": None}
         expires_at = int(time.time()) + 1000
-        stored = await _register(token, expires_at=expires_at)
+        # A member the contract does not know is ignored.
+        stored = await _register(token, expires_at=expires_at, label="Pixel")
         assert stored.status_code == 200, stored.text
         assert stored.json() == {
             "enabled": True,
@@ -221,8 +220,6 @@ class TestSubscription:
             {"endpoint": "https://push.example.test/v1/w/" + "A" * 43},
             {"endpoint": _address() + "A"},
             {"expires_at": 1},
-            {"label": "x" * 65},
-            {"language": "fr<b>"},
         ],
         ids=lambda bad: next(iter(bad)),
     )
@@ -285,7 +282,7 @@ class TestEndOfASubscription:
     async def test_the_hourly_purge(self, relay):
         expired, live = await _phone(), await _phone(endpoint=_address("B"))
         await WakeSubscriptionRepository.put(
-            expired["token_id"], _address(), 5, label="", language="", now=int(time.time())
+            expired["token_id"], _address(), 5, now=int(time.time())
         )
         assert await wake.purge_wake_subscriptions() == 1
         assert await _stored() == {live["token_id"]: _address("B")}

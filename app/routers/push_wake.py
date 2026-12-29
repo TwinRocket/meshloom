@@ -22,8 +22,6 @@ from app.repository.auth import ApiTokenRepository
 
 router = APIRouter(prefix="/push/wake", tags=["push"])
 
-LABEL_MAX = 64
-
 
 class WakeCredentialResponse(BaseModel):
     relay: str = Field(description="Origin of the wake relay, without a trailing slash")
@@ -36,8 +34,6 @@ class WakeSubscriptionRequest(BaseModel):
         max_length=128, description="The address the wake relay gave this phone, unchanged"
     )
     expires_at: int = Field(description="The expiry the relay gave with it (Unix seconds)")
-    label: str = Field(default="", max_length=LABEL_MAX)
-    language: str = Field(default="", max_length=16, pattern=r"^[A-Za-z0-9_-]*$")
 
     @field_validator("endpoint")
     @classmethod
@@ -121,13 +117,7 @@ async def put_wake_subscription(
     """Store the address the relay gave, in place of the one this phone had. 409
     ``wake_disabled``, 429 ``rate_limited``."""
     token_id = await _paired_token(request)
-    if not await wake.register(
-        token_id,
-        body.endpoint,
-        body.expires_at,
-        label=body.label.strip(),
-        language=body.language,
-    ):
+    if not await wake.register(token_id, body.endpoint, body.expires_at):
         # Revoked between the auth gate and the write.
         raise HTTPException(
             status_code=401,

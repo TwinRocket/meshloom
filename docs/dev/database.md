@@ -531,8 +531,7 @@ backups, emptied in a database copy and by every restore.
 
 The wake address of each paired phone (migration 150, `docs/dev/wake.md`): PK `token_id` (the
 device token, `ON DELETE CASCADE`), `endpoint` (unique, a secret: never logged nor returned),
-`expires_at` (the relay's, 30 days at most), `label` and `language` (given by the phone, not used
-yet), `created_at`. Rows go with the token, at their expiry (hourly step), when wakes are turned
+`expires_at` (the relay's, 30 days at most), `created_at`. Rows go with the token, at their expiry (hourly step), when wakes are turned
 off, or when the relay says the address is gone. `WakeSubscriptionRepository`
 (`wake_subscriptions.py`). Excluded from backups, emptied in a database copy.
 

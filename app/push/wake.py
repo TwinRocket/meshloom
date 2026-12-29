@@ -501,13 +501,11 @@ async def issue_credential(token_id: str) -> WakeCredential:
     return WakeCredential(WAKE_ORIGIN, await mint_wake_jwt(vapid_public_key), attestation)
 
 
-async def register(
-    token_id: str, endpoint: str, expires_at: int, *, label: str, language: str
-) -> bool:
+async def register(token_id: str, endpoint: str, expires_at: int) -> bool:
     """Store the address a phone got from the relay. False when the token ended meanwhile."""
     _registrations.take(token_id)
     stored, replaced = await WakeSubscriptionRepository.put(
-        token_id, endpoint, expires_at, label=label, language=language, now=int(time.time())
+        token_id, endpoint, expires_at, now=int(time.time())
     )
     if not stored:
         if not await wakes_enabled():

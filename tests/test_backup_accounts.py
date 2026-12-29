@@ -467,6 +467,25 @@ async def test_a_remote_refusal_travels_with_its_token(backup_db, setup_stub):
 
 
 @pytest.mark.asyncio
+async def test_a_restore_of_the_tokens_forgets_the_wake_addresses(backup_db, setup_stub):
+    from app.auth.providers import token as token_provider
+    from app.repository.wake_subscriptions import WakeSubscriptionRepository
+
+    await _seed_accounts(backup_db)
+    bob = await UserRepository.get_by_username("bob")
+    assert bob is not None
+    token, _ = await token_provider.issue_token(bob, "phone", ["read"])
+    address = "https://wake.meshloom.link/v1/w/" + "A" * 43
+    assert (await WakeSubscriptionRepository.put(token.id, address, 2**40, now=1))[0]
+
+    exported = await _export()
+    assert address not in json.dumps(exported)
+    await run(BackupExportV2.model_validate(exported), steps=_meshloom_only())
+    assert await ApiTokenRepository.get(token.id) is not None
+    assert await WakeSubscriptionRepository.get(token.id, 1) is None
+
+
+@pytest.mark.asyncio
 async def test_a_restored_token_beyond_its_owners_role_or_without_owner_is_dropped(
     backup_db, setup_stub
 ):

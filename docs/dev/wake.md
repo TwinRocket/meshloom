@@ -51,7 +51,7 @@ usual `detail = {code, message, params}`.
 | Route | Answer |
 |---|---|
 | `POST /credential` | `{relay, credential, attestation}`, `no-store`. 409 `wake_disabled`, `wake_community_off`, `wake_radio_not_heard`, `wake_community_opted_out`, `wake_community_banned`; 429 `rate_limited`; 503 `wake_unavailable` |
-| `PUT /subscription` | Body `{endpoint, expires_at, label?, language?}`. The answer of `GET`. 409 `wake_disabled`, 422 for another address form or a past expiry, 429 `rate_limited` |
+| `PUT /subscription` | Body `{endpoint, expires_at}`, any other member ignored. The answer of `GET`. 409 `wake_disabled`, 422 for another address form or a past expiry, 429 `rate_limited` |
 | `GET /subscription` | `{enabled, subscription: {endpoint_sha256, expires_at} or null}` |
 | `DELETE /subscription` | 204, whether or not there was one |
 
@@ -64,7 +64,6 @@ usual `detail = {code, message, params}`.
 - The credential lives 300 s and carries `vk`, the VAPID public key that will sign the wakes.
 - One address per token. A new one replaces the old one, which the relay is told to forget. An
   address already held for another token (a phone paired again) moves.
-- `label` and `language` are stored and not used yet.
 
 ## Who is woken
 
@@ -117,8 +116,10 @@ own or an expiry. The row also goes with its token by `ON DELETE CASCADE`, and a
 step (`purge_wake_subscriptions`) removes what expired.
 
 Backups: the seed and the table are excluded, a database copy empties both, `wake_enabled` is
-exported and a restore may only turn it off. After a restore the wake key is a new one, and a phone
-whose subscription is gone registers again.
+exported and a restore may only turn it off. After a restore the wake key is a new one. When the
+backup replaces the device tokens, the subscriptions go with them and the relay is not told: a phone
+that still has its token sees it at its next `GET`, deletes its old address at the relay and registers
+again. A subscription that the restore kept still works while the VAPID key is the same.
 
 ## Tests
 

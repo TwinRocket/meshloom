@@ -20,8 +20,6 @@ _SUBSCRIPTIONS = """CREATE TABLE IF NOT EXISTS wake_subscriptions (
     token_id TEXT PRIMARY KEY,
     endpoint TEXT NOT NULL UNIQUE,
     expires_at INTEGER NOT NULL,
-    label TEXT NOT NULL DEFAULT '',
-    language TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
     FOREIGN KEY (token_id) REFERENCES api_tokens(id) ON DELETE CASCADE
 )"""
