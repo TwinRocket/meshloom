@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -16,6 +17,10 @@ from app.loop_lock import LoopBoundLock
 from app.message_limits import is_message_too_long
 from app.radio_proxy.policy import CommandDisposition, classify_command, send_txt_is_plain
 from app.radio_proxy.protocol import (
+    ERR_ILLEGAL_ARG,
+    ERR_NOT_FOUND,
+    ERR_TABLE_FULL,
+    ERR_UNSUPPORTED,
     FrameAssembler,
     NotAFrameStart,
     encode_ack,
@@ -519,7 +524,7 @@ class RadioProxyManager:
 
         if not radio_runtime.is_connected:
             self._last_error = "radio disconnected"
-            await session.write_response(encode_error())
+            await session.write_response(encode_error(ERR_TABLE_FULL))
             return
         code = payload[0]
         if code == CommandType.SEND_TXT_MSG.value:
@@ -784,6 +789,41 @@ class RadioProxyManager:
             return host
         return overlay_hits[0] if overlay_hits else None
 
+    async def _send_or_refuse(
+        self, session: ProxySession, send: Callable[[Callable[[], None]], Awaitable[Any]]
+    ) -> Any | None:
+        """``send``'s result, or None once the client has its error.
+
+        ``send`` calls its argument just before the radio is asked to transmit: a failure before
+        that sent nothing, and the client may be told so. After it, only a proven refusal of the
+        radio says the same; anything else keeps the code that leaves a doubt.
+        """
+        from app.services.message_send import RADIO_REFUSED_MESSAGE_DETAIL
+
+        transmitting = False
+
+        def on_transmit() -> None:
+            nonlocal transmitting
+            transmitting = True
+
+        try:
+            return await send(on_transmit)
+        except Exception as exc:
+            refusal = exc if isinstance(exc, HTTPException) else None
+            if refusal is None:
+                logger.warning("Radio proxy send failed", exc_info=True)
+            if refusal is not None and is_message_too_long(refusal):
+                logger.warning("Radio proxy message refused: %s", refusal.detail)
+                error = ERR_ILLEGAL_ARG
+            elif not transmitting or (
+                refusal is not None and refusal.detail == RADIO_REFUSED_MESSAGE_DETAIL
+            ):
+                error = ERR_TABLE_FULL
+            else:
+                error = ERR_UNSUPPORTED
+        await session.write_response(encode_error(error))
+        return None
+
     async def _send_direct(self, session: ProxySession, parsed) -> None:
         from app.repository import ContactRepository, MessageRepository
         from app.services.dm_ack_tracker import track_pending_ack
@@ -793,10 +833,11 @@ class RadioProxyManager:
 
         dest = await self._resolve_dest(session, parsed.dest)
         if dest is None or isinstance(dest, OverlayContact):
-            await session.write_response(encode_error())
+            await session.write_response(encode_error(ERR_NOT_FOUND))
             return
-        try:
-            result = await send_direct_message_to_contact(
+        result = await self._send_or_refuse(
+            session,
+            lambda on_transmit: send_direct_message_to_contact(
                 contact=dest,
                 text=parsed.text,
                 radio_manager=radio_runtime,
@@ -806,11 +847,12 @@ class RadioProxyManager:
                 arm_retries=False,
                 message_repository=MessageRepository,
                 contact_repository=ContactRepository,
-            )
-        except HTTPException as exc:
-            if is_message_too_long(exc):
-                logger.warning("Radio proxy DM refused: %s", exc.detail)
-            await session.write_response(encode_error())
+                on_transmit=on_transmit,
+                client_timestamp=parsed.timestamp,
+                attempt=parsed.attempt,
+            ),
+        )
+        if result is None:
             return
         ack = bytes.fromhex(result.expected_ack) if result.expected_ack else b"\x00" * 4
         if result.expected_ack:
@@ -846,16 +888,14 @@ class RadioProxyManager:
         from app.websocket import broadcast_error, broadcast_event
 
         key = session.slots.get(parsed.channel_idx)
-        if not key:
-            await session.write_response(encode_error())
-            return
-        channel = await ChannelRepository.get_by_key(key)
+        channel = await ChannelRepository.get_by_key(key) if key else None
         if channel is None:
-            await session.write_response(encode_error())
+            await session.write_response(encode_error(ERR_NOT_FOUND))
             return
         body = self._strip_radio_prefix(parsed.text)
-        try:
-            await send_channel_message_to_channel(
+        sent = await self._send_or_refuse(
+            session,
+            lambda on_transmit: send_channel_message_to_channel(
                 channel=channel,
                 channel_key_upper=channel.key.upper(),
                 key_bytes=_channel_secret(channel.key),
@@ -866,13 +906,12 @@ class RadioProxyManager:
                 now_fn=time.time,
                 temp_radio_slot=0,
                 message_repository=MessageRepository,
-            )
-        except HTTPException as exc:
-            if is_message_too_long(exc):
-                logger.warning("Radio proxy channel message refused: %s", exc.detail)
-            await session.write_response(encode_error())
-            return
-        await session.write_response(encode_ok())
+                on_transmit=on_transmit,
+                client_timestamp=parsed.timestamp,
+            ),
+        )
+        if sent is not None:
+            await session.write_response(encode_ok())
 
     def notify_ack(self, ack_code: str) -> None:
         self._expire_acks()

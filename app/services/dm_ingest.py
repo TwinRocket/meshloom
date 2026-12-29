@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from app.auth.ws_events import WsEvent
+from app.log_redaction import MESSAGE_TEXT_TYPES
 from app.loop_lock import LoopBoundLock
 from app.models import CONTACT_TYPE_REPEATER, CONTACT_TYPE_ROOM, Contact, ContactUpsert, Message
 from app.repository import (
@@ -313,9 +314,15 @@ async def ingest_decrypted_direct_message(
 ) -> Message | None:
     conversation_key = their_public_key.lower()
 
-    if not outgoing and decrypted.txt_type == 1:
-        # Never its text: it may be a password.
-        logger.debug("Skipping CLI response from %s (txt_type=1)", conversation_key[:12])
+    if decrypted.txt_type not in MESSAGE_TEXT_TYPES:
+        # A CLI answer, or our own command heard back on the air. Neither is a message, and either
+        # may carry a password: never stored, broadcast or logged.
+        logger.debug(
+            "Skipping CLI text %s %s (txt_type=%d)",
+            "to" if outgoing else "from",
+            conversation_key[:12],
+            decrypted.txt_type,
+        )
         return None
 
     contact = await contact_repository.get_by_key(conversation_key)

@@ -65,9 +65,10 @@ RADIO_REFUSED_MESSAGE_DETAIL = {
     "code": "radio_refused_message",
     "message": "The radio refused this message. It was not sent.",
 }
-# How the firmware refuses CMD_SEND_TXT_MSG: unknown contact (2), no packet could be made (3). Not
-# code 1: a Meshloom radio proxy answers it whatever happened to the message.
-_SEND_REFUSED_CODES = (2, 3)
+# How CMD_SEND_TXT_MSG is refused: unknown contact (2), no packet could be made (3), and from a
+# Meshloom radio proxy text too long (6). Not code 1: that proxy answers it when it cannot tell
+# what happened to the message, and an older one whatever happened.
+_SEND_REFUSED_CODES = (2, 3, 6)
 TrackAckFn = Callable[[str, int, int], bool]
 NowFn = Callable[[], float]
 OutgoingReservationKey = tuple[str, str, str]
@@ -700,8 +701,15 @@ async def send_direct_message_to_contact(
     message_repository=MessageRepository,
     contact_repository=ContactRepository,
     on_transmit: OnTransmitFn | None = None,
+    client_timestamp: int = 0,
+    attempt: int = 0,
 ) -> DirectSendResult:
-    """Send a direct message and persist/broadcast the outgoing row."""
+    """Send a direct message and persist/broadcast the outgoing row.
+
+    ``client_timestamp`` and ``attempt`` come from a radio proxy client that numbers its own
+    attempts: they go on air as they are, so the recipient recognises a retry, and the retry
+    keeps the row of the first attempt. 0: this node's clock, never the time of a stored message.
+    """
     ensure_direct_text_fits(text)
     if retry_task_scheduler is None:
         retry_task_scheduler = spawn
@@ -727,7 +735,7 @@ async def send_direct_message_to_contact(
 
             logger.info("Sending direct message to %s", contact.public_key[:12])
             sent_at = int(now_fn())
-            sender_timestamp = await allocate_outgoing_sender_timestamp(
+            sender_timestamp = client_timestamp or await allocate_outgoing_sender_timestamp(
                 message_repository=message_repository,
                 msg_type="PRIV",
                 conversation_key=contact.public_key.lower(),
@@ -743,6 +751,7 @@ async def send_direct_message_to_contact(
                     dst=cached_contact,
                     msg=text,
                     timestamp=sender_timestamp,
+                    attempt=attempt,
                 )
                 if result is not None and result.type == EventType.ERROR:
                     not_sent = await _nothing_was_sent(mc, result, accepted)
@@ -787,7 +796,7 @@ async def send_direct_message_to_contact(
                 detail="Failed to store outgoing message - unexpected duplicate",
             )
     finally:
-        if sender_timestamp is not None:
+        if sender_timestamp is not None and not client_timestamp:
             await release_outgoing_sender_timestamp(
                 msg_type="PRIV",
                 conversation_key=contact.public_key.lower(),
@@ -802,6 +811,9 @@ async def send_direct_message_to_contact(
 
     ack_code = _extract_expected_ack_code(result)
     retry_timeout_ms = _get_direct_message_retry_timeout_ms(result)
+    if message.acked:
+        # A retry of a message already acknowledged: counted once.
+        return DirectSendResult(message, ack_code, retry_timeout_ms)
     ack_count = await _apply_direct_message_ack_tracking(
         result=result,
         message_id=message.id,
@@ -924,8 +936,12 @@ async def send_channel_message_to_channel(
     flood_scope_override: str | _ScopeUnset = SCOPE_UNSET,
     message_repository=MessageRepository,
     on_transmit: OnTransmitFn | None = None,
+    client_timestamp: int = 0,
 ) -> Any:
     """Send a channel message and persist/broadcast the outgoing row.
+
+    ``client_timestamp``: as for ``send_direct_message_to_contact``. The same text with the same
+    time is the same packet: it is transmitted again, and its row is the one already stored.
 
     ``flood_scope_override`` is forwarded to the scoped send: a region name
     scopes this send, an empty string forces unscoped flood, and ``SCOPE_UNSET``
@@ -945,6 +961,7 @@ async def send_channel_message_to_channel(
     our_public_key: str | None = None
     text_with_sender = text
     outgoing_message = None
+    stored_before = None
     transmitting = False
 
     def note_transmit() -> None:
@@ -964,31 +981,41 @@ async def send_channel_message_to_channel(
             )
 
             sent_at = int(now_fn())
-            sender_timestamp = await allocate_outgoing_sender_timestamp(
-                message_repository=message_repository,
-                msg_type="CHAN",
-                conversation_key=channel_key_upper,
-                text=text_with_sender,
-                requested_timestamp=sent_at,
-            )
-            timestamp_bytes = sender_timestamp.to_bytes(4, "little")
-            outgoing_message = await create_outgoing_channel_message(
-                conversation_key=channel_key_upper,
-                text=text_with_sender,
-                sender_timestamp=sender_timestamp,
-                received_at=sent_at,
-                sender_name=radio_name or None,
-                sender_key=our_public_key,
-                channel_name=channel.name,
-                broadcast_fn=broadcast_fn,
-                broadcast=False,
-                message_repository=message_repository,
-            )
-            if outgoing_message is None:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Failed to store outgoing message - unexpected duplicate",
+            if client_timestamp:
+                sender_timestamp = client_timestamp
+                stored_before = await message_repository.get_by_content(
+                    msg_type="CHAN",
+                    conversation_key=channel_key_upper,
+                    text=text_with_sender,
+                    sender_timestamp=sender_timestamp,
                 )
+            else:
+                sender_timestamp = await allocate_outgoing_sender_timestamp(
+                    message_repository=message_repository,
+                    msg_type="CHAN",
+                    conversation_key=channel_key_upper,
+                    text=text_with_sender,
+                    requested_timestamp=sent_at,
+                )
+            timestamp_bytes = sender_timestamp.to_bytes(4, "little")
+            if stored_before is None:
+                outgoing_message = await create_outgoing_channel_message(
+                    conversation_key=channel_key_upper,
+                    text=text_with_sender,
+                    sender_timestamp=sender_timestamp,
+                    received_at=sent_at,
+                    sender_name=radio_name or None,
+                    sender_key=our_public_key,
+                    channel_name=channel.name,
+                    broadcast_fn=broadcast_fn,
+                    broadcast=False,
+                    message_repository=message_repository,
+                )
+                if outgoing_message is None:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Failed to store outgoing message - unexpected duplicate",
+                    )
 
             result = await send_channel_message_with_effective_scope(
                 mc=mc,
@@ -1016,7 +1043,7 @@ async def send_channel_message_to_channel(
             outgoing_message = None
         raise
     finally:
-        if sender_timestamp is not None:
+        if sender_timestamp is not None and not client_timestamp:
             await release_outgoing_sender_timestamp(
                 msg_type="CHAN",
                 conversation_key=channel_key_upper,
@@ -1024,6 +1051,8 @@ async def send_channel_message_to_channel(
                 sender_timestamp=sender_timestamp,
             )
 
+    if stored_before is not None:
+        return stored_before
     if sent_at is None or sender_timestamp is None or outgoing_message is None:
         raise HTTPException(status_code=422, detail="Failed to store outgoing message")
 

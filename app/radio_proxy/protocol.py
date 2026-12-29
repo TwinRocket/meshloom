@@ -15,6 +15,13 @@ PROXY_MODEL_PREFIX = "MeshloomProxy/"
 DEVICE_INFO_FW_VER = 10
 PATH_LEN_FLOOD = 255
 
+# ERR_CODE_* of the companion firmware. For a send, only ERR_UNSUPPORTED leaves a doubt: the
+# message may be on air. The others mean that this command transmitted nothing.
+ERR_UNSUPPORTED = 1
+ERR_NOT_FOUND = 2  # unknown contact or channel
+ERR_TABLE_FULL = 3  # cannot send now, may work later
+ERR_ILLEGAL_ARG = 6  # will never be accepted: the text is too long
+
 
 def make_instance_id() -> str:
     return uuid.uuid4().hex[:INSTANCE_ID_HEX_LEN]
@@ -55,7 +62,7 @@ def encode_ok(value: int | None = None) -> bytes:
     return bytes([PacketType.OK.value]) + int(value).to_bytes(4, "little")
 
 
-def encode_error(error_code: int = 1) -> bytes:
+def encode_error(error_code: int = ERR_UNSUPPORTED) -> bytes:
     return bytes([PacketType.ERROR.value, error_code & 0xFF])
 
 
@@ -335,25 +342,21 @@ class FrameAssembler:
             raise NotAFrameStart
 
 
+def _text(data: bytes) -> str:
+    """The text of a send command. Some clients end it with a NUL, where the firmware stops."""
+    return data.split(b"\x00", 1)[0].decode("utf-8", "replace")
+
+
 def parse_send_txt(payload: bytes) -> SendTxtCommand:
-    if len(payload) < 9:
+    """The destination is always the first 6 bytes of the key, as in the firmware."""
+    if len(payload) < 13:
         raise ValueError("SEND_TXT_MSG too short")
-    txt_type = payload[1]
-    attempt = payload[2]
-    timestamp = int.from_bytes(payload[3:7], "little")
-    rest = payload[7:]
-    if len(rest) >= 32:
-        dest, text_bytes = rest[:32], rest[32:]
-    elif len(rest) >= 6:
-        dest, text_bytes = rest[:6], rest[6:]
-    else:
-        raise ValueError("SEND_TXT_MSG missing destination")
     return SendTxtCommand(
-        txt_type=txt_type,
-        attempt=attempt,
-        timestamp=timestamp,
-        dest=dest,
-        text=text_bytes.decode("utf-8", "replace"),
+        txt_type=payload[1],
+        attempt=payload[2],
+        timestamp=int.from_bytes(payload[3:7], "little"),
+        dest=payload[7:13],
+        text=_text(payload[13:]),
     )
 
 
@@ -364,7 +367,7 @@ def parse_send_chan(payload: bytes) -> SendChanCommand:
         txt_type=payload[1],
         channel_idx=payload[2],
         timestamp=int.from_bytes(payload[3:7], "little"),
-        text=payload[7:].decode("utf-8", "replace"),
+        text=_text(payload[7:]),
     )
 
 

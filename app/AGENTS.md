@@ -1275,14 +1275,25 @@ run as root).
   "Sending once".
 - **A refused direct message.** 422 `radio_refused_message` means that nothing was transmitted. An
   ERROR alone does not prove it: meshcore reports its own timeout as ERROR, a Meshloom radio proxy
-  answers code 1 whatever happened, and an ERROR frame may answer an earlier command.
-  `_nothing_was_sent()` wants code 2 or 3, then the answer to one more command without a MSG_SENT
+  answers code 1 when it cannot tell (an older one, whatever happened), and an ERROR frame may
+  answer an earlier command. `_nothing_was_sent()` wants code 2, 3 or 6, then the answer to one more command without a MSG_SENT
   before it. It assumes that this answer, the clock (`get_time`), is its own: a late clock answer
   of an earlier command looks the same, and could come before the MSG_SENT of a message that left.
   Otherwise the plain "Failed to send message" stays.
 - **A silent radio.** meshcore answers its own timeout as an ERROR event with a `reason`
   (`no_event_received`), rarely None: with either, every send
   gives 422 `radio_no_response_after_send` (`_radio_did_not_answer()`; the message may be on air).
+- **Sends of a radio proxy client** (`app/radio_proxy/manager.py`; official apps included, so it
+  answers only codes a radio has). `_send_or_refuse()` uses `on_transmit`: a failure before it, or
+  a proven refusal of the radio, transmitted nothing and gets 2 (unknown contact or channel), 3
+  (cannot send now: radio disconnected, refusal) or 6 (text too long). Anything else gets 1, the
+  only code that leaves a doubt: keep it for that, and for commands and text types the proxy does
+  not handle. The time and attempt number of the client go on air as they are (`client_timestamp`,
+  `attempt`; time 0: this node's clock), so the recipient recognises a retry, and a retry finds
+  the row of the first attempt (same text, same time) instead of storing another. Clients compute
+  the acknowledgement they expect from that time and attempt. Every ACK goes to the client that
+  waits for it, even once the message is acknowledged (`dm_ack_apply.py`). Tests:
+  `tests/test_radio_proxy_sends.py`.
 - **Byte limit, one helper.** `app/message_limits.py` holds the limits (DM 156 bytes;
   channel `max(1, 156 - len(sender name) - 2)`, 10-byte name fallback when the radio
   name is unknown; UTF-8 bytes). The three services in `message_send.py`
@@ -1426,10 +1437,13 @@ run as root).
   `get` will answer. So the structural rules of `app/log_redaction.py` also hide the login frame
   (0x1A), a text frame out (0x02) or in (0x07, 0x10) and its `CONTACT_MSG_RECV` event unless its
   text type is a chat message, and meshcore's own line with the command. App lines show a command
-  through `cli_command_for_log()` (verb and key; nothing at all for an unknown verb, which may be a
-  password typed in the wrong place) and **never an answer**: nothing says which command it
+  through `cli_command_for_log()` (verb and key; the value of a `get` or `set` only for a key of
+  `_CLI_SHOWN_KEYS`: add a new harmless setting there; nothing at all for an unknown verb or key,
+  which may be a password typed in the wrong place) and **never an answer**: nothing says which command it
   answers, so it may be the late one of `get guest.password`. The lines on decrypted direct
-  messages (`packet_processor.py`, `dm_ingest.py`) follow the same rule. Announced to paired
+  messages (`packet_processor.py`, `dm_ingest.py`) follow the same rule, and a text that is not a
+  chat message (`MESSAGE_TEXT_TYPES`) is never stored in either direction: our own command to a
+  room comes back when a repeater repeats it. Announced to paired
   devices as `cli_secret_redaction`. Tests: `tests/test_repeater_cli_secrets.py`.
 - **Never log a Wi-Fi password or a private key, at any level.**
   `app/log_redaction.py` enforces it for what meshcore logs: a filter at index 0

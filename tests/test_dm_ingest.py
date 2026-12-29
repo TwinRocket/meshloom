@@ -43,6 +43,27 @@ async def test_skips_cli_txt_type(test_db):
     assert await MessageRepository.get_all(msg_type="PRIV", conversation_key=key, limit=10) == []
 
 
+@pytest.mark.parametrize("text_type", [1, 3])  # CLI_DATA, CLI_COMMAND
+async def test_our_command_to_a_room_heard_back_is_not_a_message(test_db, text_type):
+    """A repeater repeats it: decrypted as ours, it may carry the password it sets."""
+    key = "cc" * 32
+    await ContactRepository.upsert(ContactUpsert(public_key=key, name="Lounge", type=3))
+    packet_id, _ = await RawPacketRepository.create(b"room-cli", 1)
+    events = []
+
+    result = await ingest_decrypted_direct_message(
+        packet_id=packet_id,
+        decrypted=_dm(flags=text_type << 2, message="password W1tness-Pw!"),
+        their_public_key=key,
+        received_at=1,
+        outgoing=True,
+        broadcast_fn=lambda *args, **_kwargs: events.append(args),
+    )
+
+    assert result is None and events == []
+    assert await MessageRepository.get_all(msg_type="PRIV", conversation_key=key, limit=10) == []
+
+
 @pytest.mark.asyncio
 async def test_skips_repeater_cli_storage(test_db):
     key = "bb" * 32
