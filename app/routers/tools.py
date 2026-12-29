@@ -20,7 +20,6 @@ from app.repository import AppSettingsRepository, MessageRepository
 from app.services.directory import directory_is_available
 from app.services.flood_scope import UnscopedBlocker, unscoped_blocker
 from app.services.message_send import (
-    NO_RADIO_RESPONSE_AFTER_SEND_DETAIL,
     allocate_outgoing_sender_timestamp,
     release_outgoing_sender_timestamp,
     send_channel_message_with_effective_scope,
@@ -230,9 +229,6 @@ async def send_mesh_test(request: MeshTestRequest) -> MeshTestResponse:
             finally:
                 await _clear_test_slot(mc, test_slot)
 
-            if result is None:
-                logger.warning("No response from radio after the mesh test; outcome is unknown")
-                raise HTTPException(status_code=422, detail=NO_RADIO_RESPONSE_AFTER_SEND_DETAIL)
             if result.type == EventType.ERROR:
                 raise HTTPException(
                     status_code=422, detail=f"Failed to send mesh test: {result.payload}"

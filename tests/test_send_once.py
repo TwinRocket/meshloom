@@ -188,13 +188,14 @@ async def test_an_error_before_the_transmission_frees_the_key(test_db):
 
 
 @pytest.mark.parametrize("route", ["direct", "channel"])
-@pytest.mark.parametrize("silent", [True, False])
-async def test_an_error_after_it_is_given_again(test_db, route, silent):
+@pytest.mark.parametrize("payload", [None, "no_event_received", "timeout", "busy"])
+async def test_an_error_after_it_is_given_again(test_db, route, payload):
+    """A radio that did not answer (nothing, or the library's own ERROR) has its code."""
     await _insert_contact(CONTACT)
     await ChannelRepository.upsert(key=CHANNEL, name="#test", is_hashtag=True, on_radio=False)
     client = await _signed_in()
     mc = _make_mc()
-    answer = None if silent else _make_radio_result({"reason": "no_event_received"})
+    answer = None if payload is None else _make_radio_result({"reason": payload})
     if answer is not None:
         answer.type = EventType.ERROR
     command = "send_msg" if route == "direct" else "send_chan_msg"
@@ -210,6 +211,11 @@ async def test_an_error_after_it_is_given_again(test_db, route, silent):
             for _ in range(2)
         ]
     assert first.status_code == again.status_code == 422
+    detail = first.json()["detail"]
+    if payload == "busy":
+        assert detail == "Failed to send message: {'reason': 'busy'}"
+    else:
+        assert detail["code"] == "radio_no_response_after_send"
     assert again.json() == first.json()
     assert again.headers["idempotency-replayed"] == "true"
     assert getattr(mc.commands, command).await_count == 1
