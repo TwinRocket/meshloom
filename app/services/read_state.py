@@ -7,7 +7,6 @@ incoming message is unread while its ``received_at`` is later. Contract for a pa
 
 from __future__ import annotations
 
-import time
 from typing import Annotated, Literal
 
 from fastapi import HTTPException, Query
@@ -47,14 +46,11 @@ def announce_read(conversation_type: ConversationType, key: str | None, last_rea
 async def mark_read(conversation_type: ConversationType, key: str, up_to: int | None) -> int:
     """Mark one conversation read up to ``up_to`` (None: now). Returns its read mark."""
     repository = ChannelRepository if conversation_type == "CHAN" else ContactRepository
-    now = int(time.time())
     if up_to is None:
-        mark = now
-        moved = await repository.update_last_read_at(key, now)
+        mark = await repository.update_last_read_at(key)
     else:
-        mark = min(up_to, now)
-        moved = await repository.advance_last_read_at(key, mark, now=now)
-    if moved:
+        mark = await repository.advance_last_read_at(key, up_to)
+    if mark is not None:
         announce_read(conversation_type, key, mark)
         return mark
     row = await repository.get_by_key(key)

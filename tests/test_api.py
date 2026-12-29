@@ -1013,8 +1013,7 @@ class TestReadStateEndpoints:
 
         before_time = int(time.time())
 
-        updated = await ContactRepository.update_last_read_at(pub_key)
-        assert updated is True
+        assert await ContactRepository.update_last_read_at(pub_key) is not None
 
         contact = await ContactRepository.get_by_key(pub_key)
         assert contact is not None
@@ -1029,8 +1028,7 @@ class TestReadStateEndpoints:
 
         before_time = int(time.time())
 
-        updated = await ChannelRepository.update_last_read_at(chan_key)
-        assert updated is True
+        assert await ChannelRepository.update_last_read_at(chan_key) is not None
 
         channel = await ChannelRepository.get_by_key(chan_key)
         assert channel is not None
@@ -1038,10 +1036,9 @@ class TestReadStateEndpoints:
         assert channel.last_read_at >= before_time
 
     @pytest.mark.asyncio
-    async def test_mark_nonexistent_contact_returns_false(self, test_db):
-        """Marking nonexistent contact returns False."""
-        updated = await ContactRepository.update_last_read_at("nonexistent")
-        assert updated is False
+    async def test_mark_nonexistent_contact_returns_none(self, test_db):
+        """Marking nonexistent contact returns None."""
+        assert await ContactRepository.update_last_read_at("nonexistent") is None
 
     @pytest.mark.asyncio
     async def test_mark_contact_read_endpoint_returns_404_for_missing(self, test_db, client):

@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+import aiosqlite
 import pytest
 from meshcore import EventType
 
@@ -16,8 +17,10 @@ from app.models import SendChannelMessageRequest
 from app.radio import radio_manager
 from app.repository import ChannelRepository, MessageRepository
 from app.repository.send_keys import SendKeyRepository
+from app.routers.messages import resend_channel_message
 from app.services import send_once
 from tests.auth_helpers import create_user, login, make_client
+from tests.fixtures.meshcore_loopback import make_loopback
 from tests.test_send_messages import (  # noqa: F401 (autouse fixtures)
     _disable_background_dm_retries,
     _insert_contact,
@@ -212,6 +215,88 @@ async def test_an_error_after_it_is_given_again(test_db, route, silent):
     assert getattr(mc.commands, command).await_count == 1
 
 
+def _firmware(answers: list[bytes], *, confirm: bool):
+    """A radio that gives ``answers`` to the send command. ``confirm``: it answers the next one."""
+
+    def respond(command: bytes):
+        if command[:1] == b"\x02":  # CMD_SEND_TXT_MSG
+            return answers
+        if command[:1] == b"\x05":  # CMD_GET_DEVICE_TIME
+            return (b"\x09" + (1_830_000_000).to_bytes(4, "little"),) if confirm else ()
+        return (b"\x00",)
+
+    return respond
+
+
+SENT = b"\x06\x00" + b"\x01\x02\x03\x04" + (1000).to_bytes(4, "little")
+
+
+@pytest.mark.parametrize(
+    ("answers", "confirm", "refused"),
+    [
+        pytest.param([b"\x01\x03"], True, True, id="no-packet"),
+        pytest.param([b"\x01\x02"], True, True, id="unknown-contact"),
+        # A Meshloom radio proxy answers code 1 whatever happened to the message.
+        pytest.param([b"\x01\x01"], True, False, id="proxy"),
+        pytest.param([b"\x01"], True, False, id="no-code"),
+        # The late refusal of an earlier command, then the real answer: it was sent.
+        pytest.param([b"\x01\x03", SENT], True, False, id="late-error"),
+        pytest.param([b"\x01\x03"], False, False, id="then-silent"),
+        pytest.param([], True, False, id="silent"),
+    ],
+)
+async def test_only_a_proven_refusal_of_a_direct_message_says_not_sent(
+    test_db, answers, confirm, refused
+):
+    await _insert_contact(CONTACT)
+    client = await _signed_in()
+    loop = await make_loopback(responder=_firmware(answers, confirm=confirm))
+    loop.mc.commands.default_timeout = 0.2
+    try:
+        with _radio(loop.mc):
+            first, again = [await _dm(client) for _ in range(2)]
+    finally:
+        await loop.close()
+    assert first.status_code == again.status_code == 422
+    detail = first.json()["detail"]
+    assert (isinstance(detail, dict) and detail["code"] == "radio_refused_message") is refused
+    # The refusal is the result of this key: given again, without a second command.
+    assert again.json() == first.json() and again.headers["idempotency-replayed"] == "true"
+    assert len([p for p in loop.transport.sent_payloads if p[:1] == b"\x02"]) == 1
+    assert await MessageRepository.get_all(msg_type="PRIV", conversation_key=CONTACT) == []
+
+
+@pytest.mark.parametrize("on_air", [False, True])
+async def test_a_stop_during_a_resend_as_new_leaves_a_row_only_if_it_may_be_on_air(test_db, on_air):
+    await ChannelRepository.upsert(key=CHANNEL, name="#test", is_hashtag=True, on_radio=False)
+    client = await _signed_in()
+    waiting = asyncio.Event()
+
+    async def forever(*_args, **_kwargs):
+        waiting.set()
+        await asyncio.Event().wait()
+
+    with _radio():
+        sent = await client.post(
+            "/api/messages/channel", json={"channel_key": CHANNEL, "text": "hello"}
+        )
+    mc = _make_mc()
+    if on_air:
+        mc.commands.send_chan_msg = AsyncMock(side_effect=forever)
+    else:
+        mc.commands.send = AsyncMock(side_effect=forever)
+        radio_manager.reset_channel_send_cache()
+    with _radio(mc):
+        resend = asyncio.create_task(
+            resend_channel_message(sent.json()["id"], new_timestamp=True, client_age_seconds=None)
+        )
+        await waiting.wait()
+        resend.cancel()
+        await asyncio.gather(resend, return_exceptions=True)
+    rows = await MessageRepository.get_all(msg_type="CHAN", conversation_key=CHANNEL)
+    assert len(rows) == (2 if on_air else 1)
+
+
 async def test_a_send_cut_short_is_never_sent_again(test_db):
     await _insert_contact(CONTACT)
     client = await _signed_in()
@@ -252,7 +337,7 @@ async def test_a_stop_before_the_transmission_frees_the_key(test_db):
     assert await _held(test_db) == 0
 
 
-@pytest.mark.parametrize("where", ["slot", "store", "air"])
+@pytest.mark.parametrize("where", ["slot", "commit", "store", "air"])
 async def test_a_stop_during_a_channel_send_leaves_a_row_only_if_it_may_be_on_air(
     test_db, monkeypatch, where
 ):
@@ -275,6 +360,20 @@ async def test_a_stop_during_a_channel_send_leaves_a_row_only_if_it_may_be_on_ai
     with _radio(mc), monkeypatch.context() as patched:
         if where == "slot":
             mc.commands.send = AsyncMock(side_effect=forever)
+        elif where == "commit":
+            commit = aiosqlite.Connection.commit
+
+            async def slow_commit(conn):
+                async with conn.execute("SELECT COUNT(*) FROM messages") as cursor:
+                    stored = (await cursor.fetchone())[0]
+                # The commit runs in SQLite's thread: a stop of its caller does not undo it.
+                committing = asyncio.ensure_future(commit(conn))
+                if stored:
+                    waiting.set()
+                    await asyncio.sleep(0)
+                await asyncio.shield(committing)
+
+            patched.setattr(aiosqlite.Connection, "commit", slow_commit)
         elif where == "store":
             patched.setattr(MessageRepository, "get_by_id", forever)
         else:
@@ -402,6 +501,7 @@ def test_the_contract_states_the_codes_and_the_limits():
     text = CONTRACT.read_text(encoding="utf-8")
     for code in send_once._MESSAGES:
         assert f"`{code}`" in text, code
+    assert f"`{message_send_service.RADIO_REFUSED_MESSAGE_DETAIL['code']}`" in text
     for word in ("`Idempotency-Key`", "`Idempotency-Replayed: true`", "24 hours"):
         assert word in text, word
     assert f"{send_once.MAX_KEYS}" in text and message_send_service.DM_SEND_MAX_ATTEMPTS >= 1

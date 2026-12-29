@@ -1,7 +1,6 @@
 """Read state management endpoints."""
 
 import logging
-import time
 
 from fastapi import APIRouter, Depends, Request
 
@@ -52,14 +51,10 @@ async def get_unreads(request: Request) -> UnreadCounts:
 async def mark_all_read() -> dict:
     """Mark all contacts and channels as read.
 
-    Updates last_read_at to current timestamp for all contacts and channels
-    using two repository updates (same timestamp value across both tables).
+    Contacts, then channels, each at the time of its own update: ``timestamp`` is the later.
     """
-    now = int(time.time())
-
-    await ContactRepository.mark_all_read(now)
-    await ChannelRepository.mark_all_read(now)
-    announce_read("PRIV", None, now)
+    announce_read("PRIV", None, await ContactRepository.mark_all_read())
+    now = await ChannelRepository.mark_all_read()
     announce_read("CHAN", None, now)
 
     logger.info("Marked all contacts and channels as read at %d", now)

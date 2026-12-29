@@ -11,6 +11,7 @@ from app.auth.principal import Principal
 from app.auth.ws_events import WsEvent
 from app.repository import ChannelRepository, ContactRepository, MessageRepository
 from app.repository.radio_transport import RadioTransportRepository
+from app.services.read_state import mark_read
 from app.websocket import WebSocketManager
 from tests.auth_helpers import create_user, login, make_client
 from tests.test_send_messages import _insert_contact
@@ -99,6 +100,34 @@ async def test_the_mark_never_stays_ahead_of_the_clock(events, kind, key, state_
     assert await _unread(client, state_key) == 1
 
 
+@pytest.mark.parametrize("up_to_age", [None, 0, 100])
+@pytest.mark.parametrize(("kind", "key", "state_key", "route"), CONVERSATIONS)
+async def test_a_mark_set_while_waiting_for_the_lock_never_goes_back(
+    test_db, events, kind, key, state_key, route, up_to_age
+):
+    """The clock is read once the lock is held, not when the call starts."""
+    start = 1_830_000_000
+    await _received(kind, key)
+    repository = ContactRepository if kind == "PRIV" else ChannelRepository
+    module = "contacts" if kind == "PRIV" else "channels"
+    with patch(f"app.repository.{module}.time.time", return_value=start) as clock:
+        async with test_db.tx() as conn:
+            late = asyncio.create_task(
+                mark_read(kind, key, None if up_to_age is None else start - up_to_age)
+            )
+            for _ in range(5):
+                await asyncio.sleep(0)
+            # Meanwhile, five seconds pass and another device marks the conversation.
+            clock.return_value = start + 5
+            table, column = ("contacts", "public_key") if kind == "PRIV" else ("channels", "key")
+            await conn.execute(
+                f"UPDATE {table} SET last_read_at = ? WHERE {column} = ?", (start + 5, key)
+            )
+        assert await late == start + 5
+    row = await repository.get_by_key(key)
+    assert row is not None and row.last_read_at == start + 5
+
+
 async def test_a_bad_bound_or_a_missing_conversation_marks_nothing(events):
     await _received("CHAN", CHANNEL, 1000)
     client = await _signed_in()
@@ -113,7 +142,9 @@ async def test_a_bad_bound_or_a_missing_conversation_marks_nothing(events):
 async def test_mark_all_read_sends_one_event_for_each_type(events):
     client = await _signed_in()
     at = (await client.post("/api/read-state/mark-all-read")).json()["timestamp"]
-    assert events() == [("PRIV", None, at), ("CHAN", None, at)]
+    (private, channels) = events()
+    assert channels == ("CHAN", None, at)
+    assert private[:2] == ("PRIV", None) and private[2] <= at
 
 
 async def test_a_direct_conversation_read_needs_read_private():

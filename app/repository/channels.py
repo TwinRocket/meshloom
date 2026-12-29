@@ -331,35 +331,38 @@ class ChannelRepository:
             )
 
     @staticmethod
-    async def update_last_read_at(key: str, timestamp: int | None = None) -> bool:
-        """Update the last_read_at timestamp for a channel.
+    async def update_last_read_at(key: str, timestamp: int | None = None) -> int | None:
+        """Set the read mark of a channel: ``timestamp``, or now.
 
-        Returns True if a row was updated, False if channel not found.
+        Returns the mark, None if the channel is not found. The clock is read inside the
+        transaction: a call that waited for the lock never puts back an older mark.
         """
-        ts = timestamp if timestamp is not None else int(time.time())
         async with db.tx() as conn:
+            mark = timestamp if timestamp is not None else int(time.time())
             async with conn.execute(
                 "UPDATE channels SET last_read_at = ? WHERE key = ?",
-                (ts, normalize_channel_key(key)),
+                (mark, normalize_channel_key(key)),
             ) as cursor:
-                rowcount = cursor.rowcount
-        return rowcount > 0
+                return mark if cursor.rowcount > 0 else None
 
     @staticmethod
-    async def advance_last_read_at(key: str, timestamp: int, *, now: int) -> bool:
-        """Move the read mark forward to ``timestamp``; False when it is already there or later.
+    async def advance_last_read_at(key: str, up_to: int) -> int | None:
+        """Move the read mark forward to ``up_to``, now at the latest.
 
-        A mark later than ``now`` (left by a clock that was ahead) is replaced: it would hide
-        every new message until that date.
+        Returns the mark, None when it was already there or later. A mark later than now (left
+        by a clock that was ahead) is replaced: it would hide every new message until that date.
+        The clock is read inside the transaction, so a mark set while this call waited for the
+        lock is not taken for one of those.
         """
         async with db.tx() as conn:
+            now = int(time.time())
+            mark = min(up_to, now)
             async with conn.execute(
                 "UPDATE channels SET last_read_at = ? WHERE key = ?"
                 " AND (last_read_at IS NULL OR last_read_at < ? OR last_read_at > ?)",
-                (timestamp, normalize_channel_key(key), timestamp, now),
+                (mark, normalize_channel_key(key), mark, now),
             ) as cursor:
-                rowcount = cursor.rowcount
-        return rowcount > 0
+                return mark if cursor.rowcount > 0 else None
 
     @staticmethod
     async def update_flood_scope_override(key: str, flood_scope_override: str | None) -> bool:
@@ -384,11 +387,12 @@ class ChannelRepository:
         return rowcount > 0
 
     @staticmethod
-    async def mark_all_read(timestamp: int) -> None:
-        """Mark adopted channels as read at the given timestamp."""
+    async def mark_all_read() -> int:
+        """Mark adopted channels as read now. Returns the mark."""
         async with db.tx() as conn:
+            now = int(time.time())
             async with conn.execute(
                 "UPDATE channels SET last_read_at = ? WHERE membership = ?",
-                (timestamp, MEMBERSHIP_ADOPTED),
+                (now, MEMBERSHIP_ADOPTED),
             ):
-                pass
+                return now
