@@ -1397,7 +1397,7 @@ class AppSettingsRepository:
 
     @staticmethod
     async def get_community() -> Any:
-        """Load the Community opt-in and IATA. Not part of AppSettings.
+        """Load the Community opt-in, IATA and region mode. Not part of AppSettings.
 
         The Community addresses are fixed in code (``meshloom_community``); the
         old ``community_broker_host`` / ``community_api_base`` columns are
@@ -1407,7 +1407,8 @@ class AppSettingsRepository:
 
         async with db.readonly() as conn:
             async with conn.execute(
-                "SELECT community_enabled, community_iata FROM app_settings WHERE id = 1"
+                "SELECT community_enabled, community_iata, community_region_automatic"
+                " FROM app_settings WHERE id = 1"
             ) as cursor:
                 row = await cursor.fetchone()
         if not row:
@@ -1420,15 +1421,20 @@ class AppSettingsRepository:
             iata = (row["community_iata"] or "").upper().strip()
         except (KeyError, TypeError):
             iata = ""
-        return CommunityRecord(enabled=enabled, iata=iata)
+        return CommunityRecord(
+            enabled=enabled,
+            iata=iata,
+            automatic_region=bool(row["community_region_automatic"]),
+        )
 
     @staticmethod
     async def update_community(
         *,
         enabled: bool | None = None,
         iata: str | None = None,
+        automatic_region: bool | None = None,
     ) -> Any:
-        """Update the Community opt-in and IATA. Only provided fields change."""
+        """Update the Community opt-in, IATA and region mode. Only provided fields change."""
         updates: list[str] = []
         params: list[Any] = []
         if enabled is not None:
@@ -1437,6 +1443,9 @@ class AppSettingsRepository:
         if iata is not None:
             updates.append("community_iata = ?")
             params.append(iata)
+        if automatic_region is not None:
+            updates.append("community_region_automatic = ?")
+            params.append(1 if automatic_region else 0)
         if updates:
             async with db.tx() as conn:
                 await conn.execute(

@@ -10,7 +10,7 @@
     "liveRain": "Live feed"
   },
   "live": {
-    "bannerOptOut": "Community and an IATA region are required to watch the live feed.",
+    "bannerOptOut": "Join Meshloom Community to watch the live feed.",
     "bannerClockSkew": "Community refused the live feed: this Meshloom server's clock is wrong. Fix the time (NTP) on the server, then retry.",
     "bannerTokenRejected": "Community refused this server's live token several times, so the live feed has stopped retrying.",
     "bannerBanned": "This radio has been banned from Meshloom Community, so the live feed is off.",

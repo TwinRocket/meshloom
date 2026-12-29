@@ -55,7 +55,7 @@ source installs keep the umask they run with: `data/` belongs to whoever runs th
 - One file per version: `app/migrations/_NNN_description.py`, exposing
   `async def migrate(conn)`. The runner (`app/migrations/__init__.py`) discovers
   them by numeric prefix and runs those above `PRAGMA user_version`, in order.
-- Numbering is contiguous from 001. The current head is 148 (the value of
+- Numbering is contiguous from 001. The current head is 149 (the value of
   `LATEST_SCHEMA_VERSION` in `tests/test_migrations/conftest.py`).
 - Each migration runs in one transaction together with the `user_version` bump; a
   failure rolls both back. `await conn.commit()` inside a migration is a no-op
@@ -114,6 +114,8 @@ that was notified, NULL when none, written by `notifications/radio_watch.py`, ou
 `AppSettings`; `radio_offline_grace_s`: the delay before `radio_offline`;
 `radio_scheduled_reboot_enabled` / `radio_scheduled_reboot_time`: the optional daily radio
 reboot, host local `HH:MM` (migration 147);
+`community_region_automatic`: 1 when Community derives `community_iata` from the position, 0
+(every existing row) when the user chose it (migration 148, outside `AppSettings`, excluded from backups);
 `notification_language`: `auto`, `fr` or `en`, the language of e-mail and Apprise
 notifications (migration 111, `app/notifications/AGENTS.md`);
 `notification_rules`: the JSON rules of the notification channels (migration 113, written by
@@ -350,7 +352,7 @@ the `actor_token_id` of audit rows), `user_id` (FK `users(id)`, cascade), `name`
 `token_hash` (unique, SHA-256 hex of the `mlt_…` secret; the secret is never
 stored), `scopes` (JSON list of permissions, within the owner's role),
 `created_at`, `last_used_at` (written at most once a minute), `expires_at`
-(NULL: never), `revoked_at`, `origin` (`ui`/`pairing`, CHECK), `remote_revoked_at` (migration 148: since when
+(NULL: never), `revoked_at`, `origin` (`ui`/`pairing`, CHECK), `remote_revoked_at` (migration 149: since when
 the token of a paired device gets no Remote pass any more, `docs/dev/remote.md`, "Paired devices"). At most 100 live
 per user. Revoked and expired rows stay, so a later use is audited.
 `ApiTokenRepository` (`auth.py`).
@@ -498,7 +500,7 @@ characters), `user_id` (the account the device belongs to, the pass `uid`), `kin
 (`browser` or `client`), `label`, `origin` (`qr`, `approval`, `client`, `pairing`), `gen` (the
 generation its pass was signed in), `created_at`, `pass_expires_at` (of its latest pass, moved
 by a renewal), `last_seen_at` (the last relayed use, written at most once per 5 minutes; for
-display only, `docs/dev/remote.md`, "Last seen"), `revoked_at`, `token_id` (migration 148: the
+display only, `docs/dev/remote.md`, "Last seen"), `revoked_at`, `token_id` (migration 149: the
 device token of a paired device, unique, NULL for the others; `docs/dev/remote.md`, "Paired devices"). A revoked row of the current generation is in the relay's revoked list
 while its pass may still be presented. `RemoteRepository` (`remote.py`). Excluded from
 backups, emptied in a database copy and by every restore. That a paired device

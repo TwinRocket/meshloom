@@ -109,8 +109,10 @@ async def get_me_stats() -> CommunityMeStats:
     "/me/iata", response_model=CommunityIataBindResult, dependencies=[Depends(require("admin"))]
 )
 async def put_me_iata(body: CommunityIataBindRequest) -> CommunityIataBindResult:
-    # Clears the old retained status first, then binds, then reconnects. With
-    # ``enable`` (join), Community is turned on only after a successful bind.
+    # With a code: clears the old retained status first, then binds, then
+    # reconnects. Without one (automatic region): binds first, then moves the
+    # status if the region changed. With ``enable`` (join), Community is turned
+    # on only after a successful bind.
     # The bind carries only the publishable position (observer_position).
     return await bind_community_iata(
         body.iata, lambda: put_iata_bind(body.iata), enable=body.enable

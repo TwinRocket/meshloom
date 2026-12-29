@@ -1,4 +1,4 @@
-"""``remote_state``, ``remote_devices`` and ``remote_enroll_tokens`` (migrations 138, 148).
+"""``remote_state``, ``remote_devices`` and ``remote_enroll_tokens`` (migrations 138, 149).
 
 The Meshloom Remote state of this instance. Rules in ``app/services/remote.py``;
 the Remote key itself is ``app_settings.remote_instance_seed``, read only through

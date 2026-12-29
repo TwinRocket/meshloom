@@ -1,4 +1,4 @@
-"""Migration 148: the device token a Meshloom Remote pass belongs to, and its refusal.
+"""Migration 149: the device token a Meshloom Remote pass belongs to, and its refusal.
 
 ``remote_devices.token_id`` (``TEXT``, NULL for every existing row): set only for the
 client pass a paired device got with its own token (``POST /api/auth/pair/remote-pass``,

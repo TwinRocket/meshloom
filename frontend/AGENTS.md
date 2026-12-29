@@ -1001,7 +1001,8 @@ every new or edited string:
   not waiting for a position**: every surface treats `waiting_for_position` as off,
   except `SettingsCommunitySection`, which reads `status.enabled` (the opt-in).
 - Joining and changing the IATA are one `PUT /api/community/me/iata` (`enable: true`
-  to join), never a `PATCH` first. Leaving goes through
+  to join; no `iata` for an automatic region), never a `PATCH` first. The region is
+  known only from the answer: never show a suggested code as the automatic one. Leaving goes through
   `hooks/useCommunityLeave.tsx` (its dialog sends `PATCH {enabled: false}`).
 - Never call `/api/community/airports` or ask IATA suggestions while Community is
   off, except the explicit "Suggest codes" click in the IATA form.

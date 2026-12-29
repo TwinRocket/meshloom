@@ -16,9 +16,10 @@ const LocationPickerModal = lazy(() =>
  * "Choose my position" while Community waits for one: the existing location
  * picker, then `PATCH /api/radio/config {lat, lon}`. The radio stores it
  * (set_coords + appstart); Community leaves the waiting state once the bind
- * carrying that position succeeds, and the backend tells every tab.
+ * carrying that position succeeds, and the backend tells every tab. `joining`: from the
+ * join form, Community still off, so the position is saved on the radio and goes nowhere yet.
  */
-export function useCommunityPositionPicker(): {
+export function useCommunityPositionPicker({ joining = false }: { joining?: boolean } = {}): {
   openPicker: () => void;
   saving: boolean;
   picker: ReactNode;
@@ -32,7 +33,13 @@ export function useCommunityPositionPicker(): {
       setSaving(true);
       try {
         await api.updateRadioConfig({ lat, lon });
-        toast.success(t('settings.community.waiting.positionSaved'));
+        toast.success(
+          t(
+            joining
+              ? 'settings.community.region.positionSaved'
+              : 'settings.community.waiting.positionSaved'
+          )
+        );
         void refreshCommunityStatus();
       } catch (err) {
         toast.error(t('settings.community.waiting.positionFailed'), {
@@ -42,7 +49,7 @@ export function useCommunityPositionPicker(): {
         setSaving(false);
       }
     },
-    [t]
+    [t, joining]
   );
 
   const picker = open ? (

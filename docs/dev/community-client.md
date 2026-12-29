@@ -10,7 +10,7 @@ hypothesis: check it against the code. Constants are named so you can grep them.
 
 ## Configuration and state
 
-- Effective config is the DB (`community_enabled`, `community_iata`) plus the fixed
+- Effective config is the DB (`community_enabled`, `community_iata`, `community_region_automatic`) plus the fixed
   `DEFAULT_BROKER_HOST` / `DEFAULT_API_BASE`, read at call time by
   `get_community_effective()`. No env var is read, and a new DB starts off.
   `services/legacy_env_settings.py` handles the retired `MESHLOOM_COMMUNITY*`
@@ -19,7 +19,8 @@ hypothesis: check it against the code. Constants are named so you can grep them.
   `warn_about_retired_env()` warns at every start while one is set.
 - `GET /community` returns `enabled`, `iata`, `publisher_configured`,
   `publisher_connected`, `state` (`off`, `active`, `waiting_for_position`),
-  `banned` and `opt_out_pending`. `PATCH` accepts `enabled`, `iata` and
+  `banned`, `opt_out_pending`, `region_mode` (`automatic` or `chosen`),
+  `position_available` (null without a radio) and `automatic_region_unavailable`. `PATCH` accepts `enabled`, `iata` and
   `opt_out_reason`.
 - An unknown `position_precision` (bind result, `/me/stats`) parses as `null`.
 
@@ -127,6 +128,25 @@ All three run under `_update_lock`.
   radio key) leaves Community off. The write and the publisher/Live reload then run
   through `_run_to_completion()`, so a cancelled caller never leaves Community on
   without its publisher. The first bind of a key is free (Community API contract, identity).
+- **Automatic region.** The same route without `iata` (`region_mode: automatic`,
+  migration 148; existing installations stay `chosen`). `put_derived_bind()` sends
+  `PUT /v1/me/iata` with the position only, and a token without the `iata` claim;
+  Community derives the code, known only from the answer. Order: bind, save, clear the
+  old retained status from the session still open on it (`_move_status_topic`),
+  reconnect. Never send `iata` in this mode: Community would record a chosen code.
+  Never compute or announce the region here, and never take it from
+  `/v1/iata/suggest` (another rule). Local refusals: 409 `region_needs_position` (no
+  publishable position, nothing leaves), 423 `radio_not_connected`. Community answering
+  401 `iata_required` or 422 is a server older than this bind: 409
+  `automatic_region_unavailable`, and the UI offers a code; other 401s stay token errors.
+  A lost answer may hide a region Community already applied, and it would then drop the
+  status published under the old one: `bind_answer_lost()` makes a failed switch bind the
+  stored region again until an answer arrives (`confirm_stored_bind()`), and an automatic
+  re-bind never gives up. A removed position binds nothing (Community answers 400 to a
+  body with neither), not even to confirm a lost answer, since the stored code would
+  make the region a chosen one: Community keeps the last one while this instance waits,
+  and the next position binds. The
+  `mqtt_community` fanout keeps its own mandatory code. Tested by `TestAutomaticRegion`.
 - **Position in the bind** (`observer_position.py`). `put_iata_bind()` is the only
   builder: `publishable_position(self_info)` gives 6 decimals with
   `position_precision: "exact"` when the adverts broadcast the position
@@ -137,9 +157,10 @@ All three run under `_update_lock`.
 - **Automatic re-bind.** `note_radio_self_info()` compares `(public key,
   publishable_position)` with the last successful bind (in memory, so the first
   `self_info` after a start re-binds once); on a difference a worker waits
-  `REBIND_DEBOUNCE_S` (5 s) and calls `rebind_current_iata()` under the lock (same
-  IATA, no retire, no DB write; nothing when off). Failures retry after
-  `REBIND_RETRY_DELAYS_S`, then every `REBIND_WAITING_RETRY_S` while waiting. Tested
+  `REBIND_DEBOUNCE_S` (5 s) and calls `rebind_current_iata()` under the lock (chosen
+  region: same IATA, no retire, no DB write; automatic: no IATA, and the answer may
+  move the region; nothing when off). Failures retry after `REBIND_RETRY_DELAYS_S`, then
+  every `REBIND_WAITING_RETRY_S` while waiting, automatic, or confirming a lost answer. Tested
   by `tests/test_observer_position.py`, `TestPositionRebindOff`.
 - **Opt-out** (`PATCH {enabled: false, opt_out_reason?}`: `privacy`, `not_useful`,
   `technical_issue`, `other`). `_update_community_locked()` sets `_leaving`

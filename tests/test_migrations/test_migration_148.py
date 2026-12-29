@@ -1,6 +1,4 @@
-"""Migration 148: the device token of a paired device's Remote pass."""
-
-import sqlite3
+"""Migration 148: the Community region of an existing installation stays "chosen"."""
 
 import aiosqlite
 import pytest
@@ -11,50 +9,38 @@ from .conftest import LATEST_SCHEMA_VERSION
 
 
 @pytest.mark.asyncio
-async def test_adds_the_column_and_its_unique_index_and_is_idempotent():
-    from app.migrations import _108_api_tokens as token_tables
-    from app.migrations import _138_remote_identity as remote_tables
-    from app.migrations import _148_remote_device_token as migration
+async def test_existing_installation_stays_chosen_with_its_code():
+    from app.migrations import _148_community_region_automatic as migration
 
     conn = await aiosqlite.connect(":memory:")
-    insert = (
-        "INSERT INTO remote_devices (id, user_id, kind, origin, gen, created_at,"
-        " pass_expires_at{0}) VALUES (?, 1, 'client', 'client', 0, 1, 2{1})"
-    )
     try:
-        await token_tables.migrate(conn)
-        await remote_tables.migrate(conn)
         await conn.execute(
-            "INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, created_at)"
-            " VALUES ('t', 1, 'phone', 'h', '[]', 0)"
+            "CREATE TABLE app_settings (id INTEGER PRIMARY KEY CHECK (id = 1),"
+            " community_enabled INTEGER DEFAULT 0, community_iata TEXT DEFAULT '')"
         )
-        await conn.execute(insert.format("", ""), ("old",))
+        await conn.execute("INSERT INTO app_settings VALUES (1, 1, 'CDG')")
         await set_version(conn, 147)
         await conn.commit()
         assert await run_migrations(conn) == LATEST_SCHEMA_VERSION - 147
         assert await get_version(conn) == LATEST_SCHEMA_VERSION
 
         await migration.migrate(conn)  # a second run changes nothing
-        async with conn.execute("SELECT id, token_id FROM remote_devices") as cursor:
-            assert await cursor.fetchall() == [("old", None)]
-        async with conn.execute("SELECT id, remote_revoked_at FROM api_tokens") as cursor:
-            assert await cursor.fetchall() == [("t", None)]
-        await conn.execute(insert.format("", ""), ("other",))  # NULL is not unique
-        await conn.execute(insert.format(", token_id", ", 't'"), ("phone",))
-        with pytest.raises(sqlite3.IntegrityError):
-            await conn.execute(insert.format(", token_id", ", 't'"), ("copy",))
+        async with conn.execute(
+            "SELECT community_enabled, community_iata, community_region_automatic FROM app_settings"
+        ) as cursor:
+            assert await cursor.fetchall() == [(1, "CDG", 0)]
     finally:
         await conn.close()
 
 
 @pytest.mark.asyncio
-async def test_skips_a_database_without_the_tables():
-    from app.migrations import _148_remote_device_token as migration
+async def test_skips_a_database_without_app_settings():
+    from app.migrations import _148_community_region_automatic as migration
 
     conn = await aiosqlite.connect(":memory:")
     try:
         await migration.migrate(conn)
-        async with conn.execute("SELECT name FROM sqlite_master") as cursor:
+        async with conn.execute("SELECT name FROM sqlite_master WHERE type='table'") as cursor:
             assert await cursor.fetchall() == []
     finally:
         await conn.close()
