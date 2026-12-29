@@ -7,9 +7,11 @@ one covers Meshloom and the hosted services, and this flow stays between an
 instance and its devices. Code: `app/auth/pairing.py` (rules in its
 header), `app/routers/auth_pairing.py` (routes), `PairingCodeRepository`
 (`app/repository/auth.py`), table `pairing_codes` (migration 112,
-`docs/dev/database.md`). Tests: `tests/test_auth_pairing.py`, which also checks
-that this page names every route, error code and limit below, and
-`tests/test_remote_paired_pass.py` (the Remote pass). Like every doc
+`docs/dev/database.md`), `app/services/send_once.py` ("Sending once"). Tests: `tests/test_auth_pairing.py`, which also checks
+that this page names every route, error code and limit below,
+`tests/test_remote_paired_pass.py` (the Remote pass), `tests/test_paired_device.py` (the
+identity proof, whose example below it computes, and the device's own routes) and
+`tests/test_send_once.py`. Like every doc
 here, the code wins; a change to this contract is a `CONTRACTS:` commit.
 
 ## Contract version
@@ -30,6 +32,24 @@ contract version it implements.
 | 1 | First version. Pairing codes are created by an `admin`; the LAN address in `urls` is only a private, link-local or ULA address or a local-only name; the redemption delays are per client. |
 | 1, added | `POST /api/auth/pair/remote-pass`: a paired device gets its Meshloom Remote pass. Nothing else changes: the pairing answer is the same, and a client that never calls it works as before. |
 | 1, added | The `/api/push/wake` routes: a paired phone can ask to be woken while its app is closed. Nothing else changes. |
+| 1, added | `instance_id` and `features` in the pairing answer; `POST /api/auth/pair/proof`, `GET` and `DELETE /api/auth/pair/device`; the optional `Idempotency-Key` of the two send routes; 503 `auth_unavailable` where a database failure used to answer 401. A client that knows none of it works as before. |
+
+### What this instance can do
+
+The API has no version of its own. An instance lists what it does for a paired device in
+`features`, a list of strings in the pairing answer and in `GET /api/auth/pair/device`. A client
+ignores the names it does not know.
+
+| Feature | Meaning |
+|---|---|
+| `identity_proof` | `POST /api/auth/pair/proof` ("Checking the instance first") |
+| `own_device` | `GET` and `DELETE /api/auth/pair/device` |
+| `idempotency_key` | The `Idempotency-Key` header is honoured ("Sending once") |
+
+An older instance gives no `features` when pairing, and answers 404 or 405 without a coded
+`detail` to `GET /api/auth/pair/device`. It ignores an `Idempotency-Key`: never repeat a send by
+yourself unless `idempotency_key` is listed. A device paired before an update of its instance
+learns it from `GET /api/auth/pair/device`.
 
 ## Flow
 
@@ -132,9 +152,18 @@ Public (no account, no cookie). Body:
   "token_id": "4f1c…",
   "scopes": ["read", "send"],
   "user": {"id": 2, "username": "nadia", "display_name": "Nadia"},
-  "urls": ["https://mesh.example.org", "http://192.168.1.10:8000"]
+  "urls": ["https://mesh.example.org", "http://192.168.1.10:8000"],
+  "instance_id": "9b2f6c0e5d7a4183a6f1c4e2b8d09375",
+  "features": ["identity_proof", "own_device", "idempotency_key"]
 }
 ```
+
+`instance_id` (32 hex characters) names the instance's database, so a client can tell that a new
+pairing is for a Meshloom it already knows. It survives updates and a restored settings backup.
+A restored copy of the database takes a new one: its messages went back in time and the ids of
+its messages may name others, so a client that sees `instance_id` change under a token that
+still works forgets its cursors (`since_id`) and reads the history again. It is no proof of
+identity: anyone who saw it can repeat it.
 
 `token` is shown in this answer only; store it in the platform's secure
 storage. `urls` are the payload's. The token has no expiry, origin `pairing`,
@@ -186,6 +215,133 @@ Errors:
 
 An instance older than this route answers 404 or 405 without a coded `detail`:
 treat it as not available.
+
+### `POST /api/auth/pair/proof`
+
+Public. The instance proves to a paired device that it is the one it paired with, before the
+device shows its token ("Checking the instance first"). Body:
+
+| Field | Type | Rule |
+|---|---|---|
+| `token_id` | string | The `token_id` of the pairing answer, 32 hex characters. Never the token. |
+| `challenge` | string | 32 random bytes, new for each request, in base64url without padding (43 characters). |
+
+200: `{"nonce": "…", "proof": "…"}`, 43 base64url characters each.
+
+An id this instance does not know also gets a 200, whose proof does not check: the answer never
+tells whether a token exists. Errors: 422 (malformed body), 403 `auth_pairing_ingress`, 429
+`auth_rate_limited` (more than 60 requests a minute from one client address, whatever the
+answers; no limit where clients share one address, as for the pairing).
+
+### `GET /api/auth/pair/device`
+
+`Authorization: Bearer mlt_…`, the device token of a pairing, any scope. 200:
+
+```json
+{
+  "token_id": "4f1c…",
+  "instance_id": "9b2f6c0e5d7a4183a6f1c4e2b8d09375",
+  "urls": ["https://mesh.example.org", "http://192.168.1.10:8000"],
+  "features": ["identity_proof", "own_device", "idempotency_key"]
+}
+```
+
+`urls` are the instance's addresses now, by the rule of the QR payload. The public and Remote
+ones are complete: forget those that are gone. The LAN one is the address of this very request
+when it is a LAN one, so it is missing when the device asks from elsewhere: keep the LAN
+addresses already known. 403 `auth_forbidden` for any other credential.
+
+### `DELETE /api/auth/pair/device`
+
+Same access. 204: the calling token is revoked, as from the list of tokens (its sockets close,
+its Remote pass and its wake address end). It can revoke nothing else. Asking again answers 401
+`auth_invalid_credentials`: it is done. The app drops the token whatever the answer, and tells
+the user to revoke the device in Meshloom when it could not reach it.
+
+## Checking the instance first
+
+Over `https` the certificate tells who answers. Over plain `http` on a LAN nothing does: another
+machine may hold the address, on this network or on another one with the same numbers. So before
+it sends its token to an `http` address, a device asks for a proof:
+
+1. Draw a new `challenge` and post it with the `token_id`.
+2. Compute the expected proof and compare it in constant time:
+
+   ```
+   proof = base64url(HMAC-SHA256(key, message)), without padding
+   key = SHA-256(token), the 32 raw bytes
+   message = the UTF-8 text of these four lines joined with "\n", no newline at the end:
+     meshloom/base-proof/v1
+     <token_id>
+     <challenge>
+     <nonce>
+   ```
+
+3. Send the token only when they are equal. Otherwise try the next address.
+
+The first line is the constant `meshloom/base-proof/v1`. An example to test a client with:
+
+```
+token     = mlt_ExampleTokenOnly-0123456789-abcdefghijklmno
+token_id  = 4f1c2a9be07d4c5aa1b3c6d8e9f01234
+challenge = AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+nonce     = Hx4dHBsaGRgXFhUUExIREA8ODQwLCgkIBwYFBAMCAQA
+proof     = Cxfzw3sW5KQvwWK-CThNLLEf5m4OHHzkAgJoNzt-wDA
+```
+
+Do this for each new connection, never follow a redirect, and never reuse a challenge.
+
+**An instance without this route** answers 401 `auth_required` (it refuses any unknown route to
+an anonymous caller), 404 or 405. Anyone can answer the same, so this must not become a way
+around the proof: once an instance has announced `identity_proof` or proved itself, a device
+never again sends its token over `http` without a proof.
+
+**What it proves:** whoever answered knows the token or the SHA-256 the instance stores.
+**What it does not protect against:**
+
+- **Someone who relays the exchange live.** An attacker on the path can pass the challenge to the
+  real instance, pass the answer back, keep the connection, and then receive the token.
+- **Someone who listens.** The connection stays in clear: the token and the messages can be read
+  on the way once the proof has checked.
+- **Someone who holds a copy of the database or of a backup with its accounts.** The hash is
+  enough to compute a proof (not to find the token).
+
+Only `https` (a public address or Meshloom Remote) protects against the first two. A device
+should prefer it, and let the user refuse `http`.
+
+A revoked token still gets a valid proof while the instance keeps its row: the device then sends
+the token, which is worth nothing any more, and learns the revocation from the 401. A 401 from an
+`http` address that gave no proof says nothing.
+
+## Sending once
+
+`POST /api/messages/direct` and `POST /api/messages/channel` take an optional `Idempotency-Key`
+header, so that a lost answer never puts a message on air twice.
+
+- **The key:** 16 to 64 characters of `A-Z a-z 0-9 _ -`, random, one per message the user writes
+  (a UUID). Keep it with the message and send it again with each attempt. 422 when malformed.
+- **The same key with the same request** gets the first result, with the header
+  `Idempotency-Replayed: true`, and nothing is transmitted. While the first attempt still runs, a
+  repeat waits for it. The message comes as it is now: its acknowledgements may have grown.
+- **For 24 hours** by the instance's clock, restarts included. Later the same request sends
+  again: after 24 hours, ask the user instead.
+- **An error before the radio was asked** (radio not connected, unknown contact, text too long)
+  frees the key: a repeat really sends. **An error after it** (422, the radio refused or did not
+  answer) is the result and is given again. To send anyway, the user decides and the app takes a
+  new key.
+- The key belongs to the account, for both routes: it still works after the same account pairs the
+  device again. A restored database or backup of the accounts forgets the keys.
+
+| Status | Code | When |
+|---|---|---|
+| 409 | `idempotency_key_reused` | The key was used for another request. Nothing was sent. |
+| 409 | `send_outcome_unknown` | The first attempt was cut short (Meshloom stopped during it): the message may or may not have left. It is never sent again under this key. |
+| 410 | `idempotency_message_deleted` | The message was sent, then deleted from Meshloom. |
+| 429 | `idempotency_limit` | The account used 2000 keys in 24 hours (`params.max`, `params.retry_after`, `Retry-After`). Nothing was sent. |
+
+"Sent once" is one send command to the radio. What Meshloom does by itself for one message (the
+retries of a direct message without acknowledgement, the automatic resend on a channel without
+echo) is part of that one send.
 
 ## Security rules
 
@@ -258,9 +414,14 @@ treat it as not available.
   events its scopes allow (a `read` token gets no direct message), and closes
   with 1008 when the token is revoked.
 - **Revocation:** the owner (or an admin) revokes the device in the "API and
-  device tokens" list of the settings, or with `DELETE /api/auth/tokens/{id}`. The device then gets
+  device tokens" list of the settings, or with `DELETE /api/auth/tokens/{id}`; the device
+  revokes itself with `DELETE /api/auth/pair/device`. The device then gets
   401 `auth_invalid_credentials`; it should drop the token and offer to pair
   again.
+- **503 `auth_unavailable`** (`Retry-After`): the instance could not look the token up (its
+  database failed). The token is not refused: keep it and try again. A refused WebSocket upgrade
+  (HTTP 403) does not say why: ask over HTTP before dropping a token. An older instance answers
+  401 in that case.
 
 ## Meshloom Remote
 
