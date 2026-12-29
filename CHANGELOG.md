@@ -1,22 +1,30 @@
 ## [Unreleased]
 
+---
+
+## [5.2.2] - Unreleased
+
+One addition to the radio test, and a clearer page for login-free access. The database does not change.
+
 ### Added
 
-- **The radio test can use any scope.** Before each test, choose a known region, type the name of another one, or send without a region. The choice applies to that test only, and the scope used is shown with the results.
+- **The radio test can use any region, or none.** Before each test, choose a known region, type the name of another one, or send without a region. The choice applies to that test only, and the region used is shown with the results. Meshloom refuses a test it could not send the way you asked, and says why.
 
 ### Fixed
 
-- **Login-free on the local network: the page now says why there is no account to choose.** An administrator is never offered there, so with only administrators the list was empty without a word. The page now says to create a kiosk, viewer or member account first, and links to the user list.
+- **Login-free on the local network: the page now says why there is no account to choose.** A trusted network signs in neither an administrator nor a disabled account, so with only those the list was empty without a word. The page now says which account to create or enable, and links to the user list.
 
 ### Français
 
+Un ajout au test radio, et une page plus claire pour l’accès sans connexion. La base de données ne change pas.
+
 #### Ajouts
 
-- **Le test radio accepte toutes les portées.** Avant chaque test, choisissez une région connue, saisissez le nom d’une autre, ou envoyez sans région. Ce choix ne vaut que pour ce test, et la portée utilisée s’affiche avec les résultats.
+- **Le test radio accepte n’importe quelle région, ou aucune.** Avant chaque test, choisissez une région connue, saisissez le nom d’une autre, ou envoyez sans région. Ce choix ne vaut que pour ce test, et la région utilisée s’affiche avec les résultats. Meshloom refuse un test qu’il ne pourrait pas envoyer comme demandé, et dit pourquoi.
 
 #### Corrections
 
-- **Accès sans connexion sur le réseau local : la page dit maintenant pourquoi il n’y a aucun compte à choisir.** Un administrateur n’y est jamais proposé : avec seulement des administrateurs, la liste restait vide sans un mot. La page demande maintenant de créer d’abord un compte kiosque, lecteur ou membre, et renvoie vers la liste des utilisateurs.
+- **Accès sans connexion sur le réseau local : la page dit maintenant pourquoi il n’y a aucun compte à choisir.** Un réseau de confiance ne connecte ni un administrateur, ni un compte désactivé : avec seulement ceux-là, la liste restait vide sans un mot. La page dit maintenant quel compte créer ou réactiver, et renvoie vers la liste des utilisateurs.
 
 ---
 
