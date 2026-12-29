@@ -11,7 +11,7 @@ header), `app/routers/auth_pairing.py` (routes), `PairingCodeRepository`
 that this page names every route, error code and limit below,
 `tests/test_remote_paired_pass.py` (the Remote pass), `tests/test_paired_device.py` (the
 identity proof, whose example below it computes, and the device's own routes) and
-`tests/test_send_once.py`. Like every doc
+`tests/test_send_once.py`, `tests/test_read_state.py` ("Read state and radio"). Like every doc
 here, the code wins; a change to this contract is a `CONTRACTS:` commit.
 
 ## Contract version
@@ -33,6 +33,7 @@ contract version it implements.
 | 1, added | `POST /api/auth/pair/remote-pass`: a paired device gets its Meshloom Remote pass. Nothing else changes: the pairing answer is the same, and a client that never calls it works as before. |
 | 1, added | The `/api/push/wake` routes: a paired phone can ask to be woken while its app is closed. Nothing else changes. |
 | 1, added | `instance_id` and `features` in the pairing answer; `POST /api/auth/pair/proof`, `GET` and `DELETE /api/auth/pair/device`; the optional `Idempotency-Key` of the two send routes; 503 `auth_unavailable` where a database failure used to answer 401. A client that knows none of it works as before. |
+| 1, added | `up_to` on the two `mark-read` routes, `radio_public_key` in `GET /api/health` and the `health` event, the `conversation_read` event ("Read state and radio"). `Idempotency-Replayed` is no longer sent with the error of a first attempt that freed its key. A client that knows none of it works as before. |
 
 ### What this instance can do
 
@@ -45,6 +46,9 @@ ignores the names it does not know.
 | `identity_proof` | `POST /api/auth/pair/proof` ("Checking the instance first") |
 | `own_device` | `GET` and `DELETE /api/auth/pair/device` |
 | `idempotency_key` | The `Idempotency-Key` header is honoured ("Sending once") |
+| `mark_read_up_to` | `up_to` on the two `mark-read` routes is honoured ("Read state and radio") |
+| `radio_public_key` | `health` carries `radio_public_key` |
+| `conversation_read_event` | The WebSocket sends `conversation_read` |
 
 An older instance gives no `features` when pairing, and answers 404 or 405 without a coded
 `detail` to `GET /api/auth/pair/device`. It ignores an `Idempotency-Key`: never repeat a send by
@@ -154,7 +158,7 @@ Public (no account, no cookie). Body:
   "user": {"id": 2, "username": "nadia", "display_name": "Nadia"},
   "urls": ["https://mesh.example.org", "http://192.168.1.10:8000"],
   "instance_id": "9b2f6c0e5d7a4183a6f1c4e2b8d09375",
-  "features": ["identity_proof", "own_device", "idempotency_key"]
+  "features": ["identity_proof", "own_device", "idempotency_key", "mark_read_up_to", "radio_public_key", "conversation_read_event"]
 }
 ```
 
@@ -242,7 +246,7 @@ answers; no limit where clients share one address, as for the pairing).
   "token_id": "4f1c…",
   "instance_id": "9b2f6c0e5d7a4183a6f1c4e2b8d09375",
   "urls": ["https://mesh.example.org", "http://192.168.1.10:8000"],
-  "features": ["identity_proof", "own_device", "idempotency_key"]
+  "features": ["identity_proof", "own_device", "idempotency_key", "mark_read_up_to", "radio_public_key", "conversation_read_event"]
 }
 ```
 
@@ -324,9 +328,11 @@ header, so that a lost answer never puts a message on air twice.
   `Idempotency-Replayed: true`, and nothing is transmitted. While the first attempt still runs, a
   repeat waits for it. The message comes as it is now: its acknowledgements may have grown.
 - **For 24 hours** by the instance's clock, restarts included. Later the same request sends
-  again: after 24 hours, ask the user instead.
+  again: after 24 hours, ask the user instead. A machine without a battery-backed clock may start
+  with a wrong time: when its clock then jumps by more than 24 hours, the keys are forgotten early.
 - **An error before the radio was asked** (radio not connected, unknown contact, text too long)
-  frees the key: a repeat really sends. **An error after it** (422, the radio refused or did not
+  frees the key: a repeat really sends. A repeat that was waiting for that attempt gets the same
+  error, without `Idempotency-Replayed`. **An error after it** (422, the radio refused or did not
   answer) is the result and is given again. To send anyway, the user decides and the app takes a
   new key.
 - The key belongs to the account, for both routes: it still works after the same account pairs the
@@ -342,6 +348,42 @@ header, so that a lost answer never puts a message on air twice.
 "Sent once" is one send command to the radio. What Meshloom does by itself for one message (the
 retries of a direct message without acknowledgement, the automatic resend on a channel without
 echo) is part of that one send.
+
+## Read state and radio
+
+**Reading up to a message.** `POST /api/contacts/{public_key}/mark-read` and
+`POST /api/channels/{key}/mark-read` (`read_private`) mark a conversation read up to now. With the
+optional query parameter `up_to`, they mark it read up to that time only, so a message the device
+has not fetched yet stays unread for everyone:
+
+- `up_to` is the `received_at` of the last message shown, as this instance gave it (Unix seconds),
+  never the device's own clock. 422 when it is not an integer of at least 0.
+- The read mark never goes back: a value older than the mark changes nothing and is still a 200.
+  A value ahead of the instance's clock counts as now.
+- The answer gives the mark after the call in `last_read_at`.
+- The mark is a whole second: another message received in the same second counts as read too.
+
+An instance that does not list `mark_read_up_to` ignores the parameter and marks up to now.
+
+**Which radio the instance uses.** `radio_public_key` in `GET /api/health` and in the `health`
+event (`read`): the public key (64 lowercase hex characters) of the radio the instance's contacts
+and messages belong to, also while the radio is away; `null` before the first connection. It
+changes when an administrator accepts another radio (which normally erases the contacts and messages
+of the old one) or restores the backup of another radio. While another radio waits for that decision
+(`radio_state` `identity_mismatch`), it is still the old one.
+An anonymous caller never gets it.
+
+**Learning that a conversation was read.** The `conversation_read` event of `/api/ws`:
+
+```json
+{"type": "conversation_read", "data": {"conversation_type": "CHAN", "conversation_key": "8B3387E9C5CDEA6AC9E5EDBAA115CD72", "last_read_at": 1830000000}}
+```
+
+Incoming messages of that conversation with a `received_at` up to `last_read_at` are read.
+`conversation_type` is `PRIV` (needs `read_private`) or `CHAN`. A `null` `conversation_key` means
+every contact, or every channel of the instance except the pending ones ("mark all as read" sends
+one event for each type). The device that marked the conversation gets the event too. Events are
+missed while the socket is closed: read `GET /api/read-state/unreads` after each connection.
 
 ## Security rules
 
