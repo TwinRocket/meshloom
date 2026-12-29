@@ -152,8 +152,9 @@ are gone: HTTP Basic auth is removed.
 ## Meshloom Community
 
 A new install starts with Meshloom Community off; the add-on has no option for
-it. Joining is your choice: in **Settings → Meshloom Community**, enter the
-3-letter IATA code of the nearest airport and click **Join Meshloom Community**.
+it. Joining is your choice: in **Settings → Meshloom Community**, click
+**Join Meshloom Community**. Your region is worked out from your radio's
+position, or you can choose an airport code.
 Community then receives the raw packets your radio hears, and in return names
 hops, draws RF locate zones and feeds the Live page. To leave, click **Leave
 Meshloom Community** in the same place and confirm: every connection to

@@ -67,11 +67,11 @@ Les paquets qu’on n’a pas su déchiffrer ne sont pas perdus pour autant. Ce 
 
 **Live** dessine les paquets sur une carte au moment où ils sont entendus. Il montre les paquets entendus par les observateurs de Meshloom Community comme ceux de votre propre radio : on voit donc de l’activité bien au-delà de sa portée. On peut choisir les régions affichées, masquer des types de paquets, ne garder que les traces dont la route est certaine, et choisir un thème sonore.
 
-**Régions** ouvre une liste de codes d’aéroport (IATA), avec une case à cocher pour chacun. Par défaut, seule votre région est cochée : le code enregistré dans Meshloom Community. Cochez d’autres codes pour les ajouter, ou **Toutes les régions** pour voir tout le flux. Décocher le dernier code affiche aussi toutes les régions. La liste propose les régions actives ces dernières 24 heures, celles déjà vues sur la carte et la vôtre. Le filtre suit le paquet : quand un paquet est entendu dans une région choisie, toutes ses observations sont dessinées, même celles entendues ailleurs. Les paquets entendus par votre propre radio s’affichent toujours. Votre choix est mémorisé dans ce navigateur.
+**Régions** ouvre une liste de codes d’aéroport (IATA), avec une case à cocher pour chacun. Par défaut, seule votre région est cochée : celle qu’affichent les réglages de Meshloom Community. Cochez d’autres codes pour les ajouter, ou **Toutes les régions** pour voir tout le flux. Décocher le dernier code affiche aussi toutes les régions. La liste propose les régions actives ces dernières 24 heures, celles déjà vues sur la carte et la vôtre. Le filtre suit le paquet : quand un paquet est entendu dans une région choisie, toutes ses observations sont dessinées, même celles entendues ailleurs. Les paquets entendus par votre propre radio s’affichent toujours. Votre choix est mémorisé dans ce navigateur.
 
 À l’ouverture de la page, et à chaque changement de régions, la carte cadre les nœuds situés autour des aéroports des régions choisies (à 150 km environ), ou l’aéroport lui-même si aucun nœud n’y est encore connu. Avec **Toutes les régions**, elle cadre tous les nœuds connus. Dès que vous déplacez la carte vous-même, elle reste où vous l’avez mise jusqu’au prochain changement de régions.
 
-Les paquets de votre propre radio s’affichent toujours. Ceux des observateurs de Community demandent que Meshloom Community soit activé et qu’un code d’aéroport (IATA) soit enregistré ; sinon, un bandeau explique ce qui manque. Si Community refuse la connexion parce que l’horloge du serveur est fausse, le bandeau le dit : remettez le serveur à l’heure, puis choisissez **Réessayer**.
+Les paquets de votre propre radio s’affichent toujours. Ceux des observateurs de Community demandent que Meshloom Community soit activé ; sinon, un bandeau explique ce qui manque. Si Community refuse la connexion parce que l’horloge du serveur est fausse, le bandeau le dit : remettez le serveur à l’heure, puis choisissez **Réessayer**.
 
 Meshloom Community peut mettre son flux public en pause pendant un moment. Une petite étiquette **Live en pause** s’affiche alors à côté du réglage du son, et seuls les paquets de votre propre radio sont dessinés. Il n’y a rien à faire : votre serveur revérifie à peu près chaque minute et les paquets de Community reviennent d’eux-mêmes quand le flux reprend.
 
@@ -109,7 +109,7 @@ Elle part de ce que votre propre radio a entendu. Avec Meshloom Community activ�
 
 ## Les canaux découverts
 
-Meshloom essaie de reconnaître les salons hashtag qu’il entend sans en avoir la clé. Il essaie d’abord une liste intégrée de noms connus. Avec Community activé et un code d’aéroport enregistré, il demande aussi à Community des noms qui pourraient correspondre. Quand il en trouve un, il envoie une notification « Canaux trouvés » (voir [Notifications](/docs/deep/notifications/)).
+Meshloom essaie de reconnaître les salons hashtag qu’il entend sans en avoir la clé. Il essaie d’abord une liste intégrée de noms connus. Avec Community activé, il demande aussi à Community des noms qui pourraient correspondre. Quand il en trouve un, il envoie une notification « Canaux trouvés » (voir [Notifications](/docs/deep/notifications/)).
 
 Un salon trouvé ainsi n’entre pas tout seul dans vos discussions. Il apparaît dans **Canaux découverts**, où **Adopter** l’ajoute à vos discussions et **Refuser** l’écarte. Les canaux refusés sont conservés dans une liste, ce qui permet de revenir sur sa décision.
 

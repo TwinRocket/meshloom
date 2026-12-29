@@ -462,6 +462,9 @@ class TestCommunityStatusAndProxies:
             "publisher_connected",
             "state",
             "banned",
+            "region_mode",
+            "position_available",
+            "automatic_region_unavailable",
             "opt_out_pending",
         }
         assert status.opt_out_pending is None

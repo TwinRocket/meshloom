@@ -1102,6 +1102,295 @@ class TestJoinBindsFirst:
         await _until(lambda: _online_published(egress, "LYS"))
 
 
+def _derived_ok(iata: str) -> httpx.Response:
+    body = {
+        "iata": iata,
+        "concordance": "ok",
+        "honored_for_buckets": True,
+        "region_source": "derived",
+    }
+    return httpx.Response(200, content=json.dumps(body).encode())
+
+
+async def _put_automatic(*, enable: bool = False) -> httpx.Response:
+    from app.main import app
+
+    async with _RealAsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        return await client.put("/api/community/me/iata", json={"enable": enable})
+
+
+class TestAutomaticRegion:
+    """No code in the bind: Community derives the region, known only from its answer."""
+
+    @pytest.fixture(autouse=True)
+    def _radio(self, monkeypatch):
+        from app.services import observer_position
+
+        self.info: dict[str, Any] | None = dict(WITH_POSITION)
+        monkeypatch.setattr(observer_position, "radio_self_info", lambda: self.info)
+        monkeypatch.setattr(observer_position, "REBIND_DEBOUNCE_S", 0.01)
+        monkeypatch.setattr(observer_position, "REBIND_RETRY_DELAYS_S", (0.01,))
+        monkeypatch.setattr(observer_position, "REBIND_WAITING_RETRY_S", 0.01)
+
+    def _body(self) -> dict[str, Any]:
+        from app.services.observer_position import iata_bind_body, publishable_position
+
+        return iata_bind_body(None, publishable_position(self.info))
+
+    @staticmethod
+    async def _worker() -> None:
+        from app.services import observer_position
+
+        task = observer_position._rebind_task
+        assert task is not None
+        await asyncio.wait_for(task, 3)
+
+    @staticmethod
+    async def _joined(iata: str, *, automatic: bool) -> None:
+        from app.repository.settings import AppSettingsRepository
+
+        await AppSettingsRepository.update_community(automatic_region=automatic)
+        await update_community(enabled=True, iata=iata)
+
+    @pytest.mark.asyncio
+    async def test_join_without_a_code_publishes_under_the_answered_region(
+        self, test_db, egress, cleanup_community
+    ):
+        egress.responses["/v1/me/iata"] = _derived_ok("LYS")
+        with patch.object(meshloom_community, "mint_stats_jwt", return_value="jwt") as minted:
+            response = await _put_automatic(enable=True)
+        assert response.status_code == 200, response.text
+        assert response.json()["region_source"] == "derived"
+        await _until(lambda: _online_published(egress, "LYS"))
+
+        assert egress.bodies[0] == ("/v1/me/iata", self._body())
+        assert "iata" not in egress.bodies[0][1]
+        assert minted.call_args_list[0].kwargs["iata"] == ""
+        assert minted.call_args_list[0].kwargs["require_iata"] is False
+        status = await meshloom_community.community_status()
+        assert (status.enabled, status.iata, status.region_mode) == (True, "LYS", "automatic")
+        assert status.position_available is True
+
+    @pytest.mark.asyncio
+    async def test_no_position_asks_for_one_and_sends_nothing(
+        self, test_db, egress, cleanup_community
+    ):
+        self.info = dict(NO_POSITION)
+        response = await _put_automatic(enable=True)
+        assert response.status_code == 409, response.text
+        assert response.json()["detail"]["code"] == "region_needs_position"
+        assert egress.events == []
+        status = await meshloom_community.community_status()
+        assert (status.enabled, status.position_available) == (False, False)
+
+    @pytest.mark.asyncio
+    async def test_no_radio_says_so(self, test_db, egress, cleanup_community):
+        self.info = None
+        response = await _put_automatic(enable=True)
+        assert response.status_code == 423, response.text
+        assert response.json()["detail"]["code"] == "radio_not_connected"
+        assert egress.events == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("status", "body", "expected"),
+        [
+            (422, {"detail": []}, (409, "automatic_region_unavailable")),
+            (
+                401,
+                {"detail": "iata required", "code": "iata_required"},
+                (409, "automatic_region_unavailable"),
+            ),
+            (401, {"detail": "no"}, (409, "automatic_region_unavailable")),
+            (400, {"detail": "x", "code": "region_undetermined"}, (409, "region_needs_position")),
+            # A token problem is not a missing feature.
+            (401, {"detail": "x", "code": "token_signature"}, (502, None)),
+            (401, {"detail": "x", "code": "clock_skew"}, (502, None)),
+        ],
+    )
+    async def test_refused_join_stays_off(
+        self, test_db, egress, cleanup_community, status, body, expected
+    ):
+        egress.responses["/v1/me/iata"] = httpx.Response(status, content=json.dumps(body).encode())
+        response = await _put_automatic(enable=True)
+        detail = response.json()["detail"]
+        code = detail["code"] if isinstance(detail, dict) else None
+        assert (response.status_code, code) == expected
+        state = await meshloom_community.community_status()
+        assert (state.enabled, state.region_mode) == (False, "chosen")
+        unavailable = code == "automatic_region_unavailable"
+        assert state.automatic_region_unavailable is unavailable
+
+    @pytest.mark.asyncio
+    async def test_switch_binds_then_clears_the_old_status_then_reconnects(
+        self, test_db, egress, cleanup_community
+    ):
+        await self._joined("CDG", automatic=False)
+        await _until(lambda: _online_published(egress, "CDG"))
+        egress.responses["/v1/me/iata"] = _derived_ok("LYS")
+
+        response = await _put_automatic()
+        assert response.status_code == 200, response.text
+        await _until(lambda: _online_published(egress, "LYS"))
+
+        events = egress.events
+        clear_at = events.index(_clear("CDG"))
+        disconnect_at = events.index(("mqtt_disconnect",))
+        connects = [i for i, e in enumerate(events) if e[0] == "mqtt_connect"]
+        # Cleared by the session still open on the old region.
+        assert _bind_at(events) < clear_at < disconnect_at < connects[1]
+        assert len(connects) == 2
+        assert (await get_community_effective()).automatic_region is True
+        assert await _pending() == []
+
+    @pytest.mark.asyncio
+    async def test_a_move_to_another_region_follows_the_answer(
+        self, test_db, egress, cleanup_community
+    ):
+        from app.services import observer_position
+
+        await self._joined("LYS", automatic=True)
+        await _until(lambda: _online_published(egress, "LYS"))
+        egress.responses["/v1/me/iata"] = _derived_ok("MRS")
+        assert self.info is not None
+        self.info.update(adv_lat=43.3, adv_lon=5.4)
+        observer_position.note_radio_self_info(self.info)
+        await self._worker()
+        await _until(lambda: _online_published(egress, "MRS"))
+
+        assert egress.bodies == [("/v1/me/iata", self._body())]
+        assert _bind_at(egress.events) < egress.events.index(_clear("LYS"))
+        state = await get_community_effective()
+        assert (state.iata, state.automatic_region) == ("MRS", True)
+
+    @pytest.mark.asyncio
+    async def test_same_region_keeps_the_connection(self, test_db, egress, cleanup_community):
+        from app.services import observer_position
+
+        await self._joined("LYS", automatic=True)
+        await _until(lambda: _online_published(egress, "LYS"))
+        egress.responses["/v1/me/iata"] = _derived_ok("LYS")
+        observer_position.note_radio_self_info(self.info)
+        await self._worker()
+        assert _clear("LYS") not in egress.events
+        assert _open_mqtt_connections(egress) == 1
+
+    @pytest.mark.asyncio
+    async def test_a_lost_answer_is_retried_until_one_arrives(
+        self, test_db, egress, cleanup_community
+    ):
+        from app.services import observer_position
+
+        await self._joined("LYS", automatic=True)
+        await _until(lambda: _online_published(egress, "LYS"))
+        tries = 0
+
+        async def answer(request: httpx.Request) -> None:
+            nonlocal tries
+            if request.url.path != "/v1/me/iata":
+                return
+            tries += 1
+            meshloom_community.community_breaker().record_success()
+            if tries < 5:
+                raise httpx.ReadTimeout("lost", request=request)
+            egress.responses["/v1/me/iata"] = _derived_ok("MRS")
+
+        egress.on_http = answer
+        observer_position.note_radio_self_info(self.info)
+        await self._worker()
+        assert tries == 5
+        assert (await get_community_effective()).iata == "MRS"
+
+    @pytest.mark.asyncio
+    async def test_a_switch_without_an_answer_binds_the_stored_code_again(
+        self, test_db, egress, cleanup_community
+    ):
+        await self._joined("CDG", automatic=False)
+        await _until(lambda: _online_published(egress, "CDG"))
+
+        async def answer(request: httpx.Request) -> None:
+            if "iata" not in json.loads(request.content):
+                raise httpx.ReadTimeout("lost", request=request)
+            egress.responses["/v1/me/iata"] = _bind_ok("CDG")
+
+        egress.on_http = answer
+        response = await _put_automatic()
+        assert response.status_code == 503, response.text
+        await self._worker()
+
+        # Community may have moved the bind: the stored code puts it back.
+        assert [body.get("iata") for _path, body in egress.bodies] == [None, "CDG"]
+        state = await get_community_effective()
+        assert (state.iata, state.automatic_region) == ("CDG", False)
+        assert _clear("CDG") not in egress.events
+
+    @pytest.mark.asyncio
+    async def test_a_removed_position_binds_nothing(self, test_db, egress, cleanup_community):
+        from app.services import observer_position
+
+        await self._joined("LYS", automatic=True)
+        self.info = dict(NO_POSITION)
+        observer_position.note_radio_self_info(self.info)
+        await self._worker()
+        assert not any(e[0] == "http" for e in egress.events)
+
+    @pytest.mark.asyncio
+    async def test_a_database_error_without_a_position_does_not_end_the_worker(
+        self, test_db, egress, cleanup_community, monkeypatch
+    ):
+        from app.services import observer_position
+
+        await self._joined("LYS", automatic=True)
+        mode = AsyncMock(side_effect=[RuntimeError("database"), RuntimeError("database"), True])
+        monkeypatch.setattr(observer_position, "_automatic_region", mode)
+        self.info = dict(NO_POSITION)
+        observer_position.note_radio_self_info(self.info)
+        await self._worker()
+        assert mode.await_count == 3
+        assert not any(e[0] == "http" for e in egress.events)
+
+    @pytest.mark.asyncio
+    async def test_a_database_error_between_retries_does_not_end_the_worker(
+        self, test_db, egress, cleanup_community, monkeypatch
+    ):
+        from app.services import observer_position
+
+        await self._joined("LYS", automatic=True)
+        await _until(lambda: _online_published(egress, "LYS"))
+        mode = AsyncMock(side_effect=RuntimeError("database"))
+        monkeypatch.setattr(observer_position, "_automatic_region", mode)
+        tries = 0
+
+        async def answer(request: httpx.Request) -> None:
+            nonlocal tries
+            if request.url.path != "/v1/me/iata":
+                return
+            tries += 1
+            meshloom_community.community_breaker().record_success()
+            if tries < 3:
+                raise httpx.ReadTimeout("lost", request=request)
+            egress.responses["/v1/me/iata"] = _derived_ok("MRS")
+
+        egress.on_http = answer
+        observer_position.note_radio_self_info(self.info)
+        await self._worker()
+        assert (tries, mode.await_count) == (3, 1)
+        assert (await get_community_effective()).iata == "MRS"
+
+    @pytest.mark.asyncio
+    async def test_choosing_a_code_ends_the_automatic_region(
+        self, test_db, egress, cleanup_community
+    ):
+        await self._joined("LYS", automatic=True)
+        egress.responses["/v1/me/iata"] = _bind_ok("LYS")
+        response = await _put_me_iata("LYS")
+        assert response.status_code == 200, response.text
+        assert egress.bodies[-1][1]["iata"] == "LYS"
+        assert (await get_community_effective()).automatic_region is False
+
+
 async def _patch_community(body: dict[str, Any]) -> httpx.Response:
     from app.main import app
 

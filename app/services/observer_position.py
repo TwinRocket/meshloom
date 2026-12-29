@@ -18,9 +18,12 @@ caller's IP address and that rounded position.
 Automatic re-bind: when the radio reports a new ``self_info`` (``SELF_INFO``
 after a connection, a ``set_coords`` or a policy change, all followed by an
 ``appstart``) and what ``publishable_position`` gives differs from what the
-last successful bind sent, the bind is sent again with the stored IATA
-(``rebind_current_iata``). Same IATA, so Community does not count it as an
-IATA change. Debounced, one worker at a time, a few bounded retries, and only
+last successful bind sent, the bind is sent again (``rebind_current_iata``):
+with the stored IATA when the user chose it, so Community does not count it as
+an IATA change; without any when the region is automatic, and Community may then
+answer another region. An automatic region is retried until an answer arrives:
+after a lost one Community may already be on the new region, and would drop the
+status still published under the old one. Debounced, one worker at a time, a few bounded retries, and only
 while Community is on with an IATA: off, nothing leaves. The last bound
 position is kept in memory, so the first ``self_info`` after a start re-binds
 once (that also replaces a position an older version sent exactly).
@@ -133,13 +136,13 @@ def radio_self_info() -> dict[str, Any] | None:
     return info if isinstance(info, dict) else None
 
 
-def iata_bind_body(iata: str, position: PublishablePosition | None) -> dict[str, Any]:
-    """Body of Community's ``PUT /v1/me/iata``: the IATA, then the position if any.
+def iata_bind_body(iata: str | None, position: PublishablePosition | None) -> dict[str, Any]:
+    """Body of Community's ``PUT /v1/me/iata``: the IATA if chosen, the position if any.
 
     The position goes out with its precision, never alone, and nothing about
     the position goes out when there is none to publish.
     """
-    body: dict[str, Any] = {"iata": iata.upper()}
+    body: dict[str, Any] = {} if iata is None else {"iata": iata.upper()}
     if position is not None:
         body["lat"] = position.lat
         body["lon"] = position.lon
@@ -147,16 +150,21 @@ def iata_bind_body(iata: str, position: PublishablePosition | None) -> dict[str,
     return body
 
 
-async def put_iata_bind(iata: str) -> CommunityIataBindResult:
+async def put_iata_bind(iata: str | None) -> CommunityIataBindResult:
     """Send ``PUT /v1/me/iata`` with this radio's publishable position.
 
-    Goes through ``stats_json`` and so through the Community egress guard
+    ``iata`` None: automatic region, no code goes out and Community derives one.
+    Goes through ``stats_request`` and so through the Community egress guard
     (403 while off, except inside a join).
     """
     from app.services.meshloom_community import stats_json
 
     info = radio_self_info()
     position = publishable_position(info)
+    if iata is None:
+        result = await _put_derived_bind(info, position)
+        _bind_succeeded(info, position)
+        return result
     payload = await stats_json(
         "PUT",
         "/v1/me/iata",
@@ -167,13 +175,51 @@ async def put_iata_bind(iata: str) -> CommunityIataBindResult:
     if not isinstance(payload, dict):
         raise HTTPException(status_code=502, detail="Community returned an unexpected body")
     result = CommunityIataBindResult.model_validate(payload)
-    _note_bound(info)
-    if position is not None:
-        from app.services.meshloom_community import note_position_bound
+    _bind_succeeded(info, position)
+    return result
 
+
+async def _put_derived_bind(
+    info: Any, position: PublishablePosition | None
+) -> CommunityIataBindResult:
+    global _last_bound
+    from app.services.meshloom_community import (
+        bind_answer_lost,
+        normalize_iata,
+        put_derived_bind,
+        region_needs_position_exception,
+    )
+
+    if position is None:
+        if info is None:
+            raise HTTPException(
+                status_code=423,
+                detail={"code": "radio_not_connected", "message": "Radio not connected"},
+            )
+        raise region_needs_position_exception()
+    try:
+        result = CommunityIataBindResult.model_validate(
+            await put_derived_bind(iata_bind_body(None, position))
+        )
+        if not normalize_iata(result.iata):
+            raise HTTPException(status_code=502, detail="Community returned an unexpected body")
+    except BaseException as exc:
+        if bind_answer_lost(exc):
+            # Community may hold this position's region: coming back to the
+            # previous position must bind again too.
+            _last_bound = _UNKNOWN
+        raise
+    return result
+
+
+def _bind_succeeded(info: Any, position: PublishablePosition | None) -> None:
+    from app.services.meshloom_community import note_position_bound, note_region_bound
+
+    _note_bound(info)
+    note_region_bound()
+    if position is not None:
         # Community has the position now: packets and the rest may resume.
         note_position_bound()
-    return result
 
 
 # --- Automatic re-bind -------------------------------------------------------
@@ -182,9 +228,10 @@ REBIND_DEBOUNCE_S = 5.0
 # After a failed re-bind (Community down, rate limit, no radio key yet). A new
 # radio change cuts a retry wait short.
 REBIND_RETRY_DELAYS_S = (60.0, 300.0, 1800.0)
-# Once those are spent, while Community still waits for a position (every
-# Community feature is held back until a bind carrying it succeeds), keep
-# trying at this pace instead of giving up until the next radio change.
+# Once those are spent, keep trying at this pace instead of giving up until the
+# next radio change: while Community waits for a position (every Community
+# feature is held back until a bind carrying it succeeds), while the region is
+# automatic, and while the stored bind is to confirm (``confirm_stored_bind``).
 REBIND_WAITING_RETRY_S = 1800.0
 
 _UNKNOWN: Any = object()
@@ -192,6 +239,8 @@ _UNKNOWN: Any = object()
 _last_bound: Any = _UNKNOWN
 _rebind_task: asyncio.Task[None] | None = None
 _rebind_retry_wait = False
+# The answer to a region change was lost: bind the stored region until one arrives.
+_confirm_stored = False
 
 RebindOutcome = Literal["sent", "skipped", "failed"]
 
@@ -203,8 +252,21 @@ def _bound_key(info: Any) -> tuple[str, PublishablePosition | None]:
 
 
 def _note_bound(info: Any) -> None:
-    global _last_bound
+    global _last_bound, _confirm_stored
     _last_bound = _bound_key(info)
+    _confirm_stored = False
+
+
+def confirm_stored_bind() -> None:
+    """A region change ended without an answer: Community may have applied it.
+
+    Binds the stored region again, until Community answers, so both sides agree.
+    Without a radio, its next ``self_info`` does it.
+    """
+    global _last_bound, _confirm_stored
+    _last_bound = _UNKNOWN
+    _confirm_stored = True
+    _schedule_rebind()
 
 
 def position_already_bound(info: Any) -> bool:
@@ -219,13 +281,17 @@ def note_radio_self_info(info: Any) -> None:
     here: the worker checks the Community state, under the Community lock,
     before any request.
     """
-    global _rebind_task
     from app.services.meshloom_community import note_radio_position
 
     # The waiting-for-position state follows every self_info, bound or not.
     note_radio_position(info)
     if not isinstance(info, dict) or _bound_key(info) == _last_bound:
         return
+    _schedule_rebind()
+
+
+def _schedule_rebind() -> None:
+    global _rebind_task
     if _rebind_task is not None and not _rebind_task.done():
         if not _rebind_retry_wait:
             # Debouncing or binding: the worker reads the latest self_info.
@@ -255,7 +321,7 @@ async def _rebind_worker() -> None:
             if failures < len(REBIND_RETRY_DELAYS_S):
                 delay = REBIND_RETRY_DELAYS_S[failures]
                 failures += 1
-            elif _waiting_for_position():
+            elif await _keep_retrying():
                 delay = REBIND_WAITING_RETRY_S
             else:
                 logger.warning("Community position re-bind gave up until the next radio change")
@@ -277,6 +343,11 @@ async def _rebind_once() -> RebindOutcome:
     if info is None or not ingest_allowed() or _bound_key(info) == _last_bound:
         return "skipped"
     try:
+        if publishable_position(info) is None and await _automatic_region():
+            # Nothing to derive a region from, so nothing can be sent, even to
+            # confirm a lost answer (``_confirm_stored`` stays set): the stored
+            # code would make the region a chosen one. The next position binds.
+            return "skipped"
         # Compared again under the Community lock: a join or an IATA change
         # that held it may have just sent this very position.
         result = await rebind_current_iata(put_iata_bind, still_needed=_rebind_still_needed)
@@ -302,6 +373,24 @@ def _waiting_for_position() -> bool:
     return waiting_for_position()
 
 
+async def _keep_retrying() -> bool:
+    """Whether the spent retries go on at the slow pace (``REBIND_WAITING_RETRY_S``)."""
+    if _waiting_for_position() or _confirm_stored:
+        return True
+    try:
+        return await _automatic_region()
+    except Exception:
+        # Mode unknown for now: retrying is the safe side, the worker never dies.
+        logger.exception("Community region mode could not be read")
+        return True
+
+
+async def _automatic_region() -> bool:
+    from app.services.meshloom_community import get_community_record
+
+    return (await get_community_record()).automatic_region
+
+
 def _rebind_still_needed() -> bool:
     info = radio_self_info()
     return info is not None and _bound_key(info) != _last_bound
@@ -314,14 +403,16 @@ def forget_last_bind() -> None:
     it did not move; forgetting it also keeps any later ``self_info`` from
     taking the key as already bound.
     """
-    global _last_bound
+    global _last_bound, _confirm_stored
     _last_bound = _UNKNOWN
+    _confirm_stored = False
 
 
 def reset_position_rebind_for_tests() -> None:
-    global _last_bound, _rebind_task, _rebind_retry_wait
+    global _last_bound, _rebind_task, _rebind_retry_wait, _confirm_stored
     if _rebind_task is not None and not _rebind_task.done():
         _rebind_task.cancel()
     _rebind_task = None
     _rebind_retry_wait = False
+    _confirm_stored = False
     _last_bound = _UNKNOWN

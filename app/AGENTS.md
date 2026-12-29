@@ -1705,6 +1705,11 @@ part of the Community API contract.
   `join_requires_bind`, nothing written, nothing sent). An IATA change, or a
   join (`enable: true`), is `PUT /community/me/iata`: retire the old status →
   bind → save and reconnect, under `_update_lock`. A refused bind changes nothing.
+- **Automatic region** (`community_region_automatic`): the same route without `iata`.
+  Community derives the code, so the order is bind → save → clear the old status from
+  the session still open on it → reconnect. In this mode never send `iata` (it would
+  become a chosen code), never derive or announce a region locally, and retry a lost
+  answer until one arrives. Existing installations stay chosen.
 - **Opt-out.** `community_teardown()` runs in a `finally` through
   `_run_to_completion()`: a failure or a cancelled caller still gets the whole
   teardown (fail closed). An unconfirmed opt-out is kept as pending and resent only

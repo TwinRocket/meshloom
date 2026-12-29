@@ -92,6 +92,10 @@ _IATA_RE = re.compile(r"^[A-Z]{3}$")
 IATA_SUGGEST_PATH = "/v1/iata/suggest"
 IATA_SUGGEST_TIMEOUT_SECONDS = 5.0
 _STATS_TIMEOUT_SECONDS = 8.0
+ME_IATA_PATH = "/v1/me/iata"
+# Error codes of a bind without a code (automatic region), translated as errors.<code>.
+REGION_NEEDS_POSITION = "region_needs_position"
+AUTOMATIC_REGION_UNAVAILABLE = "automatic_region_unavailable"
 # Opted-out instances use this route: no version, nothing that tells them apart.
 RELEASE_CHECK_USER_AGENT = "Meshloom"
 # The only source of update information: bounded in time and size whatever answers.
@@ -138,7 +142,7 @@ _STATS_429_BY_DETAIL = {
     "hashtag write quota": _HASHTAG_WRITE_QUOTA_DETAIL,
 }
 _STATS_429_BY_PATH = {
-    "/v1/me/iata": _IATA_CHANGE_CAP_DETAIL,
+    ME_IATA_PATH: _IATA_CHANGE_CAP_DETAIL,
     "/v1/hashtags/samples": _SAMPLE_QUOTA_DETAIL,
     "/v1/me/hashtags": _HASHTAG_WRITE_QUOTA_DETAIL,
 }
@@ -185,6 +189,9 @@ _iata_suggest_state: ContextVar[CommunityEffective | None] = ContextVar(
 # publisher does not reconnect (``_pre_connect``) and says nothing about the
 # lost connection, and Live does not reopen.
 _leaving = False
+# Community's last answer to a bind without a code was 401 or 422: a server
+# older than the derived region. Until one succeeds, or a code is chosen.
+_automatic_region_unavailable = False
 
 CommunityState = Literal["off", "active", "waiting_for_position"]
 STATE_WAITING_FOR_POSITION: CommunityState = "waiting_for_position"
@@ -259,10 +266,12 @@ def host_without_scheme(url_or_host: str) -> str:
 
 @dataclass(frozen=True)
 class CommunityRecord:
-    """What the database stores: the opt-in and the IATA. No address."""
+    """What the database stores: the opt-in, the IATA and the region mode. No address."""
 
     enabled: bool
     iata: str
+    # True: Community derived ``iata`` from the position. False: the user chose it.
+    automatic_region: bool = False
 
 
 @dataclass(frozen=True)
@@ -276,6 +285,7 @@ class CommunityEffective:
     api_base: str
     api_audience: str
     mqtt_audience: str
+    automatic_region: bool = False
 
     @property
     def publisher_configured(self) -> bool:
@@ -299,6 +309,7 @@ async def get_community_effective() -> CommunityEffective:
         api_base=api_base,
         api_audience=host_without_scheme(api_base),
         mqtt_audience=host_without_scheme(broker),
+        automatic_region=row.automatic_region,
     )
 
 
@@ -393,7 +404,7 @@ async def update_community(
 
 
 async def bind_community_iata(
-    requested: str,
+    requested: str | None,
     bind: Callable[[], Awaitable[CommunityIataBindResult]],
     *,
     enable: bool = False,
@@ -413,15 +424,27 @@ async def bind_community_iata(
     the IATA and starts the publisher. A failed bind leaves Community off and the
     stored IATA as it was, so the first ``online`` never meets another bind.
 
+    ``requested`` None is an automatic region: Community derives the code from
+    the position, so it is known only from the answer. Order: bind, save, clear
+    the old retained status from the session still open on it, reconnect. When
+    the answer is lost, Community may have moved the bind already: the stored
+    region is then bound again until an answer arrives (``confirm_stored_bind``).
+
     A user action: it ends a ban state (``community_ban``), so this bind is
     the one request that checks whether Community lifted the ban.
     """
     async with _update_lock:
         clear_ban()
         before = await get_community_effective()
-        target = _normalize_iata(requested)
+        automatic = requested is None
         joining = enable and not before.enabled
-        retire_first = before.enabled and bool(before.iata) and target != before.iata
+        retire_first = (
+            requested is not None
+            and before.enabled
+            and bool(before.iata)
+            and _normalize_iata(requested) != before.iata
+        )
+        confirm_on_failure = before.enabled and (automatic or before.automatic_region)
         # A join binds while still off; an IATA change also binds while
         # waiting for a position. Off without ``enable``, the guard says 403.
         bind_state = replace(before, enabled=True) if joining or before.enabled else None
@@ -431,7 +454,9 @@ async def bind_community_iata(
             if retire_first:
                 await _run_to_completion(_retire_status_and_reload(before, restart=False))
             result = await _with_bind_state(bind_state, bind)
-        except BaseException:
+        except BaseException as exc:
+            if confirm_on_failure and bind_answer_lost(exc):
+                _confirm_stored_bind()
             if retire_first:
                 await _run_to_completion(_restore_publisher())
             raise
@@ -443,25 +468,43 @@ async def bind_community_iata(
                 _update_community_locked(
                     enabled=True if joining else None,
                     iata=result.iata,
+                    automatic_region=automatic,
                     status_retired=retire_first,
                 )
             )
         except BaseException:
+            if confirm_on_failure:
+                _confirm_stored_bind()
             if retire_first:
                 await _run_to_completion(_restore_publisher())
             raise
         return result
 
 
+def bind_answer_lost(exc: BaseException) -> bool:
+    """True unless Community, or a local check, surely refused the bind."""
+    return not (isinstance(exc, HTTPException) and exc.status_code in (400, 403, 409, 423, 429))
+
+
+def _confirm_stored_bind() -> None:
+    from app.services.observer_position import confirm_stored_bind
+
+    confirm_stored_bind()
+
+
 async def rebind_current_iata(
-    bind: Callable[[str], Awaitable[CommunityIataBindResult]],
+    bind: Callable[[str | None], Awaitable[CommunityIataBindResult]],
     *,
     still_needed: Callable[[], bool] | None = None,
 ) -> CommunityIataBindResult | None:
-    """Send ``PUT /v1/me/iata`` again with the stored IATA (position refresh).
+    """Send ``PUT /v1/me/iata`` again for the stored region (position refresh).
 
-    Same IATA, so nothing else moves: no status retire, no database write, and
-    Community does not count it as an IATA change. Under ``_update_lock``, so
+    A chosen region goes out with its IATA, so nothing else moves: no status
+    retire, no database write, and Community does not count it as an IATA
+    change. An automatic one goes out without a code (a code would turn it into
+    a chosen one) and may come back with another region: it is then saved, the
+    old retained status is cleared from the session still open on it, and the
+    publisher reconnects. Under ``_update_lock``, so
     it never interleaves with an IATA change, a join or an opt-out. None,
     without any request, when Community is off or has no IATA yet, or when
     ``still_needed`` (checked under the lock) says another bind already sent
@@ -474,7 +517,17 @@ async def rebind_current_iata(
             return None
         if still_needed is not None and not still_needed():
             return None
-        return await _with_bind_state(state, lambda: bind(state.iata))
+        if not state.automatic_region:
+            return await _with_bind_state(state, lambda: bind(state.iata))
+        result = await _with_bind_state(state, lambda: bind(None))
+        if result.iata != state.iata:
+            try:
+                await _run_to_completion(_update_community_locked(enabled=None, iata=result.iata))
+            except BaseException:
+                # Community has the new region, this instance may not: bind again.
+                _confirm_stored_bind()
+                raise
+        return result
 
 
 async def _with_bind_state(
@@ -527,6 +580,7 @@ async def _update_community_locked(
     *,
     enabled: bool | None,
     iata: str | None,
+    automatic_region: bool | None = None,
     status_retired: bool = False,
     opt_out_reason: OptOutReason | None = None,
 ) -> CommunityEffective:
@@ -558,6 +612,7 @@ async def _update_community_locked(
         await AppSettingsRepository.update_community(
             enabled=enabled,
             iata=next_iata if iata is not None else None,
+            automatic_region=automatic_region,
         )
         written = True
         from app.services.directory import reset_directory_nodes_cache
@@ -603,6 +658,9 @@ async def _update_community_locked(
 
 async def _move_status_topic(before: CommunityEffective, already_retired: bool) -> bool:
     """IATA changed while on: clear the old status topic, then reconnect.
+
+    An automatic region comes here with the publisher still connected under the
+    old code: the broker lets that session clear its own topic.
 
     The old meshcore/{IATA}/{PUBKEY}/status would keep its
     retained "online" forever. ``already_retired``: ``bind_community_iata``
@@ -1043,10 +1101,12 @@ def note_sample_quota(*, now: float | None = None) -> None:
 
 def reset_stats_client_for_tests() -> None:
     global _sample_quota_until, _breaker, _position_missing, _leaving
+    global _automatic_region_unavailable
     _sample_quota_until = 0.0
     _breaker = CommunityBreaker()
     _position_missing = False
     _leaving = False
+    _automatic_region_unavailable = False
     clear_ban()
 
 
@@ -1194,6 +1254,9 @@ def publisher_connected() -> bool:
 
 
 async def community_status() -> CommunityStatus:
+    from app.services.observer_position import publishable_position, radio_self_info
+
+    info = radio_self_info()
     state = await get_community_effective()
     pending = None if state.enabled else await opt_out_pending()
     return CommunityStatus(
@@ -1203,6 +1266,9 @@ async def community_status() -> CommunityStatus:
         publisher_connected=publisher_connected(),
         state=community_state_of(state),
         banned=community_banned(),
+        region_mode="automatic" if state.automatic_region else "chosen",
+        position_available=None if info is None else publishable_position(info) is not None,
+        automatic_region_unavailable=_automatic_region_unavailable,
         opt_out_pending=(
             CommunityOptOutPending(
                 requested_at=str(pending.get("requested_at") or ""),
@@ -1489,10 +1555,15 @@ async def stats_request(
         # jwt.md: API `iata` is required for `/v1/me/*` and sample upserts,
         # not directory reads. First IATA bind has no stored code yet:
         # mint with the requested code.
+        # A bind without a code (automatic region) needs no claim: none goes out.
+        derived = path == ME_IATA_PATH and json_body is not None and "iata" not in json_body
         mint_iata = _normalize_iata(iata) if iata is not None else state.iata
-        headers["Authorization"] = (
-            f"Bearer {mint_stats_jwt(audience=state.api_audience, iata=mint_iata, require_iata=_path_requires_iata(path))}"
+        token = mint_stats_jwt(
+            audience=state.api_audience,
+            iata="" if derived else mint_iata,
+            require_iata=not derived and _path_requires_iata(path),
         )
+        headers["Authorization"] = f"Bearer {token}"
     if community_banned() and banned_route(method, path):
         # Community banned this key: its answer cannot change by retrying, so
         # nothing leaves until the ban state ends (community_ban).
@@ -1675,6 +1746,50 @@ async def stats_json(
         method, path, auth=auth, params=params, json_body=json_body, iata=iata
     )
     return _json_or_http_error(response, path=path)
+
+
+def region_needs_position_exception() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail={
+            "code": REGION_NEEDS_POSITION,
+            "message": "An automatic region needs a radio position: set one, or choose a code",
+        },
+    )
+
+
+def note_region_bound() -> None:
+    """A bind succeeded: no reason left to say the automatic region is unavailable."""
+    global _automatic_region_unavailable
+    _automatic_region_unavailable = False
+
+
+async def put_derived_bind(body: dict[str, Any]) -> object:
+    """``PUT /v1/me/iata`` without ``iata``: Community derives the region.
+
+    A Community older than the derived region (a rollback) answers 401
+    ``iata_required`` or 422: 409 ``automatic_region_unavailable``, and the user
+    is offered to choose a code. Any other 401 is a token problem, reported as such.
+    """
+    global _automatic_region_unavailable
+    response = await stats_request("PUT", ME_IATA_PATH, auth=True, json_body=body)
+    status = response.status_code
+    payload = _response_payload(response)
+    needs_code = status == 401 and (
+        payload.get("code") == "iata_required" or classify_auth_rejection(payload)[0] == "unknown"
+    )
+    if status == 422 or needs_code:
+        _automatic_region_unavailable = True
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": AUTOMATIC_REGION_UNAVAILABLE,
+                "message": "Community cannot work out the region right now: choose a code",
+            },
+        )
+    if status == 400 and payload.get("code") == "region_undetermined":
+        raise region_needs_position_exception()
+    return _json_or_http_error(response, path=ME_IATA_PATH)
 
 
 def unwrap_directory_envelope(payload: object) -> object:

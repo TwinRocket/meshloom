@@ -156,6 +156,7 @@ BACKUP_COVERAGE: dict[str, tuple[CoverageDecision, str]] = {
         for column in (
             "community_enabled",
             "community_iata",
+            "community_region_automatic",
             "community_broker_host",
             "community_api_base",
             "community_status_clear",

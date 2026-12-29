@@ -94,7 +94,7 @@ Si **Réglages > Mises à jour** indique qu’il faut mettre à jour Meshloom à
 
 Les add-ons Home Assistant se mettent à jour dans Home Assistant, pas avec ce bouton.
 
-Meshloom Community est désactivé sur une nouvelle base, comme sur toute autre installation. Vous le rejoignez en saisissant un code d’aéroport dans **Réglages > Meshloom Community** ; rien n’est publié avant.
+Meshloom Community est désactivé sur une nouvelle base, comme sur toute autre installation. Vous le rejoignez en un bouton dans **Réglages > Meshloom Community** ; rien n’est publié avant.
 
 ## Changer de carte
 
