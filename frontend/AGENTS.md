@@ -1032,6 +1032,9 @@ every new or edited string:
   (`useUnreadCounts`), so the divider anchor (`hooks/useChannelUnreadMarker.ts`)
   is also computed during render, in the same pass, from the pre-clear count. Moving
   either one into an effect loses the divider (`src/test/useChannelUnreadMarker.test.ts`).
+- `conversation_read` (a read mark moved, on any device) refreshes the counts from the server
+  (`useUnreadCounts.noteConversationRead`), grouped, and only for a conversation that still shows
+  a badge. It must not call `fetchUnreads`: that marks the open conversation read, and loops.
 - State keys come from `getStateKey()` (`channel-{key}`, `contact-{full public
 key}`); they are not `Message.conversation_key`.
 

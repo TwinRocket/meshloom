@@ -412,6 +412,7 @@ export function App() {
     recordMessageEvent,
     renameConversationState,
     removeConversationState,
+    noteConversationRead,
     markAllRead,
     refreshUnreads,
   } = useUnreadCounts(channels, contacts, activeConversation);
@@ -473,6 +474,7 @@ export function App() {
     recordMessageEvent,
     renameConversationState,
     removeConversationState,
+    noteConversationRead,
     checkMention,
     pendingDeleteFallbackRef,
     setActiveConversation,

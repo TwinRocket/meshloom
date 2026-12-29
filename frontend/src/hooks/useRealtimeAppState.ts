@@ -49,6 +49,7 @@ import type {
   RadioWifiState,
   RawPacket,
 } from '../types';
+import type { ConversationReadPayload } from '../wsEvents';
 import { isMessageBlocked } from '../utils/messageBlocking';
 
 interface UseRealtimeAppStateArgs {
@@ -75,6 +76,7 @@ interface UseRealtimeAppStateArgs {
   }) => void;
   renameConversationState: (oldStateKey: string, newStateKey: string) => void;
   removeConversationState: (stateKey: string) => void;
+  noteConversationRead: (read: ConversationReadPayload) => void;
   checkMention: (text: string) => boolean;
   pendingDeleteFallbackRef: MutableRefObject<boolean>;
   setActiveConversation: (conv: Conversation | null) => void;
@@ -146,6 +148,7 @@ export function useRealtimeAppState({
   recordMessageEvent,
   renameConversationState,
   removeConversationState,
+  noteConversationRead,
   checkMention,
   pendingDeleteFallbackRef,
   setActiveConversation,
@@ -463,6 +466,7 @@ export function useRealtimeAppState({
         removeMessage(messageId);
         removeFeedMessage(messageId);
       },
+      onConversationRead: noteConversationRead,
       onRadioWifi: (state: RadioWifiState) => {
         setRadioWifiState(state);
       },
@@ -481,6 +485,7 @@ export function useRealtimeAppState({
       renameConversationMessages,
       maxRawPackets,
       mergeChannelIntoList,
+      noteConversationRead,
       noteDelta,
       pendingDeleteFallbackRef,
       prevHealthRef,

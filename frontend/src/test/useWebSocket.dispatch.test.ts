@@ -212,6 +212,16 @@ describe('useWebSocket dispatch', () => {
     expect(onMessageDeleted).toHaveBeenCalledWith(42);
   });
 
+  it('routes conversation_read event to onConversationRead', () => {
+    const onConversationRead = vi.fn();
+    renderHook(() => useWebSocket({ onConversationRead }));
+
+    const data = { conversation_type: 'CHAN', conversation_key: null, last_read_at: 42 };
+    fireMessage({ type: 'conversation_read', data });
+
+    expect(onConversationRead).toHaveBeenCalledExactlyOnceWith(data);
+  });
+
   it('routes error event to onError', () => {
     const onError = vi.fn();
     renderHook(() => useWebSocket({ onError }));

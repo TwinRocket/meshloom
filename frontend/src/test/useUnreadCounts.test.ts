@@ -643,4 +643,90 @@ describe('useUnreadCounts', () => {
     });
     expect(result.current.lastMessagePreviews[newKey]).toBeUndefined();
   });
+
+  describe('a conversation read on another device', () => {
+    const CHANNEL_STATE = getStateKey('channel', CHANNEL_KEY);
+    const CONTACT_STATE = getStateKey('contact', CONTACT_KEY);
+    const unreads = (counts: Record<string, number>) => ({
+      counts,
+      mentions: {},
+      last_message_times: {},
+      last_message_previews: {},
+      first_unread_ids: {},
+      last_read_ats: {},
+    });
+    const read = (type: 'PRIV' | 'CHAN', key: string | null) => ({
+      conversation_type: type,
+      conversation_key: key,
+      last_read_at: 1700000100,
+    });
+
+    async function renderWithBadges(activeConversation: Conversation | null = null) {
+      const mocks = await getMockedApi();
+      mocks.getUnreads.mockResolvedValue(unreads({ [CHANNEL_STATE]: 3, [CONTACT_STATE]: 2 }));
+      const { result } = renderWith({ activeConversation });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      mocks.getUnreads.mockClear();
+      mocks.markChannelRead.mockClear();
+      mocks.markContactRead.mockClear();
+      return { mocks, result };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('takes the counts from the server once for several events, and marks nothing', async () => {
+      const { mocks, result } = await renderWithBadges();
+      // Read up to a message: one is left.
+      mocks.getUnreads.mockResolvedValue(unreads({ [CHANNEL_STATE]: 1 }));
+      await act(async () => {
+        result.current.noteConversationRead(read('CHAN', CHANNEL_KEY));
+        result.current.noteConversationRead(read('PRIV', null));
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(result.current.unreadCounts).toEqual({ [CHANNEL_STATE]: 1 });
+      expect(mocks.getUnreads).toHaveBeenCalledTimes(1);
+      expect(mocks.markChannelRead).not.toHaveBeenCalled();
+      expect(mocks.markContactRead).not.toHaveBeenCalled();
+    });
+
+    it('asks nothing when the conversation shows no badge', async () => {
+      const active = { type: 'channel' as const, id: CHANNEL_KEY, name: '#test' };
+      const { mocks, result } = await renderWithBadges(active);
+      await act(async () => {
+        result.current.noteConversationRead(read('CHAN', CHANNEL_KEY));
+        result.current.noteConversationRead(read('CHAN', null));
+        result.current.noteConversationRead(read('PRIV', 'ff'.repeat(32)));
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(mocks.getUnreads).not.toHaveBeenCalled();
+      expect(result.current.unreadCounts).toEqual({ [CONTACT_STATE]: 2 });
+    });
+
+    it('asks again when a message arrives during the refresh', async () => {
+      const { mocks, result } = await renderWithBadges();
+      let answer: (value: ReturnType<typeof unreads>) => void = () => {};
+      mocks.getUnreads.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      mocks.getUnreads.mockResolvedValue(unreads({ [CONTACT_STATE]: 1 }));
+      await act(async () => {
+        result.current.noteConversationRead(read('PRIV', CONTACT_KEY));
+        await vi.advanceTimersByTimeAsync(1000);
+        result.current.recordMessageEvent({
+          msg: makeMessage({ id: 9 }),
+          activeConversation: false,
+          isNewMessage: true,
+        });
+        answer(unreads({}));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(mocks.getUnreads).toHaveBeenCalledTimes(2);
+      expect(result.current.unreadCounts).toEqual({ [CONTACT_STATE]: 1 });
+    });
+  });
 });
