@@ -2,13 +2,13 @@
 
 ---
 
-## [5.2.2] - Unreleased
+## [5.2.2] - 2026-12-29
 
 One addition to the radio test, and a clearer page for login-free access. The database does not change.
 
 ### Added
 
-- **The radio test can use any region, or none.** Before each test, choose a known region, type the name of another one, or send without a region. The choice applies to that test only, and the region used is shown with the results. Meshloom refuses a test it could not send the way you asked, and says why.
+- **The radio test can use any region, or none.** Before each test, choose a known region, type the name of another one, or send without a region. The choice applies to that test only, and the region used is shown with the results. Sending without a region is refused when the radio would add one anyway.
 
 ### Fixed
 
@@ -21,7 +21,7 @@ Un ajout au test radio, et une page plus claire pour l’accès sans connexion. 
 
 #### Ajouts
 
-- **Le test radio accepte n’importe quelle région, ou aucune.** Avant chaque test, choisissez une région connue, saisissez le nom d’une autre, ou envoyez sans région. Ce choix ne vaut que pour ce test, et la région utilisée s’affiche avec les résultats. Meshloom refuse un test qu’il ne pourrait pas envoyer comme demandé, et dit pourquoi.
+- **Le test radio accepte n’importe quelle région, ou aucune.** Avant chaque test, choisissez une région connue, saisissez le nom d’une autre, ou envoyez sans région. Ce choix ne vaut que pour ce test, et la région utilisée s’affiche avec les résultats. L’envoi sans région est refusé quand la radio en ajouterait une quand même.
 
 #### Corrections
 
