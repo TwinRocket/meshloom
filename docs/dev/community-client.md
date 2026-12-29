@@ -272,7 +272,7 @@ one per service key, from the backend only:
 - **Request.** `POST /v1/me/attestations` through `stats_request` (the egress guard: never
   while Community is off, waiting for a position or leaving), authenticated with the radio's
   API JWT, no `iata` claim (`_path_requires_iata`), body `{"instance_key": <64 hex
-  uppercase>, "audience": "links" | "remote"}`. `_request_attestation` is the module's only
+  uppercase>, "audience": "links" | "remote" | "wake"}`. `_request_attestation` is the module's only
   network call. A `201` is kept only when it follows the contract: a token of at most 2048
   characters in the `header.payload.signature_hex` shape, the asked audience, integer
   `issued_at` < `expires_at`, more than 5 min left, and a payload `sub` equal to the asked
@@ -288,7 +288,7 @@ one per service key, from the backend only:
   10 min ago and refused anyway is not replaced (a hold of 10 min). Callers retry once:
   `share.share_request` and `remote._register_locked` (`docs/dev/remote.md`, "Attestation").
 - **Rate limits.** Community allows 12 per radio key and per rolling hour (all audiences), 60
-  per address. Here: one request at a time per audience (a lock), at most 6 per audience per
+  per address. Here: one request at a time per audience (a lock), at most 4 per audience per
   rolling hour (`FETCH_BUDGET`), and holds that answer at once without a request:
   `radio_not_heard` 15 min, `opted_out` and `banned` 1 h, a 429 its `Retry-After` (Community
   sends none today) or 15 min, `503 attestation_unconfigured` 15 min, anything else (network,
@@ -305,7 +305,7 @@ one per service key, from the backend only:
 - **Community off, restore.** The `add_enabled_change_listener` hook forgets every token and
   hold when Community is turned off; the `community_attestation` on_restore hook does the same
   after any restore, and a database copy empties the table (`SNAPSHOT_EMPTIED_TABLES`).
-  `forget_attestations` takes both audience locks (links, then remote): a request in flight
+  `forget_attestations` takes the three audience locks (links, remote, wake): a request in flight
   when Community is turned off finishes first, and its token is deleted with the rest instead
   of being stored after the forget.
 

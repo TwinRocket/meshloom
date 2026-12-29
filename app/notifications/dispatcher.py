@@ -47,6 +47,9 @@ delays itself.
   or when the owners cannot be read, Web Push is left out. ``send_test`` on Web Push reaches
   the requester's devices only (the probe of a paused channel: the administrators').
   ``notify.channel_failed`` is urgent: quiet hours and the global pause never hold it.
+- **Paired phones** (``app/push/wake.py``) share the rules, pauses and limits of
+  ``builtin:push``, but not its automatic pause, which is about browsers that fail
+  (``_phones_only``): meanwhile a message still wakes them and nothing goes to the browsers.
 - **Keyword alerts and watched nodes on Web Push**: ``message.keyword``,
   ``contact.node_seen``, ``contact.node_back`` and ``plugin.notification`` come
   from instance rules or plugins the admin manages,
@@ -390,6 +393,9 @@ class Dispatcher:
         self._journal_task: asyncio.Task[None] | None = None
         self._quiet_task: asyncio.Task[None] | None = None
         self._digest_retries: dict[tuple[str, str], int] = {}
+        # The held messages (a total) the paired phones were already woken for while their
+        # digest waits for the browsers' pause (``_wake_for_digest``).
+        self._digest_woken: dict[tuple[str, str], int] = {}
         # Channels whose digest-mode window is known to be open (``digest_due:`` row exists).
         self._digest_open: set[str] = set()
         # ``(event, dedup_key)`` of the last frames sent: one frame per event.
@@ -532,6 +538,11 @@ class Dispatcher:
                 channel_ids = [c for c in channel_ids if c != BUILTIN_PUSH_ID]
         channel_ids = [c for c in channel_ids if c not in exclude]
         channels = await self._channels(channel_ids, allow_legacy=targets is not None)
+        # Browsers that keep failing never stop the phones: a message goes on, for them alone.
+        push = next((c for c in channels if c.id == BUILTIN_PUSH_ID), None)
+        phones_only = (
+            push is not None and name.startswith("message.") and await self._phones_only(push)
+        )
         if event is not None and any(c.enabled for c in channels):
             # Matched at least one rule: the Feed's frame, before pauses and quiet hours. A
             # channel message that names the radio is a mention whichever channels got which
@@ -543,7 +554,10 @@ class Dispatcher:
             [c.id for c in channels if c.enabled],
             name=name,
             urgent=urgent,
-            channel_paused_until={c.id: c.paused_until for c in channels},
+            channel_paused_until={
+                c.id: None if phones_only and c.id == BUILTIN_PUSH_ID else c.paused_until
+                for c in channels
+            },
             now=self._wall(),
         )
         delivery = Delivery(name=name, payload=dict(payload), event=event, audience=audience)
@@ -671,6 +685,17 @@ class Dispatcher:
             )
         )
 
+    async def _admin_phone_owner_ids(self) -> list[int]:
+        """The administrators who own a phone that may be woken (``app/push/wake.py``)."""
+        from app.repository.wake_subscriptions import WakeSubscriptionRepository
+
+        try:
+            targets = await WakeSubscriptionRepository.targets(int(self._wall()))
+        except Exception:
+            logger.debug("wake owners unreadable", exc_info=True)
+            return []
+        return [target.user_id for target in targets if target.role == "admin"]
+
     async def _instance_rule_push_audience(
         self,
         event: NotificationEvent,
@@ -683,6 +708,9 @@ class Dispatcher:
         from app.repository.user_notification_rules import UserNotificationRulesRepository
 
         admins = await self._admin_owner_ids()
+        if event.event == "message.keyword":
+            # A keyword alert also wakes paired phones: their owners count too.
+            admins = list(dict.fromkeys([*(admins or ()), *await self._admin_phone_owner_ids()]))
         if not admins:
             return None
         try:
@@ -883,7 +911,15 @@ class Dispatcher:
             if is_quiet and not channel.quiet_hours_exempt:
                 continue  # sent once the window is closed
             if channel.paused_until is not None and channel.paused_until > now:
-                continue  # the channel's own pause is waited for
+                # The channel's own pause is waited for; the phones are woken once per window.
+                values = {key: int(value) for key, value in counters.items()}
+                woken = await self._wake_for_digest(channel, quiet.DIGEST_PREFIX, values, "digest")
+                if woken and channel.digest_interval_s > 0:
+                    await repo.state_set(
+                        quiet.DIGEST_DUE_PREFIX + channel_id,
+                        str(int(now) + channel.digest_interval_s),
+                    )
+                continue
             queued += await self._digest_flush(channel, rules, now)
         return queued
 
@@ -892,6 +928,7 @@ class Dispatcher:
 
         self._digest_open.discard(channel_id)
         self._digest_retries.pop((quiet.DIGEST_PREFIX, channel_id), None)
+        self._digest_woken.pop((quiet.DIGEST_PREFIX, channel_id), None)
         await NotificationJournalRepository.state_delete(quiet.DIGEST_DUE_PREFIX + channel_id)
         for prefix in (
             f"{quiet.DIGEST_PREFIX}{channel_id}:",
@@ -909,6 +946,7 @@ class Dispatcher:
         # Due row first, then the counters: an event arriving in between opens a new window
         # instead of leaving a counter without a due row.
         self._digest_open.discard(channel.id)
+        self._digest_woken.pop((quiet.DIGEST_PREFIX, channel.id), None)
         await repo.state_delete(quiet.DIGEST_DUE_PREFIX + channel.id)
         taken: dict[str, int] = {}
         for prefix in (
@@ -1021,6 +1059,7 @@ class Dispatcher:
                 continue
             # The channel's own pause: wait for it without spending the retry budget, which
             # only counts real refusals.
+            await self._wake_for_digest(channel, prefix, taken, scope)
             await self._put_back(prefix, channel.id, taken, count_retry=False)
             pending.add(channel.id)
         self._forget_retries(prefix, pending)
@@ -1033,6 +1072,31 @@ class Dispatcher:
         keep_set = set(keep)
         for key in [k for k in self._digest_retries if k[0] == prefix and k[1] not in keep_set]:
             del self._digest_retries[key]
+        for key in [k for k in self._digest_woken if k[0] == prefix and k[1] not in keep_set]:
+            del self._digest_woken[key]
+
+    async def _wake_for_digest(
+        self, channel: Channel, prefix: str, counters: Mapping[str, int], scope: str
+    ) -> bool:
+        """Wake the paired phones for a digest that is due but waits for the browsers' automatic
+        pause. The counters stay for the browsers, so the phones are woken again only once more
+        was held. Returns whether they were told."""
+        accounts: dict[int | str | None, list[quiet.QuietRow]] = {}
+        total = 0
+        for key, count in counters.items():
+            parsed = quiet.parse_counter_key(key, prefix)
+            if parsed is not None and parsed[0] == channel.id:
+                _channel_id, account, event, conversation = parsed
+                accounts.setdefault(account, []).append(quiet.QuietRow(event, conversation, count))
+                total += count
+        woken_key = (prefix, channel.id)
+        if total <= self._digest_woken.get(woken_key, 0) or not await self._phones_only(channel):
+            return False
+        self._digest_woken[woken_key] = total
+        delivery = await self._digest(channel, accounts, {}, scope)  # no name leaves: no label
+        if delivery is not None:
+            await self._wake_phones(delivery)
+        return True
 
     async def _put_back(
         self, prefix: str, channel_id: str, taken: Mapping[str, int], *, count_retry: bool
@@ -1070,7 +1134,9 @@ class Dispatcher:
         names = channel.include_message_text == "always"
         shared = accounts.get(None, [])
         if channel.id != BUILTIN_PUSH_ID or set(accounts) <= {None}:
-            payload = quiet.build_digest(shared, labels, names=names, scope=scope)
+            payload = quiet.build_digest(
+                shared, labels, names=names, scope=scope, directs=channel.id == BUILTIN_PUSH_ID
+            )
             return Delivery(quiet.DIGEST_EVENT, payload) if payload else None
         from app.notifications.user_rules import PushAudience, is_paused
         from app.repository.user_notification_rules import UserNotificationRulesRepository
@@ -1087,7 +1153,7 @@ class Dispatcher:
 
         def digest_for(account: int | str | None) -> dict[str, Any] | None:
             rows = [*shared, *accounts.get(account, [])]
-            return quiet.build_digest(rows, labels, names=names, scope=scope)
+            return quiet.build_digest(rows, labels, names=names, scope=scope, directs=True)
 
         per_user = {
             uid: None if is_paused(overrides.get(uid, {}), now) else digest_for(uid)
@@ -1397,9 +1463,41 @@ class Dispatcher:
             return _legacy_channel(channel_id), {}
         return found
 
+    async def _phones_only(self, channel: Channel) -> bool:
+        """Whether ``channel`` is Web Push in its automatic pause (``autopause:``, its browsers
+        keep failing) while a paired phone may be woken. The pause is about the browsers: the
+        phones still go through everything else, then ``_deliver`` wakes them alone."""
+        from app.repository.notification_channels import NotificationJournalRepository
+        from app.repository.wake_subscriptions import WakeSubscriptionRepository
+
+        now = self._wall()
+        if (
+            channel.id != BUILTIN_PUSH_ID
+            or not channel.enabled
+            or channel.paused_until is None
+            or channel.paused_until <= now
+        ):
+            return False
+        try:
+            if await NotificationJournalRepository.state_get(failures.autopause_key(channel.id)):
+                return bool(await WakeSubscriptionRepository.targets(int(now)))
+        except Exception:
+            logger.debug("paired phones unreadable", exc_info=True)
+        return False
+
+    @staticmethod
+    async def _wake_phones(delivery: Delivery) -> None:
+        from app.push.wake import wake_manager
+
+        await wake_manager.dispatch(delivery.payload, delivery.audience)
+
     async def _deliver(
         self, worker: _Worker, job: _Job, channel: Channel, secrets: dict[str, str]
     ) -> None:
+        if await self._phones_only(channel):
+            await self._wake_phones(job.delivery)
+            self._journal(channel.id, job.delivery.name, "paused", dedup_key=job.dedup_key)
+            return
         transport = self._transport_for(channel)
         if transport is None:
             await self._failed(channel, job, SendResult("failed", error_code="no_transport"), 1)

@@ -176,6 +176,9 @@ For a caller that talks to a known set of hosts (the Store client, the plugin
   when the URLs or the flag change) and before each send, URL by URL.
 - Web Push: `POST /api/push/subscribe` (400 coded) and every send
   (`app/push/send.py`), with the instance setting `push_allow_private_endpoints`.
+- Wakes of paired phones (`send_wake`, `delete_wake_address` in `app/push/send.py`): the exact
+  address form of the wake relay, then `WAKE_HOST` as the only allowed host, pinned like Web Push;
+  no private network whatever the setting (`docs/dev/wake.md`).
 - The test routes (`POST /push/subscriptions/{id}/test`,
   `POST /settings/notification-destinations/test`).
 - Fanout (`app/routers/fanout.py`, `_check_destinations`): webhook `url`,

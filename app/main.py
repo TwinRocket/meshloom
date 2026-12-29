@@ -58,6 +58,7 @@ from app.routers import (
     packets,
     plugins,
     push,
+    push_wake,
     radio,
     radio_wifi,
     read_state,
@@ -673,6 +674,7 @@ app.include_router(store.router, prefix="/api")
 app.include_router(tools.router, prefix="/api")
 app.include_router(updates.router, prefix="/api")
 app.include_router(push.router, prefix="/api")
+app.include_router(push_wake.router, prefix="/api")
 app.include_router(ws.router, prefix="/api")
 
 # Serve frontend static files in production

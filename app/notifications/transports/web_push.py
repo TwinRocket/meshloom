@@ -12,6 +12,9 @@ the devices whose owner's rules want it, each with the payload those rules give 
 admin-only notice, a keyword alert or a watched node, the administrators' devices); without one (a summary) every deliverable device gets it, except those events, which
 ``PushManager`` still keeps to administrators. A message's text only reaches a device whose
 owner may read it in the app; another gets a generic notice.
+
+The same delivery wakes the paired phones it concerns (``app/push/wake.py``), without any
+content and whatever becomes of the browsers' pushes.
 """
 
 from __future__ import annotations
@@ -30,7 +33,10 @@ class WebPushTransport:
         secrets: dict[str, str],
     ) -> SendResult:
         from app.push.manager import PushOutcome, push_manager
+        from app.push.wake import wake_manager
 
+        # Paired phones: notes who to wake, never waits for the relay nor changes the result.
+        await wake_manager.dispatch(event.payload, event.audience)
         if event.audience is None:
             outcome = await push_manager.dispatch_event(dict(event.payload))
         else:  # each account's rules decide which of its devices get which payload

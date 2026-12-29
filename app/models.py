@@ -1949,6 +1949,14 @@ class AppSettings(BaseModel):
             "choice to turn it off is not lost"
         ),
     )
+    wake_enabled: bool = Field(
+        default=True,
+        description=(
+            "Instance-level switch of the wakes of paired phones (a signed request without "
+            "content to wake.meshloom.link), on by default. Nothing is sent while no phone "
+            "registered or while Community is off. Off: every registered phone is forgotten"
+        ),
+    )
     share_shorten_mode: Literal["auto", "always", "never"] = Field(
         default="auto",
         description="When the composer shortens a link: auto (long links only), always, never",

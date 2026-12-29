@@ -10,13 +10,20 @@ below never resolve the endpoint's host again (no DNS rebinding between the
 check and the send). TLS still verifies the certificate against the host name.
 The session ignores proxy variables (a proxy would resolve the host itself)
 and follows no redirect.
+
+Two kinds of request leave from here: the encrypted Web Push of a browser (``send_push``),
+and the wake of a paired phone (``send_wake``, ``delete_wake_address``): no body, one fixed
+host, a neutral VAPID ``sub``. Rules of the wakes: ``app/push/wake.py``.
 """
 
 import ipaddress
+import json
 import logging
+import re
 import socket
-from collections.abc import Sequence
-from typing import Any, cast
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any, TypeVar, cast
 
 import requests
 import urllib3.connection
@@ -27,10 +34,13 @@ from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ConnectTimeout as RequestsConnectTimeout
 from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
 
-from app.net.egress_guard import ResolvedDestination, validate_destination
+from app.net.egress_guard import HostAllowlist, ResolvedDestination, validate_destination
 from app.notifications.executor import run_blocking
+from app.version_info import get_app_build_info
 
 logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 DEFAULT_TIMEOUT = object()
 DEFAULT_PUSH_CONNECT_TIMEOUT_SECONDS = 3
@@ -45,6 +55,15 @@ SUBSCRIPTION_GONE_STATUSES = frozenset({404, 410})
 # or reverse proxy. It can hit every device at once and end with a setting, so it never deletes
 # a subscription.
 REQUEST_REFUSED_STATUSES = frozenset({401, 403})
+
+# The wake relay: constants of the contract, never a setting.
+WAKE_HOST = "wake.meshloom.link"
+WAKE_ORIGIN = f"https://{WAKE_HOST}"
+WAKE_ENDPOINT_RE = re.compile(re.escape(f"{WAKE_ORIGIN}/v1/w/") + r"[A-Za-z0-9_-]{43}")
+# The same for every instance: neither its Remote address nor its contact goes to the relay.
+WAKE_VAPID_SUBJECT = "https://meshloom.app"
+# An error body of the relay is a few hundred bytes: anything longer is not one.
+_WAKE_ERROR_MAX_BYTES = 4096
 
 
 def push_error_status(exc: WebPushException) -> int:
@@ -188,25 +207,13 @@ def _send_push_with_session(
     return response.status_code  # type: ignore[union-attr]
 
 
-def _send_push_with_fallback(
-    dest: ResolvedDestination,
-    subscription_info: dict,
-    payload: str,
-    vapid_private_key: str,
-    vapid_claims: dict,
-) -> int:
-    """Send to every validated address, then retry the IPv4 ones on connect failures."""
+def _with_ipv4_fallback(dest: ResolvedDestination, send: Callable[[requests.Session, int], T]) -> T:
+    """Run ``send(session, connect timeout)`` on every validated address, then again on the
+    IPv4 ones after a connect failure."""
     addresses = [str(ip) for ip in dest.ips]
     session = _build_pinned_session(addresses)
     try:
-        return _send_push_with_session(
-            subscription_info=subscription_info,
-            payload=payload,
-            vapid_private_key=vapid_private_key,
-            vapid_claims=vapid_claims,
-            session=session,
-            connect_timeout_seconds=DEFAULT_PUSH_CONNECT_TIMEOUT_SECONDS,
-        )
+        return send(session, DEFAULT_PUSH_CONNECT_TIMEOUT_SECONDS)
     except (RequestsConnectTimeout, RequestsConnectionError) as exc:
         ipv4 = [a for a in addresses if ipaddress.ip_address(a).version == 4]
         if not ipv4:
@@ -220,14 +227,7 @@ def _send_push_with_fallback(
 
     session = _build_pinned_session(ipv4)
     try:
-        return _send_push_with_session(
-            subscription_info=subscription_info,
-            payload=payload,
-            vapid_private_key=vapid_private_key,
-            vapid_claims=vapid_claims,
-            session=session,
-            connect_timeout_seconds=IPV4_FALLBACK_CONNECT_TIMEOUT_SECONDS,
-        )
+        return send(session, IPV4_FALLBACK_CONNECT_TIMEOUT_SECONDS)
     finally:
         session.close()
 
@@ -264,5 +264,108 @@ async def send_push(
     # The notification pool, not the loop's default one: a slow notification
     # service must never starve the radio or the database backups.
     return await run_blocking(
-        _send_push_with_fallback, dest, subscription_info, payload, vapid_private_key, vapid_claims
+        _with_ipv4_fallback,
+        dest,
+        lambda session, connect_timeout: _send_push_with_session(
+            subscription_info=subscription_info,
+            payload=payload,
+            vapid_private_key=vapid_private_key,
+            vapid_claims=vapid_claims,
+            session=session,
+            connect_timeout_seconds=connect_timeout,
+        ),
     )
+
+
+@dataclass(frozen=True)
+class WakeAnswer:
+    """What the wake relay answered. ``code`` is the ``code`` member of a JSON object body,
+    None for anything else; ``retry_after`` is a ``Retry-After`` in whole seconds."""
+
+    status: int
+    code: str | None = None
+    retry_after: int | None = None
+
+    @property
+    def accepted(self) -> bool:
+        return self.status == 201
+
+    @property
+    def gone(self) -> bool:
+        """The only two answers that delete a subscription. Never the status alone: a
+        firewall in front of the relay answers a bare 403 to everyone."""
+        return (self.status, self.code) in {(403, "wake_key_mismatch"), (410, "wake_gone")}
+
+
+def wake_answer(response: requests.Response) -> WakeAnswer:
+    content = response.content or b""
+    code: str | None = None
+    if len(content) <= _WAKE_ERROR_MAX_BYTES:
+        try:
+            body = json.loads(content)
+        except (ValueError, RecursionError):
+            body = None
+        value = body.get("code") if isinstance(body, dict) else None
+        code = value if isinstance(value, str) else None
+    retry = response.headers.get("Retry-After", "")
+    whole = retry.isascii() and retry.isdigit() and len(retry) <= 9
+    return WakeAnswer(response.status_code, code, int(retry) if whole else None)
+
+
+async def _wake_destination(endpoint: str) -> ResolvedDestination:
+    if not WAKE_ENDPOINT_RE.fullmatch(endpoint):
+        raise ValueError("not a wake address")
+    return await validate_destination(
+        endpoint, schemes=frozenset({"https"}), allowed_hosts=HostAllowlist.of(WAKE_HOST)
+    )
+
+
+def _name_ourselves(session: requests.Session) -> None:
+    """``Meshloom/<version>``, as for Remote and Links: a firewall may refuse script clients."""
+    session.headers["User-Agent"] = f"Meshloom/{get_app_build_info().version}"
+
+
+async def send_wake(endpoint: str, vapid_private_key: str) -> WakeAnswer:
+    """Wake the phone behind ``endpoint``: a signed ``POST`` without a body.
+
+    Raises ``EgressBlocked`` when the guard refused (nothing was sent) and a ``requests``
+    exception without an answer. Called by ``app/push/wake.py`` only, which checks first that
+    anything may leave.
+    """
+    dest = await _wake_destination(endpoint)
+
+    def send(session: requests.Session, connect_timeout: int) -> WakeAnswer:
+        _name_ourselves(session)
+        try:
+            response = webpush(
+                subscription_info={"endpoint": endpoint},
+                data=None,
+                vapid_private_key=vapid_private_key,
+                vapid_claims={"sub": WAKE_VAPID_SUBJECT},
+                timeout=cast(Any, (connect_timeout, DEFAULT_PUSH_READ_TIMEOUT_SECONDS)),
+                requests_session=session,
+            )
+        except WebPushException as exc:
+            if exc.response is None:
+                raise
+            response = exc.response
+        return wake_answer(cast(requests.Response, response))
+
+    return await run_blocking(_with_ipv4_fallback, dest, send)
+
+
+async def delete_wake_address(endpoint: str) -> WakeAnswer:
+    """Tell the relay to forget ``endpoint`` (same rules and exceptions as ``send_wake``)."""
+    dest = await _wake_destination(endpoint)
+
+    def send(session: requests.Session, connect_timeout: int) -> WakeAnswer:
+        _name_ourselves(session)
+        return wake_answer(
+            session.delete(
+                endpoint,
+                timeout=(connect_timeout, DEFAULT_PUSH_READ_TIMEOUT_SECONDS),
+                allow_redirects=False,
+            )
+        )
+
+    return await run_blocking(_with_ipv4_fallback, dest, send)

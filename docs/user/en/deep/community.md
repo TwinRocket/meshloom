@@ -85,15 +85,16 @@ These features run on TwinRocket's servers, so they work only while Community is
 
 - **Meshloom Remote** (**Settings → Remote access**), the relay on `meshloom.link`;
 - **link and file sharing** (**Settings → Share: links and files**), the service on `meshl.ink`;
+- the **wake of paired phones** (see [Push notifications](/en/docs/deep/push/#paired-phones)), the relay on `wake.meshloom.link`;
 - the **Live** map and feed, and everything your radio reports as an observer (above).
 
-While Community is off, Meshloom Remote and sharing cannot be turned on: their settings say so and offer a button to the Community settings. If you turn Community off while they are on, they **pause**: Meshloom stops contacting the relay and the share service at once, your devices can no longer open the instance from outside, new links and files cannot be shared, and shared links and photos no longer load. Nothing is deleted: the Remote address, the allowed devices, the sharing choice and the accepted terms are kept, and both resume as soon as you turn Community on again. The window that confirms leaving Community says so.
+While Community is off, Meshloom Remote and sharing cannot be turned on: their settings say so and offer a button to the Community settings. If you turn Community off while they are on, they **pause**: Meshloom stops contacting the relay and the share service at once, your devices can no longer open the instance from outside, new links and files cannot be shared, and shared links and photos no longer load. Paired phones are no longer woken. Nothing is deleted: the Remote address, the allowed devices, the sharing choice and the accepted terms are kept, and both resume as soon as you turn Community on again. The window that confirms leaving Community says so.
 
 Community itself needs this Meshloom to **hold the radio's private key**, to sign what it sends. Without it, joining and everything above stop with **this radio's key isn't available here**: the radio is reached through a [radio proxy](/en/docs/deep/radio/#radio-proxy), or its firmware or a proxy in between does not give the key. Connect the radio directly, or use the Meshloom that holds the key.
 
 ## Proof for Remote and sharing
 
-The relay and the share service accept a new registration or a new link or file only from an instance whose radio Community knows and that **another station heard recently**. Your server asks Community for a short proof (an *attestation*) for the Remote key and another for the sharing key, and shows it to that service. The browser never does.
+The relay and the share service accept a new registration or a new link or file only from an instance whose radio Community knows and that **another station heard recently**. Your server asks Community for a short proof (an *attestation*) for the Remote key and another for the sharing key, and shows it to that service. The browser never does. The relay that wakes paired phones works the same way, with a third key; there, the phone shows the proof.
 
 - Community gives one only if, in the last **14 days**, another station heard an advert of your radio. If not, Meshloom says **No other station has heard this radio lately**: send a flood advertisement (or leave the radio on so it advertises on its own), then try again.
 - A proof lasts 3 days. Meshloom keeps it, even across a restart, renews it the day before it ends, and asks again at once if the service refuses it. It never asks more than a few times an hour, and waits after a refusal (15 minutes when the radio was not heard, an hour when this radio left Community or was banned), so retrying sooner changes nothing.

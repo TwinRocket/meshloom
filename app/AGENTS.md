@@ -291,8 +291,8 @@ purge go to health `plugins_purge_blocked`, admins only; host-wide leases in
 ## Instance identities (`services/instance_identity.py`)
 
 - One Ed25519 key per service, owned by the instance, never the radio key and never
-  derived from it (owner decision): `share` (links and files, migration 102) and
-  `remote` (Meshloom Remote, migration 138). Each has its own column `app_settings.<service>_instance_seed`
+  derived from it (owner decision): `share` (links and files, migration 102),
+  `remote` (Meshloom Remote, migration 138) and `wake` (wakes of paired phones, migration 150). Each has its own column `app_settings.<service>_instance_seed`
   (32 random bytes from `secrets.token_bytes`, hex), so two services' public keys
   cannot be linked. A new service adds its name to `INSTANCE_SEED_SERVICES`
   (`repository/settings.py`) and its column in a migration; the repository's
@@ -319,6 +319,8 @@ purge go to health `plugins_purge_blocked`, admins only; host-wide leases in
   `tests/test_share_identity.py`.
   `mint_remote_jwt()` is the Remote wrapper: `aud` `relay.meshloom.link`, 300 s (the
   contract allows 3600), `jti`, one per registry request or relay connect attempt.
+  `mint_wake_jwt(vapid_public_key)` is the wake wrapper: `aud` `wake.meshloom.link`, 300 s (the
+  relay's limit), `jti`, and `vk`; a paired phone carries it (`docs/dev/wake.md`).
   `sign_with_instance_key(service, message)` signs the Remote device passes
   (`services/remote_passes.py`); there is no second identity module.
 - `_generate_jwt_token`'s keywords `sign`, `lifetime`, `extra_claims`, `owner`,
@@ -863,6 +865,10 @@ run as root).
   columns later migrations drop) and are equal only once the migrations have run
   (`tests/test_migrations/test_migration_101.py` compares the results).
   Model, repository and rules: `docs/dev/auth.md`.
+- Migration 150 adds `app_settings.wake_instance_seed`, `app_settings.wake_enabled` (1; in
+  `V1_SETTING_COLUMNS`) and `wake_subscriptions` (one wake address per device token, `ON DELETE
+  CASCADE`), and rebuilds `community_attestations` with its rows so the CHECK takes `wake`; no
+  `SCHEMA_TABLES` change. `patched_database()` patches `app.repository.wake_subscriptions`.
 - Migration 149 adds `remote_devices.token_id` (NULL for every existing row) and its unique
   partial index `idx_remote_devices_token`, and `api_tokens.remote_revoked_at` (NULL; carried by
   the `api_tokens` backup section); no `SCHEMA_TABLES` change.
@@ -1695,10 +1701,10 @@ part of the Community API contract.
 - **Attestations** (`services/community_attestation.py`). The only caller of
   `POST /v1/me/attestations`, through `stats_request` (so the egress guard applies; no
   `iata` claim needed, `_path_requires_iata`). One token per audience (`links`,
-  `remote`) for that service's instance key, cached in `community_attestations` with its
+  `remote`, `wake`) for that service's instance key, cached in `community_attestations` with its
   `expires_at` (survives a restart), renewed under 24 h left, renewed at once after a
   service refusal (one renewal, one retry). Community allows 12 per radio key and hour:
-  a lock per audience, a local budget of 6 per audience and hour, holds after refusals
+  a lock per audience, a local budget of 4 per audience and hour, holds after refusals
   (`radio_not_heard` 15 min, `opted_out`/`banned` 1 h, 429 `Retry-After` or 15 min,
   `attestation_unconfigured` 15 min, other failures 1 to 15 min backoff). Banned keys are
   refused locally (`BANNED_REFUSED_ROUTES`). Turning Community off or a restore forgets
@@ -1952,6 +1958,10 @@ comments of `updater/crates/linux`, `scripts/setup/helpers/compose-update`,
   the stored choice is not changed.
 
 ## Web Push (`app/push/`)
+
+Paired phones are woken by the same deliveries, without any content, through the wake relay:
+`push/wake.py`, `routers/push_wake.py`, `docs/dev/wake.md`. The rest of this section is about
+browsers.
 
 VAPID subject (`push/vapid.py`, `get_vapid_claims`): the usable `app_settings.vapid_subject`,
 else `https://<remote_state.hostname>` while Remote is on and registered (derived and

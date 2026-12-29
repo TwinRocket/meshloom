@@ -114,6 +114,7 @@ that was notified, NULL when none, written by `notifications/radio_watch.py`, ou
 `AppSettings`; `radio_offline_grace_s`: the delay before `radio_offline`;
 `radio_scheduled_reboot_enabled` / `radio_scheduled_reboot_time`: the optional daily radio
 reboot, host local `HH:MM` (migration 147);
+`wake_instance_seed` and `wake_enabled` (migration 150): the wake identity seed, same rules as the two above, and the administrator's switch for the wakes of paired phones (on by default, in `AppSettings`, exported; a restore applies only an off; `docs/dev/wake.md`);
 `community_region_automatic`: 1 when Community derives `community_iata` from the position, 0
 (every existing row) when the user chose it (migration 148, outside `AppSettings`, excluded from backups);
 `notification_language`: `auto`, `fr` or `en`, the language of e-mail and Apprise
@@ -519,12 +520,20 @@ emptied in a database copy and by every restore.
 
 The last Community attestation of each instance key (migration 142,
 `app/services/community_attestation.py`, `docs/dev/community-client.md`, "Attestations"): PK
-`audience` (`links` or `remote`, CHECK), `instance_key` (the attested Links or Remote key,
+`audience` (`links`, `remote` or, since migration 150, `wake`, CHECK), `instance_key` (the attested key of that service,
 64 uppercase hex; a row of another key is never sent), `token` (the attestation, at most
 2048 characters, never logged), `issued_at` and `expires_at` (Community's unix seconds),
 `fetched_at`. Kept so a restart does not ask Community again. Cleared when Community is
 turned off. `CommunityAttestationRepository` (`community_attestations.py`). Excluded from
 backups, emptied in a database copy and by every restore.
+
+### `wake_subscriptions`
+
+The wake address of each paired phone (migration 150, `docs/dev/wake.md`): PK `token_id` (the
+device token, `ON DELETE CASCADE`), `endpoint` (unique, a secret: never logged nor returned),
+`expires_at` (the relay's, 30 days at most), `created_at`. Rows go with the token, at their expiry (hourly step), when wakes are turned
+off, or when the relay says the address is gone. `WakeSubscriptionRepository`
+(`wake_subscriptions.py`). Excluded from backups, emptied in a database copy.
 
 ### `channel_slot_clears_pending`
 

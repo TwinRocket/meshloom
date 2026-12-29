@@ -196,7 +196,7 @@ These hold for every section; a restore function must keep them:
    section too new for its owner is skipped: a file from a newer version
    restores what this version knows. Both are listed in the summary.
 4. **Identity seeds are never exported.** The per-service instance identity
-   seeds (share, Remote: `app/services/instance_identity.py`) are
+   seeds (share, Remote, wake: `app/services/instance_identity.py`) are
    never in a file, even though the radio private key is. Name their columns
    `app_settings.<service>_instance_seed` and mark them `excluded` in `BACKUP_COVERAGE`:
    - the JSON export reads every `app_settings.*_seed` value and refuses a
@@ -214,7 +214,7 @@ These hold for every section; a restore function must keep them:
      and `recovery_codes` tables, the plugin config secrets in
      `plugin_secrets` and the Meshloom Remote state (`remote_state`,
      `remote_devices`, `remote_enroll_tokens`) and the cached Community attestations
-     (`community_attestations`) and the keys of deleted channels still on a radio slot
+     (`community_attestations`), the wake addresses of paired phones (`wake_subscriptions`) and the keys of deleted channels still on a radio slot
      (`channel_slot_clears_pending`) are emptied,
      `SNAPSHOT_EMPTIED_TABLES`), under `PRAGMA secure_delete`
      so the old values do not stay in the file's free space. The live database
@@ -229,7 +229,8 @@ These hold for every section; a restore function must keep them:
    copy (`SNAPSHOT_RESET_COLUMNS`), so a copy put back elsewhere cannot enable the
    sharing egress. The Store switch (`app_settings.store_online`) is an ordinary setting:
    on by default, exported and kept in the copy, so a choice to turn it off is not lost. A JSON
-   restore applies only an off: every default export says on, which must not undo a later off.
+   restore applies only an off: every default export says on, which must not undo a later off. The
+   switch for the wakes of paired phones (`app_settings.wake_enabled`) follows the same rule.
 
    The seeds are regenerated after a restore, through the hook below.
 5. **Secrets in `data` are plain JSON.** Unlike `identity`, `wifi` and

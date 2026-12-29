@@ -1,0 +1,950 @@
+{
+  "$comment": "Wake relay vectors (docs/contracts/wake-relay.md). Copies carry the sha256 of this file and are refreshed, never edited. Every key and secret here is a public TEST value: never use it outside tests.",
+  "version": 1,
+  "host": "wake.meshloom.link",
+  "origin": "https://wake.meshloom.link",
+  "now": 1760100000,
+  "credential": {
+    "audience": "wake.meshloom.link",
+    "max_lifetime_s": 300,
+    "clock_skew_s": 60,
+    "jti_pattern": "^[A-Za-z0-9_-]{22}$",
+    "vk_pattern": "^[A-Za-z0-9_-]{87}$",
+    "key": {
+      "seed_rule": "sha256(\"meshloom-wake test vector seed v1\")",
+      "seed_hex": "48538f11c764ed5fe24f3ed269d407857a4a97d2214ab6f2791a4eb73a265fb7",
+      "public_key": "99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292"
+    },
+    "other_key": {
+      "seed_rule": "sha256(\"meshloom-wake test vector other seed v1\")",
+      "seed_hex": "a98839c2110e0c30176b5a1a0c7322db5abdd123f6bf338d67a0f25b88d8a46e",
+      "public_key": "2F92C298D48D2B221DBA907E2797BB9FF3C846AE426032F21D1D37EB390860D4"
+    },
+    "cases": [
+      {
+        "id": "valid",
+        "note": "as the base mints it",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.a62f9a12f2140b1ef5de5ae23517afbd999ac112426093bef6228d2ec93d491ae579a8210d2644ca845a24cad040204c7af4d5fef11351b979f654e2352b5c0e",
+        "expect": {
+          "verifier": "accept",
+          "service": "accept"
+        }
+      },
+      {
+        "id": "valid_reused",
+        "note": "the same token 299 s later: it is not consumed",
+        "now": 1760100299,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.a62f9a12f2140b1ef5de5ae23517afbd999ac112426093bef6228d2ec93d491ae579a8210d2644ca845a24cad040204c7af4d5fef11351b979f654e2352b5c0e",
+        "expect": {
+          "verifier": "accept",
+          "service": "accept"
+        }
+      },
+      {
+        "id": "valid_expiry_within_skew",
+        "note": "exp = now - 60",
+        "now": 1760100360,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.a62f9a12f2140b1ef5de5ae23517afbd999ac112426093bef6228d2ec93d491ae579a8210d2644ca845a24cad040204c7af4d5fef11351b979f654e2352b5c0e",
+        "expect": {
+          "verifier": "accept",
+          "service": "accept"
+        }
+      },
+      {
+        "id": "valid_issued_within_skew",
+        "note": "iat = now + 60",
+        "now": 1760099940,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.a62f9a12f2140b1ef5de5ae23517afbd999ac112426093bef6228d2ec93d491ae579a8210d2644ca845a24cad040204c7af4d5fef11351b979f654e2352b5c0e",
+        "expect": {
+          "verifier": "accept",
+          "service": "accept"
+        }
+      },
+      {
+        "id": "valid_shorter_lifetime",
+        "note": "exp - iat = 120",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100120,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAxMjAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.2bfc34b416231c7c512af50db59ee168a22bf7acffe9f29a2714a519daa9081f30ae7c584185a391b393931511643ad139ae1fa5c7b384ff646f55a0a7c8420f",
+        "expect": {
+          "verifier": "accept",
+          "service": "accept"
+        }
+      },
+      {
+        "id": "expired",
+        "note": "exp = now - 61",
+        "now": 1760100361,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.a62f9a12f2140b1ef5de5ae23517afbd999ac112426093bef6228d2ec93d491ae579a8210d2644ca845a24cad040204c7af4d5fef11351b979f654e2352b5c0e",
+        "expect": {
+          "verifier": "token_expired",
+          "service": "token_expired"
+        }
+      },
+      {
+        "id": "issued_in_future",
+        "note": "iat = now + 61",
+        "now": 1760099939,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.a62f9a12f2140b1ef5de5ae23517afbd999ac112426093bef6228d2ec93d491ae579a8210d2644ca845a24cad040204c7af4d5fef11351b979f654e2352b5c0e",
+        "expect": {
+          "verifier": "clock_skew",
+          "service": "clock_skew"
+        }
+      },
+      {
+        "id": "lifetime_301",
+        "note": "the wire format allows 3600 s, this credential 300 s",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100301,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDEsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.f62d61353aadfd51fa9e66b2be1d4938b885475452cc4ca1cf615abbee8bf888205ac9a3dc4d172ee63df702bc5b3e3d9b5cb70842cd085021540b0875e41d04",
+        "expect": {
+          "verifier": "accept",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "lifetime_zero",
+        "note": "exp = iat",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100000,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAwMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.8620dd062abe36aba805cd78d76acf9013490a0d887169996e7fe0bf9cd6b041d3f732e30e86a5062b05928732521a8b3232c5500bf8d27b4bcbc8f579c22f04",
+        "expect": {
+          "verifier": "token_malformed",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "remote_audience",
+        "note": "a Remote instance JWT is refused",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"relay.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6InJlbGF5Lm1lc2hsb29tLmxpbmsiLCJjbGllbnQiOiJtZXNobG9vbS81LjMuMCIsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.205705eb67f743f9a101d4251a31ce75a89cd95e0430ad52242170632168abb0d667524d1e6526f3d2ed2041b12dd61debb5a8d1ef35db7167f6898e85950a08",
+        "expect": {
+          "verifier": "token_audience",
+          "service": "token_audience"
+        }
+      },
+      {
+        "id": "community_audience",
+        "note": "a Community API token is refused",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"api.meshloom.app\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6ImFwaS5tZXNobG9vbS5hcHAiLCJjbGllbnQiOiJtZXNobG9vbS81LjMuMCIsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.04285384e241b7e98119e02d798e13c7270aa983935fcc7b6d526a680645cc91bb4620f9c43b4d598d6ed25b2964ed632da9c47be51a5f89de8102f9e9a98b01",
+        "expect": {
+          "verifier": "token_audience",
+          "service": "token_audience"
+        }
+      },
+      {
+        "id": "origin_as_audience",
+        "note": "aud is the host, without a scheme (the VAPID aud has one)",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"https://wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Imh0dHBzOi8vd2FrZS5tZXNobG9vbS5saW5rIiwiY2xpZW50IjoibWVzaGxvb20vNS4zLjAiLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3IiwidmsiOiJCTW0tV3NXX1N0STdYWXF0UWVSS2FBWmhpdzdhcEc1MTBqZnlOQlA0ajZZcGRQdTllRkFjaHJYR1JaOExpaFNLTnpmUXFORFhHbTNvRDd5cGdldjFQdUEifQ.567f1b78b21d2503d981152f33833d261c64782ac942ab2903764bb50f7220a85b9d0060331fa018059eba3dc25ce9c8e16b70065d3782959c99f6ba8295dd01",
+        "expect": {
+          "verifier": "token_audience",
+          "service": "token_audience"
+        }
+      },
+      {
+        "id": "signed_by_another_key",
+        "note": "publicKey is not the signer",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIn0.3c5489e6ee9da2d8b22bb8c7e4e18ca1a9439a8c04beb93e8aaf58a1e926f41d5860584279ad36b70074cac41407d9c8f50d2834beee233238f2375f96bddf04",
+        "expect": {
+          "verifier": "token_signature",
+          "service": "token_signature"
+        }
+      },
+      {
+        "id": "jti_missing",
+        "note": "jti is required",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwidmsiOiJCTW0tV3NXX1N0STdYWXF0UWVSS2FBWmhpdzdhcEc1MTBqZnlOQlA0ajZZcGRQdTllRkFjaHJYR1JaOExpaFNLTnpmUXFORFhHbTNvRDd5cGdldjFQdUEifQ.2210772b8238ea957b2b3b505dc5bbc77cd06a5ed717d2d0544360251afc63944953fcbddac753e1cf91aa30829f1edb00c45be0204926935ed36974293dfa06",
+        "expect": {
+          "verifier": "accept",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "jti_21_chars",
+        "note": "jti is exactly 22 characters",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0OD\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EIiwidmsiOiJCTW0tV3NXX1N0STdYWXF0UWVSS2FBWmhpdzdhcEc1MTBqZnlOQlA0ajZZcGRQdTllRkFjaHJYR1JaOExpaFNLTnpmUXFORFhHbTNvRDd5cGdldjFQdUEifQ.3b28866d5e8bf0d9905de777db24a7a83d45648204ed7b16b4bca3527288603e815507ca7cfd166727417dcc4af858cc3d790f0dc76312c70959b5e99ef8ae05",
+        "expect": {
+          "verifier": "accept",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "vk_missing",
+        "note": "vk is required",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.5dc7260f2e159293036566307350519b524604fa0b3a97176e1e8772292d5aaada9b73bb19b08e2dbe8fc66b5eb3813ea98529b081a4f2543ac3358034b30204",
+        "expect": {
+          "verifier": "accept",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "vk_compressed",
+        "note": "vk is an uncompressed point",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"Asm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6Yp\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQXNtLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXAifQ.7681b9f7ec60a36f1af6c5638880c7d9ceb60721caecc0a366aab62e51a17affed47aa4d240b45dd963ba414e75da6fba73156b581e673172961bab0fb8fda05",
+        "expect": {
+          "verifier": "accept",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "vk_padded",
+        "note": "base64url without padding",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA=\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBPSJ9.b8878402866d1745d0046d366826a5070e8186ec6473afefa1e981fddbb0053adda7c6bca9f4b174732409e00d441bf3d964bc6d9d6951b252aef890ebbf6d09",
+        "expect": {
+          "verifier": "accept",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "vk_not_on_curve",
+        "note": "65 bytes starting with 04 that are not a P-256 point",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQkFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFIn0.6bb621f40923e9768d206f4bc287e252f31d399d94e4d1c64675a7ba72518127e5d46fc8350aed97a0c7187bc76ef2db094f3b22d33d547d40638450ad67970d",
+        "expect": {
+          "verifier": "accept",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "vk_not_canonical",
+        "note": "last character with non-zero unused bits, same 65 bytes",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuB\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVCIn0.527899fc337e1d89e2518fd3bcd1c104cb074025ced5e76c24c59b790bd6d4b40179439ff2b992e22b2926bf2c999a0476e9436de3bbdd91b2bd7622260de20f",
+        "expect": {
+          "verifier": "accept",
+          "service": "token_malformed"
+        }
+      },
+      {
+        "id": "vk_duplicated",
+        "note": "duplicate JSON key",
+        "now": 1760100000,
+        "payload_json": "{\"publicKey\":\"99F4D8DA51666851CBD1A6AFE30F0EB5DE1E451549A0B995B60A8642474BC292\",\"iat\":1760100000,\"exp\":1760100300,\"aud\":\"wake.meshloom.link\",\"client\":\"meshloom/5.3.0\",\"jti\":\"AAECAwQFBgcICQoLDA0ODw\",\"vk\":\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\",\"vk\":\"BOXJN8GnJb60y_FVo1duVVTT7qjyE3poj9m3S3axPttebgVMCTuhxHbBIZdx9cJMGfroUUlFja69GjlxHi2-0LI\"}",
+        "token": "eyJhbGciOiJFZDI1NTE5IiwidHlwIjoiSldUIn0.eyJwdWJsaWNLZXkiOiI5OUY0RDhEQTUxNjY2ODUxQ0JEMUE2QUZFMzBGMEVCNURFMUU0NTE1NDlBMEI5OTVCNjBBODY0MjQ3NEJDMjkyIiwiaWF0IjoxNzYwMTAwMDAwLCJleHAiOjE3NjAxMDAzMDAsImF1ZCI6Indha2UubWVzaGxvb20ubGluayIsImNsaWVudCI6Im1lc2hsb29tLzUuMy4wIiwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsInZrIjoiQk1tLVdzV19TdEk3WFlxdFFlUkthQVpoaXc3YXBHNTEwamZ5TkJQNGo2WXBkUHU5ZUZBY2hyWEdSWjhMaWhTS056ZlFxTkRYR20zb0Q3eXBnZXYxUHVBIiwidmsiOiJCT1hKTjhHbkpiNjB5X0ZWbzFkdVZWVFQ3cWp5RTNwb2o5bTNTM2F4UHR0ZWJnVk1DVHVoeEhiQklaZHg5Y0pNR2Zyb1VVbEZqYTY5R2pseEhpMi0wTEkifQ.0c55e777054f73cec1be1d71558abef36c63c3bf1bcaa658151015a05b3817b1d4f7209fad632c2456aea67d7ee0f702efd7fc7ee8998ec0160a75b98e22410d",
+        "expect": {
+          "verifier": "token_malformed",
+          "service": "token_malformed"
+        }
+      }
+    ]
+  },
+  "vapid": {
+    "audience": "https://wake.meshloom.link",
+    "subject": "https://meshloom.app",
+    "max_ahead_s": 86400,
+    "clock_skew_s": 60,
+    "max_header_chars": 2048,
+    "key": {
+      "scalar_rule": "sha256(\"meshloom-wake test vapid scalar v1\")",
+      "scalar_hex": "c593a9fe9d59d83b323fb0a2a7264011f7960060629c1a113ac32ce1ceab4f38",
+      "public_key": "BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA"
+    },
+    "other_key": {
+      "scalar_rule": "sha256(\"meshloom-wake test other vapid scalar v1\")",
+      "scalar_hex": "3899e204dfb878e8105e63fcc49a66181809f9b726bcb53176c79a5840a4441e",
+      "public_key": "BOXJN8GnJb60y_FVo1duVVTT7qjyE3poj9m3S3axPttebgVMCTuhxHbBIZdx9cJMGfroUUlFja69GjlxHi2-0LI"
+    },
+    "registered_vk": "BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+    "cases": [
+      {
+        "id": "ok",
+        "note": "as the base sends it: no space after the comma",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "ok"
+      },
+      {
+        "id": "ok_space",
+        "note": "a space after the comma (RFC 8292 examples)",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q, k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "ok"
+      },
+      {
+        "id": "ok_k_first",
+        "note": "k before t",
+        "now": 1760100000,
+        "authorization": "vapid k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA, t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q",
+        "expect": "ok"
+      },
+      {
+        "id": "ok_scheme_case",
+        "note": "the scheme is case-insensitive",
+        "now": 1760100000,
+        "authorization": "Vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "ok"
+      },
+      {
+        "id": "ok_exp_24h",
+        "note": "exp = now + 86400",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE4NjQwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.7gip9qfILcc6R8SLanKz3sctC6HG4hF-5mtnCIguc5bo-tYHJVcuO6pJ5vSt9nfBDxhE_KU9FPiAsSuizYMfBg,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "ok"
+      },
+      {
+        "id": "ok_expiry_within_skew",
+        "note": "exp = now - 60",
+        "now": 1760143260,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "ok"
+      },
+      {
+        "id": "ok_without_sub",
+        "note": "sub is not read",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMH0.uoSSiUylEaCBpBQ1ySdqAq1qHRdPfv-s7POYcq84CXW3a91y7IvQ3uID65tz20jTM7wvFpzsi_CPLU7Nels33A,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "ok"
+      },
+      {
+        "id": "ok_unknown_claim",
+        "note": "an extra claim is ignored",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwiaWF0IjoxNzYwMTAwMDAwLCJzdWIiOiJodHRwczovL21lc2hsb29tLmFwcCJ9.tPQaW40-FPs22k6b_A3B48JMu7ky2lm13_H4umwsp2r6VIfKn58VgddZWkuieBdA53GfNJ4nf419Q-QCfJWcug,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "ok"
+      },
+      {
+        "id": "key_mismatch",
+        "note": "valid signature of a key other than the registered one",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.eUxt0gyPwmCGMkrAX_1zreh8agukMVj1B8eIbk-mzYPYojFuDg8WzfA4mviLIIQqXmJNZWKuulc-iegs4RSZ-w,k=BOXJN8GnJb60y_FVo1duVVTT7qjyE3poj9m3S3axPttebgVMCTuhxHbBIZdx9cJMGfroUUlFja69GjlxHi2-0LI",
+        "expect": "wake_key_mismatch"
+      },
+      {
+        "id": "missing",
+        "note": "no Authorization header",
+        "now": 1760100000,
+        "authorization": null,
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "empty",
+        "note": "empty Authorization header",
+        "now": 1760100000,
+        "authorization": "",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "bearer_scheme",
+        "note": "another scheme",
+        "now": 1760100000,
+        "authorization": "Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "webpush_scheme",
+        "note": "the scheme of the VAPID drafts",
+        "now": 1760100000,
+        "authorization": "WebPush eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "k_missing",
+        "note": "no k",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "t_missing",
+        "note": "no t",
+        "now": 1760100000,
+        "authorization": "vapid k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "k_twice",
+        "note": "k given twice",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA,k=BOXJN8GnJb60y_FVo1duVVTT7qjyE3poj9m3S3axPttebgVMCTuhxHbBIZdx9cJMGfroUUlFja69GjlxHi2-0LI",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "k_quoted",
+        "note": "quoted parameter value",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=\"BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA\"",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "k_compressed",
+        "note": "k is an uncompressed point",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=Asm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6Yp",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "k_not_canonical",
+        "note": "the registered key written another way",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuB",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "borrowed_k",
+        "note": "the registered k, signed by another key: never wake_key_mismatch",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.eUxt0gyPwmCGMkrAX_1zreh8agukMVj1B8eIbk-mzYPYojFuDg8WzfA4mviLIIQqXmJNZWKuulc-iegs4RSZ-w,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "tampered_payload",
+        "note": "payload changed after signing",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMSwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "der_signature",
+        "note": "the signature is raw r || s, not DER",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.MEQCIBRIn5lj7VnWod9u75j_bhsZIodxHHID5t51br1HFqxTAiBdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "hex_signature",
+        "note": "the signature is base64url, not hex as in the credential",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.14489f9963ed59d6a1df6eef98ff6e1b192287711c7203e6de756ebd4716ac535dca144ea400008058985646a7b048b253c601f76e1c5ef2eee69b5a911b63dd,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "alg_none",
+        "note": "alg is ES256",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lIn0.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.GSdJHz5NprO8JnT7GzwB_3n-h9Ogr67D_YnLdRWhgq1na4TxAkwe5_1_hKwwm8Fps2ck4CqON35B7Jppv_69tA,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "aud_host_only",
+        "note": "aud is the origin, with its scheme",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJ3YWtlLm1lc2hsb29tLmxpbmsiLCJleHAiOjE3NjAxNDMyMDAsInN1YiI6Imh0dHBzOi8vbWVzaGxvb20uYXBwIn0.i8ZDyK6oHSdhRo0_lZN9kKgixJTDVNhV4TT1Z_wZYdNQF0qxwBs6exd_Oo7YfPv0iD92MQzRmZFcpXiP4ANkBw,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "aud_trailing_slash",
+        "note": "aud is compared exactly",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluay8iLCJleHAiOjE3NjAxNDMyMDAsInN1YiI6Imh0dHBzOi8vbWVzaGxvb20uYXBwIn0.mRHc1aeuauwOgtrj21fI5RX180pWfZ8RwqaV-NarQYfPM6J3e4kFg6ANZprU-tnMtL4sAeuvZvyQmpncDJVgXw,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "aud_other_service",
+        "note": "a token made for another push service",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3B1c2guZXhhbXBsZS5uZXQiLCJleHAiOjE3NjAxNDMyMDAsInN1YiI6Imh0dHBzOi8vbWVzaGxvb20uYXBwIn0.nL6nmCuki5bBIl5t_P2ROampzecdQqqVXnoJZ8Z4bwVtOrHTLKhTyFH_iO7SLDUgEjFe9vC90jWPEI_2R37kjQ,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "aud_array",
+        "note": "aud is a string",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOlsiaHR0cHM6Ly93YWtlLm1lc2hsb29tLmxpbmsiXSwiZXhwIjoxNzYwMTQzMjAwLCJzdWIiOiJodHRwczovL21lc2hsb29tLmFwcCJ9.zoCscY563h2gIXrVBHmq0Y9cXJt8qtMnAdTi_KPsxNUhpvPLvxONoqk8xETZszE8rUSq3xoGhGUZ1-m0MtlJtQ,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "expired",
+        "note": "exp = now - 61",
+        "now": 1760143261,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.FEifmWPtWdah327vmP9uGxkih3EccgPm3nVuvUcWrFNdyhROpAAAgFiYVkansEiyU8YB924cXvLu5ptakRtj3Q,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "exp_over_24h",
+        "note": "exp = now + 86401",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE4NjQwMSwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.XP3wdxusk4dIuMrEAX2ZPZSM8OswUYisadef4HZW2VZV2db65Ui_LNFYgj5wyN75RkT1Qr_Z0SHEX2ffMb_ofg,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "exp_missing",
+        "note": "exp is required",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsInN1YiI6Imh0dHBzOi8vbWVzaGxvb20uYXBwIn0.sf1TRb4wlIQhMZEINDs2TXj0BDSK5__-yGt7qT9hAKPED7dnbTDLYr2tJCXWvXpL2NJDZ6YnkZRVaSo61At52w,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "exp_boolean",
+        "note": "exp is a boolean",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6dHJ1ZSwic3ViIjoiaHR0cHM6Ly9tZXNobG9vbS5hcHAifQ.gSTbR0dhCMQgTkMFjP4ifAQEgYeqt6JeVHz0-YgBAvwVYK1bdrZV064EvI8Mj0_dNPaD7YsLDmDW4iZ_y6NplA,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "exp_float",
+        "note": "exp is written as an integer",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMC4wfQ.6OHpyOF-bzp9viVJBqh5FesLwjq7ml2xZMx78uKiPLJR1NATsG5aCP16yX74pnp_iIXnJN9rSCx71VSuZ4vmQA,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      },
+      {
+        "id": "claim_duplicated",
+        "note": "duplicate JSON key",
+        "now": 1760100000,
+        "authorization": "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3dha2UubWVzaGxvb20ubGluayIsImV4cCI6MTc2MDE0MzIwMCwiZXhwIjoxNzYwMTQzMjAwfQ.bFgS6l1DJZiHI43NChJjuv0eNgLvK_3WrJlVw5utl-Ef1FTAVyIWCd30FV60CChoJuAtuSY4ERpN5uW9E_az9g,k=BMm-WsW_StI7XYqtQeRKaAZhiw7apG510jfyNBP4j6YpdPu9eFAchrXGRZ8LihSKNzfQqNDXGm3oD7ypgev1PuA",
+        "expect": "wake_signature_invalid"
+      }
+    ]
+  },
+  "address": {
+    "pattern": "^[A-Za-z0-9_-]{43}$",
+    "endpoint_prefix": "https://wake.meshloom.link/v1/w/",
+    "secrets": [
+      {
+        "seed_rule": "sha256(\"meshloom-wake test address secret v1\")",
+        "secret_hex": "ab83c4a0e732231aa5b6602ce866c08a556fb94408bd4fffcd0d737f04be2b42"
+      },
+      {
+        "seed_rule": "sha256(\"meshloom-wake test previous address secret v1\")",
+        "secret_hex": "1915d307f753f3e322c7ee57718fdcadf75bfffdcec2e7d2eb4c6b3670cec161"
+      }
+    ],
+    "unknown_secret": {
+      "seed_rule": "sha256(\"meshloom-wake test unknown address secret v1\")",
+      "secret_hex": "231ac2550878f04e8b8b0d382953d2748c01a86e4ac7cf3b1b2bdc6c9600736a"
+    },
+    "make": {
+      "random_hex": "000102030405060708090a0b0c0d0e0f",
+      "mac_hex": "a07fcdc0e990dfce674bdd577e46f32d",
+      "id": "AAECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y0",
+      "endpoint": "https://wake.meshloom.link/v1/w/AAECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y0",
+      "endpoint_sha256": "d79fae3679fed94f556623debfb08b74dfa6d1faec504d00167e9b429e10addb"
+    },
+    "cases": [
+      {
+        "id": "ok",
+        "note": "made with the current secret",
+        "address": "AAECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y0",
+        "expect": "ok"
+      },
+      {
+        "id": "ok_previous_secret",
+        "note": "made with the previous secret, still accepted",
+        "address": "EBESExQVFhcYGRobHB0eHzrEI09ApR3krf0DPdIvK74",
+        "expect": "ok"
+      },
+      {
+        "id": "unknown_secret",
+        "note": "made with a secret the relay does not hold",
+        "address": "AAECAwQFBgcICQoLDA0OD8R3GTjzB00MRXHJ_vdKXPw",
+        "expect": "wake_address_invalid"
+      },
+      {
+        "id": "random_changed",
+        "note": "one random bit changed",
+        "address": "AQECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y0",
+        "expect": "wake_address_invalid"
+      },
+      {
+        "id": "mac_changed",
+        "note": "one MAC bit changed",
+        "address": "AAECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8yw",
+        "expect": "wake_address_invalid"
+      },
+      {
+        "id": "not_canonical",
+        "note": "the same 32 bytes with non-zero unused bits",
+        "address": "AAECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y1",
+        "expect": "wake_address_invalid"
+      },
+      {
+        "id": "too_short",
+        "note": "42 characters",
+        "address": "AAECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y",
+        "expect": "wake_request_invalid"
+      },
+      {
+        "id": "too_long",
+        "note": "44 characters",
+        "address": "AAECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y0A",
+        "expect": "wake_request_invalid"
+      },
+      {
+        "id": "padded",
+        "note": "base64url without padding",
+        "address": "AAECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y0=",
+        "expect": "wake_request_invalid"
+      },
+      {
+        "id": "standard_base64",
+        "note": "the + of the standard alphabet",
+        "address": "+AECAwQFBgcICQoLDA0OD6B_zcDpkN_OZ0vdV35G8y0",
+        "expect": "wake_request_invalid"
+      }
+    ]
+  },
+  "fcm": {
+    "fid_pattern": "^[A-Za-z0-9_-]{22}$",
+    "tag_pattern": "^[A-Za-z0-9_-]{22}$",
+    "fid": "cTestInstallationId000",
+    "tag": "dGFnLXZlY3Rvci0wMDAwMA",
+    "proof": "cHJvb2YtdmVjdG9yLTAwMDAwMDAwMDAwMDAwMDAwMDA",
+    "challenge": {
+      "message": {
+        "fid": "cTestInstallationId000",
+        "data": {
+          "t": "c",
+          "s": "dGFnLXZlY3Rvci0wMDAwMA",
+          "p": "cHJvb2YtdmVjdG9yLTAwMDAwMDAwMDAwMDAwMDAwMDA"
+        },
+        "android": {
+          "priority": "NORMAL",
+          "ttl": "600s"
+        }
+      }
+    },
+    "wake": {
+      "message": {
+        "fid": "cTestInstallationId000",
+        "data": {
+          "t": "w",
+          "s": "dGFnLXZlY3Rvci0wMDAwMA"
+        },
+        "android": {
+          "priority": "HIGH",
+          "ttl": "86400s",
+          "collapse_key": "wake"
+        }
+      }
+    },
+    "answers": [
+      {
+        "id": "unregistered",
+        "note": "the phone is gone from FCM",
+        "status": 404,
+        "body": "{\"error\":{\"code\":404,\"message\":\"x\",\"status\":\"NOT_FOUND\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"UNREGISTERED\"}]}}",
+        "registration": "wake_fid_rejected",
+        "wake": "wake_gone",
+        "operator_told_at_wake": false
+      },
+      {
+        "id": "not_found",
+        "note": "a 404 that is not UNREGISTERED: project or URL",
+        "status": 404,
+        "body": "{\"error\":{\"code\":404,\"message\":\"x\",\"status\":\"NOT_FOUND\",\"details\":[]}}",
+        "registration": "wake_misconfigured",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "target_named",
+        "note": "BadRequest names the target",
+        "status": 400,
+        "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.BadRequest\",\"fieldViolations\":[{\"field\":\"message.fid\",\"description\":\"x\"}]}]}}",
+        "registration": "wake_fid_rejected",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "target_fcm_error_alone",
+        "note": "Google's example: an FcmError and no field",
+        "status": 400,
+        "body": "{\"error\":{\"code\":400,\"message\":\"The registration token is not a valid FCM registration token\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"INVALID_ARGUMENT\"}]}}",
+        "registration": "wake_fid_rejected",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "other_field",
+        "note": "BadRequest names another field",
+        "status": 400,
+        "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"INVALID_ARGUMENT\"},{\"@type\":\"type.googleapis.com/google.rpc.BadRequest\",\"fieldViolations\":[{\"field\":\"message.android.ttl\",\"description\":\"x\"}]}]}}",
+        "registration": "wake_misconfigured",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "invalid_without_details",
+        "note": "neither a field nor an FcmError",
+        "status": 400,
+        "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[]}}",
+        "registration": "wake_misconfigured",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "device_quota",
+        "note": "the message text is the only sign",
+        "status": 429,
+        "body": "{\"error\":{\"code\":429,\"message\":\"Device quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"QUOTA_EXCEEDED\"}]}}",
+        "registration": "wake_device_limited",
+        "wake": "wake_device_limited",
+        "operator_told_at_wake": false
+      },
+      {
+        "id": "project_quota",
+        "note": "the same code, another text",
+        "status": 429,
+        "body": "{\"error\":{\"code\":429,\"message\":\"Quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"QUOTA_EXCEEDED\"}]}}",
+        "registration": "wake_unavailable",
+        "wake": "wake_unavailable",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "overload_429",
+        "note": "no FcmError",
+        "status": 429,
+        "body": "{\"error\":{\"code\":429,\"message\":\"Device quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[]}}",
+        "registration": "wake_unavailable",
+        "wake": "wake_unavailable",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "unavailable",
+        "note": "FCM overloaded",
+        "status": 503,
+        "body": "{\"error\":{\"code\":503,\"message\":\"x\",\"status\":\"UNAVAILABLE\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"UNAVAILABLE\"}]}}",
+        "registration": "wake_unavailable",
+        "wake": "wake_unavailable",
+        "operator_told_at_wake": false
+      },
+      {
+        "id": "html_500",
+        "note": "not JSON",
+        "status": 500,
+        "body": "<html>",
+        "registration": "wake_unavailable",
+        "wake": "wake_unavailable",
+        "operator_told_at_wake": false
+      },
+      {
+        "id": "sender_mismatch",
+        "note": "credentials of another project",
+        "status": 403,
+        "body": "{\"error\":{\"code\":403,\"message\":\"x\",\"status\":\"PERMISSION_DENIED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"SENDER_ID_MISMATCH\"}]}}",
+        "registration": "wake_misconfigured",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      }
+    ]
+  },
+  "relay_codes": {
+    "wake_request_invalid": 400,
+    "wake_body_refused": 400,
+    "wake_address_invalid": 400,
+    "wake_challenge_invalid": 400,
+    "wake_challenge_expired": 400,
+    "token_malformed": 401,
+    "token_audience": 401,
+    "token_signature": 401,
+    "token_expired": 401,
+    "clock_skew": 401,
+    "wake_signature_invalid": 401,
+    "attestation_missing": 403,
+    "attestation_invalid": 403,
+    "attestation_expired": 403,
+    "wake_banned": 403,
+    "wake_key_mismatch": 403,
+    "not_found": 404,
+    "wake_base_full": 409,
+    "wake_phone_full": 409,
+    "wake_gone": 410,
+    "wake_fid_rejected": 422,
+    "rate_limited": 429,
+    "wake_device_limited": 429,
+    "wake_misconfigured": 502,
+    "wake_paused": 503,
+    "wake_unavailable": 503
+  },
+  "base_codes": {
+    "wake_disabled": 409,
+    "wake_community_off": 409,
+    "wake_radio_not_heard": 409,
+    "wake_community_opted_out": 409,
+    "wake_community_banned": 409,
+    "rate_limited": 429,
+    "wake_unavailable": 503
+  },
+  "base_errors": [
+    {
+      "id": "a_state_to_change",
+      "status": 409,
+      "retry_after": null,
+      "body": {
+        "detail": {
+          "code": "wake_disabled",
+          "message": "x",
+          "params": {}
+        }
+      }
+    },
+    {
+      "id": "a_delay_to_wait",
+      "status": 429,
+      "retry_after": "42",
+      "body": {
+        "detail": {
+          "code": "rate_limited",
+          "message": "x",
+          "params": {
+            "retry_after": 42
+          }
+        }
+      }
+    }
+  ],
+  "wake_answers": [
+    {
+      "id": "accepted",
+      "note": "handed to FCM",
+      "status": 201,
+      "content_type": null,
+      "body": "",
+      "base": "done"
+    },
+    {
+      "id": "gone",
+      "note": "one of the two answers that delete",
+      "status": 410,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_gone\",\"server_time\":1760100000}",
+      "base": "delete"
+    },
+    {
+      "id": "key_mismatch",
+      "note": "the other one",
+      "status": 403,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_key_mismatch\",\"server_time\":1760100000}",
+      "base": "delete"
+    },
+    {
+      "id": "firewall_403",
+      "note": "the zone firewall answers before the Worker",
+      "status": 403,
+      "content_type": "text/html; charset=UTF-8",
+      "body": "<!DOCTYPE html><title>Attention Required!</title>",
+      "base": "keep"
+    },
+    {
+      "id": "json_403_other_code",
+      "note": "another code",
+      "status": 403,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_banned\",\"server_time\":1760100000}",
+      "base": "keep"
+    },
+    {
+      "id": "json_403_without_code",
+      "note": "no code",
+      "status": 403,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"Forbidden\"}",
+      "base": "keep"
+    },
+    {
+      "id": "json_410_without_code",
+      "note": "no code",
+      "status": 410,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"Gone\"}",
+      "base": "keep"
+    },
+    {
+      "id": "bare_410",
+      "note": "no body",
+      "status": 410,
+      "content_type": null,
+      "body": "",
+      "base": "keep"
+    },
+    {
+      "id": "code_under_wrong_status",
+      "note": "status and code must both match",
+      "status": 403,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_gone\",\"server_time\":1760100000}",
+      "base": "keep"
+    },
+    {
+      "id": "code_under_200",
+      "note": "status and code must both match",
+      "status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_gone\",\"server_time\":1760100000}",
+      "base": "keep"
+    },
+    {
+      "id": "html_with_the_word",
+      "note": "the code must be the JSON member",
+      "status": 410,
+      "content_type": "text/html; charset=UTF-8",
+      "body": "<p>wake_gone</p>",
+      "base": "keep"
+    },
+    {
+      "id": "json_array",
+      "note": "the body is a JSON object",
+      "status": 410,
+      "content_type": "application/json; charset=utf-8",
+      "body": "[\"wake_gone\"]",
+      "base": "keep"
+    },
+    {
+      "id": "not_found",
+      "note": "404 never deletes a wake subscription",
+      "status": 404,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"not_found\",\"server_time\":1760100000}",
+      "base": "keep"
+    },
+    {
+      "id": "address_invalid",
+      "note": "possibly a misconfigured relay secret",
+      "status": 400,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_address_invalid\",\"server_time\":1760100000}",
+      "base": "keep"
+    },
+    {
+      "id": "signature_invalid",
+      "note": "possibly the clock of the base",
+      "status": 401,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_signature_invalid\",\"server_time\":1760100000}",
+      "base": "keep"
+    },
+    {
+      "id": "paused",
+      "note": "with Retry-After",
+      "status": 503,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_paused\",\"server_time\":1760100000}",
+      "base": "keep"
+    },
+    {
+      "id": "misconfigured",
+      "note": "the relay's own FCM setup",
+      "status": 502,
+      "content_type": "application/json; charset=utf-8",
+      "body": "{\"detail\":\"x\",\"code\":\"wake_misconfigured\",\"server_time\":1760100000}",
+      "base": "keep"
+    }
+  ]
+}

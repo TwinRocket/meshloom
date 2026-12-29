@@ -1,6 +1,7 @@
 """Instance identities: one Ed25519 key per service, owned by this Meshloom.
 
-Each service (``share`` for links and files, ``remote`` for Meshloom Remote) has its
+Each service (``share`` for links and files, ``remote`` for Meshloom Remote, ``wake`` for
+the wakes of paired phones) has its
 own random 32-byte seed in ``app_settings.<service>_instance_seed``, created by
 ``secrets.token_bytes`` on first use and never derived from the radio key. The
 public key is a pseudonym unrelated to the radio's identity in the Community
@@ -52,6 +53,12 @@ SHARE_ACCOUNT_BYTES = 16
 
 # remote-registration.md allows exp - iat <= 3600 s and recommends 300 s.
 REMOTE_TOKEN_LIFETIME = 300
+
+WAKE_SERVICE = "wake"
+# The host, without a scheme (the VAPID ``aud`` of a wake is the whole origin).
+WAKE_AUDIENCE = "wake.meshloom.link"
+# The wake relay refuses exp - iat over 300 s.
+WAKE_TOKEN_LIFETIME = 300
 
 _locks: dict[str, asyncio.Lock] = {}
 
@@ -218,6 +225,18 @@ async def mint_remote_jwt() -> str:
     """A Remote instance JWT (``aud`` ``relay.meshloom.link``, 300 s, ``jti``), for one
     registry request or one relay connect attempt. Never cache the result."""
     return await mint_instance_jwt(REMOTE_SERVICE, REMOTE_AUDIENCE, lifetime=REMOTE_TOKEN_LIFETIME)
+
+
+async def mint_wake_jwt(vapid_public_key: str) -> str:
+    """A wake credential (``aud`` ``wake.meshloom.link``, 300 s, ``jti``): a paired phone shows
+    it to the wake relay. ``vk`` is the VAPID public key that will sign the wakes. No other
+    claim: no slug, no account, no radio key. Never cache the result."""
+    return await mint_instance_jwt(
+        WAKE_SERVICE,
+        WAKE_AUDIENCE,
+        lifetime=WAKE_TOKEN_LIFETIME,
+        extra_claims={"vk": vapid_public_key},
+    )
 
 
 async def sign_with_instance_key(service: str, message: bytes) -> bytes:

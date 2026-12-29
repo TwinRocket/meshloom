@@ -90,6 +90,7 @@ async def patched_database(path: str = ":memory:"):
         store_repositories,
         telemetry_alert_state,
         user_notification_rules,
+        wake_subscriptions,
     )
     from app.repository import fanout as fanout_repo
 
@@ -126,6 +127,7 @@ async def patched_database(path: str = ":memory:"):
         telemetry_alert_state,
         user_notification_rules,
         store_repositories,
+        wake_subscriptions,
     ]
     originals = [(mod, mod.db) for mod in submodules]
 

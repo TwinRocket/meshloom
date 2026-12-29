@@ -1,7 +1,7 @@
 """Community attestations of the instance keys.
 
-Links (``meshl.ink``) and the Remote relay (``relay.meshloom.link``) accept a creation
-or a registration only from an instance key that holds a Community **attestation**:
+Links (``meshl.ink``), the Remote relay (``relay.meshloom.link``) and the wake relay
+(``wake.meshloom.link``) accept a creation or a registration only from an instance key that holds a Community **attestation**:
 a short-lived token Community signs once it heard the radio from another station
 (the Community API contract, attestation). This module is the
 only place that asks for one. The browser never does.
@@ -11,7 +11,8 @@ only place that asks for one. The browser never does.
   Community is off, waiting for a position or leaving), with the Community API JWT of
   the radio key, body ``{"instance_key", "audience"}``. One attestation per service key:
   the Links key (``instance_identity.SHARE_SERVICE``) with the audience ``links``, the
-  Remote key (``REMOTE_SERVICE``) with ``remote``.
+  Remote key (``REMOTE_SERVICE``) with ``remote``, the wake key (``WAKE_SERVICE``) with
+  ``wake`` (a paired phone carries that one to the relay, ``app/push/wake.py``).
 - **Cache.** The last token of each audience is kept in ``community_attestations``
   (migration 142) with its ``expires_at``, so a restart does not ask again. A token is
   reused while more than ``RENEW_BEFORE_S`` (24 h) are left; under that it is renewed,
@@ -24,12 +25,14 @@ only place that asks for one. The browser never does.
   and refused anyway is dropped without asking Community again.
 - **Rate limits.** Community allows 12 requests per radio key and per rolling hour. One
   request at a time per audience (a lock), at most ``FETCH_BUDGET`` per audience per
-  ``FETCH_WINDOW_S`` (6 each, 12 together), and a hold after a refusal: ``radio_not_heard``
+  ``FETCH_WINDOW_S`` (4 each, 12 together), and a hold after a refusal: ``radio_not_heard``
   15 min, ``opted_out`` and ``banned`` 1 h, a 429 its ``Retry-After`` or 15 min, a
   ``503 attestation_unconfigured`` 15 min, other failures (network, 5xx, malformed
   answer) an exponential backoff from 1 to 15 min. A hold answers at once, without a
   request. Holds and budget live in memory (a restart starts them again).
-- **Reasons** (``AttestationUnavailable.reason``), which Links and Remote turn into their
+  ``AttestationUnavailable.rate_limited`` tells a limit (the budget, a Community 429) from
+  the other ``unavailable`` causes: only the wake credential reports it.
+- **Reasons** (``AttestationUnavailable.reason``), which each service turns into its
   own coded errors: ``radio_not_heard``, ``opted_out``, ``banned`` and ``unavailable``
   (everything else: try later).
 - **Community off.** Turning Community off (or a restore) forgets every cached token and
@@ -67,7 +70,8 @@ logger = logging.getLogger(__name__)
 
 AUDIENCE_LINKS: Literal["links"] = "links"
 AUDIENCE_REMOTE: Literal["remote"] = "remote"
-Audience = Literal["links", "remote"]
+AUDIENCE_WAKE: Literal["wake"] = "wake"
+Audience = Literal["links", "remote", "wake"]
 
 ATTESTATIONS_PATH = "/v1/me/attestations"
 ATTESTATION_HEADER = "X-Meshloom-Attestation"
@@ -77,7 +81,9 @@ REJECTION_CODES = frozenset({"attestation_missing", "attestation_invalid", "atte
 RENEW_BEFORE_S = 24 * 3600
 MIN_REMAINING_S = 300
 FORCED_RENEW_MIN_INTERVAL_S = 600
-FETCH_BUDGET = 6
+# Community allows 12 per radio key and hour, for the three audiences together. Four also let
+# a ``radio_not_heard`` hold (15 min) run back to back without spending the budget.
+FETCH_BUDGET = 4
 FETCH_WINDOW_S = 3600
 HOLD_S: dict[str, int] = {"radio_not_heard": 900, "opted_out": 3600, "banned": 3600}
 RATE_LIMIT_HOLD_S = 900
@@ -95,7 +101,11 @@ class AttestationUnavailable(Exception):
     """No usable attestation now. ``reason`` is what the user is told."""
 
     def __init__(
-        self, reason: Reason, retry_after: int | None = None, radio_key_code: str | None = None
+        self,
+        reason: Reason,
+        retry_after: int | None = None,
+        radio_key_code: str | None = None,
+        rate_limited: bool = False,
     ) -> None:
         super().__init__(reason)
         self.reason: Reason = reason
@@ -103,12 +113,16 @@ class AttestationUnavailable(Exception):
         # ``keystore.RADIO_KEY_ERRORS`` code when the radio key is what is missing (reason
         # ``unavailable``): a caller may report it instead of "try again later".
         self.radio_key_code = radio_key_code
+        # A limit is what is in the way (Community's 429 or the local budget), reason
+        # ``unavailable``.
+        self.rate_limited = rate_limited
 
 
 @dataclass
 class _Hold:
     reason: Reason
     until: float
+    rate_limited: bool = False
 
 
 @dataclass
@@ -133,9 +147,14 @@ def _lock(audience: str) -> asyncio.Lock:
 
 
 def _service_of(audience: Audience) -> str:
-    from app.services.instance_identity import REMOTE_SERVICE, SHARE_SERVICE
+    from app.services.instance_identity import REMOTE_SERVICE, SHARE_SERVICE, WAKE_SERVICE
 
-    return SHARE_SERVICE if audience == AUDIENCE_LINKS else REMOTE_SERVICE
+    services: dict[Audience, str] = {
+        AUDIENCE_LINKS: SHARE_SERVICE,
+        AUDIENCE_REMOTE: REMOTE_SERVICE,
+        AUDIENCE_WAKE: WAKE_SERVICE,
+    }
+    return services[audience]
 
 
 async def _instance_key_hex(audience: Audience) -> str:
@@ -196,9 +215,13 @@ async def renew_after_rejection(audience: Audience, rejected: str | None) -> str
         return (await _fetch(audience, key)).token
 
 
-def _hold(audience: str, reason: Reason, seconds: float) -> AttestationUnavailable:
-    _state.holds[audience] = _Hold(reason, _state.clock() + seconds)
-    return AttestationUnavailable(reason, retry_after=max(1, round(seconds)))
+def _hold(
+    audience: str, reason: Reason, seconds: float, *, rate_limited: bool = False
+) -> AttestationUnavailable:
+    _state.holds[audience] = _Hold(reason, _state.clock() + seconds, rate_limited)
+    return AttestationUnavailable(
+        reason, retry_after=max(1, round(seconds)), rate_limited=rate_limited
+    )
 
 
 def _backoff(audience: str) -> AttestationUnavailable:
@@ -215,7 +238,9 @@ def _take_budget(audience: str, now: float) -> None:
     if len(window) >= FETCH_BUDGET:
         wait = FETCH_WINDOW_S - (now - window[0])
         logger.warning("Community attestation budget for %s spent for this hour", audience)
-        raise AttestationUnavailable("unavailable", retry_after=max(1, round(wait)))
+        raise AttestationUnavailable(
+            "unavailable", retry_after=max(1, round(wait)), rate_limited=True
+        )
     window.append(now)
 
 
@@ -225,7 +250,11 @@ async def _fetch(audience: Audience, key: str) -> StoredAttestation:
     hold = _state.holds.get(audience)
     if hold is not None:
         if now < hold.until:
-            raise AttestationUnavailable(hold.reason, retry_after=max(1, round(hold.until - now)))
+            raise AttestationUnavailable(
+                hold.reason,
+                retry_after=max(1, round(hold.until - now)),
+                rate_limited=hold.rate_limited,
+            )
         del _state.holds[audience]
     _take_budget(audience, now)
     try:
@@ -331,7 +360,7 @@ def _refusal(audience: str, response: httpx.Response) -> AttestationUnavailable:
         retry = response.headers.get("retry-after", "")
         seconds = int(retry) if retry.isdigit() and int(retry) > 0 else RATE_LIMIT_HOLD_S
         logger.warning("Community attestation rate limit reached (%s)", audience)
-        return _hold(audience, "unavailable", min(seconds, FETCH_WINDOW_S))
+        return _hold(audience, "unavailable", min(seconds, FETCH_WINDOW_S), rate_limited=True)
     if status == 503 and code == "attestation_unconfigured":
         logger.warning("Community does not issue attestations yet (%s)", audience)
         return _hold(audience, "unavailable", UNCONFIGURED_HOLD_S)
@@ -364,7 +393,7 @@ async def forget_attestations() -> None:
     when Community is turned off finishes first, so the token it stores is deleted
     here and never outlives the opt-out.
     """
-    async with _lock(AUDIENCE_LINKS), _lock(AUDIENCE_REMOTE):
+    async with _lock(AUDIENCE_LINKS), _lock(AUDIENCE_REMOTE), _lock(AUDIENCE_WAKE):
         _state.holds.clear()
         _state.failures.clear()
         await CommunityAttestationRepository.delete()

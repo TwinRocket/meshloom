@@ -201,12 +201,16 @@ def build_digest(
     *,
     names: bool,
     scope: str = "quiet_hours",
+    directs: bool = False,
 ) -> dict[str, Any] | None:
     """The digest payload of ``rows`` (None when there is nothing to say).
 
     Counts and names only, never a text. A Public or ``#`` channel is always named (its name is
     public, like in the grouped summaries); a DM or a private channel only when ``names`` (the
-    channel's text policy is ``always``), else it is summed as ``dms`` / ``private``."""
+    channel's text policy is ``always``), else it is summed as ``dms`` / ``private``.
+    ``directs`` (Web Push) adds how many of ``count`` are direct messages, named or not: a paired
+    phone that may not read them is not woken for them (``app/push/wake.py``)."""
+    rows = list(rows)
     named: dict[str, int] = {}
     conversations: set[str] = set()
     messages = contacts = others = dms = private = 0
@@ -242,4 +246,12 @@ def build_digest(
             payload[key] = value
     if others:
         payload["others"] = others
+    if directs:
+        payload["directs"] = sum(
+            row.count
+            for row in rows
+            if row.count > 0
+            and row.event.startswith("message.")
+            and row.conversation.startswith("contact-")
+        )
     return payload

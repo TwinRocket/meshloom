@@ -36,7 +36,7 @@ from tests.attestation_fakes import attestation_answer, fake_attestation_token
 from tests.share_fakes import PUBLIC_IP, Dns, Recorder, json_response
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "attestation_vectors.json"
-VECTORS_SHA256 = "bdd266cd699257590247c50f80c3852695497d69bc931c0e37270d2e764bc46c"
+VECTORS_SHA256 = "b3aa08074bc80667bb16aa93ccbbe33cf3d71beac522f6fcc516de5dd1956ddc"
 VECTORS = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 
 # The real functions, before the conftest fixture replaces them.
@@ -105,13 +105,17 @@ class TestVectors:
 
     def test_constants_follow_the_contract(self):
         assert VECTORS["max_token_chars"] == ca.TOKEN_MAX_LEN
-        assert set(VECTORS["audiences"]) == {ca.AUDIENCE_LINKS, ca.AUDIENCE_REMOTE}
+        assert set(VECTORS["audiences"]) == {
+            ca.AUDIENCE_LINKS,
+            ca.AUDIENCE_REMOTE,
+            ca.AUDIENCE_WAKE,
+        }
         assert set(VECTORS["error_codes"]) == ca.REJECTION_CODES
         assert ca.ATTESTATIONS_PATH == meshloom_community.ATTESTATIONS_PATH
         # Refresh when less than 24 h remain (attestation.md, client rules).
         assert ca.RENEW_BEFORE_S == 24 * 3600
         # The local budget stays under Community's 12 per radio key and hour.
-        assert ca.FETCH_BUDGET * 2 <= 12
+        assert ca.FETCH_BUDGET * 3 <= 12
 
     def test_the_issue_vector_is_kept(self):
         issue = VECTORS["issue"]
@@ -340,9 +344,10 @@ class TestRefusals:
         await CommunityAttestationRepository.delete()
         with pytest.raises(ca.AttestationUnavailable) as info:
             await ca.attestation_for("links")
-        assert info.value.reason == "unavailable"
+        assert (info.value.reason, info.value.rate_limited) == ("unavailable", True)
         assert len(community.calls) == ca.FETCH_BUDGET
-        await ca.attestation_for("remote")  # the other audience has its own budget
+        await ca.attestation_for("remote")  # the other audiences have their own budget
+        await ca.attestation_for("wake")
         clock.now += ca.FETCH_WINDOW_S
         await ca.attestation_for("links")
 

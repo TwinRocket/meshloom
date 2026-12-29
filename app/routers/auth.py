@@ -93,6 +93,7 @@ from app.repository.auth import (
 from app.repository.email_factor import EmailFactorRepository
 from app.repository.oidc import OidcProvider, OidcProviderRepository
 from app.repository.remote import RemoteRepository
+from app.repository.wake_subscriptions import WakeSubscriptionRepository
 from app.routers import auth_bans, auth_kiosk, auth_oidc, auth_pairing, auth_tokens
 
 logger = logging.getLogger(__name__)
@@ -1802,6 +1803,8 @@ async def delete_user(user_id: int, request: Request) -> OkResponse:
     disable it to keep it out. 409 ``auth_last_admin`` for the last enabled admin."""
     _require(request)
     target = await _target_user(user_id)
+    # Read before: the rows go with the account's tokens.
+    phones = await WakeSubscriptionRepository.of_user(user_id)
     try:
         deleted = await UserRepository.delete(user_id, keep_an_admin=True)
     except LastAdminError:
@@ -1818,8 +1821,10 @@ async def delete_user(user_id: int, request: Request) -> OkResponse:
         target=audit.user_target(user_id),
         details={"role": target.role, "provider": target.provider},
     )
+    from app.push import wake
     from app.services import remote
 
+    wake.forget_deleted(phones)
     await remote.revoke_account_devices(user_id, audit.actor_from_request(request))
     return OkResponse()
 

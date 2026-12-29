@@ -43,6 +43,17 @@ Which events reach your devices follows the administrator's defaults unless you 
 
 A device receives notifications only while its account is enabled and may send messages (member or administrator). A viewer or a kiosk cannot subscribe; the devices of a disabled account stay silent until it is enabled again, and deleting an account deletes its devices. Devices registered before accounts owned them (before Meshloom 5.0, or restored from a backup) belong to the first administrator.
 
+## Paired phones
+
+A phone app paired by QR code (see [Accounts and access](/en/docs/deep/access/)) can ask Meshloom to **wake it** when a message arrives while it is closed. It then reads the message from your Meshloom itself. The app has to support it.
+
+- **No content leaves.** Meshloom sends an empty, signed request to `wake.meshloom.link`, a relay run by the project, which passes it on through Google's push service (FCM). Neither sees a message or a sender. The relay sees your server's IP address and a pseudonymous key.
+- **Meshloom Community is required.** Without it, or while it is off, no phone is woken.
+- **The same rules as your browsers** decide what wakes a phone: events, mutes, pauses, Do not disturb. A direct message only wakes a phone allowed to read private messages.
+- An administrator can untick **Wake paired phones** in **Settings → Notifications → Channels**, in **Devices and Web Push settings** on the Web Push card. Every phone is then forgotten, and registers again by itself once the box is ticked.
+
+Revoking the phone's token also ends its wakes. Until a phone asks for it, nothing is sent to the relay.
+
 ## Service worker and cleanup
 
 `sw.js` shows incoming notifications and, when you click one, focuses or opens the right conversation. If a push service answers `404` or `410` for a subscription, the browser is no longer subscribed: Meshloom deletes it. After that, subscribe the browser again. A `401` or `403` refuses the request, not the device (a contact address Apple rejects, a server clock that is wrong, a firewall): the device stays registered and receives again once the cause is fixed. After the fix, sending can stay paused for up to 6 hours, unless an administrator presses **Resume** in **Settings → Notifications → Channels**.
@@ -62,6 +73,9 @@ A device receives notifications only while its account is enabled and may send m
 | DELETE | `/api/push/my-rules` | Clear your event, node type and conversation choices (a pause in progress stays) |
 | PUT | `/api/push/my-pause` | Pause your devices until `until` (epoch seconds, within a year), or until you resume with `null` |
 | DELETE | `/api/push/my-pause` | End your pause |
+| GET, PUT, DELETE | `/api/push/wake/subscription` | A paired phone reads, sets or removes its own wake (its device token only) |
+| POST | `/api/push/wake/credential` | What a paired phone needs to register at the relay |
+| GET | `/api/push/wake/status` | Why the wakes of paired phones fail now, if they do (administrator) |
 | GET | `/api/push/preferences` | **Deprecated.** Defaults, exceptions and VAPID subject |
 | PATCH | `/api/push/preferences` | **Deprecated.** Change defaults and/or the VAPID subject |
 | PUT | `/api/push/preferences/conversations/{key}` | **Deprecated.** Set or clear an exception for a conversation |

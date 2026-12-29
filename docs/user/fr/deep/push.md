@@ -43,6 +43,17 @@ Les événements qui atteignent vos appareils suivent les valeurs par défaut de
 
 Un appareil ne reçoit des notifications que tant que son compte est actif et peut envoyer des messages (membre ou administrateur). Un lecteur ou un kiosque ne peut pas s’abonner ; les appareils d’un compte désactivé restent muets jusqu’à sa réactivation, et supprimer un compte supprime ses appareils. Les appareils enregistrés avant que les comptes les possèdent (avant Meshloom 5.0, ou restaurés depuis une sauvegarde) appartiennent au premier administrateur.
 
+## Téléphones appairés
+
+Une application mobile appairée par QR code (voir [Comptes et accès](/docs/deep/access/)) peut demander à Meshloom de la **réveiller** quand un message arrive alors qu’elle est fermée. Elle lit ensuite elle-même le message sur votre Meshloom. L’application doit le prendre en charge.
+
+- **Aucun contenu ne sort.** Meshloom envoie une requête vide et signée à `wake.meshloom.link`, un relais tenu par le projet, qui la transmet par le service push de Google (FCM). Aucun des deux ne voit un message ou un expéditeur. Le relais voit l’adresse IP de votre serveur et une clé pseudonyme.
+- **Meshloom Community est nécessaire.** Sans lui, ou tant qu’il est désactivé, aucun téléphone n’est réveillé.
+- **Les mêmes règles que pour vos navigateurs** décident de ce qui réveille un téléphone : événements, sourdines, pauses, Ne pas déranger. Un message privé ne réveille qu’un téléphone autorisé à lire les messages privés.
+- Un administrateur peut décocher **Réveiller les téléphones appairés** dans **Réglages → Notifications → Canaux**, sous **Appareils et réglages Web Push** de la carte Web Push. Tous les téléphones sont alors oubliés ; ils se réinscrivent d’eux-mêmes une fois la case cochée de nouveau.
+
+Révoquer le jeton du téléphone met aussi fin à ses réveils. Tant qu’aucun téléphone ne le demande, rien n’est envoyé au relais.
+
 ## Service worker et nettoyage
 
 `sw.js` affiche les notifications reçues et, au clic, met au premier plan ou ouvre la bonne conversation. Si un service de push répond `404` ou `410` pour un abonnement, le navigateur n’est plus abonné : Meshloom supprime l’abonnement. Il faut alors réabonner le navigateur. Un `401` ou un `403` refuse la requête, pas l’appareil (une adresse de contact qu’Apple rejette, une horloge du serveur déréglée, un pare-feu) : l’appareil reste enregistré et reçoit de nouveau une fois la cause corrigée. Après la correction, l’envoi peut rester en pause jusqu’à 6 heures, sauf si un administrateur appuie sur **Relancer** dans **Réglages → Notifications → Canaux**.
@@ -62,6 +73,9 @@ Un appareil ne reçoit des notifications que tant que son compte est actif et pe
 | DELETE | `/api/push/my-rules` | Efface vos choix d’événement, de type de nœud et de conversation (une pause en cours reste) |
 | PUT | `/api/push/my-pause` | Met vos appareils en pause jusqu’à `until` (secondes epoch, dans l’année), ou jusqu’à la reprise avec `null` |
 | DELETE | `/api/push/my-pause` | Met fin à votre pause |
+| GET, PUT, DELETE | `/api/push/wake/subscription` | Un téléphone appairé lit, règle ou retire son propre réveil (avec son jeton d’appareil uniquement) |
+| POST | `/api/push/wake/credential` | Ce qu’il faut à un téléphone appairé pour s’inscrire au relais |
+| GET | `/api/push/wake/status` | Pourquoi les réveils des téléphones appairés échouent en ce moment, le cas échéant (administrateur) |
 | GET | `/api/push/preferences` | **Déprécié.** Valeurs par défaut, exceptions et sujet VAPID |
 | PATCH | `/api/push/preferences` | **Déprécié.** Modifie les valeurs par défaut et/ou le sujet VAPID |
 | PUT | `/api/push/preferences/conversations/{key}` | **Déprécié.** Crée ou efface une exception pour une conversation |

@@ -102,6 +102,7 @@ _HISTORY = "history or cache (the database download covers history)"
 # (one list, so a column marked included here is never dropped on restore).
 V1_SETTING_COLUMNS: tuple[str, ...] = (
     "store_online",
+    "wake_enabled",
     "max_radio_contacts",
     "auto_decrypt_dm_on_advert",
     "advert_interval",
@@ -215,6 +216,14 @@ BACKUP_COVERAGE: dict[str, tuple[CoverageDecision, str]] = {
     "app_settings.remote_instance_seed": (
         "excluded",
         "instance identity seed: never exported, created on first use, rotated by every restore",
+    ),
+    "app_settings.wake_instance_seed": (
+        "excluded",
+        "instance identity seed: never exported, created on first use, rotated by every restore",
+    ),
+    "wake_subscriptions": (
+        "excluded",
+        "wake addresses of paired phones: a phone registers again by itself (docs/dev/wake.md)",
     ),
     "remote_state": (
         "excluded",
@@ -610,10 +619,11 @@ async def _restore_settings(settings: AppSettings, warnings: list[str]) -> None:
     later field (``ui_preferences``...) keeps the current value."""
     present = settings.model_fields_set
     updates = {name: getattr(settings, name) for name in _RESTORED_SETTINGS if name in present}
-    # Every export of a default install says on: a file may turn the Store off, never on,
-    # or an old backup would undo a choice made since.
-    if updates.get("store_online") is True:
-        del updates["store_online"]
+    # Every export of a default install says on: a file may turn the Store or the wakes off,
+    # never on, or an old backup would undo a choice made since.
+    for name in ("store_online", "wake_enabled"):
+        if updates.get(name) is True:
+            del updates[name]
     if "notification_destinations" in updates:
         updates["notification_destinations"] = await _restorable_destinations(
             updates["notification_destinations"], warnings
