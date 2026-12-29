@@ -34,7 +34,8 @@ passes this instance signs (``app/services/remote_passes.py``).
 - **Rotation and restore.** ``rotate()`` replaces the key: the old registration is
   deleted while the old key still signs, then every device, enrolment token and access
   request is forgotten, every paired device is refused, every pending pairing code is
-  revoked, and the instance registers again (a new slug). Any restore
+  revoked, the key is replaced, and the instance registers again (a new slug). A failure
+  to replace it leaves the devices cut off; rotating again is safe. Any restore
   (JSON or SQLite) runs the ``remote`` on_restore hook: registration, devices and
   tokens are forgotten and Remote is off (the ``instance_identity`` hook replaced the key).
 - **Devices and the gate.** A device holds a ``browser`` pass (QR enrolment or an
@@ -602,6 +603,13 @@ async def unregister(actor: AuditActor) -> RemoteState:
 
 async def rotate(actor: AuditActor) -> RemoteState:
     """A new Remote key: every device enrols (or pairs) again, and a new slug when Remote is on."""
+    try:
+        return await _rotate(actor)
+    finally:
+        await _notify()  # after a failure too: it closes the link of the forgotten registration
+
+
+async def _rotate(actor: AuditActor) -> RemoteState:
     async with _lock():
         state = await RemoteRepository.get_state()
         if state.enabled and state.slug:
@@ -618,9 +626,16 @@ async def rotate(actor: AuditActor) -> RemoteState:
                 await _registry("DELETE", "/v1/instances/self")
             except RemoteError:
                 logger.warning("Remote: the old registration could not be deleted")
-        await regenerate(REMOTE_SERVICE)
+        # The refusals before the new key: a failure in between leaves every device cut off
+        # and the old key, unregistered. Rotating again then finishes the job.
         await RemoteRepository.reset_all(keep_enabled=True, refuse_paired_at=_now())
         _rt.access = {}
+        _apply_hostname(await RemoteRepository.get_state())
+        try:
+            await regenerate(REMOTE_SERVICE)
+        except Exception:
+            await record("remote.rotated", "failure", actor=actor)
+            raise
         await record("remote.rotated", "success", actor=actor)
         state = await RemoteRepository.get_state()
         _apply_hostname(state)
@@ -629,7 +644,6 @@ async def rotate(actor: AuditActor) -> RemoteState:
                 state = await _register_locked(actor)
             except RemoteError:
                 state = await RemoteRepository.get_state()
-    await _notify()
     return state
 
 

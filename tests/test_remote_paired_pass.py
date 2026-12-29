@@ -342,6 +342,31 @@ class TestRevocation:
         assert await ApiTokenRepository.list_live(owner.id) == []
         assert (await _redeem(await _create_code())).status_code == 201  # created since
 
+    async def test_a_rotation_that_fails_has_already_cut_everyone_off(self, owner, monkeypatch):
+        paired, code = await _pair(), await _create_code()
+        first = (await _ask(paired["token"])).json()
+        old_key = await remote.key_fingerprint()
+
+        async def broken(service: str):
+            raise RuntimeError("disk full")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(remote, "regenerate", broken)
+            with pytest.raises(RuntimeError):
+                await _cut_off("rotate", patch)
+        assert (await _audit("remote.rotated"))[0].outcome == "failure"
+        assert await remote.key_fingerprint() == old_key
+        await _link()  # registered again with the old key
+        assert _refusal(await _ask(paired["token"])) == (403, "remote_device_revoked")
+        assert await _verdict(first["client_pass"]) != "accept"
+        assert _refusal(await _redeem(code)) == (410, "auth_pairing_expired")
+
+        await _cut_off("rotate", monkeypatch)  # run again: the key changes this time
+        assert await remote.key_fingerprint() != old_key
+        assert (await _audit("remote.rotated"))[0].outcome == "success"
+        assert _refusal(await _ask(paired["token"])) == (403, "remote_device_revoked")
+        assert (await _ask((await _pair())["token"])).status_code == 201
+
     async def test_revoking_one_device_keeps_the_pending_codes(self, owner):
         issued = (await _ask((await _pair())["token"])).json()
         code = await _create_code()
