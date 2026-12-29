@@ -413,6 +413,27 @@ export function PushDevicesBlock({
             </p>
           </div>
         </div>
+        <div className="flex items-start gap-3 rounded-md border border-border/60 p-3">
+          <Checkbox
+            id="push-wake-enabled"
+            checked={appSettings?.wake_enabled === true}
+            disabled={!onSaveAppSettings || !appSettings}
+            onCheckedChange={(checked) => {
+              void onSaveAppSettings?.({ wake_enabled: checked === true }).catch((err: unknown) =>
+                toast.error(t('settings.notifications.pushAllowPrivateSaveFailed'), {
+                  description: formatApiError(err, t),
+                })
+              );
+            }}
+            className="mt-0.5"
+          />
+          <div className="space-y-1">
+            <Label htmlFor="push-wake-enabled">{t('settings.notifications.wakeEnabled')}</Label>
+            <p className="max-w-prose text-[0.8125rem] text-muted-foreground">
+              {t('settings.notifications.wakeEnabledHelp')}
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

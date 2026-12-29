@@ -1430,6 +1430,26 @@ describe('SettingsModal', () => {
     );
   });
 
+  it('turns the wakes of paired phones off and says Community is required', async () => {
+    const onSaveAppSettings = vi.fn(async () => {});
+    renderModal({
+      externalSidebarNav: true,
+      desktopSection: 'notifications',
+      onSaveAppSettings,
+      appSettings: { ...baseSettings, wake_enabled: true },
+    });
+
+    const box = await screen.findByLabelText(i18n.t('settings.notifications.wakeEnabled'));
+    expect(box).toBeChecked();
+    expect(screen.getByText(i18n.t('settings.notifications.wakeEnabledHelp'))).toHaveTextContent(
+      'Meshloom Community'
+    );
+    fireEvent.click(box);
+    await waitFor(() =>
+      expect(onSaveAppSettings).toHaveBeenLastCalledWith({ wake_enabled: false })
+    );
+  });
+
   it('shows the push review notice, re-enables in one click and dismisses', async () => {
     const onSaveAppSettings = vi.fn(async () => {});
     renderModal({

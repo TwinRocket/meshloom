@@ -26,7 +26,9 @@
       "pushAllowPrivate": "Accepter les points de terminaison push sur un réseau privé",
       "pushAllowPrivateHelp": "Seulement pour un distributeur UnifiedPush sur votre réseau local.",
       "pushGrandfathered": "Des appareils push datent d'avant la vérification des destinations : le réseau privé reste autorisé pour eux. Décochez la case ci-dessous si aucun n'est sur votre réseau.",
-      "pushAllowPrivateSaveFailed": "Échec de l’enregistrement du réglage push"
+      "pushAllowPrivateSaveFailed": "Échec de l’enregistrement du réglage push",
+      "wakeEnabled": "Réveiller les téléphones appairés",
+      "wakeEnabledHelp": "Prévient une application fermée que quelque chose est arrivé, sans aucun contenu. Nécessite Meshloom Community."
     }
   }
 }

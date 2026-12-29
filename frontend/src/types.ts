@@ -1751,6 +1751,8 @@ export interface AppSettings {
   /** CORS allowlist (Settings → Local Configuration → Allowed origins). Empty: same-origin only. */
   auth_allowed_origins?: string[];
   /** Accept Web Push endpoints on a private network (self-hosted UnifiedPush). */
+  /** Paired phones may be woken without any content (needs Community). */
+  wake_enabled?: boolean;
   push_allow_private_endpoints?: boolean;
   /** The upgrade turned push_allow_private_endpoints on: show a one-time notice. */
   push_private_endpoints_grandfathered?: boolean;
@@ -1813,6 +1815,7 @@ export interface AppSettingsUpdate {
   auto_clock_wraparound?: boolean;
   keep_channels_on_radio?: boolean;
   auth_allowed_origins?: string[];
+  wake_enabled?: boolean;
   push_allow_private_endpoints?: boolean;
   push_private_endpoints_grandfathered?: boolean;
   push_private_endpoints_review?: boolean;
