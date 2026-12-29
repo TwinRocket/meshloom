@@ -44,7 +44,7 @@ BODIES = {
 }
 # Network functions of the service (found from the module: a new one must be listed).
 _NETWORK = {"_registry", "_register_locked", "register", "enable", "unregister", "rotate"}
-_NETWORK |= {"alert_email_state", "set_alert_email", "clear_alert_email"}
+_NETWORK |= {"_rotate", "alert_email_state", "set_alert_email", "clear_alert_email"}
 # Also network, but towards the user's own domain, never the relay (tests/test_remote_domain.py).
 _NETWORK |= {"_probe_domain", "check_custom_domain"}
 # Coroutine functions that never connect.
