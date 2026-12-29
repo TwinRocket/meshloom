@@ -600,6 +600,8 @@
     ]
   },
   "fcm": {
+    "fid_pattern": "^[A-Za-z0-9_-]{22}$",
+    "tag_pattern": "^[A-Za-z0-9_-]{22}$",
     "fid": "cTestInstallationId000",
     "tag": "dGFnLXZlY3Rvci0wMDAwMA",
     "proof": "cHJvb2YtdmVjdG9yLTAwMDAwMDAwMDAwMDAwMDAwMDA",
@@ -630,7 +632,117 @@
           "collapse_key": "wake"
         }
       }
-    }
+    },
+    "answers": [
+      {
+        "id": "unregistered",
+        "note": "the phone is gone from FCM",
+        "status": 404,
+        "body": "{\"error\":{\"code\":404,\"message\":\"x\",\"status\":\"NOT_FOUND\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"UNREGISTERED\"}]}}",
+        "registration": "wake_fid_rejected",
+        "wake": "wake_gone",
+        "operator_told_at_wake": false
+      },
+      {
+        "id": "not_found",
+        "note": "a 404 that is not UNREGISTERED: project or URL",
+        "status": 404,
+        "body": "{\"error\":{\"code\":404,\"message\":\"x\",\"status\":\"NOT_FOUND\",\"details\":[]}}",
+        "registration": "wake_misconfigured",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "target_named",
+        "note": "BadRequest names the target",
+        "status": 400,
+        "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.BadRequest\",\"fieldViolations\":[{\"field\":\"message.fid\",\"description\":\"x\"}]}]}}",
+        "registration": "wake_fid_rejected",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "target_fcm_error_alone",
+        "note": "Google's example: an FcmError and no field",
+        "status": 400,
+        "body": "{\"error\":{\"code\":400,\"message\":\"The registration token is not a valid FCM registration token\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"INVALID_ARGUMENT\"}]}}",
+        "registration": "wake_fid_rejected",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "other_field",
+        "note": "BadRequest names another field",
+        "status": 400,
+        "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"INVALID_ARGUMENT\"},{\"@type\":\"type.googleapis.com/google.rpc.BadRequest\",\"fieldViolations\":[{\"field\":\"message.android.ttl\",\"description\":\"x\"}]}]}}",
+        "registration": "wake_misconfigured",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "invalid_without_details",
+        "note": "neither a field nor an FcmError",
+        "status": 400,
+        "body": "{\"error\":{\"code\":400,\"message\":\"x\",\"status\":\"INVALID_ARGUMENT\",\"details\":[]}}",
+        "registration": "wake_misconfigured",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "device_quota",
+        "note": "the message text is the only sign",
+        "status": 429,
+        "body": "{\"error\":{\"code\":429,\"message\":\"Device quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"QUOTA_EXCEEDED\"}]}}",
+        "registration": "wake_device_limited",
+        "wake": "wake_device_limited",
+        "operator_told_at_wake": false
+      },
+      {
+        "id": "project_quota",
+        "note": "the same code, another text",
+        "status": 429,
+        "body": "{\"error\":{\"code\":429,\"message\":\"Quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"QUOTA_EXCEEDED\"}]}}",
+        "registration": "wake_unavailable",
+        "wake": "wake_unavailable",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "overload_429",
+        "note": "no FcmError",
+        "status": 429,
+        "body": "{\"error\":{\"code\":429,\"message\":\"Device quota exceeded.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[]}}",
+        "registration": "wake_unavailable",
+        "wake": "wake_unavailable",
+        "operator_told_at_wake": true
+      },
+      {
+        "id": "unavailable",
+        "note": "FCM overloaded",
+        "status": 503,
+        "body": "{\"error\":{\"code\":503,\"message\":\"x\",\"status\":\"UNAVAILABLE\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"UNAVAILABLE\"}]}}",
+        "registration": "wake_unavailable",
+        "wake": "wake_unavailable",
+        "operator_told_at_wake": false
+      },
+      {
+        "id": "html_500",
+        "note": "not JSON",
+        "status": 500,
+        "body": "<html>",
+        "registration": "wake_unavailable",
+        "wake": "wake_unavailable",
+        "operator_told_at_wake": false
+      },
+      {
+        "id": "sender_mismatch",
+        "note": "credentials of another project",
+        "status": 403,
+        "body": "{\"error\":{\"code\":403,\"message\":\"x\",\"status\":\"PERMISSION_DENIED\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"SENDER_ID_MISMATCH\"}]}}",
+        "registration": "wake_misconfigured",
+        "wake": "wake_misconfigured",
+        "operator_told_at_wake": true
+      }
+    ]
   },
   "relay_codes": {
     "wake_request_invalid": 400,
@@ -669,6 +781,34 @@
     "rate_limited": 429,
     "wake_unavailable": 503
   },
+  "base_errors": [
+    {
+      "id": "a_state_to_change",
+      "status": 409,
+      "retry_after": null,
+      "body": {
+        "detail": {
+          "code": "wake_disabled",
+          "message": "x",
+          "params": {}
+        }
+      }
+    },
+    {
+      "id": "a_delay_to_wait",
+      "status": 429,
+      "retry_after": "42",
+      "body": {
+        "detail": {
+          "code": "rate_limited",
+          "message": "x",
+          "params": {
+            "retry_after": 42
+          }
+        }
+      }
+    }
+  ],
   "wake_answers": [
     {
       "id": "accepted",

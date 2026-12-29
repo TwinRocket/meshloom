@@ -21,7 +21,7 @@ from app.push import send, wake
 from app.services import instance_identity
 
 VECTORS_PATH = Path(__file__).parent / "fixtures" / "wake_relay_vectors.json"
-VECTORS_SHA256 = "5ed3a9d006a9655b393c89418946f741fe96a020e3323aed633498f6f6c19da5"
+VECTORS_SHA256 = "22963f99c9975c93ba80f72c090b0979703a2f11e6862626584db57a11a323a2"
 VECTORS = json.loads(VECTORS_PATH.read_text(encoding="utf-8"))
 
 ENDPOINT = VECTORS["address"]["make"]["endpoint"]
@@ -56,6 +56,15 @@ def test_constants_follow_the_contract():
     assert VAPID["audience"] == send.WAKE_ORIGIN
     assert VAPID["subject"] == send.WAKE_VAPID_SUBJECT
     assert {code: status for code, (status, _) in wake.WAKE_ERRORS.items()} == VECTORS["base_codes"]
+
+
+@pytest.mark.parametrize("case", VECTORS["base_errors"], ids=lambda case: case["id"])
+def test_the_form_of_an_error(case):
+    detail = case["body"]["detail"]
+    error = wake.WakeError(detail["code"], retry_after=detail["params"].get("retry_after"))
+    assert error.status_code == case["status"]
+    assert error.detail == detail | {"message": wake.WAKE_ERRORS[detail["code"]][1]}
+    assert (error.headers or {}).get("Retry-After") == case["retry_after"]
 
 
 def test_the_address_form():
