@@ -87,6 +87,45 @@ async function wasUsed(pairingId: string): Promise<boolean> {
   }
 }
 
+/** The code in text beside the QR, for an app that cannot scan it: it also needs the address. */
+function PairingCodeField({ code }: { code: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  // `navigator.clipboard` is absent over plain HTTP on a LAN: the field stays selectable.
+  const canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+    } catch {
+      toast.error(t('settings.access.pairing.copyFailed'));
+    }
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="access-pairing-code">{t('settings.access.pairing.codeLabel')}</Label>
+      <div className="flex gap-2">
+        <Input
+          id="access-pairing-code"
+          readOnly
+          autoComplete="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 font-mono"
+          value={code}
+          onFocus={(event) => event.currentTarget.select()}
+        />
+        {canCopy && (
+          <Button type="button" variant="outline" onClick={() => void copy()}>
+            {t(copied ? 'settings.access.pairing.copied' : 'settings.access.pairing.copy')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PairingDialog({
   open,
   scopes,
@@ -271,6 +310,7 @@ function PairingDialog({
                 <p className="text-center text-sm" aria-live="off" data-testid="pairing-countdown">
                   {t('settings.access.pairing.countdown', { time: formatCountdown(secondsLeft) })}
                 </p>
+                <PairingCodeField key={shown.pairing.id} code={shown.pairing.code} />
               </>
             )}
             <p className="text-[0.8125rem] text-muted-foreground">
@@ -397,7 +437,8 @@ function PairingDialog({
 
 /**
  * Settings → Users & Access → Pair a device (administrators). Creates a single-use pairing
- * code and shows its QR (drawn in the browser, never by a remote service) with a countdown;
+ * code and shows its QR (drawn in the browser, never by a remote service) with a countdown,
+ * and the code in text for an app that cannot scan;
  * lists the pending codes and cancels them. The code exists only in the dialog that created
  * it: the list never holds it (`docs/dev/device-pairing.md`).
  */
