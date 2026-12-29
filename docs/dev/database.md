@@ -55,7 +55,7 @@ source installs keep the umask they run with: `data/` belongs to whoever runs th
 - One file per version: `app/migrations/_NNN_description.py`, exposing
   `async def migrate(conn)`. The runner (`app/migrations/__init__.py`) discovers
   them by numeric prefix and runs those above `PRAGMA user_version`, in order.
-- Numbering is contiguous from 001. The current head is 147 (the value of
+- Numbering is contiguous from 001. The current head is 148 (the value of
   `LATEST_SCHEMA_VERSION` in `tests/test_migrations/conftest.py`).
 - Each migration runs in one transaction together with the `user_version` bump; a
   failure rolls both back. `await conn.commit()` inside a migration is a no-op
@@ -494,12 +494,14 @@ device"), `last_error` (the last registry error code). `RemoteRepository`
 
 Devices holding a Remote pass (migration 138): PK `id` (the pass `sub`, 22 base64url
 characters), `user_id` (the account the device belongs to, the pass `uid`), `kind`
-(`browser` or `client`), `label`, `origin` (`qr`, `approval`, `client`), `gen` (the
-generation its pass was signed in), `created_at`, `pass_expires_at` (of its latest pass, moved
+(`browser` or `client`), `label`, `origin` (`qr`, `approval`, `client`, `pairing`), `gen` (the
+generation its pass was signed in; -1 for a refusal kept across a new key), `created_at`, `pass_expires_at` (of its latest pass, moved
 by a renewal), `last_seen_at` (the last relayed use, written at most once per 5 minutes; for
-display only, `docs/dev/remote.md`, "Last seen"), `revoked_at`. A revoked row of the current generation is in the relay's revoked list
+display only, `docs/dev/remote.md`, "Last seen"), `revoked_at`, `token_id` (migration 148: the
+device token of a paired device, unique, NULL for the others; `docs/dev/remote.md`, "Paired devices"). A revoked row of the current generation is in the relay's revoked list
 while its pass may still be presented. `RemoteRepository` (`remote.py`). Excluded from
-backups, emptied in a database copy and by every restore.
+backups, emptied in a database copy and by every restore (a JSON restore and a rotation keep the
+revoked row of a paired device whose token is live).
 
 ### `remote_enroll_tokens`
 
@@ -655,6 +657,7 @@ databases). The current set:
 | `idx_webauthn_credentials_user` | `webauthn_credentials(user_id)` |
 | `idx_ip_bans_expires` | `ip_bans(expires_at)` |
 | `idx_remote_devices_user` | `remote_devices(user_id)` |
+| `idx_remote_devices_token` | unique, `remote_devices(token_id)` where not NULL |
 | `idx_contacts_type_last_seen` | `contacts(type, last_seen)` |
 | `idx_messages_chan_unattributed_sender` | `messages(sender_name)` where `CHAN` and `sender_key IS NULL` |
 | `idx_messages_dedup_null_safe` | unique, `messages(type, conversation_key, text, COALESCE(sender_timestamp, 0))` where `CHAN` |

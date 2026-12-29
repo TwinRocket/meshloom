@@ -38,7 +38,8 @@ passes this instance signs (``app/services/remote_passes.py``).
   tokens are forgotten and Remote is off (the ``instance_identity`` hook replaced the key).
 - **Devices and the gate.** A device holds a ``browser`` pass (QR enrolment or an
   approved access request, 90 days, renewed while used: ``renew_browser_pass``) or a
-  ``client`` pass (365 days). Revoking one adds
+  ``client`` pass (365 days: a script, or a paired device through
+  ``issue_paired_pass``, whose pass dies with its device token). Revoking one adds
   its id to the revoked list of the current generation; revoking every device bumps
   ``gate_gen``. ``gate_state()`` is ``{gen, revoked}`` (the HELLO's ``gate`` and the
   CONTROL ``gate`` op), pushed at once to the relay link when there is one.
@@ -80,7 +81,7 @@ from aiolimiter import AsyncLimiter
 from fastapi import HTTPException
 
 from app.auth.audit import AuditActor, record
-from app.auth.models import User
+from app.auth.models import ApiToken, User
 from app.background_tasks import spawn
 from app.net.egress_guard import (
     CheckedResponse,
@@ -91,7 +92,7 @@ from app.net.egress_guard import (
     pinned_async_client,
     validate_destination,
 )
-from app.repository.auth import UserRepository
+from app.repository.auth import ApiTokenRepository, UserRepository
 from app.repository.remote import RemoteDevice, RemoteEnrollToken, RemoteRepository, RemoteState
 from app.services import community_attestation, remote_passes
 from app.services.backup_sections import RestoreSource, register_on_restore
@@ -142,6 +143,8 @@ BROWSER_PASS_RENEW_RETRY_S = 600
 RENEWAL_ATTEMPTS_MAX = 4096
 # Per device, between two writes of ``last_seen_at``: a page's burst of requests is one write.
 DEVICE_SEEN_INTERVAL_S = 300
+# Per device token, between two client passes of a paired device.
+PAIRED_PASS_INTERVAL_S = 30
 # remote-relay.md: the instance answers ``enroll`` within 10 s; keep a margin.
 ENROLL_ANSWER_TIMEOUT_S = 8.0
 ACCESS_REQUEST_TTL_S = 600
@@ -187,6 +190,7 @@ REMOTE_ERRORS: dict[str, tuple[int, str]] = {
     "remote_rate_limited": (429, "Too many requests to Meshloom Remote: try again later"),
     "remote_lan_only": (403, "Enrolment codes are issued on the local network only"),
     "remote_device_not_found": (404, "No such Remote device"),
+    "remote_device_revoked": (403, "Remote access was revoked for this device: pair it again"),
     "remote_access_request_not_found": (404, "No pending access request matches"),
     "remote_offline": (503, "The relay link is not connected"),
     "remote_community_off": (409, "Meshloom Remote needs Community: turn Community on first"),
@@ -220,8 +224,11 @@ class RemoteError(HTTPException):
 
     def __init__(self, code: str, **params: Any) -> None:
         status, message = REMOTE_ERRORS[code]
+        retry_after = params.get("retry_after")
         super().__init__(
-            status_code=status, detail={"code": code, "message": message, "params": params}
+            status_code=status,
+            detail={"code": code, "message": message, "params": params},
+            headers={"Retry-After": str(retry_after)} if retry_after is not None else None,
         )
         self.code = code
         self.params = params
@@ -254,6 +261,8 @@ class _Runtime:
     renewal_attempts: OrderedDict[str, float] = field(default_factory=OrderedDict)
     # Device id -> monotonic time of its last ``last_seen_at`` write, oldest first.
     device_seen: OrderedDict[str, float] = field(default_factory=OrderedDict)
+    # Device token id -> monotonic time of its last client pass request, oldest first.
+    paired_passes: OrderedDict[str, float] = field(default_factory=OrderedDict)
 
 
 _rt = _Runtime(access={}, listeners=[])
@@ -802,7 +811,8 @@ def _uid(user_id: int) -> str:
 async def verify_device_pass(token: str, slot: PassSlot) -> tuple[str, dict[str, Any] | None]:
     """The third check of the edge lock (``x-meshloom-pass``): the contract's verdict,
     then the device must be one of ours, not revoked, owned by the pass's ``uid``, and
-    that account must still exist, whoever signs in behind the edge lock."""
+    that account must still exist, whoever signs in behind the edge lock. The pass of a
+    paired device also needs its device token to work still."""
     state = await pass_state()
     if state is None:
         return "pass_issuer", None
@@ -813,6 +823,8 @@ async def verify_device_pass(token: str, slot: PassSlot) -> tuple[str, dict[str,
     if device is None or device.revoked_at is not None or _uid(device.user_id) != claims["uid"]:
         return "pass_revoked", None
     if await UserRepository.get(device.user_id) is None:
+        return "pass_revoked", None
+    if device.token_id is not None and not await ApiTokenRepository.filter_live([device.token_id]):
         return "pass_revoked", None
     return verdict, claims
 
@@ -897,7 +909,13 @@ async def _require_registered() -> RemoteState:
 
 
 async def _new_device(
-    user_id: int, kind: PassKind, origin: str, label: str | None, state: RemoteState
+    user_id: int,
+    kind: PassKind,
+    origin: str,
+    label: str | None,
+    state: RemoteState,
+    *,
+    token_id: str | None = None,
 ) -> tuple[RemoteDevice, str]:
     device_id = new_id()
     lifetime = CLIENT_PASS_LIFETIME_S if kind == "client" else BROWSER_PASS_LIFETIME_S
@@ -918,8 +936,10 @@ async def _new_device(
         gen=state.gate_gen,
         created_at=_now(),
         pass_expires_at=exp,
+        token_id=token_id,
     )
-    await RemoteRepository.add_device(device)
+    if not await RemoteRepository.add_device(device):
+        raise RemoteError("remote_device_revoked")
     return device, token
 
 
@@ -970,6 +990,79 @@ async def issue_client_pass(
         details={"origin": "client"},
     )
     return device, token
+
+
+@dataclass(frozen=True)
+class PairedPass:
+    device_id: str
+    url: str
+    client_pass: str
+    expires_at: int
+
+
+async def _paired_pass_locked(user: User, token: ApiToken, state: RemoteState) -> PairedPass:
+    device = await RemoteRepository.get_token_device(token.id)
+    if device is None:
+        device, client_pass = await _new_device(
+            user.id, "client", "pairing", token.name, state, token_id=token.id
+        )
+        expires_at = device.pass_expires_at
+    else:
+        if device.revoked_at is not None or device.gen != state.gate_gen:
+            raise RemoteError("remote_device_revoked")
+        client_pass, expires_at = await _sign(
+            "client",
+            slug=state.slug,
+            sub=device.id,
+            uid=_uid(device.user_id),
+            gen=device.gen,
+            lifetime=CLIENT_PASS_LIFETIME_S,
+        )
+        # Stored before the pass exists for anyone, as for a browser: a revocation wins.
+        if not await RemoteRepository.extend_device_pass(device.id, expires_at):
+            raise RemoteError("remote_device_revoked")
+    return PairedPass(
+        device_id=device.id,
+        url=f"https://{state.hostname}",
+        client_pass=client_pass,
+        expires_at=expires_at,
+    )
+
+
+async def issue_paired_pass(user: User, token: ApiToken, actor: AuditActor) -> PairedPass:
+    """The client pass of a paired device, for the device token ``token`` of ``user``
+    (docs/dev/device-pairing.md; the route checked that ``token`` came from a pairing).
+
+    One Remote device per token. Asking again signs a fresh pass for the same device id,
+    never a second device, and leaves the previous pass valid until its own expiry:
+    revoking it would make the relay cut the very request that asks. Once that device is
+    revoked, alone or with every other, the token gets no pass any more: a revocation
+    the device could undo by itself would be none. Under ``_lock``: a rotation or a
+    revocation runs wholly before or after."""
+    async with _lock():
+        state = await _require_registered()
+        if not await community_on():
+            raise RemoteError("remote_community_off")
+        if not _take_device_slot(_rt.paired_passes, token.id, PAIRED_PASS_INTERVAL_S):
+            raise RemoteError("remote_rate_limited", retry_after=PAIRED_PASS_INTERVAL_S)
+        try:
+            issued = await _paired_pass_locked(user, token, state)
+        except RemoteError as exc:
+            await record(
+                "remote.device_enrolled",
+                "refused",
+                actor=actor,
+                details={"origin": "pairing", "reason": exc.code},
+            )
+            raise
+    await record(
+        "remote.device_enrolled",
+        "success",
+        actor=actor,
+        target=f"device:{issued.device_id}",
+        details={"origin": "pairing", "expires_at": issued.expires_at},
+    )
+    return issued
 
 
 async def _answer_enroll(request_id: str, token: str) -> dict[str, Any]:
@@ -1111,6 +1204,16 @@ async def revoke_device(device_id: str, actor: AuditActor, *, owner_id: int | No
         await _keep_revoked_list_in_limit()
     await record("remote.device_revoked", "success", actor=actor, target=f"device:{device_id}")
     return await push_gate()
+
+
+async def revoke_token_device(token_id: str, actor: AuditActor) -> bool:
+    """Revoke the Remote device of a device token that was just revoked. Returns whether
+    the relay was told; False with nothing to revoke. ``verify_device_pass`` already
+    refuses it either way."""
+    device = await RemoteRepository.get_token_device(token_id)
+    if device is None or device.revoked_at is not None:
+        return False
+    return await revoke_device(device.id, actor, owner_id=None)
 
 
 async def _keep_revoked_list_in_limit() -> None:

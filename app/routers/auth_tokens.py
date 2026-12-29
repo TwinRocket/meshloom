@@ -194,7 +194,8 @@ async def create_token(body: TokenCreate, request: Request) -> JSONResponse:
 
 @router.delete("/{token_id}", status_code=204, dependencies=[Depends(own_account())])
 async def revoke_token(token_id: str, request: Request) -> None:
-    """Revoke a token (the caller's own, or any for an admin) and close its sockets."""
+    """Revoke a token (the caller's own, or any for an admin), close its sockets and
+    revoke the Remote pass a paired device got with it."""
     target = f"token:{token_id[:64]}"
     try:
         principal = _holder(request)
@@ -208,7 +209,7 @@ async def revoke_token(token_id: str, request: Request) -> None:
     except HTTPException as error:
         await _refused(request, "token.revoked", error, target=target)
         raise
-    await token_provider.revoke_token(row.id)
+    await token_provider.revoke_token(row.id, audit.actor_from_request(request))
     await audit.record_request(
         request,
         "token.revoked",

@@ -141,7 +141,8 @@
         "origin": {
           "qr": "Allowed by QR code",
           "approval": "Approved request",
-          "client": "App access"
+          "client": "App access",
+          "pairing": "Paired device"
         },
         "owner": "Account {{user}}",
         "ownerYou": "Your account",
@@ -231,6 +232,7 @@
     "remote_rate_limited": "Too many requests to Meshloom Remote: try again later.",
     "remote_lan_only": "The QR code to allow a device is shown on the local network only.",
     "remote_device_not_found": "This device no longer exists.",
+    "remote_device_revoked": "Remote access was revoked for this device: pair it again.",
     "remote_access_request_not_found": "No request matches this code. Check the code shown on the device.",
     "remote_offline": "The connection to the relay is down: try again once it is back.",
     "remote_pass_required": "This device is not allowed with Meshloom Remote.",

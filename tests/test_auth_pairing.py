@@ -22,6 +22,7 @@ from app.repository.auth import (
     UserRepository,
 )
 from app.routers import auth_pairing
+from app.services.remote import REMOTE_ERRORS
 from tests.auth_helpers import create_user, login, make_client
 from tests.test_auth_tokens import _upgrade, bearer
 
@@ -488,6 +489,7 @@ def test_the_contract_names_every_route_and_error_code_of_the_implementation():
         "GET /api/auth/pairings",
         "DELETE /api/auth/pairings/{id}",
         "POST /api/auth/pair",
+        "POST /api/auth/pair/remote-pass",
     ):
         assert route in text, route
     constants = {
@@ -503,6 +505,8 @@ def test_the_contract_names_every_route_and_error_code_of_the_implementation():
 def test_the_contract_is_versioned_and_states_the_payload_version():
     text = CONTRACT.read_text(encoding="utf-8")
     assert "**Contract version 1**" in text
+    for code in ("disabled", "not_registered", "community_off", "device_revoked", "rate_limited"):
+        assert f"`remote_{code}`" in text and f"remote_{code}" in REMOTE_ERRORS
     assert f"payload version `v: {pairing.PAYLOAD_VERSION}`" in text
 
 

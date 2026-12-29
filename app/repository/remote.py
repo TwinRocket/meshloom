@@ -1,4 +1,4 @@
-"""``remote_state``, ``remote_devices`` and ``remote_enroll_tokens`` (migration 138).
+"""``remote_state``, ``remote_devices`` and ``remote_enroll_tokens`` (migrations 138, 148).
 
 The Meshloom Remote state of this instance. Rules in ``app/services/remote.py``;
 the Remote key itself is ``app_settings.remote_instance_seed``, read only through
@@ -30,12 +30,14 @@ class RemoteDevice(BaseModel):
     user_id: int
     kind: str  # "browser" or "client"
     label: str | None = None
-    origin: str  # "qr", "approval" or "client"
+    origin: str  # "qr", "approval", "client" or "pairing"
     gen: int
     created_at: int
     pass_expires_at: int
     last_seen_at: int | None = None
     revoked_at: int | None = None
+    # The device token this pass lives and dies with (origin "pairing" only).
+    token_id: str | None = None
 
 
 class RemoteEnrollToken(BaseModel):
@@ -57,7 +59,8 @@ _STATE_FIELDS = (
     "last_error",
 )
 _DEVICE_COLUMNS = (
-    "id, user_id, kind, label, origin, gen, created_at, pass_expires_at, last_seen_at, revoked_at"
+    "id, user_id, kind, label, origin, gen, created_at, pass_expires_at, last_seen_at,"
+    " revoked_at, token_id"
 )
 
 
@@ -97,9 +100,17 @@ class RemoteRepository:
 
     @staticmethod
     async def reset_all(*, keep_enabled: bool = False) -> None:
-        """Forget the registration, every device and every enrolment token."""
+        """Forget the registration, every device and every enrolment token.
+
+        One trace stays: a paired device whose pass was revoked while its device token
+        still works. A new key must not give it remote access back, so its row is kept,
+        in no generation (``gen`` -1, so never in the relay's revoked list)."""
         async with db.tx() as conn:
-            await conn.execute("DELETE FROM remote_devices")
+            await conn.execute(
+                "DELETE FROM remote_devices WHERE token_id IS NULL OR revoked_at IS NULL"
+                " OR token_id NOT IN (SELECT id FROM api_tokens WHERE revoked_at IS NULL)"
+            )
+            await conn.execute("UPDATE remote_devices SET gen = -1")
             await conn.execute("DELETE FROM remote_enroll_tokens")
             if keep_enabled:
                 await conn.execute("INSERT OR IGNORE INTO remote_state (id) VALUES (1)")
@@ -114,11 +125,16 @@ class RemoteRepository:
     # ---------------------------------------------------------------- devices
 
     @staticmethod
-    async def add_device(device: RemoteDevice) -> None:
+    async def add_device(device: RemoteDevice) -> bool:
+        """Store a device. False, nothing written, when it belongs to a device token
+        that is gone or revoked: checked in the insert itself, so a pass never
+        outlives a revocation that ran at the same time."""
         async with db.tx() as conn:
-            await conn.execute(
+            async with conn.execute(
                 f"INSERT INTO remote_devices ({_DEVICE_COLUMNS})"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
+                " WHERE ? IS NULL OR EXISTS"
+                " (SELECT 1 FROM api_tokens WHERE id = ? AND revoked_at IS NULL)",
                 (
                     device.id,
                     device.user_id,
@@ -130,8 +146,12 @@ class RemoteRepository:
                     device.pass_expires_at,
                     device.last_seen_at,
                     device.revoked_at,
+                    device.token_id,
+                    device.token_id,
+                    device.token_id,
                 ),
-            )
+            ) as cursor:
+                return cursor.rowcount > 0
 
     @staticmethod
     async def delete_device(device_id: str) -> None:
@@ -143,6 +163,16 @@ class RemoteRepository:
         async with db.readonly() as conn:
             async with conn.execute(
                 f"SELECT {_DEVICE_COLUMNS} FROM remote_devices WHERE id = ?", (device_id,)
+            ) as cursor:
+                row = await cursor.fetchone()
+        return _device(row) if row is not None else None
+
+    @staticmethod
+    async def get_token_device(token_id: str) -> RemoteDevice | None:
+        """The Remote device of a device token, revoked or not."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                f"SELECT {_DEVICE_COLUMNS} FROM remote_devices WHERE token_id = ?", (token_id,)
             ) as cursor:
                 row = await cursor.fetchone()
         return _device(row) if row is not None else None

@@ -8,7 +8,8 @@ Roles (``docs/dev/auth.md``, "Permissions"): turning Remote on or off, unregiste
 replacing the key, revoking every device, testing a custom domain and the alert e-mail are ``admin``. Every account role but
 ``kiosk`` (``own_account``) reads the state, lists and revokes its own devices, issues
 an enrolment QR code for itself (never through the relay: ``remote_lan_only``), issues
-a client pass, and approves (the new device is the approver's) or denies an access
+a client pass (a paired device gets its own through ``POST /api/auth/pair/remote-pass``,
+``app/routers/auth_pairing.py``), and approves (the new device is the approver's) or denies an access
 request. An administrator sees and revokes every device.
 Remote needs Community on (``remote_community_off``). Every write is audited (``remote.*``). Responses are ``Cache-Control: no-store``
 (``app/middleware/security_headers.py``); a pass or an enrolment URL is returned once
@@ -40,7 +41,7 @@ class RemoteDeviceItem(BaseModel):
     user_id: int
     kind: Literal["browser", "client"]
     label: str | None = None
-    origin: Literal["qr", "approval", "client"]
+    origin: Literal["qr", "approval", "client", "pairing"]
     created_at: int
     pass_expires_at: int
     last_seen_at: int | None = None
@@ -318,7 +319,7 @@ async def list_devices(request: Request) -> list[RemoteDeviceItem]:
 async def issue_client_pass(
     body: RemoteClientPassRequest, request: Request, actor: RequestActor = SYSTEM_ACTOR
 ) -> RemoteClientPassResponse:
-    """A 365-day client pass for a script or a phone app, shown once."""
+    """A 365-day client pass for a script, shown once."""
     device, token = await remote.issue_client_pass(_principal(request).user, body.label, actor)
     state = await RemoteRepository.get_state()
     return RemoteClientPassResponse(device=_item(device, state.gate_gen), client_pass=token)
