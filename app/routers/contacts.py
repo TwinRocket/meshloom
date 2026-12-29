@@ -40,6 +40,7 @@ from app.services.contact_reconciliation import (
     record_contact_name_and_reconcile,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
+from app.services.read_state import UpTo, mark_read
 
 logger = logging.getLogger(__name__)
 
@@ -351,15 +352,14 @@ async def create_contact(
 
 
 @router.post("/{public_key}/mark-read", dependencies=[Depends(require("read_private"))])
-async def mark_contact_read(public_key: str) -> dict:
-    """Mark a contact conversation as read (update last_read_at timestamp)."""
+async def mark_contact_read(public_key: str, up_to: UpTo = None) -> dict:
+    """Mark a contact conversation as read, up to now or to ``up_to``.
+
+    ``last_read_at`` in the answer is the read mark after the call.
+    """
     contact = await resolve_contact_or_404(public_key)
-
-    updated = await ContactRepository.update_last_read_at(contact.public_key)
-    if not updated:
-        raise HTTPException(status_code=500, detail="Failed to update read state")
-
-    return {"status": "ok", "public_key": contact.public_key}
+    last_read_at = await mark_read("PRIV", contact.public_key, up_to)
+    return {"status": "ok", "public_key": contact.public_key, "last_read_at": last_read_at}
 
 
 class BulkDeleteRequest(BaseModel):

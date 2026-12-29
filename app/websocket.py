@@ -62,13 +62,16 @@ DROP_LOG_INTERVAL_SECONDS = 60.0
 
 
 def _reveals_direct_message(event_type: WsEvent, data: Any) -> bool:
-    """A ``PRIV`` message, or a raw packet decrypted from one (``read_private``).
+    """A ``PRIV`` message, a raw packet decrypted from one, or the reading of a direct
+    conversation (``read_private``).
 
     A ``message`` is private unless its payload says ``CHAN`` (fail closed):
     live, historical and outgoing messages all carry their ``type``.
     """
     if event_type is WsEvent.MESSAGE:
         return not isinstance(data, dict) or data.get("type") != "CHAN"
+    if event_type is WsEvent.CONVERSATION_READ:
+        return not isinstance(data, dict) or data.get("conversation_type") != "CHAN"
     if event_type is WsEvent.NOTIFICATION_EVENT:
         return _notification_reveals_direct_message(data)
     if not isinstance(data, dict):

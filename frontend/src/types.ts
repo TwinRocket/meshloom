@@ -421,6 +421,8 @@ export interface HealthStatus {
   connection_info: string | null;
   transport_configured?: boolean;
   identity?: RadioIdentityInfo | null;
+  /** The radio the stored messages belong to, also while it is away. */
+  radio_public_key?: string | null;
   app_info?: AppInfo | null;
   radio_device_info?: {
     model: string | null;

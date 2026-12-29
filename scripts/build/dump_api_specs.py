@@ -67,6 +67,7 @@ def _event_descriptions() -> dict[str, str]:
         "channel_deleted": "A channel was removed from the database.",
         "raw_packet": "Every incoming RF packet (pre-decryption). Use observation_id as the dedup key, not id.",
         "message_acked": "An existing message received an ACK or echo/repeat update.",
+        "conversation_read": "A conversation was marked read up to last_read_at. A null conversation_key means every one of that type.",
         "error": "Toast-level error notification (e.g., radio setup failure, missing private key).",
         "success": "Toast-level success notification (e.g., historical decrypt complete).",
     }

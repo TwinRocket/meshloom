@@ -346,6 +346,22 @@ class ChannelRepository:
         return rowcount > 0
 
     @staticmethod
+    async def advance_last_read_at(key: str, timestamp: int, *, now: int) -> bool:
+        """Move the read mark forward to ``timestamp``; False when it is already there or later.
+
+        A mark later than ``now`` (left by a clock that was ahead) is replaced: it would hide
+        every new message until that date.
+        """
+        async with db.tx() as conn:
+            async with conn.execute(
+                "UPDATE channels SET last_read_at = ? WHERE key = ?"
+                " AND (last_read_at IS NULL OR last_read_at < ? OR last_read_at > ?)",
+                (timestamp, normalize_channel_key(key), timestamp, now),
+            ) as cursor:
+                rowcount = cursor.rowcount
+        return rowcount > 0
+
+    @staticmethod
     async def update_flood_scope_override(key: str, flood_scope_override: str | None) -> bool:
         """Set or clear a channel's flood-scope override."""
         async with db.tx() as conn:

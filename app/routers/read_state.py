@@ -14,6 +14,7 @@ from app.repository import (
     MessageRepository,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
+from app.services.read_state import announce_read
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/read-state", tags=["read-state"])
@@ -58,6 +59,8 @@ async def mark_all_read() -> dict:
 
     await ContactRepository.mark_all_read(now)
     await ChannelRepository.mark_all_read(now)
+    announce_read("PRIV", None, now)
+    announce_read("CHAN", None, now)
 
     logger.info("Marked all contacts and channels as read at %d", now)
     return {"status": "ok", "timestamp": now}

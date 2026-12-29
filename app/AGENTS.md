@@ -1438,6 +1438,13 @@ run as root).
 
 ## Read state
 
+`services/read_state.py` marks a conversation read (`last_read_at`, whole seconds) and sends
+`conversation_read`, the "mark all" route one event per type with a null key. Without `up_to` the
+mark is now, as before; with it (`received_at` of the last message a paired phone showed) the mark
+only moves forward, and nothing is sent when it does not move. The web interface ignores the event.
+`health.radio_public_key` is the bound identity (`radio_bound_public_key`), not the live radio's.
+Contract: `docs/dev/device-pairing.md`, "Read state and radio".
+
 `GET /read-state/unreads` never windows the whole `messages` table: it enumerates
 conversations with an index skip-scan. `tests/test_unreads_equivalence.py` keeps
 the old `ROW_NUMBER()` query as an oracle: both outputs must stay identical.
@@ -1644,7 +1651,8 @@ floor, never the percentage alone, and do not remove the floor.
   the frontend. `ws_manager` keeps each socket's principal and skips clients
   without the type's permission; a type that is not a member reaches no one
   (fail closed). A `message` that is not `CHAN` (live, historical or outgoing;
-  no `type` counts as private) needs `read_private`, a `raw_packet`
+  no `type` counts as private) and a `conversation_read` that is not `CHAN` need
+  `read_private`, a `raw_packet`
   decrypted from a DM goes to the others without its decryption, `contact`
   frames lose `last_contacted`/`last_read_at` (as on REST) and a
   `message_acked` reaches them only for a channel message
