@@ -2,15 +2,16 @@ import type { Message } from '../types';
 
 /**
  * Byte-perfect channel resend window, timed on the BROWSER clock (owner decision
- * 2026-10-17). The server `sender_timestamp` is stamped with the server wall clock,
- * which can be minutes off, so it is never compared with `Date.now()` directly.
+ * 2026-10-17). `received_at` is stamped with the server wall clock, which can be minutes
+ * off, so it is never compared with `Date.now()` directly. `sender_timestamp` is not used:
+ * for a message sent through the radio proxy it is the clock of that client.
  *
  * Anchor of a message, in browser seconds, from most to least trusted:
  * 1. the earliest browser time this tab saw it live (WS `message` event, or the
  *    send anchor from `sendAnchorMs`), when known;
- * 2. `sender_timestamp + offset`, where offset is the browser-minus-server skew
+ * 2. `received_at + offset`, where offset is the browser-minus-server skew
  *    measured on buffered live raw packets (`getMeasuredServerClockOffsetSec()`);
- * 3. with no measured offset, `sender_timestamp` as is. The skew is then unknown,
+ * 3. with no measured offset, `received_at` as is. The skew is then unknown,
  *    so the age is not authoritative: the resend request carries no
  *    `client_age_seconds` and the backend checks the window on its own clock. An
  *    anchor more than `UNMEASURED_FUTURE_TOLERANCE_SEC` in the future (server clock
@@ -65,7 +66,7 @@ export interface ResendAge {
  * told. `measuredOffsetSec` is null when no skew has been measured.
  */
 export function resendAge(
-  msg: Pick<Message, 'id' | 'sender_timestamp'>,
+  msg: Pick<Message, 'id' | 'received_at'>,
   nowMs: number,
   measuredOffsetSec: number | null
 ): ResendAge | null {
@@ -74,32 +75,31 @@ export function resendAge(
   if (seenMs !== undefined) {
     return { ageSec: Math.max(0, nowSec - seenMs / 1000), authoritative: true };
   }
-  if (msg.sender_timestamp === null) return null;
   if (measuredOffsetSec !== null) {
     // The offset is in whole seconds, so a fresh message can land up to 1 s in the future.
-    const ageSec = nowSec - (msg.sender_timestamp + measuredOffsetSec);
+    const ageSec = nowSec - (msg.received_at + measuredOffsetSec);
     return { ageSec: Math.max(0, ageSec), authoritative: true };
   }
-  const rawAgeSec = nowSec - msg.sender_timestamp;
+  const rawAgeSec = nowSec - msg.received_at;
   if (rawAgeSec < -UNMEASURED_FUTURE_TOLERANCE_SEC) return null;
   return { ageSec: Math.max(0, rawAgeSec), authoritative: false };
 }
 
 /**
  * Browser time to record as the live sighting of a message this tab just sent.
- * The server stamps `sender_timestamp` once it holds the radio lock, which can be
+ * The server stamps `received_at` once it holds the radio lock, which can be
  * well after the request left (another radio operation in progress), so the
  * request start is too early. With a measured skew, the stamp converted to browser
  * time is used, bounded by the request start and the response. Without one, the
  * response time is used: it errs late by the in-lock send time only, never early.
  */
 export function sendAnchorMs(
-  senderTimestamp: number | null,
+  receivedAt: number,
   requestStartMs: number,
   responseMs: number,
   measuredOffsetSec: number | null
 ): number {
-  if (senderTimestamp === null || measuredOffsetSec === null) return responseMs;
-  const stampedMs = (senderTimestamp + measuredOffsetSec) * 1000;
+  if (measuredOffsetSec === null) return responseMs;
+  const stampedMs = (receivedAt + measuredOffsetSec) * 1000;
   return Math.min(responseMs, Math.max(requestStartMs, stampedMs));
 }

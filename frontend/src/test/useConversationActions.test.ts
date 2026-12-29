@@ -127,7 +127,7 @@ describe('useConversationActions', () => {
       .mockReturnValueOnce(startMs)
       .mockReturnValue(startMs + 21_000);
     // Server clock 10 min ahead of the browser.
-    const skewed = { ...sentMessage, id: 77, sender_timestamp: startMs / 1000 + 620 };
+    const skewed = { ...sentMessage, id: 77, received_at: startMs / 1000 + 620 };
     mocks.api.sendChannelMessage.mockResolvedValue(skewed);
     const args = createArgs();
     const { result } = renderHook(() => useConversationActions(args));
@@ -168,7 +168,7 @@ describe('useConversationActions', () => {
       .mockReturnValueOnce(startMs)
       .mockReturnValue(startMs + 22_000);
     // Stamped 20 s after the request left, on the server clock.
-    const stamped = { ...sentMessage, id: 78, sender_timestamp: startMs / 1000 + 20 - 120 };
+    const stamped = { ...sentMessage, id: 78, received_at: startMs / 1000 + 20 - 120 };
     mocks.api.sendChannelMessage.mockResolvedValue(stamped);
     const { result } = renderHook(() => useConversationActions(createArgs()));
 

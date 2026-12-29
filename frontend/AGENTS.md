@@ -350,7 +350,7 @@ Other server timestamps compared with `Date.now()`:
   the WS `message` event, or after a send the `sendAnchorMs` anchor, i.e. the
   server stamp converted with the measured skew and bounded by request start and
   response, else the response time; the server stamps once it holds the radio
-  lock, not on arrival), else on `sender_timestamp + offset` with the offset from
+  lock, not on arrival), else on `received_at + offset` with the offset from
   `getMeasuredServerClockOffsetSec()` (null when no live packet is buffered).
   `MessageList` times the Resend button with `resendAge`. Only an authoritative
   age (live sighting or measured skew) is sent as `client_age_seconds`; with an

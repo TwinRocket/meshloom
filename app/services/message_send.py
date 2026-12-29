@@ -868,7 +868,8 @@ async def _channel_echo_watchdog(
         if msg.sender_timestamp is None:
             return
 
-        elapsed = int(_time.time()) - msg.sender_timestamp
+        # received_at is this node's clock; sender_timestamp may be the one of a proxy client.
+        elapsed = int(_time.time()) - msg.received_at
         if elapsed > RESEND_WINDOW_SECONDS:
             logger.debug(
                 "Echo watchdog: message %d outside resend window (%ds)", message_id, elapsed

@@ -65,7 +65,7 @@ export function useConversationActions({
       if (!activeConversation) return;
 
       const conversationId = activeConversation.id;
-      // The server stamps sender_timestamp once it holds the radio lock, somewhere
+      // The server stamps received_at once it holds the radio lock, somewhere
       // between these two browser times (sendAnchorMs picks the anchor).
       const startedAtMs = Date.now();
       const sent =
@@ -77,7 +77,7 @@ export function useConversationActions({
       noteLiveOutgoingChannelMessage(
         sent,
         sendAnchorMs(
-          sent.sender_timestamp,
+          sent.received_at,
           startedAtMs,
           respondedAtMs,
           getMeasuredServerClockOffsetSec()
