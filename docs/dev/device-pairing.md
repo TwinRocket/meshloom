@@ -236,6 +236,9 @@ treat it as not available.
   `details.reason` for a revoked device), its end a `remote.device_revoked` row. The
   codes revoked with every Remote device or by a new Remote key have no `pairing.revoked`
   row of their own: the `remote.devices_revoked` or `remote.rotated` row stands for them.
+  The new generation the instance starts by itself past 1024 revoked devices refuses
+  every paired device and revokes the waiting codes too, but writes no audit row, only
+  a log line.
 - **Backups.** Pairing codes are never in the JSON backup and are emptied in
   the database download; the device tokens travel in the `api_tokens` section.
   Remote passes never do: a restore gives the instance a new Remote key and turns
