@@ -27,6 +27,7 @@ Developer reference, `docs/dev/`:
 - `auth-fail-log.md`: the `AUTH_FAIL` log line (one per refused credential), the contract log watchers and the ban follow.
 - `device-pairing.md`: device pairing codes and the QR payload, the contract a pairing phone app follows.
 - `remote.md`: Meshloom Remote on the instance (identity, registration, device passes, enrolment, access requests, revocation, the relay link interface).
+- `wake.md`: content-less wakes of paired phones (the relay, who is woken and when, what may leave).
 - `radio-bench.md`: the opt-in live-radio suite.
 - `loomguard.md`: LoomGuard repeaters (the `LG_STATS` decoder and its vectors, the settings catalogue, the fetching rules, the dashboard block).
 - `windows.md`: Meshloom on Windows (layout, services, rights, trust, the steps of an update and a power cut at each, the installer, testing a build).
@@ -141,6 +142,10 @@ tests/radio_bench/    opt-in live-radio suite (marker `radio`), docs/dev/radio-b
   and Remote is registered, to `wss://<RELAY_HOST>/v1/connect` only.
   `tests/test_remote_off_no_egress.py` and `tests/test_community_off_no_egress.py`
   sweep both directions (`docs/dev/remote.md`).
+- **Wake egress.** No registered phone, wakes off (`wake_enabled`) or Community off means no
+  connection at all to `wake.meshloom.link`. Only `send_wake` and `delete_wake_address`
+  (`app/push/send.py`) go there, called by `app/push/wake.py` after its checks, without a body
+  (`docs/dev/wake.md`, `tests/test_wake.py`).
 - **Relayed requests.** The relay client dispatches each relayed stream in process
   (`await app(scope, receive, send)`) with `scope["state"]["via"] = "relay"`, the
   visitor's address as `client`, `https`/`wss` and the slug `Host`, after checking

@@ -872,7 +872,7 @@ kiosk screen), revocable alone, attached to a local account. Code: `app/auth/pro
   for a revoked one.
 - **Revocation.** `DELETE /auth/tokens/{id}` (`revoke_token()`) revokes the row
   and closes its sockets at once (`ws_manager.close_tokens()`, 1008); the next
-  request with it is a 401. A token socket also closes at the token's
+  request with it is a 401. The phone's wake address goes too (`docs/dev/wake.md`). A token socket also closes at the token's
   `expires_at` (a timer armed at connect, `Principal.token_expires_at`). The
   periodic recheck ("Sessions and the cookie") closes the sockets of a token
   revoked from another process or whose owner was disabled. A role change, a disable or a deletion of the
