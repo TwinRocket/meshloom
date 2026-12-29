@@ -143,7 +143,9 @@ All three run under `_update_lock`.
   status published under the old one: `bind_answer_lost()` makes a failed switch bind the
   stored region again until an answer arrives (`confirm_stored_bind()`), and an automatic
   re-bind never gives up. A removed position binds nothing (Community answers 400 to a
-  body with neither): Community keeps the last one while this instance waits. The
+  body with neither), not even to confirm a lost answer, since the stored code would
+  make the region a chosen one: Community keeps the last one while this instance waits,
+  and the next position binds. The
   `mqtt_community` fanout keeps its own mandatory code. Tested by `TestAutomaticRegion`.
 - **Position in the bind** (`observer_position.py`). `put_iata_bind()` is the only
   builder: `publishable_position(self_info)` gives 6 decimals with

@@ -663,7 +663,7 @@
       "region": {
         "automatic": "Region: automatic",
         "automaticCurrent": "Region: {{iata}} (automatic)",
-        "automaticHelp": "Community works out your region from your radio’s position, rounded to about 1 km unless your radio broadcasts it. The region is public.",
+        "automaticHelp": "Your radio’s position is sent to Community, rounded to about 1 km unless your radio broadcasts it, to work out your region. The region is public.",
         "automaticFollows": "It follows your radio’s position.",
         "needsPosition": "Your radio has no position yet: set one, or choose an airport code.",
         "chooseCode": "Choose a code",

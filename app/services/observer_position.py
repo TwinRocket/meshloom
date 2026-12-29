@@ -321,7 +321,7 @@ async def _rebind_worker() -> None:
             if failures < len(REBIND_RETRY_DELAYS_S):
                 delay = REBIND_RETRY_DELAYS_S[failures]
                 failures += 1
-            elif _waiting_for_position() or _confirm_stored or await _automatic_region():
+            elif await _keep_retrying():
                 delay = REBIND_WAITING_RETRY_S
             else:
                 logger.warning("Community position re-bind gave up until the next radio change")
@@ -342,10 +342,12 @@ async def _rebind_once() -> RebindOutcome:
     # setup notes self_info again.
     if info is None or not ingest_allowed() or _bound_key(info) == _last_bound:
         return "skipped"
-    if publishable_position(info) is None and await _automatic_region():
-        # Nothing to derive a region from: the next position binds.
-        return "skipped"
     try:
+        if publishable_position(info) is None and await _automatic_region():
+            # Nothing to derive a region from, so nothing can be sent, even to
+            # confirm a lost answer (``_confirm_stored`` stays set): the stored
+            # code would make the region a chosen one. The next position binds.
+            return "skipped"
         # Compared again under the Community lock: a join or an IATA change
         # that held it may have just sent this very position.
         result = await rebind_current_iata(put_iata_bind, still_needed=_rebind_still_needed)
@@ -369,6 +371,18 @@ def _waiting_for_position() -> bool:
     from app.services.meshloom_community import waiting_for_position
 
     return waiting_for_position()
+
+
+async def _keep_retrying() -> bool:
+    """Whether the spent retries go on at the slow pace (``REBIND_WAITING_RETRY_S``)."""
+    if _waiting_for_position() or _confirm_stored:
+        return True
+    try:
+        return await _automatic_region()
+    except Exception:
+        # Mode unknown for now: retrying is the safe side, the worker never dies.
+        logger.exception("Community region mode could not be read")
+        return True
 
 
 async def _automatic_region() -> bool:

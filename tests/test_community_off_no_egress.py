@@ -1337,6 +1337,49 @@ class TestAutomaticRegion:
         assert not any(e[0] == "http" for e in egress.events)
 
     @pytest.mark.asyncio
+    async def test_a_database_error_without_a_position_does_not_end_the_worker(
+        self, test_db, egress, cleanup_community, monkeypatch
+    ):
+        from app.services import observer_position
+
+        await self._joined("LYS", automatic=True)
+        mode = AsyncMock(side_effect=[RuntimeError("database"), RuntimeError("database"), True])
+        monkeypatch.setattr(observer_position, "_automatic_region", mode)
+        self.info = dict(NO_POSITION)
+        observer_position.note_radio_self_info(self.info)
+        await self._worker()
+        assert mode.await_count == 3
+        assert not any(e[0] == "http" for e in egress.events)
+
+    @pytest.mark.asyncio
+    async def test_a_database_error_between_retries_does_not_end_the_worker(
+        self, test_db, egress, cleanup_community, monkeypatch
+    ):
+        from app.services import observer_position
+
+        await self._joined("LYS", automatic=True)
+        await _until(lambda: _online_published(egress, "LYS"))
+        mode = AsyncMock(side_effect=RuntimeError("database"))
+        monkeypatch.setattr(observer_position, "_automatic_region", mode)
+        tries = 0
+
+        async def answer(request: httpx.Request) -> None:
+            nonlocal tries
+            if request.url.path != "/v1/me/iata":
+                return
+            tries += 1
+            meshloom_community.community_breaker().record_success()
+            if tries < 3:
+                raise httpx.ReadTimeout("lost", request=request)
+            egress.responses["/v1/me/iata"] = _derived_ok("MRS")
+
+        egress.on_http = answer
+        observer_position.note_radio_self_info(self.info)
+        await self._worker()
+        assert (tries, mode.await_count) == (3, 1)
+        assert (await get_community_effective()).iata == "MRS"
+
+    @pytest.mark.asyncio
     async def test_choosing_a_code_ends_the_automatic_region(
         self, test_db, egress, cleanup_community
     ):

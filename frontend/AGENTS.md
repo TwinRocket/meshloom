@@ -653,7 +653,7 @@ form strings, `settings.extensions.local.*`). Tests: `src/test/pluginsSection.te
   **Go to the settings** button (`focusConfigForm`) focuses the first one.
 - **Settings an update reset**: `droppedFields()` (`pluginsShared.ts`) reads the
   `config_dropped` notice (`attention.fields`, the instance keeps running) or a held instance's
-  `attention.config_dropped`; `InstanceBadges` shows a _Settings reset_ badge and the drawer a
+  `attention.config_dropped`; `InstanceBadges` shows a *Settings reset* badge and the drawer a
   notice with the field names and **Go to the settings**. The server clears the notice on the next
   config save, and the reloaded instance drops it.
 - **Local plugins** (`kind: 'local'`): `CreateLocalDialog` (`POST /plugins`, `echo` or `blank`
@@ -920,7 +920,7 @@ every new or edited string:
   unused (slice and base, see i18n) together with the block that rendered them, and
   keep FR/EN parity. Copy changes never change behaviour.
 - **Docs links**: `components/settings/LearnMoreLink.tsx` (`<LearnMoreLink
-page="deep/community" />`, label `settings.common.learnMore`) builds the URL with
+  page="deep/community" />`, label `settings.common.learnMore`) builds the URL with
   `userDocsUrl(language, page)` (`utils/userDocsUrl.ts`, the only docs-URL helper):
   `https://meshloom.app/docs/<page>/` in French (default locale,
   no prefix), `https://meshloom.app/en/docs/<page>/` in English. No anchor:
