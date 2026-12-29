@@ -297,7 +297,10 @@ the `read` scope, Meshloom Community on the instance, and wakes turned on there 
 1. `GET /api/push/wake/subscription` tells whether wakes are on (`enabled`) and which address the
    instance holds, as a SHA-256.
 2. `POST /api/push/wake/credential` gives what the wake relay asks for. The phone registers at the
-   relay itself.
+   relay itself. When the relay refuses the attestation (`attestation_missing`,
+   `attestation_invalid`, `attestation_expired`), ask again, once, with the JSON body
+   `{"refused_attestation": "<that attestation>"}`: the instance then gets a new one if it can.
+   The body is optional, and an instance that does not know it ignores it.
 3. `PUT /api/push/wake/subscription` gives the instance the address the relay answered.
 4. `DELETE /api/push/wake/subscription` stops it.
 
