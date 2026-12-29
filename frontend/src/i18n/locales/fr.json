@@ -1786,6 +1786,7 @@
     "inheritLabel": "hériter du réglage global",
     "region": "Région",
     "scopeTo": "Limiter {{name}} à {{region}}",
+    "regionPlaceholder": "ex. : fr",
     "scopeToRegion": "Limiter {{name}} à une région",
     "alwaysUnscoped": "Toujours envoyer {{name}} non scopé (ignorer la région globale)",
     "useGlobal": "Utiliser le réglage régional global pour {{name}}",

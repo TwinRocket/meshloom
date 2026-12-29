@@ -78,7 +78,7 @@ export function ChannelFloodScopeOverrideModal({
               id="channel-region-input"
               value={region}
               onChange={(event) => setRegion(event.target.value)}
-              placeholder="Esperance"
+              placeholder={t('channelInfo.regionPlaceholder')}
               autoFocus
             />
           </div>
