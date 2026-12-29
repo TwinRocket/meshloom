@@ -13,6 +13,7 @@ One addition to the radio test, and a clearer page for login-free access. The da
 ### Fixed
 
 - **Login-free on the local network: the page now says why there is no account to choose.** A trusted network signs in neither an administrator nor a disabled account, so with only those the list was empty without a word. The page now says which account to create or enable, and links to the user list.
+- **The region field no longer suggests "Esperance".** That Australian town was only an example, but nothing said so. It now reads "e.g. fr".
 
 ### Français
 
@@ -25,6 +26,7 @@ Un ajout au test radio, et une page plus claire pour l’accès sans connexion. 
 #### Corrections
 
 - **Accès sans connexion sur le réseau local : la page dit maintenant pourquoi il n’y a aucun compte à choisir.** Un réseau de confiance ne connecte ni un administrateur, ni un compte désactivé : avec seulement ceux-là, la liste restait vide sans un mot. La page dit maintenant quel compte créer ou réactiver, et renvoie vers la liste des utilisateurs.
+- **Le champ de région ne propose plus « Esperance ».** Cette ville d’Australie n’était qu’un exemple, mais rien ne le disait. On y lit maintenant « ex. : fr ».
 
 ---
 
