@@ -1108,6 +1108,18 @@ class ApiTokenRepository:
         return _row_to_token(row) if row is not None else None
 
     @staticmethod
+    async def pairing_token_hash(token_id: str) -> str | None:
+        """The stored hash of a pairing's device token, live or not: only
+        ``app/auth/pairing.py`` reads it, to prove this instance to its holder."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                "SELECT token_hash FROM api_tokens WHERE id = ? AND origin = 'pairing'",
+                (token_id,),
+            ) as cursor:
+                row = await cursor.fetchone()
+        return row["token_hash"] if row is not None else None
+
+    @staticmethod
     async def list_live(user_id: int | None = None, *, now: int | None = None) -> list[ApiToken]:
         """Live tokens (not revoked, not expired), newest first: one user's, or
         everyone's when ``user_id`` is None."""

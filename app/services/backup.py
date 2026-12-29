@@ -221,6 +221,14 @@ BACKUP_COVERAGE: dict[str, tuple[CoverageDecision, str]] = {
         "excluded",
         "instance identity seed: never exported, created on first use, rotated by every restore",
     ),
+    "app_settings.instance_id": (
+        "excluded",
+        "names this database for paired phones: another database gets its own, on first use",
+    ),
+    "send_keys": (
+        "excluded",
+        "Idempotency-Keys of the last day's sends: they name messages of this database",
+    ),
     "wake_subscriptions": (
         "excluded",
         "wake addresses of paired phones: a phone registers again by itself (docs/dev/wake.md)",

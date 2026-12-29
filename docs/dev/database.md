@@ -535,6 +535,15 @@ device token, `ON DELETE CASCADE`), `endpoint` (unique, a secret: never logged n
 off, or when the relay says the address is gone. `WakeSubscriptionRepository`
 (`wake_subscriptions.py`). Excluded from backups, emptied in a database copy.
 
+### `send_keys`
+
+The `Idempotency-Key` of each send (migration 151, `app/services/send_once.py`): PK
+`(user_id, key)` (`user_id` FK `users(id)`, cascade), `request_sha256` (route, key and request:
+never the text), `created_at`, `message_id` (what the send stored) or `error` (JSON
+`{status, detail}` of the refusal it ended with); neither while it runs, or when it was cut
+short. Dropped after 24 hours (at the next use of a key, and hourly), at most 2000 per account.
+`SendKeyRepository` (`send_keys.py`). Excluded from backups, emptied in a database copy.
+
 ### `channel_slot_clears_pending`
 
 Keys of deleted channels whose radio slots are not known to be empty yet (migration 145).

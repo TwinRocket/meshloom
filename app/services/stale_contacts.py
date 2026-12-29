@@ -14,6 +14,8 @@
   (``app/repository/plugins.py``, ``PluginKeptDataRepository.prune``); always on.
 - Wake purge: forgets the expired wake addresses of paired phones, and those whose device
   token ended (``app/push/wake.py``, ``purge_wake_subscriptions``); always on.
+- Send key purge: forgets the ``Idempotency-Key`` of the sends of more than a day ago
+  (``app/services/send_once.py``, ``purge_send_keys``); always on.
 - Bounded ``PRAGMA incremental_vacuum`` so freed pages go back to the OS.
 """
 
@@ -28,6 +30,7 @@ from app.auth.ws_events import WsEvent
 from app.push.wake import purge_wake_subscriptions
 from app.repository import AppSettingsRepository, ContactRepository, RawPacketRepository
 from app.repository.plugins import PluginKeptDataRepository
+from app.services.send_once import purge_send_keys
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +125,7 @@ async def _stale_purge_loop() -> None:
             (purge_pairings, "Pairing purge"),
             (PluginKeptDataRepository.prune, "Plugin kept-data purge"),
             (purge_wake_subscriptions, "Wake purge"),
+            (purge_send_keys, "Send key purge"),
             (reclaim_free_pages, "Incremental vacuum"),
         ):
             try:

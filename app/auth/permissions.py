@@ -16,8 +16,9 @@ narrow its role's permissions and never extend them.
 
 Every route declares exactly one access rule in its decorator:
 ``dependencies=[Depends(require("send"))]``, ``Depends(public())`` for a route in
-``PUBLIC_ROUTES``, or ``Depends(own_account())`` for the caller's own profile
-and sessions (every role but ``kiosk``). ``enforce_declaration`` is installed on
+``PUBLIC_ROUTES``, ``Depends(own_account())`` for the caller's own profile
+and sessions (every role but ``kiosk``), or ``Depends(own_token())`` for what a token does
+with itself, whatever its scopes. ``enforce_declaration`` is installed on
 the app: an ``/api`` route without a declaration is refused to everyone but an
 admin (default deny). ``tests/test_auth_route_coverage.py`` fails on a route
 that is not classified. WebSocket event types and their permissions are the
@@ -43,8 +44,8 @@ from app.auth.principal import Principal, get_principal
 Permission = Literal["read", "read_private", "send", "repeater_admin", "admin"]
 PERMISSIONS: tuple[Permission, ...] = get_args(Permission)
 
-# What a route can declare: a permission, or one of the two rules that are not one.
-Access = Permission | Literal["public", "account"]
+# What a route can declare: a permission, or one of the three rules that are not one.
+Access = Permission | Literal["public", "account", "token"]
 
 _ALL: frozenset[Permission] = frozenset(PERMISSIONS)
 
@@ -155,6 +156,20 @@ def own_account() -> AccessDependency:
         "account",
         lambda principal: (
             principal is not None and principal.role in ACCOUNT_ROLES and not principal.scopes
+        ),
+    )
+
+
+@functools.cache
+def own_token() -> AccessDependency:
+    """The calling token itself, whatever its scopes: never a session, never ``kiosk``."""
+    return _declared(
+        "token",
+        lambda principal: (
+            principal is not None
+            and principal.role in ACCOUNT_ROLES
+            and principal.credential == "token"
+            and principal.token_id is not None
         ),
     )
 

@@ -117,7 +117,11 @@ and the OpenAPI page (`/docs`), not a table here.
   `is_lan_host`; never a public host over http); `POST /api/auth/pair` (public) spends it and inserts the device token in one
   transaction (`PairingCodeRepository.redeem`), checking the creator again (fail closed).
   Every bad code is one 410 `auth_pairing_expired` and a failure for the login delays
-  (key `LIMIT_KEY`, `name_rule=False`: per client only, no global slow-down); refused under ingress before any lookup. `POST /api/auth/pair/remote-pass` gives a paired device its Meshloom Remote pass (below). Routes `routers/auth_pairing.py`.
+  (key `LIMIT_KEY`, `name_rule=False`: per client only, no global slow-down); refused under ingress before any lookup. `POST /api/auth/pair/remote-pass` gives a paired device its Meshloom Remote pass (below). `POST /api/auth/pair/proof` (public) proves this
+  instance to a device before it shows its token (`pairing.prove`: an unknown token id gets a proof under a random key,
+  never another answer; budget `ratelimit.proof_limiter`); `GET`/`DELETE /api/auth/pair/device` (`own_token()`) give the
+  current addresses and features, and revoke the calling token. Add a name to `pairing.FEATURES` with each
+  new thing a phone must detect. Routes `routers/auth_pairing.py`.
 - `middleware/host_guard.py` is the `Host` guard (docs/dev/auth.md, "Host guard"):
   `host_allowed` is the one rule (trusted-network auto-login calls it directly and
   stays strict in both modes); `HostGuardMiddleware` (inside the proxy-headers
@@ -865,6 +869,10 @@ run as root).
   columns later migrations drop) and are equal only once the migrations have run
   (`tests/test_migrations/test_migration_101.py` compares the results).
   Model, repository and rules: `docs/dev/auth.md`.
+- Migration 151 adds `app_settings.instance_id` (names this database for paired devices, created
+  on first use by `AppSettingsRepository.instance_id`; excluded from the JSON backup, cleared in a
+  database copy) and `send_keys` (`Idempotency-Key` of the sends, `ON DELETE CASCADE` with the
+  account); no `SCHEMA_TABLES` change. `patched_database()` patches `app.repository.send_keys`.
 - Migration 150 adds `app_settings.wake_instance_seed`, `app_settings.wake_enabled` (1; in
   `V1_SETTING_COLUMNS`) and `wake_subscriptions` (one wake address per device token, `ON DELETE
   CASCADE`), and rebuilds `community_attestations` with its rows so the CHECK takes `wake`; no
@@ -1255,6 +1263,12 @@ run as root).
 ## Sending
 
 - Routers validate, then delegate to `services/message_send.py`.
+- `services/send_once.py` is the optional `Idempotency-Key` of `POST /messages/direct` and
+  `/channel`: one transmission per key and account for 24 hours, restarts included
+  (`send_keys`, written before the radio is asked). `on_transmit`, called right before
+  `send_msg`/`send_chan_msg`, separates the errors that free the key from those that keep it: call
+  it in any new path that transmits for these routes. Contract: `docs/dev/device-pairing.md`,
+  "Sending once".
 - **Byte limit, one helper.** `app/message_limits.py` holds the limits (DM 156 bytes;
   channel `max(1, 156 - len(sender name) - 2)`, 10-byte name fallback when the radio
   name is unknown; UTF-8 bytes). The three services in `message_send.py`

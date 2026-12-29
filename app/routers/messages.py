@@ -24,6 +24,7 @@ from app.services.message_send import (
     send_direct_message_to_contact,
 )
 from app.services.radio_runtime import radio_runtime as radio_manager
+from app.services.send_once import OnTransmit, SendOnce, send_once
 from app.websocket import broadcast_error, broadcast_event
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,9 @@ _SQLITE_MAX_INT = 2**63 - 1
 
 # A channel key is 32 hex characters; anything longer names a contact (a DM).
 _CHANNEL_KEY_LENGTH = 32
+
+# The request's ``Idempotency-Key`` (``app/services/send_once.py``), None without one.
+OnceDep = Annotated[SendOnce | None, Depends(send_once)]
 
 
 def _visible_type(
@@ -228,8 +232,16 @@ async def list_messages(
 
 
 @router.post("/direct", response_model=Message, dependencies=[Depends(require("send"))])
-async def send_direct_message(request: SendDirectMessageRequest) -> Message:
+async def send_direct_message(request: SendDirectMessageRequest, once: OnceDep = None) -> Message:
     """Send a direct message to a contact."""
+    if once is None:
+        return await _send_direct(request)
+    return await once.run("direct", request, lambda mark: _send_direct(request, mark))
+
+
+async def _send_direct(
+    request: SendDirectMessageRequest, on_transmit: OnTransmit | None = None
+) -> Message:
     radio_manager.require_connected()
 
     # First check our database for the contact
@@ -265,6 +277,7 @@ async def send_direct_message(request: SendDirectMessageRequest) -> Message:
         now_fn=time.time,
         message_repository=MessageRepository,
         contact_repository=ContactRepository,
+        on_transmit=on_transmit,
     )
     return result.message
 
@@ -276,8 +289,16 @@ TEMP_RADIO_SLOT = 0
 
 
 @router.post("/channel", response_model=Message, dependencies=[Depends(require("send"))])
-async def send_channel_message(request: SendChannelMessageRequest) -> Message:
+async def send_channel_message(request: SendChannelMessageRequest, once: OnceDep = None) -> Message:
     """Send a message to a channel."""
+    if once is None:
+        return await _send_channel(request)
+    return await once.run("channel", request, lambda mark: _send_channel(request, mark))
+
+
+async def _send_channel(
+    request: SendChannelMessageRequest, on_transmit: OnTransmit | None = None
+) -> Message:
     from app.repository import ChannelRepository
     from app.services.channel_membership import is_pending_channel
 
@@ -321,6 +342,7 @@ async def send_channel_message(request: SendChannelMessageRequest) -> Message:
         temp_radio_slot=TEMP_RADIO_SLOT,
         flood_scope_override=flood_scope_override,
         message_repository=MessageRepository,
+        on_transmit=on_transmit,
     )
 
 

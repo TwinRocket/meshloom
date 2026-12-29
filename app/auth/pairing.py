@@ -39,6 +39,14 @@ Routes: ``app/routers/auth_pairing.py``.
   link-local or ULA IP, or a ``.local``/``.lan``/``.home.arpa`` name, not a
   declared public host (``is_lan_host``, ``candidate_urls``). A public IP or
   name is never offered over plain http: it is dropped.
+- **Identity proof** (``prove``): a device checks that an address is its instance before it
+  shows its token there. It sends its token id and a random challenge; the answer is
+  ``HMAC-SHA256(SHA-256(token), context, token id, challenge, nonce)``, which only the device
+  and a holder of the stored hash can compute. An id that names no paired device gets a proof
+  under a random key: with the nonce every answer is new, so nothing tells the two apart. A
+  revoked token still gets a real one while its row exists, so its device dares to show it
+  and learns the revocation from the 401. What it does not protect against:
+  ``docs/dev/device-pairing.md``, "Checking the instance first".
 
 Nothing here logs a code or a token.
 """
@@ -46,6 +54,8 @@ Nothing here logs a code or a token.
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import ipaddress
 import json
 import secrets
@@ -57,6 +67,7 @@ from app.auth.providers.token import fresh_token, scope_violation
 from app.auth.tokens import hash_token
 from app.middleware import host_guard
 from app.repository.auth import (
+    ApiTokenRepository,
     AuthSettingsRepository,
     PairingCodeRepository,
     PairingRedemption,
@@ -77,6 +88,16 @@ MAX_EXTENSIONS_BYTES = 4096
 # The login limiter's "username" for redemptions: a control character, which
 # no account name may contain (``normalize_username``).
 LIMIT_KEY = "\x00pairing"
+
+# What this instance does for a paired device beyond contract version 1's first form. A device
+# that reads no such list talks to an older instance.
+FEATURES: tuple[str, ...] = ("identity_proof", "own_device", "idempotency_key")
+
+PROOF_CONTEXT = "meshloom/base-proof/v1"
+PROOF_BYTES = 32
+# 32 bytes in base64url without padding.
+CHALLENGE_PATTERN = r"^[A-Za-z0-9_-]{43}$"
+TOKEN_ID_PATTERN = r"^[0-9a-f]{32}$"
 
 
 def fresh_code() -> str:
@@ -227,6 +248,25 @@ async def redeem(
         authorize=authorize,
     )
     return outcome, token if outcome.reason is None else None
+
+
+def _b64url(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
+
+
+def identity_proof(token_hash: str, token_id: str, challenge: str, nonce: str) -> str:
+    """The proof for the token stored as ``token_hash`` (hex): 43 base64url characters."""
+    message = "\n".join((PROOF_CONTEXT, token_id, challenge, nonce)).encode("ascii")
+    return _b64url(hmac.digest(bytes.fromhex(token_hash), message, hashlib.sha256))
+
+
+async def prove(token_id: str, challenge: str) -> tuple[str, str]:
+    """``(nonce, proof)`` for the device that says it holds ``token_id``: a real proof, or a
+    random one when no paired device has this id (module docstring)."""
+    stored = await ApiTokenRepository.pairing_token_hash(token_id)
+    nonce = _b64url(secrets.token_bytes(PROOF_BYTES))
+    key = stored if stored is not None else secrets.token_hex(PROOF_BYTES)
+    return nonce, identity_proof(key, token_id, challenge, nonce)
 
 
 async def purge_pairings() -> int:

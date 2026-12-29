@@ -1,7 +1,7 @@
 """Every route and every WebSocket event type is classified (app/auth/permissions.py).
 
 A new route ships only with a permission (``Depends(require(...))``), the
-``public()`` marker (and a ``PUBLIC_ROUTES`` entry) or ``own_account()``; a new
+``public()`` marker (and a ``PUBLIC_ROUTES`` entry), ``own_account()`` or ``own_token()``; a new
 path outside ``/api`` only with a ``NON_API_ACCESS`` entry. Every WebSocket
 event the app emits is a ``WsEvent`` member, which carries its permission
 (``app/auth/ws_events.py``). An undeclared ``/api`` route that slips through
@@ -89,7 +89,7 @@ def test_every_api_route_declares_exactly_one_access_rule():
             missing.append(path)
         elif len(declared) > 1:
             several.append((path, declared))
-        elif declared[0] not in (*PERMISSIONS, "public", "account"):
+        elif declared[0] not in (*PERMISSIONS, "public", "account", "token"):
             unknown.append((path, declared))
     assert not missing, f"Routes without a permission: {missing}"
     assert not several, f"Routes with more than one declaration: {several}"
@@ -143,6 +143,9 @@ def test_classification_of_representative_routes():
         ("GET", "/api/packets/history"): "read",
         ("GET", "/api/auth/me"): "account",
         ("GET", "/api/health"): "public",
+        ("POST", "/api/auth/pair/proof"): "public",
+        ("GET", "/api/auth/pair/device"): "token",
+        ("DELETE", "/api/auth/pair/device"): "token",
         ("POST", "/api/share/links"): "send",
         ("GET", "/api/share/status"): "read",
         ("GET", "/api/share/{share_id}/meta"): "read",

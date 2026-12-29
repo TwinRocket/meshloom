@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import secrets
 import time
 from collections.abc import Mapping
 from typing import Any, Literal, TypedDict, TypeVar
@@ -1184,6 +1185,30 @@ class AppSettingsRepository:
             async with conn.execute(f"SELECT {column} FROM app_settings WHERE id = 1") as cursor:
                 row = await cursor.fetchone()
         return (row[column] or "") if row else ""
+
+    @staticmethod
+    async def instance_id() -> str:
+        """The identifier of this database, 32 hex characters, created on first use.
+
+        Paired devices get it (``docs/dev/device-pairing.md``); it is not in
+        ``AppSettings``. No secret, but nothing tells it to a stranger.
+        """
+        async with db.readonly() as conn:
+            async with conn.execute("SELECT instance_id FROM app_settings WHERE id = 1") as cursor:
+                row = await cursor.fetchone()
+        if row is not None and row["instance_id"]:
+            return row["instance_id"]
+        async with db.tx() as conn:
+            await conn.execute(
+                "UPDATE app_settings SET instance_id = ?"
+                " WHERE id = 1 AND COALESCE(instance_id, '') = ''",
+                (secrets.token_hex(16),),
+            )
+            async with conn.execute("SELECT instance_id FROM app_settings WHERE id = 1") as cursor:
+                row = await cursor.fetchone()
+        if row is None:
+            raise RuntimeError("app_settings has no row")
+        return row["instance_id"]
 
     @staticmethod
     async def get_vapid_keys() -> tuple[str, str]:
