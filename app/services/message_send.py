@@ -25,6 +25,7 @@ from app.repository import (
 )
 from app.services import dm_ack_tracker
 from app.services.channel_slots import write_channel_slot
+from app.services.contact_routes import routes_off_radio
 from app.services.flood_scope import set_radio_flood_scope
 from app.services.messages import (
     BroadcastFn,
@@ -694,15 +695,20 @@ async def _contact_on_radio(mc, contact, *, flood: bool) -> AsyncIterator[None]:
     """Write the contact to the radio for one send, without its route when ``flood``.
 
     The route is put back afterwards: it belongs to everyone who uses this radio, and a contact
-    sync would copy a missing one to the database. Runs under the radio lock.
+    sync would copy a missing one to the database. When that fails (link lost), the next contact
+    sync does it (``restore_routes``). Runs under the radio lock.
     """
+    key = contact.public_key.lower()
     contact_data = contact.to_radio_dict()
     add_result = await mc.commands.add_contact(contact_data)
     if add_result.type == EventType.ERROR:
         logger.warning("Failed to add contact to radio: %s", add_result.payload)
+    else:
+        routes_off_radio.discard(key)
     if not flood or contact_data["out_path_len"] < 0:
         yield
         return
+    routes_off_radio.add(key)
     try:
         reset_result = await mc.commands.reset_path(contact.public_key)
         if reset_result is None or reset_result.type == EventType.ERROR:
@@ -717,6 +723,8 @@ async def _contact_on_radio(mc, contact, *, flood: bool) -> AsyncIterator[None]:
                     contact.public_key[:12],
                     restored.payload,
                 )
+            else:
+                routes_off_radio.discard(key)
         except Exception:
             logger.warning(
                 "Could not restore the path to %s", contact.public_key[:12], exc_info=True

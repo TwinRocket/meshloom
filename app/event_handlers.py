@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from meshcore import EventType
 
 from app.auth.ws_events import WsEvent
+from app.keystore import has_private_key
 from app.log_redaction import MESSAGE_TEXT_TYPES
 from app.models import CONTACT_TYPE_ROOM, Contact, ContactUpsert
 from app.packet_processor import process_raw_packet
@@ -17,6 +18,7 @@ from app.services.contact_reconciliation import (
     promote_prefix_contacts_for_contact,
     record_contact_name_and_reconcile,
 )
+from app.services.contact_routes import read_back_learnt_route, store_learnt_route
 from app.services.dm_ack_apply import apply_dm_ack_code
 from app.services.dm_ingest import (
     ingest_fallback_direct_message,
@@ -239,21 +241,16 @@ async def on_path_update(event: "Event") -> None:
     if not contact:
         return
 
-    from app.radio_proxy.manager import radio_proxy_manager
-
-    radio_proxy_manager.notify_path_learned(contact.public_key)
-
     # PATH_UPDATE is a serial control push event from firmware (not an RF packet).
     # Current meshcore payloads only include public_key for this event.
-    # RF route/path bytes are handled via RX_LOG_DATA -> process_raw_packet,
-    # so if path fields are absent here we treat this as informational only.
+    # With the radio's private key, the route comes from the RF packet
+    # (RX_LOG_DATA -> process_raw_packet); without it, only the radio can tell.
     path = payload.get("path")
     path_len = payload.get("path_len")
     path_hash_mode = payload.get("path_hash_mode")
     if path is None or path_len is None:
-        logger.debug(
-            "PATH_UPDATE for %s has no path payload, skipping DB update", contact.public_key[:12]
-        )
+        if not has_private_key():
+            await read_back_learnt_route(contact)
         return
 
     try:
@@ -279,8 +276,8 @@ async def on_path_update(event: "Event") -> None:
             )
             normalized_path_hash_mode = None
 
-    await ContactRepository.update_direct_path(
-        contact.public_key,
+    await store_learnt_route(
+        contact,
         str(path),
         normalized_path_len,
         normalized_path_hash_mode,

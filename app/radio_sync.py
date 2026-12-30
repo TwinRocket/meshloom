@@ -40,6 +40,7 @@ from app.services.contact_reconciliation import (
     promote_prefix_contacts_for_contact,
     reconcile_contact_messages,
 )
+from app.services.contact_routes import restore_routes
 from app.services.messages import create_fallback_channel_message
 from app.services.radio_runtime import radio_runtime as radio_manager
 from app.telemetry_alerts import (
@@ -1540,6 +1541,7 @@ async def sync_contacts_from_radio(mc: MeshCore) -> dict:
 
         contacts = _normalize_radio_contacts_payload(result.payload)
         logger.debug("Found %d contacts on radio", len(contacts))
+        await restore_routes(mc, contacts)
 
         to_reconcile: list[tuple[str, str | None]] = []
         for public_key, contact_data in contacts.items():

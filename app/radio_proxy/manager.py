@@ -40,6 +40,7 @@ from app.radio_proxy.protocol import (
     encode_msg_sent,
     encode_no_more_msgs,
     encode_ok,
+    encode_path_updated,
     encode_self_info,
     encode_tx_frame,
     is_empty_channel_secret,
@@ -183,8 +184,9 @@ class ProxySession:
         self.cleared: set[int] = set()
         self.added: dict[str, OverlayContact] = {}
         self.hidden: set[str] = set()
-        # Contacts whose path this client reset: its messages to them are flooded until the
-        # radio learns a new route. The route of the host and of the other clients stays.
+        # Contacts this client left without a route (path reset, or contact written without
+        # one): its messages to them are flooded until the radio learns a new route. The route
+        # of the host and of the other clients stays.
         self.path_reset: set[str] = set()
         self.message_queue: asyncio.Queue[QueuedMessage] = asyncio.Queue(maxsize=MESSAGE_QUEUE_MAX)
         self.log_queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=LOG_QUEUE_MAX)
@@ -503,6 +505,8 @@ class RadioProxyManager:
             session.hidden.discard(key)
             if parsed.has_route:
                 session.path_reset.discard(key)
+            else:
+                session.path_reset.add(key)
             session.added[key] = OverlayContact(
                 public_key=key,
                 name=parsed.name,
@@ -926,10 +930,22 @@ class RadioProxyManager:
         except ValueError:
             return
 
-    def notify_path_learned(self, public_key: str) -> None:
-        """The radio has a new route to this contact: a reset asked before it is over."""
+    def notify_path_learned(self, public_key: str, *, changed: bool) -> None:
+        """The radio learnt a route to this contact, now in the database.
+
+        A reset asked before it is over. The clients are told as by a radio, so that they read
+        the contact again instead of writing an old route, or none, before their next send. The
+        same route heard again (repeated packets) tells them nothing.
+        """
+        key = public_key.lower()
+        if len(key) != 64:
+            return
+        frame = encode_path_updated(_key_bytes(key))
         for session in self._sessions:
-            session.path_reset.discard(public_key.lower())
+            was_reset = key in session.path_reset
+            session.path_reset.discard(key)
+            if (changed or was_reset) and key not in session.hidden:
+                session.push_log(frame)
 
     def notify_broadcast(self, event_type: str, data: dict[str, Any]) -> None:
         if event_type == "message":

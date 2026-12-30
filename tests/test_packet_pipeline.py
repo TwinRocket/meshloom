@@ -679,6 +679,33 @@ class TestPathPacketPipeline:
         assert contact_broadcasts[0]["data"]["effective_route_source"] == "direct"
 
     @pytest.mark.asyncio
+    async def test_the_radio_proxy_hears_of_a_route_once_stored(self, test_db):
+        """Each repeat of the packet comes here too: only the first one changes the route."""
+        from app.packet_processor import process_raw_packet
+        from app.radio_proxy.manager import radio_proxy_manager
+
+        key = PATH_TEST_CONTACT_PUB.hex()
+        await ContactRepository.upsert({"public_key": key, "name": "PathPeer", "type": 1})
+        raw_packet = _build_path_packet(
+            packed_path_len=0x42,
+            path_bytes=bytes.fromhex("aabbccdd"),
+            extra_type=PayloadType.RESPONSE,
+            extra=b"\x11\x22",
+        )
+        with (
+            patch("app.packet_processor.has_private_key", return_value=True),
+            patch("app.packet_processor.get_private_key", return_value=PATH_TEST_OUR_PRIV),
+            patch("app.packet_processor.get_public_key", return_value=PATH_TEST_OUR_PUB),
+            patch.object(radio_proxy_manager, "notify_path_learned") as notify,
+        ):
+            await process_raw_packet(raw_packet, timestamp=1700000200)
+            await process_raw_packet(raw_packet, timestamp=1700000201)
+        assert [(call.args, call.kwargs) for call in notify.call_args_list] == [
+            ((key,), {"changed": True}),
+            ((key,), {"changed": False}),
+        ]
+
+    @pytest.mark.asyncio
     async def test_bundled_path_ack_marks_message_acked(self, test_db, captured_broadcasts):
         """Bundled ACKs inside PATH packets satisfy the pending DM ACK tracker."""
         from app.packet_processor import process_raw_packet

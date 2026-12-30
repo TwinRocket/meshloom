@@ -17,9 +17,11 @@ from app.event_handlers import on_path_update
 from app.models import ContactUpsert
 from app.radio import radio_manager
 from app.radio_proxy import manager as radio_proxy
+from app.radio_sync import sync_contacts_from_radio
 from app.repository import ChannelRepository, ContactRepository, MessageRepository
 from app.routers.messages import resend_channel_message
 from app.services import dm_ack_tracker, message_send
+from app.services.contact_routes import routes_off_radio
 from app.services.dm_ack_apply import apply_dm_ack_code
 from app.services.messages import create_message_from_decrypted
 from tests.test_radio_proxy import _connect_client, _make_host_radio, _started_proxy
@@ -38,10 +40,12 @@ def _sent(ack: bytes):
 
 
 @pytest.fixture(autouse=True)
-def _fresh_acks():
+def _fresh_state():
     dm_ack_tracker.clear_all()
+    routes_off_radio.clear()
     yield
     dm_ack_tracker.clear_all()
+    routes_off_radio.clear()
 
 
 @asynccontextmanager
@@ -261,40 +265,78 @@ async def test_acks_of_two_attempts_that_cross_count_once(test_db):
     broadcast.assert_called_once_with("message_acked", {"message_id": row.id, "ack_count": 1})
 
 
-async def test_a_reset_path_floods_for_that_client_until_a_route_is_learned(test_db):
-    """The host radio is a small model of the firmware: a route per contact, used by each send."""
-    host = _make_host_radio()
-    route: dict[str, int] = {}
-    routes_used: list[int] = []
+class _RouteTable:
+    """A host radio reduced to the firmware's contact table: each send uses the route it holds."""
 
-    async def add_contact(contact):
-        route[contact["public_key"]] = contact["out_path_len"]
+    def __init__(self):
+        self.held: tuple[str, int] = ("", -1)
+        self.used: list[int] = []
+        self.written: list[int] = []
+        self.host = _make_host_radio()
+        self.host.commands.add_contact = self._add_contact
+        self.host.commands.reset_path = self._reset_path
+        self.host.commands.send_msg = self._send_msg
+        self.host.commands.get_contact_by_key = AsyncMock(side_effect=self._get_contact)
+        self.host.commands.get_contacts = self._get_contacts
+
+    def _contact(self):
+        path, path_len = self.held
+        mode = -1 if path_len < 0 else 0
+        return {
+            "public_key": ALICE,
+            "type": 1,
+            "adv_name": "Alice",
+            "out_path": path,
+            "out_path_len": path_len,
+            "out_path_hash_mode": mode,
+        }
+
+    async def _add_contact(self, contact):
+        self.held = (contact["out_path"], contact["out_path_len"])
+        self.written.append(contact["out_path_len"])
         return _event(EventType.OK)
 
-    async def reset_path(key):
-        route[key] = -1
+    async def _reset_path(self, _key):
+        self.held = ("", -1)
         return _event(EventType.OK)
 
-    async def send_msg(**_kwargs):
-        routes_used.append(route[ALICE])
-        answer = _sent(len(routes_used).to_bytes(4, "little"))
-        answer.payload["type"] = int(route[ALICE] < 0)
+    async def _send_msg(self, **_kwargs):
+        self.used.append(self.held[1])
+        answer = _sent(len(self.used).to_bytes(4, "little"))
+        answer.payload["type"] = int(self.held[1] < 0)
         return answer
 
-    host.commands.add_contact = add_contact
-    host.commands.reset_path = reset_path
-    host.commands.send_msg = send_msg
+    async def _get_contact(self, _key):
+        return _event(EventType.NEXT_CONTACT, self._contact())
+
+    async def _get_contacts(self, **_kwargs):
+        return _event(EventType.CONTACTS, {ALICE: self._contact()})
+
+    async def learn(self, path: str) -> None:
+        """An answer of the contact brings a route; the push does not say which."""
+        self.held = (path, len(path) // 2)
+        await on_path_update(_event(EventType.PATH_UPDATE, {"public_key": ALICE}))
+
+
+async def _stored_route() -> tuple[str | None, int]:
+    contact = await ContactRepository.get_by_key(ALICE)
+    assert contact is not None
+    return contact.direct_path, contact.direct_path_len
+
+
+async def test_a_reset_path_floods_for_that_client_until_a_route_is_learned(test_db):
+    radio = _RouteTable()
 
     async def send(client) -> int:
-        sent = await client.commands.send_msg(ALICE, f"m{len(routes_used)}", CLIENT_TIME)
-        assert route[ALICE] == 2, "the route is back on the radio after each send"
+        sent = await client.commands.send_msg(ALICE, f"m{len(radio.used)}", CLIENT_TIME)
+        assert radio.held == await _stored_route(), "the route is back on the radio after a send"
         return sent.payload["type"]
 
     async def shown_route(client) -> int:
         contacts = (await client.commands.get_contacts()).payload
         return contacts[ALICE]["out_path_len"]
 
-    async with _client(test_db, host) as mc:
+    async with _client(test_db, radio.host) as mc:
         await ContactRepository.update_direct_path(ALICE, "aabb", 2, 0)
         other = await _connect_client(radio_proxy.radio_proxy_manager.listen_port)
         try:
@@ -304,8 +346,10 @@ async def test_a_reset_path_floods_for_that_client_until_a_route_is_learned(test
             assert [await send(mc), await send(other)] == [1, 0]
             assert [await shown_route(mc), await shown_route(other)] == [-1, 2]
 
-            await on_path_update(_event(EventType.PATH_UPDATE, {"public_key": ALICE}))
-            assert await send(mc) == 0
+            # This radio gives no private key: only itself can say which route it learnt.
+            await radio.learn("cc")
+            assert await _stored_route() == ("cc", 1)
+            assert [await send(mc), await send(other)] == [0, 0]
 
             # A client that gives the contact a route ends its own reset, as on a radio.
             await mc.commands.reset_path(ALICE)
@@ -314,9 +358,57 @@ async def test_a_reset_path_floods_for_that_client_until_a_route_is_learned(test
             assert await send(mc) == 0
         finally:
             await other.disconnect()
-    assert routes_used == [2, -1, 2, 2, 2]
-    contact = await ContactRepository.get_by_key(ALICE)
-    assert (contact.direct_path, contact.direct_path_len) == ("aabb", 2)
+    assert radio.used == [2, -1, 2, 1, 1, 1]
+
+
+async def test_a_contact_written_without_a_route_is_flooded(test_db):
+    radio = _RouteTable()
+    async with _client(test_db, radio.host) as mc:
+        await ContactRepository.update_direct_path(ALICE, "aabb", 2, 0)
+        contact = (await ContactRepository.get_by_key(ALICE)).to_radio_dict()
+        no_route = {**contact, "out_path": "", "out_path_len": -1, "out_path_hash_mode": -1}
+        for written, flooded in ((contact, 0), (no_route, 1), (contact, 0)):
+            assert (await mc.commands.add_contact(written)).type == EventType.OK
+            sent = await mc.commands.send_msg(ALICE, f"m{len(radio.used)}", CLIENT_TIME)
+            assert sent.payload["type"] == flooded
+    assert await _stored_route() == ("aabb", 2)
+
+
+async def test_clients_are_told_of_a_learnt_route_once_it_can_be_read(test_db):
+    radio = _RouteTable()
+    told: asyncio.Queue[int] = asyncio.Queue()
+
+    async with _client(test_db, radio.host) as mc:
+
+        async def read_again(event):
+            contact = await mc.commands.get_contact_by_key(
+                bytes.fromhex(event.payload["public_key"])
+            )
+            told.put_nowait(contact.payload["out_path_len"])
+
+        mc.subscribe(EventType.PATH_UPDATE, read_again)
+        await radio.learn("aabb")
+        assert await asyncio.wait_for(told.get(), timeout=3) == 2
+        # The same route again is no news, unless this client had reset it.
+        await radio.learn("aabb")
+        await mc.commands.reset_path(ALICE)
+        await radio.learn("aabb")
+        assert await asyncio.wait_for(told.get(), timeout=3) == 2
+        await mc.commands.remove_contact(ALICE)
+        await radio.learn("cc")
+        await mc.commands.get_time()
+    assert told.empty()
+
+
+async def test_the_radio_is_not_read_when_its_key_reads_the_path_packet(test_db):
+    radio = _RouteTable()
+    async with _client(test_db, radio.host):
+        with patch("app.event_handlers.has_private_key", return_value=True):
+            await radio.learn("aabb")
+        assert await _stored_route() == (None, -1)
+        with patch.object(radio_manager, "_meshcore", None):
+            await radio.learn("aabb")
+    radio.host.commands.get_contact_by_key.assert_not_awaited()
 
 
 async def test_the_route_comes_back_even_when_the_flooded_send_fails(test_db):
@@ -330,3 +422,38 @@ async def test_the_route_comes_back_even_when_the_flooded_send_fails(test_db):
     host.commands.reset_path.assert_awaited_once_with(ALICE)
     written = [call.args[0]["out_path_len"] for call in host.commands.add_contact.await_args_list]
     assert written == [2, 2]
+    assert not routes_off_radio
+
+
+@pytest.mark.parametrize(
+    ("learnt_meanwhile", "expected", "written"), [(None, ("aabb", 2), [2]), ("cc", ("cc", 1), [])]
+)
+async def test_a_route_left_off_the_radio_by_a_lost_link_comes_back_with_it(
+    test_db, learnt_meanwhile, expected, written
+):
+    radio = _RouteTable()
+    add_contact = radio.host.commands.add_contact
+
+    async def lose_the_link(**_kwargs):
+        radio.host.commands.add_contact = AsyncMock(side_effect=OSError("link lost"))
+        raise OSError("link lost")
+
+    radio.host.commands.send_msg = lose_the_link
+    async with _client(test_db, radio.host) as mc:
+        await ContactRepository.update_direct_path(ALICE, "aabb", 2, 0)
+        await mc.commands.reset_path(ALICE)
+        assert await _error_of(mc.commands.send_msg(ALICE, "hi")) == UNSUPPORTED
+        assert radio.held == ("", -1)
+
+        # Still no link: the stored route survives the copy of the radio's contacts.
+        await sync_contacts_from_radio(radio.host)
+        assert await _stored_route() == ("aabb", 2)
+
+        radio.host.commands.add_contact = add_contact
+        radio.written.clear()
+        if learnt_meanwhile:
+            radio.held = (learnt_meanwhile, 1)
+        for _ in range(2):
+            await sync_contacts_from_radio(radio.host)
+            assert radio.held == await _stored_route() == expected
+    assert radio.written == written
