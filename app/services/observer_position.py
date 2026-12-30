@@ -27,6 +27,14 @@ status still published under the old one. Debounced, one worker at a time, a few
 while Community is on with an IATA: off, nothing leaves. The last bound
 position is kept in memory, so the first ``self_info`` after a start re-binds
 once (that also replaces a position an older version sent exactly).
+
+Return after a lost connection (``note_radio_connected``): another client may
+have used the radio meanwhile and registered it as mobile, which clears its
+position and its rank at Community. The bind is then sent again even if nothing
+changed, at most once per ``RETURN_REBIND_INTERVAL_S`` (a return within it waits
+for its end). A bind lifts an opt-out, and that client may have made one, so a
+bind after a return first asks Community (``key_opted_out``) and never goes out
+for a key that left.
 """
 
 from __future__ import annotations
@@ -34,6 +42,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import time
 from typing import Any, Literal, NamedTuple
 
 from fastapi import HTTPException
@@ -231,8 +240,12 @@ REBIND_RETRY_DELAYS_S = (60.0, 300.0, 1800.0)
 # Once those are spent, keep trying at this pace instead of giving up until the
 # next radio change: while Community waits for a position (every Community
 # feature is held back until a bind carrying it succeeds), while the region is
-# automatic, and while the stored bind is to confirm (``confirm_stored_bind``).
+# automatic, while the stored bind is to confirm (``confirm_stored_bind``), and
+# while a radio that came back is not registered again yet.
 REBIND_WAITING_RETRY_S = 1800.0
+# Between two binds sent only because the radio came back: a connection that
+# flaps registers once.
+RETURN_REBIND_INTERVAL_S = 3600.0
 
 _UNKNOWN: Any = object()
 # (radio public key, position) sent by the last successful bind, in memory.
@@ -241,8 +254,21 @@ _rebind_task: asyncio.Task[None] | None = None
 _rebind_retry_wait = False
 # The answer to a region change was lost: bind the stored region until one arrives.
 _confirm_stored = False
+# Connection session (``radio_ingest_gate``) of the last successful bind.
+_bound_session = 0
+# The radio came back after a lost connection: bind even if nothing changed.
+_return_pending = False
+# ``time.monotonic()`` of the last return handled (registered, or found opted out).
+_last_return_at: float | None = None
+# Public key Community said is opted out: no automatic bind until a user's own
+# bind, or a later return that finds it back.
+_opted_out_key: str | None = None
 
 RebindOutcome = Literal["sent", "skipped", "failed"]
+
+
+class _KeyOptedOut(Exception):
+    """Community holds an opt-out of this key: the bind was not sent."""
 
 
 def _bound_key(info: Any) -> tuple[str, PublishablePosition | None]:
@@ -252,9 +278,14 @@ def _bound_key(info: Any) -> tuple[str, PublishablePosition | None]:
 
 
 def _note_bound(info: Any) -> None:
-    global _last_bound, _confirm_stored
+    global _last_bound, _confirm_stored, _bound_session, _return_pending, _opted_out_key
+    from app.services.radio_ingest_gate import connection_session
+
     _last_bound = _bound_key(info)
     _confirm_stored = False
+    _bound_session = connection_session()
+    _return_pending = False
+    _opted_out_key = None
 
 
 def confirm_stored_bind() -> None:
@@ -263,9 +294,10 @@ def confirm_stored_bind() -> None:
     Binds the stored region again, until Community answers, so both sides agree.
     Without a radio, its next ``self_info`` does it.
     """
-    global _last_bound, _confirm_stored
+    global _last_bound, _confirm_stored, _opted_out_key
     _last_bound = _UNKNOWN
     _confirm_stored = True
+    _opted_out_key = None  # the user asked for this bind
     _schedule_rebind()
 
 
@@ -290,6 +322,40 @@ def note_radio_self_info(info: Any) -> None:
     _schedule_rebind()
 
 
+def note_radio_connected(info: Any) -> None:
+    """The setup of a connection is done: a radio that came back binds again.
+
+    Nothing to add before the first bind of this process, which goes out
+    anyway, nor when this very connection already sent one.
+    """
+    global _return_pending
+    if isinstance(info, dict) and _back_since_last_bind():
+        _return_pending = True
+        _schedule_rebind()
+    note_radio_self_info(info)
+
+
+def _back_since_last_bind() -> bool:
+    """The last bind went out on an earlier connection than the current one."""
+    from app.services.radio_ingest_gate import connection_session
+
+    return _last_bound is not _UNKNOWN and _bound_session != connection_session()
+
+
+def _return_wait_s() -> float:
+    """Seconds before a return may bind again, 0 when it may now."""
+    if _last_return_at is None:
+        return 0.0
+    return max(0.0, _last_return_at + RETURN_REBIND_INTERVAL_S - time.monotonic())
+
+
+def _rebind_needed(info: Any) -> bool:
+    bound = _bound_key(info)
+    if _return_pending and _return_wait_s() == 0:
+        return True
+    return bound != _last_bound and (_return_pending or bound[0] != _opted_out_key)
+
+
 def _schedule_rebind() -> None:
     global _rebind_task
     if _rebind_task is not None and not _rebind_task.done():
@@ -312,7 +378,13 @@ async def _rebind_worker() -> None:
             _rebind_retry_wait = False
             outcome = await _rebind_once()
             if outcome == "skipped":
-                return
+                wait = _return_wait_s() if _return_pending else 0.0
+                if wait == 0:
+                    return
+                # Back again too soon: one bind at the end of the interval.
+                delay = wait
+                _rebind_retry_wait = True
+                continue
             if outcome == "sent":
                 # The radio may have changed again while the bind was out.
                 failures = 0
@@ -334,14 +406,16 @@ async def _rebind_worker() -> None:
 
 async def _rebind_once() -> RebindOutcome:
     """One re-bind attempt, if one is still needed."""
+    global _return_pending, _last_return_at, _opted_out_key
     from app.services.meshloom_community import rebind_current_iata
     from app.services.radio_ingest_gate import ingest_allowed
 
     info = radio_self_info()
     # No radio, or an identity not accepted yet: the end of the post-connect
     # setup notes self_info again.
-    if info is None or not ingest_allowed() or _bound_key(info) == _last_bound:
+    if info is None or not ingest_allowed() or not _rebind_needed(info):
         return "skipped"
+    returning = _return_pending or _back_since_last_bind()
     try:
         if publishable_position(info) is None and await _automatic_region():
             # Nothing to derive a region from, so nothing can be sent, even to
@@ -350,7 +424,16 @@ async def _rebind_once() -> RebindOutcome:
             return "skipped"
         # Compared again under the Community lock: a join or an IATA change
         # that held it may have just sent this very position.
-        result = await rebind_current_iata(put_iata_bind, still_needed=_rebind_still_needed)
+        result = await rebind_current_iata(
+            _bind_unless_opted_out if returning else put_iata_bind,
+            still_needed=_rebind_still_needed,
+        )
+    except _KeyOptedOut:
+        _opted_out_key = _bound_key(info)[0]
+        _return_pending = False
+        _last_return_at = time.monotonic()
+        logger.info("Community bind not sent again: this radio left Community")
+        return "skipped"
     except HTTPException as exc:
         if exc.status_code == 403:
             return "skipped"  # opted out meanwhile
@@ -363,8 +446,20 @@ async def _rebind_once() -> RebindOutcome:
         return "failed"
     if result is None:
         return "skipped"  # Community off, no IATA, or already bound: nothing was sent
-    logger.info("Community bind refreshed after a radio position or policy change")
+    if returning:
+        _last_return_at = time.monotonic()
+        logger.info("Community bind refreshed after the radio came back")
+    else:
+        logger.info("Community bind refreshed after a radio position or policy change")
     return "sent"
+
+
+async def _bind_unless_opted_out(iata: str | None) -> CommunityIataBindResult:
+    from app.services.meshloom_community import key_opted_out
+
+    if await key_opted_out():
+        raise _KeyOptedOut
+    return await put_iata_bind(iata)
 
 
 def _waiting_for_position() -> bool:
@@ -375,7 +470,7 @@ def _waiting_for_position() -> bool:
 
 async def _keep_retrying() -> bool:
     """Whether the spent retries go on at the slow pace (``REBIND_WAITING_RETRY_S``)."""
-    if _waiting_for_position() or _confirm_stored:
+    if _waiting_for_position() or _confirm_stored or _return_pending:
         return True
     try:
         return await _automatic_region()
@@ -393,7 +488,7 @@ async def _automatic_region() -> bool:
 
 def _rebind_still_needed() -> bool:
     info = radio_self_info()
-    return info is not None and _bound_key(info) != _last_bound
+    return info is not None and _rebind_needed(info)
 
 
 def forget_last_bind() -> None:
@@ -403,16 +498,18 @@ def forget_last_bind() -> None:
     it did not move; forgetting it also keeps any later ``self_info`` from
     taking the key as already bound.
     """
-    global _last_bound, _confirm_stored
+    global _last_bound, _confirm_stored, _return_pending, _opted_out_key
     _last_bound = _UNKNOWN
     _confirm_stored = False
+    _return_pending = False
+    _opted_out_key = None
 
 
 def reset_position_rebind_for_tests() -> None:
-    global _last_bound, _rebind_task, _rebind_retry_wait, _confirm_stored
+    global _rebind_task, _rebind_retry_wait, _last_return_at
     if _rebind_task is not None and not _rebind_task.done():
         _rebind_task.cancel()
     _rebind_task = None
     _rebind_retry_wait = False
-    _confirm_stored = False
-    _last_bound = _UNKNOWN
+    _last_return_at = None
+    forget_last_bind()

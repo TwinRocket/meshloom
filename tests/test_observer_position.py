@@ -2,21 +2,26 @@
 
 import asyncio
 import math
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import httpx
 import pytest
 from fastapi import HTTPException
 
+from app.repository.settings import AppSettingsRepository
 from app.services import observer_position
 from app.services.meshloom_community import update_community
 from app.services.observer_position import (
     advert_location_broadcast,
+    note_radio_connected,
     note_radio_self_info,
     publishable_position,
     put_iata_bind,
 )
+from app.services.radio_ingest_gate import allow_ingest, begin_connection_session, deny_ingest
 
 
 class TestAdvertLocationBroadcast:
@@ -111,6 +116,12 @@ async def _settle() -> None:
     task = observer_position._rebind_task
     if task is not None:
         await asyncio.wait_for(task, 3)
+
+
+async def _until(condition: Callable[[], bool]) -> None:
+    async with asyncio.timeout(3):
+        while not condition():
+            await asyncio.sleep(0.01)
 
 
 def _bodies(stats: AsyncMock) -> list[dict[str, Any]]:
@@ -313,6 +324,139 @@ class TestAutomaticRebind:
         with patch.object(observer_position, "note_radio_self_info") as note:
             await on_self_info(SimpleNamespace(payload=INFO_EXACT))
         note.assert_called_once_with(INFO_EXACT)
+
+
+class TestReturnAfterALostConnection:
+    """The radio may have been registered as mobile meanwhile: bind again, unchanged."""
+
+    @pytest.fixture
+    def community(self, monkeypatch):
+        """Community's answers: ``opted_out`` sets what it holds for the key."""
+        state = SimpleNamespace(opted_out=False, fail=False, binds=0, checks=0)
+
+        async def request(method: str, path: str, **_kwargs: Any) -> httpx.Response:
+            assert (method, path) == ("GET", "/v1/me/stats")
+            state.checks += 1
+            if state.fail:
+                raise HTTPException(status_code=503, detail="down")
+            if state.opted_out:
+                return httpx.Response(403, json={"detail": "left", "code": "opted_out"})
+            return httpx.Response(200, json={"iata": "LYS"})
+
+        async def bind(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+            state.binds += 1
+            return BIND_OK
+
+        monkeypatch.setattr("app.services.meshloom_community.stats_request", request)
+        monkeypatch.setattr("app.services.meshloom_community.stats_json", bind)
+        return state
+
+    @staticmethod
+    def _come_back(info: dict[str, Any]) -> None:
+        deny_ingest()
+        allow_ingest(begin_connection_session())
+        note_radio_connected(info)
+
+    @pytest.mark.asyncio
+    async def test_unchanged_radio_binds_again(self, test_db, radio, community):
+        await update_community(enabled=True, iata="LYS")
+        note_radio_connected(radio["info"])
+        await _settle()
+        # The first bind of the process: nothing to come back from.
+        assert (community.binds, community.checks) == (1, 0)
+        note_radio_connected(radio["info"])
+        await _settle()
+        assert community.binds == 1  # same connection
+
+        self._come_back(radio["info"])
+        await _settle()
+        assert (community.binds, community.checks) == (2, 1)
+
+    @pytest.mark.asyncio
+    async def test_flapping_connection_binds_once_an_hour(
+        self, test_db, radio, community, monkeypatch
+    ):
+        await update_community(enabled=True, iata="LYS")
+        await put_iata_bind("LYS")
+        for _ in range(3):
+            self._come_back(radio["info"])
+        await _settle()
+        assert community.binds == 2
+
+        # Back again within the hour: held, not lost.
+        for _ in range(3):
+            self._come_back(radio["info"])
+            await asyncio.sleep(0.05)
+        assert community.binds == 2
+        task = observer_position._rebind_task
+        assert task is not None and not task.done()
+
+        # The hour is over.
+        assert observer_position._last_return_at is not None
+        monkeypatch.setattr(
+            observer_position,
+            "_last_return_at",
+            observer_position._last_return_at - observer_position.RETURN_REBIND_INTERVAL_S,
+        )
+        self._come_back(radio["info"])
+        await _settle()
+        assert community.binds == 3
+
+    @pytest.mark.asyncio
+    async def test_held_return_binds_by_itself(self, test_db, radio, community, monkeypatch):
+        monkeypatch.setattr(observer_position, "RETURN_REBIND_INTERVAL_S", 0.3)
+        await update_community(enabled=True, iata="LYS")
+        await put_iata_bind("LYS")
+        self._come_back(radio["info"])
+        await _settle()
+        self._come_back(radio["info"])
+        await _settle()
+        assert community.binds == 3
+
+    @pytest.mark.asyncio
+    async def test_community_off_sends_nothing(self, test_db, radio, community):
+        await update_community(enabled=True, iata="LYS")
+        await put_iata_bind("LYS")
+        await AppSettingsRepository.update_community(enabled=False)
+        self._come_back(radio["info"])
+        await _settle()
+        assert (community.binds, community.checks) == (1, 0)
+
+    @pytest.mark.asyncio
+    async def test_opted_out_key_is_never_bound(self, test_db, radio, community, monkeypatch):
+        monkeypatch.setattr(observer_position, "RETURN_REBIND_INTERVAL_S", 0.0)
+        await update_community(enabled=True, iata="LYS")
+        await put_iata_bind("LYS")
+        community.opted_out = True
+        # It moved while away: this alone would bind.
+        radio["info"] = {**INFO_EXACT, "adv_lat": 45.8}
+        self._come_back(radio["info"])
+        await _settle()
+        assert (community.binds, community.checks) == (1, 1)
+        # Later changes on the same connection neither.
+        radio["info"] = {**INFO_EXACT, "adv_lat": 45.9}
+        note_radio_self_info(radio["info"])
+        await _settle()
+        assert community.binds == 1
+
+        # The user joined again elsewhere: the next return registers.
+        community.opted_out = False
+        self._come_back(radio["info"])
+        await _settle()
+        assert community.binds == 2
+
+    @pytest.mark.asyncio
+    async def test_a_failed_check_never_binds(self, test_db, radio, community, monkeypatch):
+        monkeypatch.setattr(observer_position, "REBIND_WAITING_RETRY_S", 0.01)
+        await update_community(enabled=True, iata="LYS")
+        await put_iata_bind("LYS")
+        community.fail = True
+        self._come_back(radio["info"])
+        await _until(lambda: community.checks > 4)  # past the short retries
+        assert community.binds == 1
+        community.fail = False
+        await _settle()
+        assert community.binds == 2
 
 
 class TestUnknownPositionPrecision:

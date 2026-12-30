@@ -366,10 +366,11 @@ async def run_post_connect_setup(radio_manager) -> PostConnectSetupOutcome:
 
             start_post_connect_check()
             # The appstart of the identity check ran before the SELF_INFO
-            # subscription: compare the position Community has now.
-            from app.services.observer_position import note_radio_self_info
+            # subscription: compare the position Community has now. A radio back
+            # after a lost connection registers again even if nothing changed.
+            from app.services.observer_position import note_radio_connected
 
-            note_radio_self_info(getattr(radio_manager.meshcore, "self_info", None))
+            note_radio_connected(getattr(radio_manager.meshcore, "self_info", None))
         finally:
             radio_manager._setup_in_progress = False
 

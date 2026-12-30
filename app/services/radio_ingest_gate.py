@@ -19,6 +19,11 @@ def begin_connection_session() -> int:
     return _session_generation
 
 
+def connection_session() -> int:
+    """The current session id: it changes each time a connected radio is identified."""
+    return _session_generation
+
+
 def allow_ingest(session: int | None = None) -> None:
     global _ingest_allowed
     if session is not None and session != _session_generation:

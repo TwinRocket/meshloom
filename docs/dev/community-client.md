@@ -160,8 +160,18 @@ All three run under `_update_lock`.
   `REBIND_DEBOUNCE_S` (5 s) and calls `rebind_current_iata()` under the lock (chosen
   region: same IATA, no retire, no DB write; automatic: no IATA, and the answer may
   move the region; nothing when off). Failures retry after `REBIND_RETRY_DELAYS_S`, then
-  every `REBIND_WAITING_RETRY_S` while waiting, automatic, or confirming a lost answer. Tested
+  every `REBIND_WAITING_RETRY_S` while waiting, automatic, confirming a lost answer, or
+  registering a radio that came back. Tested
   by `tests/test_observer_position.py`, `TestPositionRebindOff`.
+- **Return after a lost connection.** Another client may have used the radio meanwhile and
+  registered it as mobile, which clears its position and its regional rank.
+  `note_radio_connected()` (end of `run_post_connect_setup`) therefore binds again even if
+  nothing changed, once per `RETURN_REBIND_INTERVAL_S` (1 h) at most; a return within the
+  hour binds at its end. A bind lifts an opt-out, and that client may have made one: a bind
+  after a return first asks `key_opted_out()` (`GET /v1/me/stats`, 403 `opted_out`) under
+  the same lock, also while waiting for a position. Opted out: nothing is bound for this key
+  until a user's own bind, or a later return that finds it back. The first bind after a start
+  does not ask. Tested by `TestReturnAfterALostConnection`.
 - **Opt-out** (`PATCH {enabled: false, opt_out_reason?}`: `privacy`, `not_useful`,
   `technical_issue`, `other`). `_update_community_locked()` sets `_leaving`
   (`opt_out_in_progress()`): the guard answers None until the teardown ends, so the

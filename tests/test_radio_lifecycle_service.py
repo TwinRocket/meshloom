@@ -178,9 +178,12 @@ class TestRunPostConnectSetup:
             patch("app.radio_sync.start_periodic_sync"),
             patch("app.radio_sync.start_periodic_advert"),
             patch("app.radio_sync.start_message_polling"),
+            patch("app.services.observer_position.note_radio_connected") as mock_note_connected,
         ):
             await run_post_connect_setup(radio_manager)
 
+        # A radio that came back registers again with Community.
+        mock_note_connected.assert_called_once_with(replacement_mc.self_info)
         mock_register_handlers.assert_called_once_with(replacement_mc)
         mock_export_key.assert_awaited_once_with(replacement_mc)
         # Only the setup sync may apply the clock wraparound, and the clock is

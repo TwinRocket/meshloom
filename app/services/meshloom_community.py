@@ -93,6 +93,7 @@ IATA_SUGGEST_PATH = "/v1/iata/suggest"
 IATA_SUGGEST_TIMEOUT_SECONDS = 5.0
 _STATS_TIMEOUT_SECONDS = 8.0
 ME_IATA_PATH = "/v1/me/iata"
+ME_STATS_PATH = "/v1/me/stats"
 # Error codes of a bind without a code (automatic region), translated as errors.<code>.
 REGION_NEEDS_POSITION = "region_needs_position"
 AUTOMATIC_REGION_UNAVAILABLE = "automatic_region_unavailable"
@@ -1746,6 +1747,20 @@ async def stats_json(
         method, path, auth=auth, params=params, json_body=json_body, iata=iata
     )
     return _json_or_http_error(response, path=path)
+
+
+async def key_opted_out() -> bool:
+    """Whether Community holds an opt-out of this radio key, made from here or elsewhere.
+
+    ``PUT /v1/me/iata`` would lift it, so a bind nobody asked for checks first.
+    ``GET /v1/me/stats`` answers 403 ``opted_out``; any other refusal raises, and
+    the caller must not take it for a no.
+    """
+    response = await stats_request("GET", ME_STATS_PATH, auth=True)
+    if response.status_code == 403 and _response_payload(response).get("code") == "opted_out":
+        return True
+    _json_or_http_error(response, path=ME_STATS_PATH)
+    return False
 
 
 def region_needs_position_exception() -> HTTPException:
