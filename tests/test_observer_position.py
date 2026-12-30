@@ -11,9 +11,15 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
+from app.auth.ws_events import WsEvent
 from app.repository.settings import AppSettingsRepository
 from app.services import observer_position
-from app.services.meshloom_community import update_community
+from app.services.community_live import broadcast_community_live_status
+from app.services.meshloom_community import (
+    bind_community_iata,
+    community_status,
+    update_community,
+)
 from app.services.observer_position import (
     advert_location_broadcast,
     note_radio_connected,
@@ -469,6 +475,100 @@ class TestOptOutCheck:
         community.refusal = None
         await _settle()
         assert community.binds == 1
+
+
+class TestLeftElsewhere:
+    """``GET /community`` says the connected radio left from another client."""
+
+    @pytest.fixture
+    def announced(self, monkeypatch) -> AsyncMock:
+        """Each status the tabs get, which makes them read ``GET /community`` again."""
+        broadcast = AsyncMock()
+        monkeypatch.setattr(
+            "app.services.community_live.broadcast_community_live_status", broadcast
+        )
+        return broadcast
+
+    @staticmethod
+    async def _left(radio: dict[str, Any], community: SimpleNamespace) -> None:
+        await update_community(enabled=True, iata="LYS")
+        assert not (await community_status()).left_elsewhere
+        community.opted_out = True
+        note_radio_connected(radio["info"])
+        await _settle()
+
+    @pytest.mark.asyncio
+    async def test_shown_without_another_request(self, test_db, radio, community, announced):
+        await self._left(radio, community)
+        await _until(lambda: announced.await_count == 1)
+        status = await community_status()
+        assert (status.enabled, status.left_elsewhere) == (True, True)
+        assert (community.binds, community.checks) == (0, 1)
+
+    @pytest.mark.asyncio
+    async def test_cleared_by_the_users_bind(self, test_db, radio, community, announced):
+        await self._left(radio, community)
+        await bind_community_iata("LYS", lambda: put_iata_bind("LYS"))
+        assert community.binds == 1
+        assert not (await community_status()).left_elsewhere
+
+    @pytest.mark.asyncio
+    async def test_kept_when_the_users_bind_is_refused(self, test_db, radio, community, announced):
+        await self._left(radio, community)
+        community.lost = True
+        with pytest.raises(HTTPException):
+            await bind_community_iata("LYS", lambda: put_iata_bind("LYS"))
+        assert (await community_status()).left_elsewhere
+
+    @pytest.mark.asyncio
+    async def test_cleared_by_another_radio(self, test_db, radio, community, announced):
+        await self._left(radio, community)
+        await _until(lambda: announced.await_count == 1)
+        community.opted_out = False
+        radio["info"] = {**INFO_EXACT, "public_key": "CD" * 32}
+        _come_back(radio["info"])
+        # At once, before Community is asked about the new radio.
+        assert not (await community_status()).left_elsewhere
+        await _until(lambda: announced.await_count > 1)
+        await _settle()
+        assert community.binds == 1
+        assert not (await community_status()).left_elsewhere
+
+    @pytest.mark.asyncio
+    async def test_cleared_when_it_joined_again_elsewhere(
+        self, test_db, radio, community, announced, monkeypatch
+    ):
+        monkeypatch.setattr(observer_position, "RETURN_REBIND_INTERVAL_S", 0.0)
+        await self._left(radio, community)
+        community.opted_out = False
+        _come_back(radio["info"])
+        await _settle()
+        assert not (await community_status()).left_elsewhere
+        # Found, connected again, lifted.
+        await _until(lambda: announced.await_count == 3)
+
+    @pytest.mark.asyncio
+    async def test_not_shown_without_a_radio_or_with_community_off(
+        self, test_db, radio, community, announced
+    ):
+        await self._left(radio, community)
+        info, radio["info"] = radio["info"], None
+        assert not (await community_status()).left_elsewhere
+        radio["info"] = info
+        await AppSettingsRepository.update_community(enabled=False)
+        assert not (await community_status()).left_elsewhere
+
+    @pytest.mark.asyncio
+    async def test_the_announcement_is_a_community_live_status(self, test_db, monkeypatch):
+        sent = AsyncMock()
+        monkeypatch.setattr("app.websocket.ws_manager.broadcast", sent)
+        await update_community(enabled=True, iata="LYS")
+        sent.reset_mock()
+        await broadcast_community_live_status()
+        sent.assert_awaited_once()
+        assert sent.await_args is not None
+        event, payload = sent.await_args.args
+        assert (event, payload["opted_out"]) == (WsEvent.COMMUNITY_LIVE, False)
 
 
 class TestReturnAfterALostConnection:

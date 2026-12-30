@@ -137,6 +137,10 @@ Changer le code IATA efface de la même façon l’état laissé sous l’ancien
 - les e-mails d’alerte partent par le serveur de messagerie que vous avez configuré. Le logo de Meshloom est inclus dans l’e-mail : l’ouvrir ne charge rien depuis `meshloom.app` ;
 - les fonds de carte sont chargés par votre navigateur chez leurs fournisseurs (OpenStreetMap, CARTO, OpenTopoMap, Esri).
 
+## Si votre radio est partie depuis une autre application
+
+Une autre application qui utilise la même radio peut lui faire quitter Community. Meshloom l’apprend au moment d’enregistrer la radio de lui-même, par exemple quand elle se connecte. **Réglages → Meshloom Community** affiche alors **Cette radio a quitté Community depuis une autre application**. Meshloom ne la réenregistre pas de lui-même : cliquez sur **Rejoindre de nouveau** si vous voulez revenir, avec la même région. Si vous connectez une autre radio, le message disparaît.
+
 ## Si votre radio est bannie
 
 L’équipe de Meshloom Community peut bannir une radio qui se comporte mal. Community refuse alors cette radio : elle n’accepte plus ses paquets, son statut, ses changements de code ni ses noms de hashtags, et ne lui ouvre plus le flux Live. Meshloom s’en aperçoit au premier refus (y compris une connexion refusée par le broker : Meshloom demande alors une fois à Community si la radio est bannie) et cesse d’essayer, pour ne pas inonder Community de requêtes vouées à l’échec : plus de nouvelle connexion au broker, plus de flux Live, plus de mise à jour du code ni des hashtags. Tout le reste de Meshloom continue de fonctionner, et vous pouvez toujours quitter Community.

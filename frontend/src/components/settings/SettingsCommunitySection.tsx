@@ -9,6 +9,7 @@ import type {
   CommunityPublicStats,
   CommunityStatus,
 } from '../../types';
+import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -230,7 +231,9 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
   const [statsNeedKey, setStatsNeedKey] = useState(false);
   // The radio key is not on this instance: stays on screen, with the docs link.
   const [radioKeyError, setRadioKeyError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'join' | 'bind' | 'automatic' | 'override' | null>(null);
+  const [busy, setBusy] = useState<'join' | 'rejoin' | 'bind' | 'automatic' | 'override' | null>(
+    null
+  );
   // The user's switch between the automatic region and a code; null follows the saved mode.
   const [codeForm, setCodeForm] = useState<boolean | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -238,6 +241,8 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
   // Waiting for the radio's position: on, but no stats.
   const active = communityStatusActive(status);
   const waiting = communityWaitingForPosition(status);
+  // Another app of this radio left Community.
+  const leftElsewhere = Boolean(status?.enabled && status.left_elsewhere);
   const {
     openPicker,
     saving: savingPosition,
@@ -285,7 +290,8 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
         .getCommunityStats()
         .then(async (community) => {
           setCommunityStats(community);
-          if (next.iata) {
+          // Community refuses the personal stats of a radio that left.
+          if (next.iata && !next.left_elsewhere) {
             setMeStats(await api.getCommunityMeStats());
           } else {
             setMeStats(null);
@@ -342,12 +348,16 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
     toast.error(formatApiError(err, t));
   };
 
-  // One call for all three. Join (`enable`): the backend binds with Community first, and only
+  // One call for all four. Join (`enable`): the backend binds with Community first, and only
   // then turns Community on, saves the region and starts the publisher; a refused bind leaves
   // everything as it was. Without a code the region is automatic: Community derives it from the
-  // radio's position, so it is known only from the answer.
-  const bindRegion = async (action: 'join' | 'bind' | 'automatic', automatic: boolean) => {
-    const iata = normalizeIata(iataDraft);
+  // radio's position, so it is known only from the answer. Rejoin binds the saved region, not
+  // the draft: the bind is what lifts the opt-out made from another app.
+  const bindRegion = async (
+    action: 'join' | 'rejoin' | 'bind' | 'automatic',
+    automatic: boolean
+  ) => {
+    const iata = normalizeIata(action === 'rejoin' ? (status?.iata ?? '') : iataDraft);
     if (!automatic && !IATA_RE.test(iata)) {
       toast.error(t('settings.community.iataInvalid'));
       return;
@@ -365,12 +375,14 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
       setCommunityStatus(next);
       await loadStats(next);
       toast.success(
-        automatic
-          ? t('settings.community.region.automaticSaved', { iata: result.iata })
-          : t('settings.community.bindSuccess')
+        action === 'rejoin'
+          ? t('settings.community.leftElsewhere.done')
+          : automatic
+            ? t('settings.community.region.automaticSaved', { iata: result.iata })
+            : t('settings.community.bindSuccess')
       );
     } catch (err) {
-      handleCommunityError(err, action === 'join');
+      handleCommunityError(err, action === 'join' || action === 'rejoin');
       await loadStatus();
     } finally {
       setBusy(null);
@@ -499,6 +511,30 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
               }}
             />
           </p>
+        </div>
+      )}
+
+      {/* A ban has its own notice, and joining again would be refused. */}
+      {leftElsewhere && !status.banned && (
+        <div
+          data-testid="community-left-elsewhere"
+          role="status"
+          className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-border/60 bg-muted/30 p-3"
+        >
+          <p id="community-left-elsewhere-text" className="min-w-0 flex-1 text-[0.8125rem]">
+            {t('settings.community.leftElsewhere.body')}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void bindRegion('rejoin', automaticSaved)}
+            disabled={busy !== null}
+            aria-describedby="community-left-elsewhere-text"
+          >
+            {busy === 'rejoin'
+              ? t('settings.community.joining')
+              : t('settings.community.leftElsewhere.join')}
+          </Button>
         </div>
       )}
 
@@ -710,7 +746,7 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
           )}
 
           {/* An automatic region comes from the position: nothing to compare. */}
-          {concordanceSource && !automaticSaved && (
+          {concordanceSource && !automaticSaved && !leftElsewhere && (
             <div className="space-y-2">
               <h4 className="text-sm font-semibold">{t('settings.community.concordance')}</h4>
               <p className="text-[0.8125rem] text-muted-foreground">
@@ -762,44 +798,46 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
       {active && (
         <>
           <Separator className="my-6" />
-          <div className="space-y-3">
-            <SettingsGroupHeader
-              title={t('settings.community.meTitle')}
-              storedOn="server"
-              instant
-            />
-            {statsError && !meStats ? (
-              <p className="text-[0.8125rem] text-muted-foreground">
-                {statsError} {statsNeedKey && <LearnMoreLink page="deep/radio" />}
-              </p>
-            ) : meStats ? (
-              <div className="space-y-2">
-                <StatRow
-                  label={t('settings.community.meHashes24h')}
-                  value={formatNumber(meStats.unique_hashes_24h)}
-                />
-                <StatRow
-                  label={t('settings.community.meHashes7d')}
-                  value={formatNumber(meStats.unique_hashes_7d)}
-                />
-                <StatRow label={t('settings.community.meIata')} value={meStats.iata || '—'} />
-                <StatRow
-                  label={t('settings.community.meRank')}
-                  value={
-                    meStats.rank_in_iata == null
-                      ? t('settings.community.meRankNone')
-                      : String(meStats.rank_in_iata)
-                  }
-                />
-              </div>
-            ) : (
-              <p className="text-[0.8125rem] text-muted-foreground">
-                {t('settings.community.loading')}
-              </p>
-            )}
-          </div>
+          {!leftElsewhere && (
+            <div className="space-y-3">
+              <SettingsGroupHeader
+                title={t('settings.community.meTitle')}
+                storedOn="server"
+                instant
+              />
+              {statsError && !meStats ? (
+                <p className="text-[0.8125rem] text-muted-foreground">
+                  {statsError} {statsNeedKey && <LearnMoreLink page="deep/radio" />}
+                </p>
+              ) : meStats ? (
+                <div className="space-y-2">
+                  <StatRow
+                    label={t('settings.community.meHashes24h')}
+                    value={formatNumber(meStats.unique_hashes_24h)}
+                  />
+                  <StatRow
+                    label={t('settings.community.meHashes7d')}
+                    value={formatNumber(meStats.unique_hashes_7d)}
+                  />
+                  <StatRow label={t('settings.community.meIata')} value={meStats.iata || '—'} />
+                  <StatRow
+                    label={t('settings.community.meRank')}
+                    value={
+                      meStats.rank_in_iata == null
+                        ? t('settings.community.meRankNone')
+                        : String(meStats.rank_in_iata)
+                    }
+                  />
+                </div>
+              ) : (
+                <p className="text-[0.8125rem] text-muted-foreground">
+                  {t('settings.community.loading')}
+                </p>
+              )}
+            </div>
+          )}
 
-          <div className="mt-6 space-y-3">
+          <div className={cn('space-y-3', !leftElsewhere && 'mt-6')}>
             <SettingsGroupHeader
               title={t('settings.community.communityTitle')}
               storedOn="server"

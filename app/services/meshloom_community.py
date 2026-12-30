@@ -1255,7 +1255,11 @@ def publisher_connected() -> bool:
 
 
 async def community_status() -> CommunityStatus:
-    from app.services.observer_position import publishable_position, radio_self_info
+    from app.services.observer_position import (
+        key_left_elsewhere,
+        publishable_position,
+        radio_self_info,
+    )
 
     info = radio_self_info()
     state = await get_community_effective()
@@ -1267,6 +1271,7 @@ async def community_status() -> CommunityStatus:
         publisher_connected=publisher_connected(),
         state=community_state_of(state),
         banned=community_banned(),
+        left_elsewhere=state.enabled and key_left_elsewhere(info),
         region_mode="automatic" if state.automatic_region else "chosen",
         position_available=None if info is None else publishable_position(info) is not None,
         automatic_region_unavailable=_automatic_region_unavailable,

@@ -305,8 +305,26 @@ def confirm_stored_bind() -> None:
     global _last_bound, _confirm_stored, _opted_out_key
     _last_bound = _UNKNOWN
     _confirm_stored = True
-    _opted_out_key = None  # the user's bind may have lifted it: ask again
+    if _opted_out_key is not None:
+        _opted_out_key = None  # the user's bind may have lifted it: ask again
+        _announce_opted_out_change()
     _schedule_rebind()
+
+
+def key_left_elsewhere(info: Any) -> bool:
+    """Community said this radio is opted out, and no bind lifted it since.
+
+    Only what the automatic binds already learned: nothing is asked here.
+    """
+    return bool(_opted_out_key) and _bound_key(info)[0] == _opted_out_key
+
+
+def _announce_opted_out_change() -> None:
+    """Make every tab read ``GET /api/community`` again (``key_left_elsewhere``)."""
+    from app.background_tasks import spawn
+    from app.services.community_live import broadcast_community_live_status
+
+    spawn(broadcast_community_live_status(), name="community-opted-out-status")
 
 
 def position_already_bound(info: Any) -> bool:
@@ -340,6 +358,8 @@ def note_radio_connected(info: Any) -> None:
     if isinstance(info, dict) and _back_since_last_answer():
         _return_pending = True
         _schedule_rebind()
+    if _opted_out_key is not None:
+        _announce_opted_out_change()  # the same radio, or another one
     note_radio_self_info(info)
 
 
@@ -424,6 +444,7 @@ async def _rebind_once() -> RebindOutcome:
     if info is None or not ingest_allowed() or not _rebind_needed(info):
         return "skipped"
     returning = _return_pending or _back_since_last_answer()
+    was_opted_out = _opted_out_key is not None
     try:
         if publishable_position(info) is None and await _automatic_region():
             # Nothing to derive a region from, so nothing can be sent, even to
@@ -442,6 +463,7 @@ async def _rebind_once() -> RebindOutcome:
         _confirm_stored = False  # Community holds no region for a key that left
         _last_return_at = time.monotonic()
         logger.info("Community bind not sent again: this radio left Community")
+        _announce_opted_out_change()
         return "skipped"
     except HTTPException as exc:
         if exc.status_code == 403:
@@ -455,6 +477,8 @@ async def _rebind_once() -> RebindOutcome:
         return "failed"
     if result is None:
         return "skipped"  # Community off, no IATA, or already bound: nothing was sent
+    if was_opted_out:
+        _announce_opted_out_change()
     if returning:
         _last_return_at = time.monotonic()
         logger.info("Community bind refreshed after the radio came back")
