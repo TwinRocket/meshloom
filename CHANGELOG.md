@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- **A radio that comes back is registered again on Meshloom Community.** After it had been used by a phone app that contributes, it stayed without a position or a regional rank until Meshloom restarted.
 - **Push notifications: a browser that unsubscribed is removed at once.** Meshloom kept trying it until 15 pushes in a row had failed.
 - **Push notifications: a refusal (`401` or `403`) no longer removes your devices.** It comes from the contact address, the server's clock or a firewall, not from the device. Devices stay registered and receive again once the cause is fixed.
 - **Unread badges follow your other devices.** A conversation read on another device loses its badge at once in an open Meshloom tab.
