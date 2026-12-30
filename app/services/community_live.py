@@ -1224,6 +1224,13 @@ async def sync_community_live(enabled: bool) -> None:
     await get_live_relay().sync_community(enabled)
 
 
+async def broadcast_community_live_status() -> None:
+    """Send the current status again: every tab then reads ``GET /api/community``."""
+    from app.services.meshloom_community import community_active
+
+    await get_live_relay()._broadcast_status(opted_out=not await community_active())
+
+
 async def release_live_on_app_ws_empty() -> None:
     await get_live_relay().release_all_consumers()
 

@@ -588,6 +588,86 @@ describe('SettingsCommunitySection', () => {
     });
   });
 
+  describe('radio that left from another app', () => {
+    const left: CommunityStatus = {
+      ...offStatus,
+      enabled: true,
+      iata: 'CDG',
+      publisher_configured: true,
+      state: 'active',
+      left_elsewhere: true,
+    };
+    const rejoin = () =>
+      screen.findByRole('button', { name: i18n.t('settings.community.leftElsewhere.join') });
+
+    it('says so, sends nothing on its own and hides the personal stats', async () => {
+      vi.mocked(api.getCommunity).mockResolvedValue(left);
+      render(<SettingsCommunitySection />);
+
+      expect(await rejoin()).toBeInTheDocument();
+      expect(screen.getByTestId('community-left-elsewhere')).toHaveTextContent(
+        i18n.t('settings.community.leftElsewhere.body')
+      );
+      await waitFor(() => expect(api.getCommunityStats).toHaveBeenCalled());
+      expect(api.getCommunityMeStats).not.toHaveBeenCalled();
+      expect(screen.queryByText(i18n.t('settings.community.meTitle'))).toBeNull();
+      expect(api.bindCommunityIata).not.toHaveBeenCalled();
+    });
+
+    it('joins again with the saved code, not the one being typed', async () => {
+      vi.mocked(api.getCommunity)
+        .mockResolvedValueOnce(left)
+        .mockResolvedValue({ ...left, left_elsewhere: false });
+      render(<SettingsCommunitySection />);
+
+      const button = await rejoin();
+      fireEvent.change(screen.getByLabelText(i18n.t('settings.community.iata')), {
+        target: { value: 'NCE' },
+      });
+      fireEvent.click(button);
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('community-left-elsewhere')).toBeNull();
+      });
+      expect(api.bindCommunityIata).toHaveBeenCalledExactlyOnceWith({ iata: 'CDG' });
+      expect(api.updateCommunity).not.toHaveBeenCalled();
+      expect(await screen.findByText(i18n.t('settings.community.meTitle'))).toBeInTheDocument();
+    });
+
+    it('joins again without a code when the region is automatic', async () => {
+      vi.mocked(api.getCommunity).mockResolvedValue({ ...left, region_mode: 'automatic' });
+      render(<SettingsCommunitySection />);
+      fireEvent.click(await rejoin());
+      await waitFor(() => {
+        expect(api.bindCommunityIata).toHaveBeenCalledExactlyOnceWith({});
+      });
+    });
+
+    it('keeps the message when Community does not answer', async () => {
+      vi.mocked(api.getCommunity).mockResolvedValue(left);
+      vi.mocked(api.bindCommunityIata).mockRejectedValue(new ApiError('Unavailable', 503));
+      render(<SettingsCommunitySection />);
+      fireEvent.click(await rejoin());
+      await waitFor(() => expect(toastMocks.error).toHaveBeenCalled());
+      expect(await rejoin()).toBeEnabled();
+    });
+
+    it('goes away when another radio is connected', async () => {
+      vi.mocked(api.getCommunity).mockResolvedValue(left);
+      render(<SettingsCommunitySection />);
+      await rejoin();
+      act(() => setCommunityStatus({ ...left, left_elsewhere: false }));
+      expect(screen.queryByTestId('community-left-elsewhere')).toBeNull();
+    });
+
+    it('lets a ban speak alone', async () => {
+      vi.mocked(api.getCommunity).mockResolvedValue({ ...left, banned: true });
+      render(<SettingsCommunitySection />);
+      await screen.findByTestId('community-banned');
+      expect(screen.queryByTestId('community-left-elsewhere')).toBeNull();
+    });
+  });
+
   describe('automatic region', () => {
     const joinName = () => i18n.t('settings.community.joinCta');
     const onAutomatic: CommunityStatus = {

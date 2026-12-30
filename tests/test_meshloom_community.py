@@ -462,6 +462,7 @@ class TestCommunityStatusAndProxies:
             "publisher_connected",
             "state",
             "banned",
+            "left_elsewhere",
             "region_mode",
             "position_available",
             "automatic_region_unavailable",

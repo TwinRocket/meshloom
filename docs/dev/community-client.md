@@ -19,7 +19,7 @@ hypothesis: check it against the code. Constants are named so you can grep them.
   `warn_about_retired_env()` warns at every start while one is set.
 - `GET /community` returns `enabled`, `iata`, `publisher_configured`,
   `publisher_connected`, `state` (`off`, `active`, `waiting_for_position`),
-  `banned`, `opt_out_pending`, `region_mode` (`automatic` or `chosen`),
+  `banned`, `left_elsewhere`, `opt_out_pending`, `region_mode` (`automatic` or `chosen`),
   `position_available` (null without a radio) and `automatic_region_unavailable`. `PATCH` accepts `enabled`, `iata` and
   `opt_out_reason`.
 - An unknown `position_precision` (bind result, `/me/stats`) parses as `null`.
@@ -172,7 +172,14 @@ All three run under `_update_lock`.
   while waiting for a position. Opted out: nothing is bound for this key until a user's own
   bind, or a later return of the radio that finds it back. Any other answer than 200 or
   `opted_out` is a failure: nothing is bound, and the check is retried like a failed bind.
-  Only a bind the user asks for (`PUT /community/me/iata`) goes out without asking. Tested by
+  Only a bind the user asks for (`PUT /community/me/iata`) goes out without asking.
+  The opted-out key is kept in memory: while Community is on and the connected radio is that
+  key, `GET /community` answers `left_elsewhere: true` (`key_left_elsewhere()`, no request),
+  and the settings offer "Join again", which is that bind for the saved region. Without a
+  radio the last value stands. A lost answer to that bind asks again but keeps it `true` until
+  Community says the key is back. Only a change of it is announced, by a `community_live`
+  status (`broadcast_community_live_status()`). After a restart
+  it is unknown until the first automatic bind asks. Tested by
   `TestOptOutCheck` and, through the real guard, `TestAutomaticBindOptOutCheck`.
 - **Return after a lost connection.** Another client may have used the radio meanwhile and
   registered it as mobile, which clears its position and its regional rank.

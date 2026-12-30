@@ -135,6 +135,10 @@ Changing the IATA code clears the status left under the old code the same way, w
 - alert emails leave through the mail server you set up. The Meshloom logo is inside the email, so opening one loads nothing from `meshloom.app`;
 - the map backgrounds are loaded by your browser from their providers (OpenStreetMap, CARTO, OpenTopoMap, Esri).
 
+## If your radio left from another app
+
+Another app that uses the same radio can make it leave Community. Meshloom learns it when it is about to register the radio on its own, for example when the radio connects. **Settings → Meshloom Community** then says **This radio left Community**. Meshloom does not register it again by itself: click **Join again** if you want to come back, with the same region. If you connect another radio, the message goes away.
+
 ## If your radio is banned
 
 The Meshloom Community team can ban a radio that misbehaves. Community then refuses that radio: it no longer accepts its packets, its status, its code changes or its hashtag names, and it no longer opens the Live feed for it. Meshloom notices it on the first refusal (a refused connection to the broker included: Meshloom then asks Community once whether the radio is banned) and stops trying, so it does not hammer Community with requests that cannot succeed: no new connection to the broker, no Live feed, no code or hashtag update. Everything else in Meshloom keeps working, and you can still leave Community.

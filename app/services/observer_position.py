@@ -267,8 +267,10 @@ _return_pending = False
 # ``time.monotonic()`` of the last return handled (registered, or found opted out).
 _last_return_at: float | None = None
 # Public key Community said is opted out: no automatic bind until a user's own
-# bind, or a later return that finds it back.
+# bind, a later return that finds it back, or a lost answer to confirm.
 _opted_out_key: str | None = None
+# ``key_left_elsewhere`` as the tabs last got it; kept while no radio is connected.
+_left_shown = False
 
 RebindOutcome = Literal["sent", "skipped", "failed"]
 
@@ -292,6 +294,7 @@ def _note_bound(info: Any) -> None:
     _answered_session = connection_session()
     _return_pending = False
     _opted_out_key = None
+    _announce_left_change()
 
 
 def confirm_stored_bind() -> None:
@@ -300,13 +303,37 @@ def confirm_stored_bind() -> None:
     Binds the stored region again, until Community answers, so both sides agree.
     Automatic like the others: nothing is bound if the key is opted out, which
     means the user's own bind never arrived. Without a radio, its next
-    ``self_info`` does it.
+    ``self_info`` does it. A known opt-out is asked about again, but still
+    shows (``key_left_elsewhere``) until Community says it is lifted.
     """
-    global _last_bound, _confirm_stored, _opted_out_key
+    global _last_bound, _confirm_stored
     _last_bound = _UNKNOWN
     _confirm_stored = True
-    _opted_out_key = None  # the user's bind may have lifted it: ask again
     _schedule_rebind()
+
+
+def key_left_elsewhere(info: Any) -> bool:
+    """Community said this radio is opted out, and no bind lifted it since.
+
+    Only what the automatic binds already learned: nothing is asked here.
+    Without a radio, the last answer stands until one connects.
+    """
+    if _opted_out_key is None:
+        return False
+    return _left_shown if info is None else _bound_key(info)[0] == _opted_out_key
+
+
+def _announce_left_change() -> None:
+    """When ``key_left_elsewhere`` changed, make every tab read ``GET /api/community``."""
+    global _left_shown
+    left = key_left_elsewhere(radio_self_info())
+    if left == _left_shown:
+        return
+    _left_shown = left
+    from app.background_tasks import spawn
+    from app.services.community_live import broadcast_community_live_status
+
+    spawn(broadcast_community_live_status(), name="community-opted-out-status")
 
 
 def position_already_bound(info: Any) -> bool:
@@ -340,6 +367,7 @@ def note_radio_connected(info: Any) -> None:
     if isinstance(info, dict) and _back_since_last_answer():
         _return_pending = True
         _schedule_rebind()
+    _announce_left_change()  # another radio, or the one that left is back
     note_radio_self_info(info)
 
 
@@ -361,7 +389,7 @@ def _rebind_needed(info: Any) -> bool:
     if _return_pending and _return_wait_s() == 0:
         return True
     bound = _bound_key(info)
-    return bound != _last_bound and bound[0] != _opted_out_key
+    return bound != _last_bound and (_confirm_stored or bound[0] != _opted_out_key)
 
 
 def _schedule_rebind() -> None:
@@ -442,6 +470,7 @@ async def _rebind_once() -> RebindOutcome:
         _confirm_stored = False  # Community holds no region for a key that left
         _last_return_at = time.monotonic()
         logger.info("Community bind not sent again: this radio left Community")
+        _announce_left_change()
         return "skipped"
     except HTTPException as exc:
         if exc.status_code == 403:
@@ -511,12 +540,14 @@ def forget_last_bind() -> None:
     it did not move; forgetting it also keeps any later ``self_info`` from
     taking the key as already bound.
     """
-    global _last_bound, _confirm_stored, _answered_session, _return_pending, _opted_out_key
+    global _last_bound, _confirm_stored, _answered_session, _return_pending
+    global _opted_out_key, _left_shown
     _last_bound = _UNKNOWN
     _confirm_stored = False
     _answered_session = None
     _return_pending = False
     _opted_out_key = None
+    _left_shown = False
 
 
 def reset_position_rebind_for_tests() -> None:

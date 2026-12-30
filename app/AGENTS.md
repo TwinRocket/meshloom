@@ -1786,7 +1786,8 @@ part of the Community API contract.
 - **Automatic binds never lift an opt-out.** `PUT /v1/me/iata` lifts one, which another
   client of the radio may have made. Only a user's own action may send it directly; anything
   else goes through `_bind_unless_opted_out` (`observer_position.py`), which asks
-  Community first and binds nothing when the check fails.
+  Community first and binds nothing when the check fails. What it learns shows as
+  `left_elsewhere` in `GET /community`, with "Join again" in the settings.
 - **Attestations** (`services/community_attestation.py`). The only caller of
   `POST /v1/me/attestations`, through `stats_request` (so the egress guard applies; no
   `iata` claim needed, `_path_requires_iata`). One token per audience (`links`,

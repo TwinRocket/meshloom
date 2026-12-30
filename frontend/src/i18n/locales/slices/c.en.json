@@ -764,6 +764,11 @@
         "title": "Radio banned from Meshloom Community",
         "body": "This radio can no longer use Community; the rest of Meshloom works as usual. If you think this is a mistake, write to <email>ban@meshloom.app</email>."
       },
+      "leftElsewhere": {
+        "body": "This radio left Community.",
+        "join": "Join again",
+        "done": "This radio is back on Community"
+      },
       "privacySummary": "Your private messages stay encrypted. The docs list everything Community receives."
     },
     "proxy": {
