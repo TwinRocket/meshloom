@@ -28,13 +28,17 @@ while Community is on with an IATA: off, nothing leaves. The last bound
 position is kept in memory, so the first ``self_info`` after a start re-binds
 once (that also replaces a position an older version sent exactly).
 
+Opt-out: a bind lifts one, and another client of the radio may have made it at
+any time, also while Meshloom was stopped. So every automatic bind first asks
+Community (``key_opted_out``) and never goes out for a key that left, nor while
+the answer is unknown. Only a bind the user asks for (``put_iata_bind`` from the
+route) goes out without asking.
+
 Return after a lost connection (``note_radio_connected``): another client may
 have used the radio meanwhile and registered it as mobile, which clears its
 position and its rank at Community. The bind is then sent again even if nothing
 changed, at most once per ``RETURN_REBIND_INTERVAL_S`` (a return within it waits
-for its end). A bind lifts an opt-out, and that client may have made one, so a
-bind after a return first asks Community (``key_opted_out``) and never goes out
-for a key that left.
+for its end).
 """
 
 from __future__ import annotations
@@ -164,7 +168,8 @@ async def put_iata_bind(iata: str | None) -> CommunityIataBindResult:
 
     ``iata`` None: automatic region, no code goes out and Community derives one.
     Goes through ``stats_request`` and so through the Community egress guard
-    (403 while off, except inside a join).
+    (403 while off, except inside a join). It lifts an opt-out: call it directly
+    only for a user's own action, else through ``_bind_unless_opted_out``.
     """
     from app.services.meshloom_community import stats_json
 
@@ -254,8 +259,9 @@ _rebind_task: asyncio.Task[None] | None = None
 _rebind_retry_wait = False
 # The answer to a region change was lost: bind the stored region until one arrives.
 _confirm_stored = False
-# Connection session (``radio_ingest_gate``) of the last successful bind.
-_bound_session = 0
+# Connection session (``radio_ingest_gate``) of Community's last answer about this
+# radio (bound, or opted out). None before the first one.
+_answered_session: int | None = None
 # The radio came back after a lost connection: bind even if nothing changed.
 _return_pending = False
 # ``time.monotonic()`` of the last return handled (registered, or found opted out).
@@ -278,12 +284,12 @@ def _bound_key(info: Any) -> tuple[str, PublishablePosition | None]:
 
 
 def _note_bound(info: Any) -> None:
-    global _last_bound, _confirm_stored, _bound_session, _return_pending, _opted_out_key
+    global _last_bound, _confirm_stored, _answered_session, _return_pending, _opted_out_key
     from app.services.radio_ingest_gate import connection_session
 
     _last_bound = _bound_key(info)
     _confirm_stored = False
-    _bound_session = connection_session()
+    _answered_session = connection_session()
     _return_pending = False
     _opted_out_key = None
 
@@ -292,12 +298,14 @@ def confirm_stored_bind() -> None:
     """A region change ended without an answer: Community may have applied it.
 
     Binds the stored region again, until Community answers, so both sides agree.
-    Without a radio, its next ``self_info`` does it.
+    Automatic like the others: nothing is bound if the key is opted out, which
+    means the user's own bind never arrived. Without a radio, its next
+    ``self_info`` does it.
     """
     global _last_bound, _confirm_stored, _opted_out_key
     _last_bound = _UNKNOWN
     _confirm_stored = True
-    _opted_out_key = None  # the user asked for this bind
+    _opted_out_key = None  # the user's bind may have lifted it: ask again
     _schedule_rebind()
 
 
@@ -325,21 +333,21 @@ def note_radio_self_info(info: Any) -> None:
 def note_radio_connected(info: Any) -> None:
     """The setup of a connection is done: a radio that came back binds again.
 
-    Nothing to add before the first bind of this process, which goes out
-    anyway, nor when this very connection already sent one.
+    Nothing to add before Community's first answer in this process, since the
+    first bind is still due, nor when it already answered on this connection.
     """
     global _return_pending
-    if isinstance(info, dict) and _back_since_last_bind():
+    if isinstance(info, dict) and _back_since_last_answer():
         _return_pending = True
         _schedule_rebind()
     note_radio_self_info(info)
 
 
-def _back_since_last_bind() -> bool:
-    """The last bind went out on an earlier connection than the current one."""
+def _back_since_last_answer() -> bool:
+    """Community last answered on an earlier connection than the current one."""
     from app.services.radio_ingest_gate import connection_session
 
-    return _last_bound is not _UNKNOWN and _bound_session != connection_session()
+    return _answered_session is not None and _answered_session != connection_session()
 
 
 def _return_wait_s() -> float:
@@ -350,10 +358,10 @@ def _return_wait_s() -> float:
 
 
 def _rebind_needed(info: Any) -> bool:
-    bound = _bound_key(info)
     if _return_pending and _return_wait_s() == 0:
         return True
-    return bound != _last_bound and (_return_pending or bound[0] != _opted_out_key)
+    bound = _bound_key(info)
+    return bound != _last_bound and bound[0] != _opted_out_key
 
 
 def _schedule_rebind() -> None:
@@ -406,16 +414,16 @@ async def _rebind_worker() -> None:
 
 async def _rebind_once() -> RebindOutcome:
     """One re-bind attempt, if one is still needed."""
-    global _return_pending, _last_return_at, _opted_out_key
+    global _return_pending, _last_return_at, _opted_out_key, _answered_session, _confirm_stored
     from app.services.meshloom_community import rebind_current_iata
-    from app.services.radio_ingest_gate import ingest_allowed
+    from app.services.radio_ingest_gate import connection_session, ingest_allowed
 
     info = radio_self_info()
     # No radio, or an identity not accepted yet: the end of the post-connect
     # setup notes self_info again.
     if info is None or not ingest_allowed() or not _rebind_needed(info):
         return "skipped"
-    returning = _return_pending or _back_since_last_bind()
+    returning = _return_pending or _back_since_last_answer()
     try:
         if publishable_position(info) is None and await _automatic_region():
             # Nothing to derive a region from, so nothing can be sent, even to
@@ -425,12 +433,13 @@ async def _rebind_once() -> RebindOutcome:
         # Compared again under the Community lock: a join or an IATA change
         # that held it may have just sent this very position.
         result = await rebind_current_iata(
-            _bind_unless_opted_out if returning else put_iata_bind,
-            still_needed=_rebind_still_needed,
+            _bind_unless_opted_out, still_needed=_rebind_still_needed
         )
     except _KeyOptedOut:
         _opted_out_key = _bound_key(info)[0]
+        _answered_session = connection_session()
         _return_pending = False
+        _confirm_stored = False  # Community holds no region for a key that left
         _last_return_at = time.monotonic()
         logger.info("Community bind not sent again: this radio left Community")
         return "skipped"
@@ -455,8 +464,12 @@ async def _rebind_once() -> RebindOutcome:
 
 
 async def _bind_unless_opted_out(iata: str | None) -> CommunityIataBindResult:
+    """A bind nobody asked for. A failed check raises: nothing is bound in doubt."""
+    from app.services.community_ban import banned_http_exception, community_banned
     from app.services.meshloom_community import key_opted_out
 
+    if community_banned():
+        raise banned_http_exception()  # the bind would be refused here: do not ask
     if await key_opted_out():
         raise _KeyOptedOut
     return await put_iata_bind(iata)
@@ -498,9 +511,10 @@ def forget_last_bind() -> None:
     it did not move; forgetting it also keeps any later ``self_info`` from
     taking the key as already bound.
     """
-    global _last_bound, _confirm_stored, _return_pending, _opted_out_key
+    global _last_bound, _confirm_stored, _answered_session, _return_pending, _opted_out_key
     _last_bound = _UNKNOWN
     _confirm_stored = False
+    _answered_session = None
     _return_pending = False
     _opted_out_key = None
 

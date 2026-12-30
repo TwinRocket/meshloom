@@ -13,6 +13,7 @@
 ### Fixed
 
 - **A radio that comes back is registered again on Meshloom Community.** After it had been used by a phone app that contributes, it stayed without a position or a regional rank until Meshloom restarted.
+- **Leaving Meshloom Community from another app is respected.** After a restart or an update, Meshloom could register the radio again on its own. It now asks Community first, and does nothing if this radio has left.
 - **Push notifications: a browser that unsubscribed is removed at once.** Meshloom kept trying it until 15 pushes in a row had failed.
 - **Push notifications: a refusal (`401` or `403`) no longer removes your devices.** It comes from the contact address, the server's clock or a firewall, not from the device. Devices stay registered and receive again once the cause is fixed.
 - **Unread badges follow your other devices.** A conversation read on another device loses its badge at once in an open Meshloom tab.
@@ -41,6 +42,8 @@
 
 #### Corrections
 
+- **Une radio qui revient est de nouveau enregistrée sur Meshloom Community.** Après avoir servi à une application mobile qui contribue, elle restait sans position ni rang régional jusqu’au redémarrage de Meshloom.
+- **Quitter Meshloom Community depuis une autre application est respecté.** Après un redémarrage ou une mise à jour, Meshloom pouvait réenregistrer la radio de lui-même. Il interroge maintenant Community d’abord, et ne fait rien si cette radio est partie.
 - **Notifications push : un navigateur désabonné est retiré aussitôt.** Meshloom continuait d’essayer jusqu’à 15 échecs de suite.
 - **Notifications push : un refus (`401` ou `403`) ne retire plus vos appareils.** Il vient de l’adresse de contact, de l’horloge du serveur ou d’un pare-feu, pas de l’appareil. Les appareils restent enregistrés et reçoivent de nouveau une fois la cause corrigée.
 - **Les pastilles de non-lus suivent vos autres appareils.** Une conversation lue sur un autre appareil perd aussitôt sa pastille dans un onglet Meshloom ouvert.

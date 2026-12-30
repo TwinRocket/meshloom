@@ -68,7 +68,8 @@ reconnect, and through `community_active()` for `subscribe`/`restart`/
 and observer reach. It answers
 None while off **and while waiting for a position**. `community_enrolled_state()`
 (on, waiting or not) is for `FanoutManager.sync_system_modules()`, the Stats
-publisher (`_pre_connect`) and the `PUT /v1/me/iata` binds only.
+publisher (`_pre_connect`) and the `PUT /v1/me/iata` binds (with the opt-out check of
+the automatic ones) only.
 
 Five exceptions (do not add a sixth without an owner decision). The release check
 never asks the guard at all; the others are each a context variable read by
@@ -77,13 +78,13 @@ never asks the guard at all; the others are each a context variable read by
 | Exception | Variable | Allowed |
 |---|---|---|
 | Release check (owner decision, 2026-11-07) | none: `fetch_meshloom_latest` | public `GET /v1/meshloom/latest` only, every instance, every 6 h; no JWT, no state read, no breaker, `User-Agent: Meshloom` without a version |
-| Join or IATA bind | `_bind_state` | `PUT /v1/me/iata`, also while waiting |
+| Join or IATA bind | `_bind_state` | `PUT /v1/me/iata`, also while waiting; before an automatic bind, `GET /v1/me/stats` (opt-out check) |
 | Opt-out call and its manual retry | `_opt_out_state` | `POST /v1/me/opt-out` only |
 | IATA suggestion | `_iata_suggest_state` | `GET /v1/iata/suggest` only; not during an opt-out |
 | Leftover status clear | its own MQTT connection | one retained clear (below) |
 
 While waiting for a position the Stats publisher (status only, no packets) and the
-binds keep working; every other `/v1/me/*` call, including
+binds (with their opt-out check) keep working; every other `/v1/me/*` call, including
 `POST /me/iata/override`, stays cut. `tests/test_community_off_no_egress.py` sweeps
 the routes: a new call path must be covered there (`_NOT_SWEPT` lists the
 exceptions).
@@ -142,7 +143,8 @@ All three run under `_update_lock`.
   A lost answer may hide a region Community already applied, and it would then drop the
   status published under the old one: `bind_answer_lost()` makes a failed switch bind the
   stored region again until an answer arrives (`confirm_stored_bind()`), and an automatic
-  re-bind never gives up. A removed position binds nothing (Community answers 400 to a
+  re-bind never gives up. That bind is automatic too: if the key is opted out, the user's
+  own bind never arrived, and nothing is bound. A removed position binds nothing (Community answers 400 to a
   body with neither), not even to confirm a lost answer, since the stored code would
   make the region a chosen one: Community keeps the last one while this instance waits,
   and the next position binds. The
@@ -163,15 +165,21 @@ All three run under `_update_lock`.
   every `REBIND_WAITING_RETRY_S` while waiting, automatic, confirming a lost answer, or
   registering a radio that came back. Tested
   by `tests/test_observer_position.py`, `TestPositionRebindOff`.
+- **Opt-out check.** `PUT /v1/me/iata` lifts an opt-out, and another client of the radio may
+  have made one, also while Meshloom was stopped. So every automatic bind (first one after a
+  start, move, retry, lost answer, return) goes through `_bind_unless_opted_out()`: it first
+  asks `key_opted_out()` (`GET /v1/me/stats`, 403 `opted_out`) under the same lock, also
+  while waiting for a position. Opted out: nothing is bound for this key until a user's own
+  bind, or a later return of the radio that finds it back. Any other answer than 200 or
+  `opted_out` is a failure: nothing is bound, and the check is retried like a failed bind.
+  Only a bind the user asks for (`PUT /community/me/iata`) goes out without asking. Tested by
+  `TestOptOutCheck` and, through the real guard, `TestAutomaticBindOptOutCheck`.
 - **Return after a lost connection.** Another client may have used the radio meanwhile and
   registered it as mobile, which clears its position and its regional rank.
   `note_radio_connected()` (end of `run_post_connect_setup`) therefore binds again even if
   nothing changed, once per `RETURN_REBIND_INTERVAL_S` (1 h) at most; a return within the
-  hour binds at its end. A bind lifts an opt-out, and that client may have made one: a bind
-  after a return first asks `key_opted_out()` (`GET /v1/me/stats`, 403 `opted_out`) under
-  the same lock, also while waiting for a position. Opted out: nothing is bound for this key
-  until a user's own bind, or a later return that finds it back. The first bind after a start
-  does not ask. Tested by `TestReturnAfterALostConnection`.
+  hour binds at its end. For an opted-out key, a return only asks again, at the same pace.
+  Tested by `TestReturnAfterALostConnection`.
 - **Opt-out** (`PATCH {enabled: false, opt_out_reason?}`: `privacy`, `not_useful`,
   `technical_issue`, `other`). `_update_community_locked()` sets `_leaving`
   (`opt_out_in_progress()`): the guard answers None until the teardown ends, so the

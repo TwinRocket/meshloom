@@ -51,9 +51,13 @@ radio's position rounded to 2 decimals and no JWT; nothing without a position,
 the bundled airport list when Community does not answer, and nothing else
 leaves. The sweeps leave its route out (``_NOT_SWEPT``).
 
+``TestAutomaticBindOptOutCheck``: an automatic bind first asks Community whether the
+key is opted out (``GET /v1/me/stats``), also while waiting for a position, and
+nothing else leaves when it is or when the check fails.
+
 ``TestWaitingForPosition``: Community on, but the radio has no position it may
 publish. Nothing leaves but the MQTT status (``state: waiting_for_position``)
-and the ``PUT /v1/me/iata`` binds; no packet, no HTTP, no Live. Both
+and the ``PUT /v1/me/iata`` binds, with their opt-out check; no packet, no HTTP, no Live. Both
 transitions re-publish the status at once; a chosen position is bound and the
 packets come back.
 """
@@ -899,6 +903,23 @@ async def _put_me_iata(iata: str, *, enable: bool | None = None) -> httpx.Respon
         return await client.put("/api/community/me/iata", json=body)
 
 
+# ``GET /v1/me/stats``: the opt-out check of an automatic bind.
+ME_STATS_PATH = "/v1/me/stats"
+ME_IATA_PATH = "/v1/me/iata"
+
+
+def _not_opted_out() -> httpx.Response:
+    return httpx.Response(200, content=b'{"iata": "LYS"}')
+
+
+def _opted_out() -> httpx.Response:
+    return httpx.Response(403, content=b'{"detail": "left", "code": "opted_out"}')
+
+
+def _http_paths(recorder: EgressRecorder, since: int = 0) -> list[str]:
+    return [e[2] for e in recorder.events[since:] if e[0] == "http"]
+
+
 def _bind_at(events: list[tuple[Any, ...]]) -> int:
     return next(i for i, e in enumerate(events) if e[0] == "http" and e[2] == "/v1/me/iata")
 
@@ -1125,9 +1146,10 @@ class TestAutomaticRegion:
     """No code in the bind: Community derives the region, known only from its answer."""
 
     @pytest.fixture(autouse=True)
-    def _radio(self, monkeypatch):
+    def _radio(self, monkeypatch, egress):
         from app.services import observer_position
 
+        egress.responses[ME_STATS_PATH] = _not_opted_out()
         self.info: dict[str, Any] | None = dict(WITH_POSITION)
         monkeypatch.setattr(observer_position, "radio_self_info", lambda: self.info)
         monkeypatch.setattr(observer_position, "REBIND_DEBOUNCE_S", 0.01)
@@ -1311,6 +1333,8 @@ class TestAutomaticRegion:
         await _until(lambda: _online_published(egress, "CDG"))
 
         async def answer(request: httpx.Request) -> None:
+            if request.url.path != ME_IATA_PATH:
+                return
             if "iata" not in json.loads(request.content):
                 raise httpx.ReadTimeout("lost", request=request)
             egress.responses["/v1/me/iata"] = _bind_ok("CDG")
@@ -1961,6 +1985,7 @@ class TestPositionRebindOff:
 
         await update_community(enabled=True, iata="LYS")
         await _until(lambda: _online_published(egress, "LYS"))
+        egress.responses[ME_STATS_PATH] = _not_opted_out()
         egress.responses["/v1/me/iata"] = _bind_ok("LYS")
         info = {"public_key": PUBKEY_HEX, "adv_lat": 45.76, "adv_lon": 4.83, "adv_loc_policy": 0}
         monkeypatch.setattr(observer_position, "radio_self_info", lambda: info)
@@ -1973,8 +1998,10 @@ class TestPositionRebindOff:
         await asyncio.wait_for(task, 3)
 
         new = egress.events[since:]
+        host = urlsplit(EGRESS_API_BASE).hostname
         assert [e for e in new if e[0] == "http"] == [
-            ("http", urlsplit(EGRESS_API_BASE).hostname, "/v1/me/iata")
+            ("http", host, ME_STATS_PATH),
+            ("http", host, ME_IATA_PATH),
         ]
         # Same IATA: the status topic does not move.
         assert _clear("LYS") not in egress.events
@@ -2032,6 +2059,67 @@ async def _wait_state_applied() -> None:
     await asyncio.sleep(0.05)
     async with meshloom_community._update_lock:
         pass
+
+
+@pytest.mark.parametrize("automatic", [False, True], ids=["chosen", "derived"])
+class TestAutomaticBindOptOutCheck:
+    """The real guard lets the check, then the bind, through while waiting for a position."""
+
+    @pytest.fixture(autouse=True)
+    async def _started_while_waiting(
+        self, test_db, egress, cleanup_community, monkeypatch, automatic
+    ):
+        """Community on, no bind known by this process, a position to send."""
+        from app.services import observer_position
+
+        meshloom_community.note_radio_position(NO_POSITION)
+        await AppSettingsRepository.update_community(automatic_region=automatic)
+        await update_community(enabled=True, iata="CDG")
+        await _until(lambda: _waiting_status_since(egress, "CDG"))
+        monkeypatch.setattr(observer_position, "radio_self_info", lambda: dict(WITH_POSITION))
+        monkeypatch.setattr(observer_position, "REBIND_DEBOUNCE_S", 0.01)
+        monkeypatch.setattr(observer_position, "REBIND_RETRY_DELAYS_S", (0.05,) * 50)
+        egress.responses[ME_IATA_PATH] = _derived_ok("CDG") if automatic else _bind_ok("CDG")
+        self.mark = len(egress.events)
+
+    @staticmethod
+    def _connect() -> asyncio.Task[None]:
+        from app.services import observer_position
+
+        observer_position.note_radio_connected(dict(WITH_POSITION))
+        task = observer_position._rebind_task
+        assert task is not None
+        return task
+
+    @pytest.mark.asyncio
+    async def test_asks_then_binds(self, egress, automatic):
+        egress.responses[ME_STATS_PATH] = _not_opted_out()
+        assert meshloom_community.waiting_for_position() is True
+        await asyncio.wait_for(self._connect(), 3)
+
+        assert _http_paths(egress, self.mark)[:2] == [ME_STATS_PATH, ME_IATA_PATH]
+        [(path, body)] = [b for b in egress.bodies if b[0] == ME_IATA_PATH]
+        assert body.get("iata") == (None if automatic else "CDG")
+        assert (body["lat"], body["lon"]) == (45.76, 4.83)
+        assert meshloom_community.waiting_for_position() is False
+
+    @pytest.mark.asyncio
+    async def test_an_opted_out_key_is_not_bound(self, egress):
+        egress.responses[ME_STATS_PATH] = _opted_out()
+        await asyncio.wait_for(self._connect(), 3)
+        assert _http_paths(egress, self.mark) == [ME_STATS_PATH]
+        assert meshloom_community.waiting_for_position() is True
+
+    @pytest.mark.asyncio
+    async def test_a_failed_check_is_retried_before_any_bind(self, egress):
+        # 503, the recorder's default, then an answer.
+        task = self._connect()
+        await _until(lambda: len(_http_paths(egress, self.mark)) >= 2)
+        assert set(_http_paths(egress, self.mark)) == {ME_STATS_PATH}
+        egress.responses[ME_STATS_PATH] = _not_opted_out()
+        meshloom_community.community_breaker().record_success()
+        await asyncio.wait_for(task, 3)
+        assert _http_paths(egress, self.mark).count(ME_IATA_PATH) == 1
 
 
 class TestWaitingForPosition:
@@ -2294,6 +2382,7 @@ class TestWaitingForPosition:
         assert _packets_published(egress, "CDG") == 0
         assert not any(e[0] == "ws_connect" for e in egress.events)
 
+        egress.responses[ME_STATS_PATH] = _not_opted_out()
         egress.responses["/v1/me/iata"] = _bind_ok("CDG")
         info = dict(WITH_POSITION)
         monkeypatch.setattr(observer_position, "radio_self_info", lambda: info)
@@ -2307,9 +2396,7 @@ class TestWaitingForPosition:
         await asyncio.wait_for(task, 3)
         await _wait_state_applied()
 
-        new = egress.events[mark:]
-        bind = next(e for e in new if e[0] == "http")
-        assert bind[2] == "/v1/me/iata"
+        assert _http_paths(egress, mark)[:2] == [ME_STATS_PATH, ME_IATA_PATH]
         # Re-published at once, without ``state``.
         assert _active_status_since(egress, "CDG", mark)
         assert (await meshloom_community.community_status()).state == "active"

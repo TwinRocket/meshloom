@@ -1389,9 +1389,9 @@ async def community_enrolled_state() -> CommunityEffective | None:
     """The effective config while Community is on, waiting for a position or not.
 
     Enrolled-level check, used only by the Stats MQTT publisher (start and
-    every reconnect) and the ``PUT /v1/me/iata`` binds: while Community waits
-    for a position the publisher keeps its status up and a chosen position can
-    still be bound. Everything else uses ``community_egress_state()``. None
+    every reconnect) and the ``PUT /v1/me/iata`` binds (with the opt-out check of
+    the automatic ones): while Community waits for a position the publisher keeps
+    its status up and a chosen position can still be bound. Everything else uses ``community_egress_state()``. None
     while an opt-out runs (``opt_out_in_progress``), before the database flips.
     """
     if _leaving:
