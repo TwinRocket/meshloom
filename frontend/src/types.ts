@@ -696,7 +696,10 @@ export interface Message {
   packet_hash?: string | null;
   /** True for CHAN and PRIV flood; persisted so the badge survives raw-packet purge. */
   observer_reach_eligible?: boolean | null;
-  /** WS `message` events only: true when produced by historical decryption. Absent otherwise. */
+  /**
+   * WS `message` events only: true when it is not a new message (an old one stored by historical
+   * decryption, or a stored one corrected, same id). Absent otherwise.
+   */
   historical?: boolean;
 }
 

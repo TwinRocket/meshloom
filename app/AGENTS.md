@@ -1749,8 +1749,8 @@ floor, never the percentage alone, and do not remove the floor.
   most once a minute per client. Never call `websocket.send_text` on a managed
   socket: use `ws_manager.send_raw`.
 - When `realtime=True`, `broadcast_event()` also notifies the radio proxy and
-  dispatches to fanout and Web Push; `realtime=False` (historical decryption)
-  skips all three. `broadcast_message()` (`services/messages.py`) adds
+  dispatches to fanout and Web Push; `realtime=False` (historical decryption, or
+  `claim_echo_as_outgoing` correcting a stored row) skips all three. `broadcast_message()` (`services/messages.py`) adds
   `historical: true` to the WS `message` payload in that case; the field is
   `exclude_if` None on `Message`, so live frames, REST rows and the dict handed
   to fanout never carry the key. The single-room historical toasts use

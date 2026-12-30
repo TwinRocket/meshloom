@@ -518,8 +518,10 @@ class Message(BaseModel):
         default=None,
         exclude_if=lambda v: v is None,
         description=(
-            "True only on a WebSocket `message` event produced by historical decryption "
-            "(an old message stored late). Absent everywhere else: live frames, REST rows, fanout."
+            "True only on a WebSocket `message` event that is not a new message: an old one "
+            "stored late by historical decryption, or a stored one corrected (same id: a channel "
+            "message first stored as received, now known to be sent by this node). "
+            "Absent everywhere else: live frames, REST rows, fanout."
         ),
     )
 
