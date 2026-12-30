@@ -32,6 +32,10 @@ async def read_radio_route(mc, public_key: str) -> tuple[str, int, int] | None:
     held = answer.payload
     if not isinstance(held, dict) or held.get("out_path_len", -1) < 0:
         return None
+    # A contact list still streaming answers with the same event, for any contact.
+    if str(held.get("public_key", "")).lower() != public_key.lower():
+        logger.debug("The radio answered with another contact than %s", public_key[:12])
+        return None
     return held.get("out_path", ""), held["out_path_len"], held.get("out_path_hash_mode", 0)
 
 
@@ -60,7 +64,8 @@ async def read_back_learnt_route(contact: Contact) -> None:
     """Copy the route the radio just learnt to the database.
 
     For a radio that does not give its private key: the RF path packet cannot be read, and the
-    radio only says that the route changed. Nothing is transmitted.
+    radio only says that the route changed. Nothing is transmitted. It waits for the radio lock:
+    run it in its own task, never in a meshcore callback.
     """
     from app.websocket import broadcast_event
 

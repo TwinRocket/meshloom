@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from meshcore import EventType
 
 from app.auth.ws_events import WsEvent
+from app.background_tasks import spawn
 from app.keystore import has_private_key
 from app.log_redaction import MESSAGE_TEXT_TYPES
 from app.models import CONTACT_TYPE_ROOM, Contact, ContactUpsert
@@ -250,7 +251,9 @@ async def on_path_update(event: "Event") -> None:
     path_hash_mode = payload.get("path_hash_mode")
     if path is None or path_len is None:
         if not has_private_key():
-            await read_back_learnt_route(contact)
+            # Never wait for the radio lock in a meshcore callback: MeshCore.disconnect() holds it
+            # while it waits for the callbacks in flight.
+            spawn(read_back_learnt_route(contact), name="read-back-learnt-route")
         return
 
     try:

@@ -1308,7 +1308,8 @@ run as root).
   the route back (`restore_routes`) instead of copying the missing one.
 - **Learnt routes** (`services/contact_routes.py`). With the radio's private key the route comes
   from the RF PATH packet. Without it, `PATH_UPDATE` only names the contact: the route is read
-  back from the radio (`read_back_learnt_route`, nothing on air). Both go through
+  back from the radio (`read_back_learnt_route`, nothing on air), in its own task: a meshcore
+  callback that waits for the radio lock deadlocks with `RadioManager.disconnect()`. Both go through
   `store_learnt_route()`, which then tells the radio proxy (`notify_path_learned`): the reset
   ends, and the clients get the firmware's `PATH_UPDATE` push when the route changed or they had
   reset it. Always store first: a client reads the contact back at once.

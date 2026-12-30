@@ -315,7 +315,12 @@ class _RouteTable:
     async def learn(self, path: str) -> None:
         """An answer of the contact brings a route; the push does not say which."""
         self.held = (path, len(path) // 2)
-        await on_path_update(_event(EventType.PATH_UPDATE, {"public_key": ALICE}))
+        tasks = []
+        with patch(
+            "app.event_handlers.spawn", lambda coro, **_: tasks.append(asyncio.create_task(coro))
+        ):
+            await on_path_update(_event(EventType.PATH_UPDATE, {"public_key": ALICE}))
+        await asyncio.gather(*tasks)
 
 
 async def _stored_route() -> tuple[str | None, int]:
