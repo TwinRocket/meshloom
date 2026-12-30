@@ -2699,7 +2699,7 @@ export interface CommunityStatus {
    */
   banned?: boolean;
   /**
-   * On, but the connected radio left Community from another app: nothing is shared until
+   * On, but the connected radio left Community, often from another app: nothing is shared until
    * the user joins again (the bind). Absent from an older backend.
    */
   left_elsewhere?: boolean;

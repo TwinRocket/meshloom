@@ -241,7 +241,7 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
   // Waiting for the radio's position: on, but no stats.
   const active = communityStatusActive(status);
   const waiting = communityWaitingForPosition(status);
-  // Another app of this radio left Community.
+  // This radio left Community, often from another app.
   const leftElsewhere = Boolean(status?.enabled && status.left_elsewhere);
   const {
     openPicker,
@@ -352,7 +352,7 @@ export function SettingsCommunitySection({ className }: { className?: string }) 
   // then turns Community on, saves the region and starts the publisher; a refused bind leaves
   // everything as it was. Without a code the region is automatic: Community derives it from the
   // radio's position, so it is known only from the answer. Rejoin binds the saved region, not
-  // the draft: the bind is what lifts the opt-out made from another app.
+  // the draft: the bind is what lifts the opt-out.
   const bindRegion = async (
     action: 'join' | 'rejoin' | 'bind' | 'automatic',
     automatic: boolean

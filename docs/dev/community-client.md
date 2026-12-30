@@ -175,8 +175,10 @@ All three run under `_update_lock`.
   Only a bind the user asks for (`PUT /community/me/iata`) goes out without asking.
   The opted-out key is kept in memory: while Community is on and the connected radio is that
   key, `GET /community` answers `left_elsewhere: true` (`key_left_elsewhere()`, no request),
-  and the settings offer "Join again", which is that bind for the saved region. A change of it
-  is announced by a `community_live` status (`broadcast_community_live_status()`). After a restart
+  and the settings offer "Join again", which is that bind for the saved region. Without a
+  radio the last value stands. A lost answer to that bind asks again but keeps it `true` until
+  Community says the key is back. Only a change of it is announced, by a `community_live`
+  status (`broadcast_community_live_status()`). After a restart
   it is unknown until the first automatic bind asks. Tested by
   `TestOptOutCheck` and, through the real guard, `TestAutomaticBindOptOutCheck`.
 - **Return after a lost connection.** Another client may have used the radio meanwhile and

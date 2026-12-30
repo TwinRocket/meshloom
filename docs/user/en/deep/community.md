@@ -137,7 +137,7 @@ Changing the IATA code clears the status left under the old code the same way, w
 
 ## If your radio left from another app
 
-Another app that uses the same radio can make it leave Community. Meshloom learns it when it is about to register the radio on its own, for example when the radio connects. **Settings → Meshloom Community** then says **This radio left Community from another app**. Meshloom does not register it again by itself: click **Join again** if you want to come back, with the same region. If you connect another radio, the message goes away.
+Another app that uses the same radio can make it leave Community. Meshloom learns it when it is about to register the radio on its own, for example when the radio connects. **Settings → Meshloom Community** then says **This radio left Community**. Meshloom does not register it again by itself: click **Join again** if you want to come back, with the same region. If you connect another radio, the message goes away.
 
 ## If your radio is banned
 

@@ -521,6 +521,52 @@ class TestLeftElsewhere:
         assert (await community_status()).left_elsewhere
 
     @pytest.mark.asyncio
+    async def test_kept_when_the_answer_is_lost_with_an_automatic_region(
+        self, test_db, radio, community, announced, monkeypatch
+    ):
+        """The bind is asked about again, but the message stays until Community answers."""
+        monkeypatch.setattr(observer_position, "REBIND_RETRY_DELAYS_S", (0.05,) * 50)
+        await self._left(radio, community)
+        await AppSettingsRepository.update_community(automatic_region=True)
+        community.refusal = httpx.Response(503)
+        lost = AsyncMock(side_effect=HTTPException(status_code=503, detail="down"))
+        with pytest.raises(HTTPException):
+            await bind_community_iata(None, lost)
+        assert (await community_status()).left_elsewhere
+        await _until(lambda: community.checks > 2)
+        assert (await community_status()).left_elsewhere
+
+        # The bind never arrived: still out, and nothing more is asked.
+        community.refusal = None
+        await _settle()
+        checks = community.checks
+        await _settle()
+        assert (community.binds, community.checks) == (0, checks)
+        assert (await community_status()).left_elsewhere
+        assert announced.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_cleared_when_the_lost_bind_had_arrived(
+        self, test_db, radio, community, announced
+    ):
+        await self._left(radio, community)
+        community.opted_out = False
+        observer_position.confirm_stored_bind()
+        assert (await community_status()).left_elsewhere
+        await _settle()
+        assert community.binds == 1
+        assert not (await community_status()).left_elsewhere
+        await _until(lambda: announced.await_count == 2)
+
+    @pytest.mark.asyncio
+    async def test_a_flapping_radio_announces_once(self, test_db, radio, community, announced):
+        await self._left(radio, community)
+        for _ in range(3):
+            _come_back(radio["info"])
+            await asyncio.sleep(0.05)
+        assert announced.await_count == 1
+
+    @pytest.mark.asyncio
     async def test_cleared_by_another_radio(self, test_db, radio, community, announced):
         await self._left(radio, community)
         await _until(lambda: announced.await_count == 1)
@@ -544,16 +590,16 @@ class TestLeftElsewhere:
         _come_back(radio["info"])
         await _settle()
         assert not (await community_status()).left_elsewhere
-        # Found, connected again, lifted.
-        await _until(lambda: announced.await_count == 3)
+        # Found, then lifted.
+        await _until(lambda: announced.await_count == 2)
 
     @pytest.mark.asyncio
-    async def test_not_shown_without_a_radio_or_with_community_off(
+    async def test_kept_while_the_radio_is_away_but_not_with_community_off(
         self, test_db, radio, community, announced
     ):
         await self._left(radio, community)
         info, radio["info"] = radio["info"], None
-        assert not (await community_status()).left_elsewhere
+        assert (await community_status()).left_elsewhere
         radio["info"] = info
         await AppSettingsRepository.update_community(enabled=False)
         assert not (await community_status()).left_elsewhere

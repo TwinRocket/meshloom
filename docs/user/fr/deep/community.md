@@ -139,7 +139,7 @@ Changer le code IATA efface de la même façon l’état laissé sous l’ancien
 
 ## Si votre radio est partie depuis une autre application
 
-Une autre application qui utilise la même radio peut lui faire quitter Community. Meshloom l’apprend au moment d’enregistrer la radio de lui-même, par exemple quand elle se connecte. **Réglages → Meshloom Community** affiche alors **Cette radio a quitté Community depuis une autre application**. Meshloom ne la réenregistre pas de lui-même : cliquez sur **Rejoindre de nouveau** si vous voulez revenir, avec la même région. Si vous connectez une autre radio, le message disparaît.
+Une autre application qui utilise la même radio peut lui faire quitter Community. Meshloom l’apprend au moment d’enregistrer la radio de lui-même, par exemple quand elle se connecte. **Réglages → Meshloom Community** affiche alors **Cette radio a quitté Community**. Meshloom ne la réenregistre pas de lui-même : cliquez sur **Rejoindre de nouveau** si vous voulez revenir, avec la même région. Si vous connectez une autre radio, le message disparaît.
 
 ## Si votre radio est bannie
 

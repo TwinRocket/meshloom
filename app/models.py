@@ -3342,8 +3342,8 @@ class CommunityStatus(BaseModel):
     # writes, Live and the Stats publisher are stopped until a restart, a settings
     # change, or 12 h.
     banned: bool = False
-    # On, but Community said the connected radio is opted out: another client of
-    # the radio did it. Only a user's own bind (``PUT /community/me/iata``) lifts it.
+    # On, but Community said the connected radio is opted out (the last one, while none
+    # is connected). Only a user's own bind (``PUT /community/me/iata``) lifts it.
     left_elsewhere: bool = False
     # ``automatic``: Community derives ``iata`` from the radio's position.
     # ``chosen``: the user picked ``iata``.
