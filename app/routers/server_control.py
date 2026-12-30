@@ -23,6 +23,7 @@ from app.radio_sync import (
 )
 from app.repository import ContactRepository
 from app.services.contact_access import ensure_on_radio
+from app.services.contact_routes import read_radio_route
 from app.services.radio_runtime import radio_runtime as radio_manager
 
 if TYPE_CHECKING:
@@ -629,18 +630,9 @@ async def _contact_on_learnt_route(mc, contact: Contact) -> Contact:
     left untouched in the database and ignored for the rest of this batch only, as the
     flood retry of a login does.
     """
-    learnt = await mc.commands.get_contact_by_key(bytes.fromhex(contact.public_key))
-    payload = learnt.payload if learnt is not None else None
-    path, path_len, hash_mode = "", -1, -1
-    if (
-        learnt is not None
-        and learnt.type == EventType.NEXT_CONTACT
-        and isinstance(payload, dict)
-        and payload.get("out_path_len", -1) >= 0
-    ):
-        path = payload.get("out_path", "")
-        path_len = payload["out_path_len"]
-        hash_mode = payload.get("out_path_hash_mode", 0)
+    learnt = await read_radio_route(mc, contact.public_key)
+    path, path_len, hash_mode = learnt or ("", -1, -1)
+    if learnt is not None:
         await ContactRepository.update_direct_path(contact.public_key, path, path_len, hash_mode)
     return Contact(
         public_key=contact.public_key,

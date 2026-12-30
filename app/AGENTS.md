@@ -1300,9 +1300,19 @@ run as root).
   `tests/test_radio_proxy_sends.py`.
 - **Reset path of a radio proxy client.** It concerns that client only: `ProxySession.path_reset`
   makes its messages to the contact flood (`flood=True`), and shows it the contact without a
-  route, until the radio learns a route (`PATH_UPDATE`), the client writes one, or it
-  disconnects. The host's route is put back on the radio after each such send
-  (`_contact_on_radio`) and never changes in the database.
+  route, until the radio learns a route, the client writes one, or it disconnects. Writing the
+  contact without a route (`ADD_UPDATE_CONTACT`, path length 0xFF) does the same, as in the
+  firmware. The host's route is put back on the radio after each such send
+  (`_contact_on_radio`) and never changes in the database. If the link is lost before that, the
+  contact stays in `routes_off_radio` (memory only) and the next `sync_contacts_from_radio` puts
+  the route back (`restore_routes`) instead of copying the missing one.
+- **Learnt routes** (`services/contact_routes.py`). With the radio's private key the route comes
+  from the RF PATH packet. Without it, `PATH_UPDATE` only names the contact: the route is read
+  back from the radio (`read_back_learnt_route`, nothing on air), in its own task: a meshcore
+  callback that waits for the radio lock deadlocks with `RadioManager.disconnect()`. Both go through
+  `store_learnt_route()`, which then tells the radio proxy (`notify_path_learned`): the reset
+  ends, and the clients get the firmware's `PATH_UPDATE` push when the route changed or they had
+  reset it. Always store first: a client reads the contact back at once.
 - **Byte limit, one helper.** `app/message_limits.py` holds the limits (DM 156 bytes;
   channel `max(1, 156 - len(sender name) - 2)`, 10-byte name fallback when the radio
   name is unknown; UTF-8 bytes). The three services in `message_send.py`
@@ -1749,8 +1759,8 @@ floor, never the percentage alone, and do not remove the floor.
   most once a minute per client. Never call `websocket.send_text` on a managed
   socket: use `ws_manager.send_raw`.
 - When `realtime=True`, `broadcast_event()` also notifies the radio proxy and
-  dispatches to fanout and Web Push; `realtime=False` (historical decryption)
-  skips all three. `broadcast_message()` (`services/messages.py`) adds
+  dispatches to fanout and Web Push; `realtime=False` (historical decryption, or
+  `claim_echo_as_outgoing` correcting a stored row) skips all three. `broadcast_message()` (`services/messages.py`) adds
   `historical: true` to the WS `message` payload in that case; the field is
   `exclude_if` None on `Message`, so live frames, REST rows and the dict handed
   to fanout never carry the key. The single-room historical toasts use

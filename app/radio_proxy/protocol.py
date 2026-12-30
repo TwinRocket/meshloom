@@ -255,6 +255,10 @@ def encode_ack(*, ack_code: bytes, trip_time_ms: int = 0) -> bytes:
     )
 
 
+def encode_path_updated(public_key: bytes) -> bytes:
+    return bytes([PacketType.PATH_UPDATE.value]) + public_key
+
+
 def encode_log_data(*, payload: bytes, snr: float = 0.0, rssi: int = 0) -> bytes:
     snr_byte = max(-128, min(127, int(round(snr * 4)))) & 0xFF
     rssi_byte = max(-128, min(127, int(rssi))) & 0xFF
@@ -380,7 +384,7 @@ def parse_set_channel(payload: bytes) -> SetChannelCommand:
 
 
 def parse_add_contact(payload: bytes) -> AddContactCommand:
-    if len(payload) < 35:
+    if len(payload) < 36:
         raise ValueError("ADD_CONTACT too short")
     name = ""
     if len(payload) >= 131:
@@ -389,7 +393,7 @@ def parse_add_contact(payload: bytes) -> AddContactCommand:
         public_key=payload[1:33],
         contact_type=payload[33],
         name=name,
-        has_route=len(payload) > 35 and payload[35] != PATH_LEN_FLOOD,
+        has_route=payload[35] != PATH_LEN_FLOOD,
     )
 
 

@@ -946,8 +946,9 @@ every new or edited string:
   After a reconnect `useRealtimeAppState` refetches the REST snapshots; a
   generation counter applies only the newest, and keys already updated by a WS
   event keep their live value.
-- `message.historical === true` marks a message stored by historical decryption
-  (an old message with a new id). It is reserved for the client: `feedStore`
+- `message.historical === true` marks a message that is not new: stored by historical
+  decryption (an old message with a new id), or a stored one corrected (same id, now
+  `outgoing`). It is reserved for the client: `feedStore`
   keeps the flag on the row and `recordFeedMessage` returns it as `historical`
   (never a "new" message for the feed). The unread counters and toasts still treat
   these messages like any other; the feed's follow counter ignores them. Absent on live frames and REST rows. The toast

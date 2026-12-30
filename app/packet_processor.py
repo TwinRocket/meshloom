@@ -59,6 +59,7 @@ from app.services.contact_reconciliation import (
     promote_prefix_contacts_for_contact,
     record_contact_name_and_reconcile,
 )
+from app.services.contact_routes import store_learnt_route
 from app.services.dm_ack_apply import apply_dm_ack_code
 from app.services.messages import (
     create_dm_message_from_decrypted as _create_dm_message_from_decrypted,
@@ -973,8 +974,8 @@ async def _process_path_packet(
         if result is None:
             continue
 
-        await ContactRepository.update_direct_path(
-            contact.public_key,
+        refreshed_contact = await store_learnt_route(
+            contact,
             result.returned_path.hex(),
             result.returned_path_len,
             result.returned_path_hash_mode,
@@ -1003,9 +1004,7 @@ async def _process_path_packet(
                 len(result.extra),
             )
 
-        refreshed_contact = await ContactRepository.get_by_key(contact.public_key)
-        if refreshed_contact is not None:
-            broadcast_event(WsEvent.CONTACT, refreshed_contact.model_dump())
+        broadcast_event(WsEvent.CONTACT, refreshed_contact.model_dump())
         return
 
     logger.debug(

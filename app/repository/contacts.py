@@ -430,9 +430,10 @@ class ContactRepository:
     ) -> None:
         """Persist a learned direct route for a contact.
 
-        Both callers (the RF PATH packet processor and the firmware PATH_UPDATE
-        event handler) are RF-backed: firmware ``onContactPathUpdated`` only
-        fires from ``onContactPathRecv`` during RF PATH packet reception. So
+        Every caller is RF-backed (the RF PATH packet processor, the firmware
+        PATH_UPDATE event, a route read from the radio after a login, a path
+        discovery): firmware ``onContactPathUpdated`` only fires from
+        ``onContactPathRecv`` during RF PATH packet reception. So
         this method also advances ``last_seen`` monotonically. Never moves
         ``last_seen`` backwards if an out-of-order arrival lands with an older
         timestamp.

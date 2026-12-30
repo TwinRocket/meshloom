@@ -227,7 +227,9 @@ class _SilentCliRepeater:
         commands.send_cmd = AsyncMock(side_effect=self._cmd)
         commands.get_msg = AsyncMock(side_effect=self._get_msg)
         commands.get_contact_by_key = AsyncMock(
-            side_effect=lambda _key: _result(EventType.NEXT_CONTACT, self.learnt)
+            side_effect=lambda key: _result(
+                EventType.NEXT_CONTACT, {"public_key": key.hex(), **self.learnt}
+            )
         )
 
     def _subscribe(self, kind, callback, attribute_filters=None):
