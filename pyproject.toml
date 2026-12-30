@@ -33,7 +33,7 @@ dependencies = [
     "packaging>=26.4",
     # BLE PIN pairing talks to BlueZ directly (app/services/ble_pairing.py).
     # Upper bound: [tool.uv] constraint-dependencies.
-    "dbus-fast>=3.1; sys_platform == 'linux'",
+    "dbus-fast>=5.2.0; sys_platform == 'linux'",
     # Plugin config.schema.json validation (app/plugins/config_schema.py); pulls rpds-py.
     "jsonschema>=4.26,<5",
     # TOTP second factor, RFC 6238 (app/auth/totp.py).
@@ -106,11 +106,11 @@ dev = [
     "hypothesis>=6.173.2",
     # Linux-only at runtime (see dependencies); installed on every platform in
     # dev so pyright resolves the BlueZ imports on macOS too.
-    "dbus-fast>=3.1,<4",
+    "dbus-fast>=5.2.0,<6",
 ]
 
 [tool.uv]
 # bleak 3 still requires dbus-fast>=1.83 on Linux without an upper bound, which
 # would pull dbus-fast 5; keep the 3.x line until dbus-fast 4+ is evaluated on
 # BLE hardware.
-constraint-dependencies = ["dbus-fast>=3.1,<4"]
+constraint-dependencies = ["dbus-fast>=5.2.0,<6"]
